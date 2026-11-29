@@ -122,6 +122,7 @@ add_library(manifold_core STATIC
     src/world/chest.cpp
     src/world/door.cpp
     src/world/geometry.cpp
+    src/world/item_pile.cpp
     src/world/obstacle.cpp
     src/world/player.cpp
     src/world/spatial_grid.cpp
@@ -204,6 +205,7 @@ if(MANIFOLD_BUILD_TESTS)
         tests/inventory_screen_test.cpp
         tests/item_split_dialog_test.cpp
         tests/inventory_test.cpp
+        tests/item_pile_test.cpp
         tests/item_catalog_test.cpp
         tests/geometry_test.cpp
         tests/debug_layout_test.cpp

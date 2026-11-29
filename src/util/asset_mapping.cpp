@@ -55,6 +55,8 @@ std::string_view asset_key_name(AssetKey key) {
             return "PORTRAITS_FEMALE";
         case AssetKey::kAnyPortraits:
             return "PORTRAITS_ANY";
+        case AssetKey::kItemPileSprites:
+            return "ITEM_PILE_SPRITES";
     }
     return "UNKNOWN";
 }
@@ -88,6 +90,8 @@ AssetType asset_key_type(AssetKey key) {
         case AssetKey::kFemalePortraits:
         case AssetKey::kAnyPortraits:
             return AssetType::kPortrait;
+        case AssetKey::kItemPileSprites:
+            return AssetType::kSprite;
     }
     return AssetType::kSound;
 }

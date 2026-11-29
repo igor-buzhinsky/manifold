@@ -39,7 +39,8 @@ float floor_to_scale(float pixels, float scale) { return std::floor(pixels / sca
 
 }  // namespace
 
-InventoryScreen::InventoryScreen(const ItemCatalog& catalog, Inventory& party) : catalog_(&catalog) {
+InventoryScreen::InventoryScreen(const ItemCatalog& catalog, Inventory& party, bool can_drop)
+    : catalog_(&catalog), party_can_drop_(can_drop) {
     sides_.push_back({.inventory = &party, .title = kInventoryTitle, .grid = ItemGrid(kColumns, kRows)});
 }
 
@@ -100,6 +101,21 @@ std::optional<Rect> InventoryScreen::take_all_button(const PixelSize& picture) c
     const float width = text_width(kTakeAllLabel, scale) + (2.0f * kLabelPadding * scale);
     return Rect{.top_left = grid.area.top_left + glm::vec2(0.0f, grid.area.size.y + (kGap * scale)),
                 .size = {width, kButtonHeight * scale}};
+}
+
+std::optional<Rect> InventoryScreen::drop_button(const PixelSize& picture) const {
+    if (sides_.size() != 1) {
+        return std::nullopt;
+    }
+    const Placement grid = grid_placement(0, picture);
+    const float scale = grid.scale;
+    const float width = text_width(kDropLabel, scale) + (2.0f * kLabelPadding * scale);
+    return Rect{.top_left = grid.area.top_left + glm::vec2(grid.area.size.x - width, grid.area.size.y + (kGap * scale)),
+                .size = {width, kButtonHeight * scale}};
+}
+
+bool InventoryScreen::can_drop() const {
+    return sides_.size() == 1 && party_can_drop_ && !sides_[0].inventory->empty();
 }
 
 void InventoryScreen::select(ItemSelection selection) {
@@ -310,16 +326,22 @@ void InventoryScreen::handle_scroll(const ScrollEvent& scroll, const PixelSize& 
     }
 }
 
-void InventoryScreen::handle_pointer(const PointerEvent& pointer, const PixelSize& picture) {
+std::optional<UiCommand> InventoryScreen::handle_pointer(const PointerEvent& pointer, const PixelSize& picture) {
     const std::optional<Rect> button = take_all_button(picture);
     take_all_hovered_ = button && button->contains(pointer.position);
+    const std::optional<Rect> drop = drop_button(picture);
+    drop_hovered_ = drop && drop->contains(pointer.position);
     if (pointer.action != PointerAction::kPress) {
-        return;
+        return std::nullopt;
     }
     if (take_all_hovered_) {
         take_all();
         last_selecting_press_.reset();
-        return;
+        return std::nullopt;
+    }
+    if (drop_hovered_) {
+        last_selecting_press_.reset();
+        return can_drop() ? std::optional(UiCommand::kDropItems) : std::nullopt;
     }
     if (const std::optional<ItemSelection> pressed = cell_at(pointer.position, picture)) {
         if (pressed->index < sides_[pressed->side].inventory->size()) {
@@ -337,9 +359,10 @@ void InventoryScreen::handle_pointer(const PointerEvent& pointer, const PixelSiz
             last_selecting_press_.reset();
             last_empty_press_ = pressed;
         }
-        return;
+        return std::nullopt;
     }
     last_selecting_press_.reset();
+    return std::nullopt;
 }
 
 std::optional<ItemSelection> InventoryScreen::cell_at(const glm::vec2& point, const PixelSize& picture) const {
@@ -373,7 +396,7 @@ std::optional<UiCommand> InventoryScreen::handle(const UiEvent& event, const Pix
     if (const auto* scroll = std::get_if<ScrollEvent>(&event)) {
         handle_scroll(*scroll, picture);
     } else if (const auto* pointer = std::get_if<PointerEvent>(&event)) {
-        handle_pointer(*pointer, picture);
+        return handle_pointer(*pointer, picture);
     }
     return std::nullopt;
 }
@@ -412,18 +435,23 @@ void InventoryScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
         }
     }
 
-    if (const std::optional<Rect> button = take_all_button(picture)) {
-        const bool enabled = !sides_[0].inventory->empty();
-        if (enabled && take_all_hovered_) {
-            mesh.add_rectangle(button->top_left - glm::vec2(scale), button->size + glm::vec2(2.0f * scale),
+    // A button with a border while the pointer is over it, if it can be pressed.
+    const auto add_button = [&mesh, scale](const Rect& button, const char* label, bool enabled, bool hovered) {
+        if (enabled && hovered) {
+            mesh.add_rectangle(button.top_left - glm::vec2(scale), button.size + glm::vec2(2.0f * scale),
                                kUiBorderColor);
         }
-        mesh.add_rectangle(button->top_left, button->size,
-                           enabled && take_all_hovered_ ? kUiFocusColor : kUiButtonColor);
+        mesh.add_rectangle(button.top_left, button.size, enabled && hovered ? kUiFocusColor : kUiButtonColor);
         const float text_y =
-            button->top_left.y + floor_to_scale((button->size.y - (kTextLetterHeight * scale)) / 2.0f, scale);
-        mesh.add_text({button->top_left.x + (kLabelPadding * scale), text_y}, kTakeAllLabel, scale,
+            button.top_left.y + floor_to_scale((button.size.y - (kTextLetterHeight * scale)) / 2.0f, scale);
+        mesh.add_text({button.top_left.x + (kLabelPadding * scale), text_y}, label, scale,
                       enabled ? kUiTextColor : kUiDisabledTextColor);
+    };
+    if (const std::optional<Rect> button = take_all_button(picture)) {
+        add_button(*button, kTakeAllLabel, !sides_[0].inventory->empty(), take_all_hovered_);
+    }
+    if (const std::optional<Rect> button = drop_button(picture)) {
+        add_button(*button, kDropLabel, can_drop(), drop_hovered_);
     }
 
     // The selected stack's name, number of items and weight on the last line.

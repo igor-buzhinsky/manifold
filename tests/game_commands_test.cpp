@@ -502,11 +502,62 @@ TEST(GameCommandsTest, OpenAsksForAnInventoryInTheNextFrame) {
     EXPECT_EQ(fixture.state.inventory, InventoryRequest{});
     fixture.run("open chest 0");
     EXPECT_EQ(fixture.state.inventory, InventoryRequest{.chest = 0});
+    fixture.run("open drop");
+    EXPECT_EQ(fixture.state.inventory, InventoryRequest{.drop = true});
+    // Only piles that the level has.
+    fixture.expect_error("open pile 0");
+    fixture.game.pile_inventory(fixture.game.drop_pile().value()).add(kPebble);
+    fixture.run("open pile 0");
+    EXPECT_EQ(fixture.state.inventory, InventoryRequest{.pile = 0});
     const std::string last = std::to_string(fixture.game.world().chests().size());
     for (const std::string& command :
-         std::vector<std::string>{"open", "open chest", "open chest -1", "open chest " + last, "open door 0"}) {
+         std::vector<std::string>{"open", "open chest", "open chest -1", "open chest " + last, "open door 0",
+                                  "open pile 1", "open drop 0"}) {
         fixture.expect_error(command);
     }
+}
+
+TEST(GameCommandsTest, DropPutsItemsIntoThePileUnderTheParty) {
+    Fixture fixture(make_game_with_items());
+    fixture.run("give pebble 5");
+    fixture.run("give crown");
+    fixture.run("drop pebble 2");
+    ASSERT_EQ(fixture.game.item_piles().size(), 1U);
+    EXPECT_EQ(fixture.game.item_piles()[0].items, Inventory({kPebble, kPebble}));
+    fixture.run("drop crown");
+    fixture.run("drop pebble");
+    ASSERT_EQ(fixture.game.item_piles().size(), 1U);
+    EXPECT_EQ(fixture.game.item_piles()[0].items, Inventory({kPebble, kPebble, kPebble, kPebble, kPebble, kCrown}));
+    EXPECT_TRUE(fixture.game.inventory().empty());
+    fixture.run("give pebble");
+    for (const char* command :
+         {"drop", "drop unicorn", "drop gold_bar", "drop pebble 2", "drop pebble 0", "drop pebble 1 2"}) {
+        fixture.expect_error(command);
+    }
+    fixture.game.set_noclip(true);
+    fixture.game.update({}, 0.01f);
+    fixture.expect_error("drop pebble");
+    EXPECT_EQ(fixture.game.inventory(), Inventory({kPebble}));
+}
+
+TEST(GameCommandsTest, PilesAreListed) {
+    Fixture fixture(make_game_with_items());
+    testing::internal::CaptureStderr();
+    fixture.run("piles");
+    std::string log = testing::internal::GetCapturedStderr();
+    EXPECT_NE(log.find("0 piles"), std::string::npos) << log;
+    ASSERT_TRUE(fixture.game.can_drop());
+    fixture.game.pile_inventory(fixture.game.drop_pile().value()).add(kCrown, 2);
+    const glm::vec3 center = fixture.game.item_piles()[0].center;
+    testing::internal::CaptureStderr();
+    fixture.run("piles");
+    log = testing::internal::GetCapturedStderr();
+    EXPECT_NE(log.find(std::format("1 piles\nPile 0: at ({:.2f}, {:.2f}, {:.2f}), 2 items in 1 stack, weight 3.000, "
+                                   "value 400, bag 0.25 m\n0: 2 x crown (Crown)",
+                                   center.x, center.y, center.z)),
+              std::string::npos)
+        << log;
+    fixture.expect_error("piles 1");
 }
 
 }  // namespace

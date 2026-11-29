@@ -29,6 +29,7 @@
 #include "util/log.hpp"
 #include "world/chest.hpp"
 #include "world/door.hpp"
+#include "world/item_pile.hpp"
 #include "world/player.hpp"
 
 namespace manifold {
@@ -372,6 +373,9 @@ void log_activation(Activation activation) {
         case Activation::kChest:
             log_info("A chest is activated");
             break;
+        case Activation::kPile:
+            log_info("A pile of items is activated");
+            break;
     }
 }
 
@@ -528,6 +532,17 @@ std::size_t parse_chest(const std::string& text, const Game& game) {
     return static_cast<std::size_t>(index);
 }
 
+/// Parses the number of a pile of items of the level.
+///
+/// \throws CommandError if there is no such pile.
+std::size_t parse_pile(const std::string& text, const Game& game) {
+    const int index = parse_int_argument(text);
+    if (index < 0 || static_cast<std::size_t>(index) >= game.item_piles().size()) {
+        throw CommandError(std::format("no such pile: {}, the level has {}", text, game.item_piles().size()));
+    }
+    return static_cast<std::size_t>(index);
+}
+
 /// The most items that one `give` gives, which keeps stacks far from the most that an int counts.
 constexpr int kMaxGiveCount = 1000000;
 
@@ -599,19 +614,80 @@ void add_item_commands(Console& console, CommandQueue& queue, Game& game, Consol
                     log_info("{} chests{}", chests.size(), list);
                 });
 
-    const std::string open_usage = "open inventory|chest N";
+    const std::string open_usage = "open inventory|chest N|pile N|drop";
     console.add("open", open_usage,
-                "Shows the party's items, as I does, or those of chest N next to them, as activating it does.",
+                "Shows the party's items, as I does, or those of chest N or pile N next to them, as activating it "
+                "does, or those of the pile that the party drops items into, as the Drop items button does.",
                 [&game, &queue, &state, open_usage](std::span<const std::string> arguments) {
                     if (arguments.size() == 1 && arguments[0] == "inventory") {
                         state.inventory = InventoryRequest{};
+                    } else if (arguments.size() == 1 && arguments[0] == "drop") {
+                        state.inventory = InventoryRequest{.drop = true};
                     } else if (arguments.size() == 2 && arguments[0] == "chest") {
                         state.inventory = InventoryRequest{.chest = parse_chest(arguments[1], game)};
+                    } else if (arguments.size() == 2 && arguments[0] == "pile") {
+                        state.inventory = InventoryRequest{.pile = parse_pile(arguments[1], game)};
                     } else {
                         throw CommandError("usage: " + open_usage);
                     }
                     // As with `menu`, the main loop opens it at the start of the next frame.
                     queue.wait(1);
+                });
+}
+
+/// Adds the commands of piles of items on the floor: drop and piles.
+void add_pile_commands(Console& console, Game& game) {
+    const std::string drop_usage = "drop ITEM [COUNT]";
+    console.add("drop", drop_usage,
+                "Drops COUNT of the party's items of the key ITEM, by default all, into the pile under the party, as "
+                "the Drop items button does, also without the screen.",
+                [&game, drop_usage](std::span<const std::string> arguments) {
+                    if (arguments.size() != 1) {
+                        expect_count(arguments, 2, drop_usage);
+                    }
+                    const std::optional<ItemId> item = game.items().find(arguments[0]);
+                    if (!item) {
+                        throw CommandError("no such item: " + arguments[0]);
+                    }
+                    const std::optional<std::size_t> stack = game.inventory().find(*item);
+                    if (!stack) {
+                        throw CommandError("the party has no " + arguments[0]);
+                    }
+                    const int has = game.inventory().stacks()[*stack].count;
+                    const int count = arguments.size() == 2 ? parse_int_argument(arguments[1]) : has;
+                    if (count < 1 || count > has) {
+                        throw CommandError(std::format("count must be from 1 to {}: {}", has, arguments[1]));
+                    }
+                    const std::optional<std::size_t> pile = game.drop_pile();
+                    if (!pile) {
+                        throw CommandError("the party can drop items only while standing on the ground");
+                    }
+                    try {
+                        move_items(game.inventory(), *stack, count, game.pile_inventory(*pile));
+                    } catch (const std::overflow_error&) {
+                        throw CommandError("the pile's stack of that item can't take so many more");
+                    }
+                    log_info("The party drops {} x {} into pile {}", count, game.items().at(*item).name, *pile);
+                });
+
+    console.add("piles", "piles",
+                "Lists the piles of items on the floor: where their centers are, their items, and the size of their "
+                "bags.",
+                [&game](std::span<const std::string> arguments) {
+                    expect_count(arguments, 0, "piles");
+                    const std::span<const ItemPile> piles = game.item_piles();
+                    std::string list;
+                    for (std::size_t i = 0; i < piles.size(); ++i) {
+                        const ItemPile& pile = piles[i];
+                        const long long weight = pile.items.weight(game.items());
+                        list += std::format(
+                            "\nPile {}: at ({:.2f}, {:.2f}, {:.2f}), {} in {}, weight {}, value {}, "
+                            "bag {:.2f} m{}",
+                            i, pile.center.x, pile.center.y, pile.center.z, item_count(pile.items.item_count()),
+                            stack_count(pile.items.size()), format_weight(weight), pile.items.value(game.items()),
+                            bag_size(weight, game.item_pile_config()), describe_items(pile.items, game.items()));
+                    }
+                    log_info("{} piles{}", piles.size(), list);
                 });
 }
 
@@ -627,6 +703,7 @@ void add_game_commands(Console& console, CommandQueue& queue, Game& game, Consol
     add_activate_command(console, game);
     add_party_commands(console, game);
     add_item_commands(console, queue, game, state);
+    add_pile_commands(console, game);
     add_view_commands(console, queue, state);
 }
 

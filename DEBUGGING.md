@@ -18,6 +18,7 @@ one file can be listed under several keys:
 | `FOOTSTEP_SOUNDS_GRASS`, `_WOOD`, `_METAL`, `_STONE` | OGG footsteps in levels of each texture kind |
 | `LEVEL_TEXTURES_GRASS`, `_WOOD`, `_METAL`, `_STONE` | PNG textures of levels, at most 128 × 128 pixels, by what they show; a level gets one of all of them |
 | `PORTRAITS_MALE`, `PORTRAITS_FEMALE`, `PORTRAITS_ANY` | PNG portraits of men, women and anyone (e.g. a skeleton), whose gender is then random |
+| `ITEM_PILE_SPRITES` | PNG pictures of the bag that shows items on the floor, with a transparent background, cropped so that the bottom of the bag is the bottom edge; the first is used. If it can't be used, bags are grey squares, after a warning in the log |
 | `ITEM_ICONS` | Not a list but an object from the key of each item (see [Items](#items)) to its icon: a PNG file with a transparent background, e.g. `"small_ruby": "inventory/gems/.../ruby-small.png"`. An item without one is drawn without an icon, after a warning in the log |
 | `SPELL_SOUNDS` | Not a list but an object from the key of each spell (`candlelight`, `levitate`) to the OGG sound played when it is cast, e.g. `"levitate": "sounds/spells/.../shimmer_1.ogg"`. A spell without one is cast without a sound, after a warning in the log |
 
@@ -134,7 +135,9 @@ it types can't be typed.
 | `inventory` | List the party's stacks of items, each with its index, number of items, key, name, and the weight and value of one item, and the numbers of items and stacks and their total weight and value |
 | `give ITEM [COUNT]` | Give the party COUNT items (by default one, at most 1000000) of the key ITEM, see `items`, which join its stack of that kind. A cheat, e.g. to see large stacks |
 | `chests` | List the chests of the level: their numbers, what they are made of, where they stand, and the stacks of items they hold now with their total value |
-| `open inventory\|chest N` | Show the party's inventory, as I does, or chest N (see `chests`) with the party's items, as activating it does, instead of an inventory that is open. The commands after it run in the next frame, when it is open, so that a screenshot shows it. `menu close` closes it |
+| `drop ITEM [COUNT]` | Drop COUNT of the party's items of the key ITEM (by default all of them) into the bag on the floor that the Drop items button would show (see Inventory in [GAME_MANUAL.md](GAME_MANUAL.md#inventory)), without opening it, e.g. to look at bags. Fails if the party doesn't stand on the ground |
+| `piles` | List the bags of items on the floor (piles): their numbers, the centers of their circles, the stacks of items they hold with their total weight and value, and the size of the bag, which grows with the weight, see `item_piles` in [data/README.md](data/README.md). A pile that the Drop items button made and that got no items is listed until the game goes on |
+| `open inventory\|chest N\|pile N\|drop` | Show the party's inventory, as I does, chest N (see `chests`) or pile N (see `piles`) with the party's items, as activating it does, or the bag that items are dropped into with the party's items, as the Drop items button does (which fails, with a warning, if the party doesn't stand on the ground), instead of an inventory that is open. The commands after it run in the next frame, when it is open, so that a screenshot shows it. `menu close` closes it |
 | `noclip [on\|off]` | Let the player fly through obstacles and walls, without falling, with Page Up / Page Down, or not |
 | `cutaway HEIGHT` | Leave out everything above HEIGHT, to look into a layer from a camera above it. Solids that are cut open are dark. For room levels, `level_info` tells the height for each layer |
 | `cutaway off` | Show everything again |

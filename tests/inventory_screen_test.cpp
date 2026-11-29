@@ -405,6 +405,38 @@ TEST(InventoryScreenTest, TakeAllMovesTheChestsItemsInTheirOrder) {
     EXPECT_EQ(fixture.party.stacks()[2], (ItemStack{.item = kCrown, .count = 5}));
 }
 
+TEST(InventoryScreenTest, DropItemsButtonAsksToDropOnlyIfThePartyCan) {
+    Fixture fixture;
+    InventoryScreen screen(fixture.items, fixture.party, true);
+    const std::optional<Rect> button = screen.drop_button(kPicture);
+    ASSERT_TRUE(button.has_value());
+    EXPECT_TRUE(screen.can_drop());
+    // At the right below the grid, within the panel.
+    const Placement grid = screen.grid_placement(0, kPicture);
+    EXPECT_FLOAT_EQ(button->top_left.x + button->size.x, grid.area.top_left.x + grid.area.size.x);
+    EXPECT_GT(button->top_left.y, grid.area.top_left.y + grid.area.size.y);
+    const Rect panel = screen.panel(kPicture);
+    EXPECT_LE(button->top_left.y + button->size.y, panel.top_left.y + panel.size.y);
+    EXPECT_EQ(screen.handle(press(middle(*button)), kPicture), UiCommand::kDropItems);
+    // The items stay where they are: the main loop shows them next to the pile's.
+    EXPECT_EQ(fixture.party, Inventory({kPebble, kGoldBar}));
+
+    // Not without items, nor when the party can't drop them.
+    Inventory none;
+    InventoryScreen empty(fixture.items, none, true);
+    EXPECT_FALSE(empty.can_drop());
+    EXPECT_EQ(empty.handle(press(middle(*empty.drop_button(kPicture))), kPicture), std::nullopt);
+    InventoryScreen flying(fixture.items, fixture.party);
+    EXPECT_FALSE(flying.can_drop());
+    EXPECT_EQ(flying.handle(press(middle(*flying.drop_button(kPicture))), kPicture), std::nullopt);
+    OverlayMesh mesh;
+    flying.add_to(mesh, kPicture);
+    // A container's screen has none.
+    const InventoryScreen chest(fixture.items, fixture.party, fixture.chest, "Wooden chest");
+    EXPECT_FALSE(chest.drop_button(kPicture).has_value());
+    EXPECT_FALSE(chest.can_drop());
+}
+
 TEST(InventoryScreenTest, SelectionOfAnItemThatWasTakenElsewhereIsNone) {
     Fixture fixture;
     InventoryScreen screen(fixture.items, fixture.party);

@@ -83,6 +83,7 @@
 #include "util/random.hpp"
 #include "world/chest.hpp"
 #include "world/door.hpp"
+#include "world/item_pile.hpp"
 #include "world/torch.hpp"
 #include "world/world.hpp"
 
@@ -197,6 +198,19 @@ manifold::Image load_texture_of_level(const manifold::Game& game, const manifold
     return std::move(*image);
 }
 
+/// Loads the picture of the bags of items on the floor, the first file of manifold::AssetKey::kItemPileSprites. If it
+/// can't be used, bags are plain grey squares, after a warning.
+manifold::Image load_bag_sprite(const manifold::AssetMapping& assets) {
+    const std::optional<std::filesystem::path> path = assets.path(manifold::AssetKey::kItemPileSprites, 0);
+    std::optional<manifold::Image> image = path ? manifold::load_image(*path) : std::nullopt;
+    if (!image) {
+        manifold::log_warning("Sprite {} 0 can't be used, so bags of items are grey squares",
+                              manifold::asset_key_name(manifold::AssetKey::kItemPileSprites));
+        return manifold::fallback_texture();
+    }
+    return std::move(*image);
+}
+
 /// The sounds of doors and chests, loaded once for all levels.
 struct ObjectSounds {
     explicit ObjectSounds(const manifold::AssetMapping& assets)
@@ -278,7 +292,7 @@ void start_level(std::optional<manifold::Renderer>& renderer, const manifold::Ga
     view.level_ambient =
         manifold::level_ambient(game.seed(), manifold::mean_linear_color(texture), view.lights.level_ambient_luminance);
     view.lights.ambient = view.level_ambient;
-    renderer.emplace(game.world(), texture);
+    renderer.emplace(game.world(), texture, load_bag_sprite(assets));
 }
 
 /// The images of the portraits of the party, which are loaded again whenever the party gets other portraits, and draws
@@ -1181,8 +1195,16 @@ void draw_game(manifold::Renderer& renderer, const manifold::OverlayRenderer& ov
     const std::vector<glm::vec3> arrow =
         view.arrow ? manifold::build_arrow(game.player().position(), game.player().yaw()) : std::vector<glm::vec3>();
     const manifold::Viewport viewport = manifold::fit_viewport(framebuffer, manifold::kAspectRatio);
+    // The bags as the camera sees them. A pile without items, which the screen that drops items into it made, has none.
+    std::vector<manifold::BagView> bags;
+    const std::vector<manifold::BagView> views = game.bag_views(camera.position, camera.yaw);
+    for (std::size_t i = 0; i < views.size(); ++i) {
+        if (!game.item_piles()[i].items.empty()) {
+            bags.push_back(views[i]);
+        }
+    }
     renderer.draw(
-        camera, lighting, viewport, game.animation_time(), game.doors(),
+        camera, lighting, viewport, game.animation_time(), game.doors(), bags,
         {.lighting = view.lighting, .marker = arrow, .cut_height = view.cutaway, .shadow_bias = view.shadow_bias});
     // The crosshair shows where the player looks, which a camera put in place doesn't.
     if (view.crosshair && !view.camera) {
@@ -1359,13 +1381,31 @@ void close_old_level_screens(Ui& ui, const manifold::Game& game) {
     }
 }
 
-/// Opens the inventory that `request` asks for over the open screens, instead of another one that is open. A chest
-/// that the level doesn't have is logged as a warning.
+/// The title of the items of a pile on the floor, next to the party's.
+constexpr const char* kPileTitle = "Bag on the floor";
+
+/// Opens the inventory that `request` asks for over the open screens, instead of another one that is open. A chest or
+/// a pile that the level doesn't have, or a drop while the party can't drop items, is logged as a warning.
 void open_inventory(const manifold::InventoryRequest& request, Ui& ui, manifold::Game& game) {
     close_old_level_screens(ui, game);
+    // Closed before drop_pile(), which may add a pile, so that no screen shows the items of a pile that moves.
     ui.screens.close_level_screens();
+    if (!request.chest && (request.pile || request.drop)) {
+        const std::optional<std::size_t> pile = request.pile ? request.pile : game.drop_pile();
+        if (!pile) {
+            manifold::log_warning("The party can drop items only while standing on the ground");
+            return;
+        }
+        if (*pile >= game.item_piles().size()) {
+            manifold::log_warning("The level has no pile {}", *pile);
+            return;
+        }
+        ui.screens.push(std::make_unique<manifold::InventoryScreen>(game.items(), game.inventory(),
+                                                                    game.pile_inventory(*pile), kPileTitle));
+        return;
+    }
     if (!request.chest) {
-        ui.screens.push(std::make_unique<manifold::InventoryScreen>(game.items(), game.inventory()));
+        ui.screens.push(std::make_unique<manifold::InventoryScreen>(game.items(), game.inventory(), game.can_drop()));
         return;
     }
     if (*request.chest >= game.world().chests().size()) {
@@ -1378,12 +1418,16 @@ void open_inventory(const manifold::InventoryRequest& request, Ui& ui, manifold:
                                                                 std::string(manifold::chest_title(chest.look))));
 }
 
-/// Plays the sounds of the doors and chests of this frame, see play_object_sounds(), and shows what the chest that was
-/// activated holds, the last one if there were several.
+/// Plays the sounds of the doors and chests of this frame, see play_object_sounds(), and shows what the chest or the
+/// pile of items that was activated holds, the last one if there were several. Piles make no sound.
 void follow_objects(manifold::Game& game, Ui& ui, const ObjectSounds& sounds, manifold::AudioOutput& audio) {
     const std::vector<std::size_t> chests = game.take_chest_activations();
+    const std::vector<std::size_t> piles = game.take_pile_activations();
     play_object_sounds(game, chests, sounds, audio);
-    if (!chests.empty()) {
+    // Each activation activates one thing; if a frame has two, one of a chest and one of a pile, the pile's is shown.
+    if (!piles.empty()) {
+        open_inventory({.pile = piles.back()}, ui, game);
+    } else if (!chests.empty()) {
         open_inventory({.chest = chests.back()}, ui, game);
     }
 }
@@ -1415,6 +1459,10 @@ void apply_ui_command(manifold::UiCommand command, manifold::ScreenStack& screen
             break;
         case manifold::UiCommand::kExit:
             state.quit = true;
+            break;
+        case manifold::UiCommand::kDropItems:
+            // Opened after the commands, as the `open drop` command opens it, and instead of the party's inventory.
+            state.inventory = manifold::InventoryRequest{.drop = true};
             break;
     }
 }

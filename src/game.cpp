@@ -29,6 +29,7 @@
 #include "util/random.hpp"
 #include "world/chest.hpp"
 #include "world/door.hpp"
+#include "world/item_pile.hpp"
 #include "world/obstacle.hpp"
 #include "world/player.hpp"
 #include "world/world.hpp"
@@ -99,6 +100,7 @@ Game::Game(const GameConfig& config, Level level, std::uint64_t seed)
       party_config_(config.party),
       magic_config_(config.magic),
       fall_damage_config_(config.fall_damage),
+      item_pile_config_(config.item_piles),
       fall_random_(seed ^ kFallSeedSalt),
       seed_(seed),
       level_(std::move(level)),
@@ -201,10 +203,17 @@ void Game::load(const SavedGame& save) {
     Inventory start_inventory = items_of_stacks(level_config_.items, save.inventory, "the party");
     Inventory progress_inventory;
     std::vector<Inventory> chest_inventories;
+    std::vector<ItemPile> piles;
     if (save.progress) {
         progress_inventory = items_of_stacks(level_config_.items, save.progress->inventory, "the party");
         for (const std::vector<SavedItemStack>& chest : save.progress->chests) {
             chest_inventories.push_back(items_of_stacks(level_config_.items, chest, "a chest"));
+        }
+        for (const SavedItemPile& pile : save.progress->piles) {
+            Inventory items = items_of_stacks(level_config_.items, pile.items, "a pile of items");
+            if (!items.empty()) {
+                piles.push_back({.center = pile.center, .items = std::move(items)});
+            }
         }
     }
     time_ = save.time;
@@ -221,6 +230,7 @@ void Game::load(const SavedGame& save) {
     magic_ = cut_spells(progress.magic, magic_config_);
     inventory_ = std::move(progress_inventory);
     chest_inventories_ = std::move(chest_inventories);
+    item_piles_ = std::move(piles);
     doors_ = progress.doors;
     player_.set_position(progress.player.position);
     player_.set_view(progress.player.yaw, progress.player.pitch);
@@ -252,10 +262,16 @@ SavedGame Game::progress_save() const {
                                       .horizontal_velocity = player_.horizontal_velocity(),
                                       .on_ground = player_.on_ground()},
                            .doors = doors_,
-                           .chests = {}};
+                           .chests = {},
+                           .piles = {}};
     progress.chests.reserve(chest_inventories_.size());
     for (const Inventory& chest : chest_inventories_) {
         progress.chests.push_back(saved_stacks(level_config_.items, chest));
+    }
+    for (const ItemPile& pile : item_piles_) {
+        if (!pile.items.empty()) {
+            progress.piles.push_back({.center = pile.center, .items = saved_stacks(level_config_.items, pile.items)});
+        }
     }
     save.progress = std::move(progress);
     return save;
@@ -272,6 +288,8 @@ void Game::start_level(Level level, std::uint64_t seed, int level_number, std::o
     level_start_magic_ = magic_;
     level_start_inventory_ = inventory_;
     chest_inventories_ = level_chest_inventories(level_);
+    item_piles_.clear();
+    pile_activations_.clear();
     player_ = at_start(player_params_, level_);
     doors_.assign(level_.world.doors().size(), DoorState{});
     door_moves_.clear();
@@ -293,6 +311,10 @@ bool Game::cast(Spell spell) {
 float Game::animation_time() const { return static_cast<float>(std::fmod(time_, kAnimationPeriod)); }
 
 void Game::update(const PlayerInput& input, float dt) {
+    // The screen that showed what a pile holds is closed while the game runs, so piles that it left empty can go.
+    if (std::erase_if(item_piles_, [](const ItemPile& pile) { return pile.items.empty(); }) > 0) {
+        pile_activations_.clear();
+    }
     time_ += dt;
     magic_.advance(dt, magic_config_.mana_regeneration);
     for (const Spell spell : input.casts) {
@@ -319,9 +341,50 @@ void Game::update(const PlayerInput& input, float dt) {
     }
 }
 
+std::optional<std::size_t> Game::drop_pile() {
+    if (!can_drop()) {
+        return std::nullopt;
+    }
+    const glm::vec3 center = player_.position();
+    if (const std::optional<std::size_t> pile =
+            pile_for_drop(item_piles_, center, player_.radius(), item_pile_config_.same_floor_height)) {
+        return pile;
+    }
+    item_piles_.push_back({.center = center, .items = {}});
+    return item_piles_.size() - 1;
+}
+
+std::vector<BagView> Game::bag_views(const glm::vec3& viewer, float viewer_yaw) const {
+    std::vector<BagView> bags;
+    bags.reserve(item_piles_.size());
+    for (const ItemPile& pile : item_piles_) {
+        const float size = bag_size(pile.items.weight(level_config_.items), item_pile_config_);
+        bags.push_back(bag_view(pile.center, player_.radius(), viewer, viewer_yaw, size, item_pile_config_.bag_offset));
+    }
+    return bags;
+}
+
 Activation Game::activate(std::optional<glm::vec3> direction) {
     const Ray view{.origin = player_.eye_position(), .direction = direction.value_or(player_.view_direction())};
     const std::optional<RayHit> hit = cast_ray(level_.world, doors_, view, kActivationReach);
+    // The nearest bag in front of what the ray hit. Piles have no collision, so they don't stop the ray otherwise.
+    std::optional<std::size_t> pile;
+    float pile_distance = hit ? hit->distance : kActivationReach;
+    const std::vector<BagView> bags = bag_views(view.origin, player_.yaw());
+    for (std::size_t i = 0; i < bags.size(); ++i) {
+        if (item_piles_[i].items.empty()) {
+            continue;
+        }
+        const std::optional<float> distance = cast_ray(view, bag_box(bags[i], view.origin), pile_distance);
+        if (distance && (!pile || *distance < pile_distance)) {
+            pile = i;
+            pile_distance = *distance;
+        }
+    }
+    if (pile) {
+        pile_activations_.push_back(*pile);
+        return Activation::kPile;
+    }
     if (!hit || hit->target == RayTarget::kWorld) {
         return Activation::kNothing;
     }

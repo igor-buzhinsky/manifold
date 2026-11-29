@@ -29,6 +29,7 @@
 #include "util/asset_mapping.hpp"
 #include "world/chest.hpp"
 #include "world/door.hpp"
+#include "world/item_pile.hpp"
 #include "world/player.hpp"
 #include "world/world.hpp"
 
@@ -1366,6 +1367,161 @@ TEST(GameTest, ChestsHoldTheirItemsUntilTheNextLevel) {
         EXPECT_EQ(game.chest_inventories()[i], Inventory(game.world().chests()[i].items));
     }
     EXPECT_EQ(game.inventory(), Inventory({kCrown}));
+}
+
+/// A game in an empty debug level with the test items, whose player stands on the floor at the origin.
+Game make_pile_game() {
+    GameConfig config = make_config();
+    config.level.items = make_test_items();
+    Game game(config, 3, LayoutKind::kDebug);
+    game.teleport({0.0f, 0.0f, 0.0f}, 0.0f);
+    run_until(game, {}, [&game] { return game.player().on_ground(); });
+    return game;
+}
+
+/// Moves the player of `game` to `position` and lets them land there.
+void move_to(Game& game, const glm::vec3& position) {
+    game.teleport(position);
+    EXPECT_TRUE(run_until(game, {}, [&game] { return game.player().on_ground(); }));
+}
+
+TEST(GameTest, DroppingMakesAPileUnderThePlayerThatGoesIfItGetsNoItems) {
+    Game game = make_pile_game();
+    ASSERT_TRUE(game.can_drop());
+    EXPECT_TRUE(game.item_piles().empty());
+    EXPECT_EQ(game.drop_pile(), 0U);
+    ASSERT_EQ(game.item_piles().size(), 1U);
+    EXPECT_EQ(game.item_piles()[0].center, game.player().position());
+    EXPECT_TRUE(game.item_piles()[0].items.empty());
+    // The pile without items is the one to drop into, until the game goes on and removes it.
+    EXPECT_EQ(game.drop_pile(), 0U);
+    EXPECT_EQ(game.item_piles().size(), 1U);
+    game.update({}, 0.01f);
+    EXPECT_TRUE(game.item_piles().empty());
+    EXPECT_THROW(static_cast<void>(game.pile_inventory(0)), std::out_of_range);
+}
+
+TEST(GameTest, ItemsCanBeDroppedOnlyOnTheGround) {
+    Game game = make_pile_game();
+    game.set_noclip(true);
+    game.update({}, 0.01f);
+    EXPECT_FALSE(game.can_drop());
+    EXPECT_FALSE(game.drop_pile().has_value());
+    EXPECT_TRUE(game.item_piles().empty());
+    game.set_noclip(false);
+    game.teleport({0.0f, 0.0f, 2.0f});
+    game.update({}, 0.01f);
+    EXPECT_FALSE(game.can_drop());
+    EXPECT_TRUE(run_until(game, {}, [&game] { return game.player().on_ground(); }));
+    EXPECT_TRUE(game.can_drop());
+}
+
+TEST(GameTest, DropsJoinThePileTheyOverlapMostAndPilesKeepTheirItems) {
+    Game game = make_pile_game();
+    move_stack(game.inventory(), game.inventory().add(kPebble), game.pile_inventory(*game.drop_pile()));
+    // Closer than two radii of the player's body, the drop joins the pile.
+    move_to(game, {1.0f, 0.0f, 0.0f});
+    EXPECT_EQ(game.drop_pile(), 0U);
+    game.pile_inventory(0).add(kCrown);
+    // Farther, it makes a new one, which is the nearest pile for a drop between them.
+    move_to(game, {2.5f, 0.0f, 0.0f});
+    EXPECT_EQ(game.drop_pile(), 1U);
+    game.pile_inventory(1).add(kGoldBar);
+    move_to(game, {1.5f, 0.0f, 0.0f});
+    EXPECT_EQ(game.drop_pile(), 1U);
+    game.update({}, 0.01f);
+    ASSERT_EQ(game.item_piles().size(), 2U);
+    EXPECT_EQ(game.item_piles()[0].center, glm::vec3(0.0f));
+    EXPECT_EQ(game.item_piles()[0].items, Inventory({kPebble, kCrown}));
+    EXPECT_EQ(game.item_piles()[1].items, Inventory({kGoldBar}));
+    // A pile that loses its items goes, and the piles after it move down.
+    game.pile_inventory(0).take(0);
+    game.pile_inventory(0).take(0);
+    game.update({}, 0.01f);
+    ASSERT_EQ(game.item_piles().size(), 1U);
+    EXPECT_EQ(game.item_piles()[0].items, Inventory({kGoldBar}));
+    // The next level has none.
+    game.next_level();
+    EXPECT_TRUE(game.item_piles().empty());
+}
+
+TEST(GameTest, BagsGrowWithTheWeightOfTheirPiles) {
+    Game game = make_pile_game();
+    game.pile_inventory(*game.drop_pile()).add(kPebble);
+    const ItemPileConfig& config = game.item_pile_config();
+    const glm::vec3 eyes = game.player().eye_position();
+    EXPECT_FLOAT_EQ(game.bag_views(eyes, 0.0f)[0].size, config.min_bag_size);
+    game.pile_inventory(0).add(kCrown, 100);  // 150 kg.
+    const BagView bag = game.bag_views(eyes, 0.0f)[0];
+    EXPECT_FLOAT_EQ(bag.size, bag_size(150250, config));
+    EXPECT_GT(bag.size, config.min_bag_size);
+    // In front of the player at the center of the pile.
+    EXPECT_NEAR(bag.bottom.x, config.bag_offset, 1e-5f);
+    EXPECT_NEAR(bag.bottom.y, 0.0f, 1e-5f);
+}
+
+TEST(GameTest, ActivatingTheBagOfAPileReportsThePile) {
+    Game game = make_pile_game();
+    game.pile_inventory(*game.drop_pile()).add(kPebble);
+    const glm::vec3 eyes = game.player().eye_position();
+    const BagView bag = game.bag_views(eyes, game.player().yaw())[0];
+    const glm::vec3 to_bag = glm::normalize(bag.bottom + glm::vec3(0.0f, 0.0f, bag.size / 2.0f) - eyes);
+    EXPECT_EQ(game.activate(to_bag), Activation::kPile);
+    game.update({.click = to_bag}, 0.0f);
+    EXPECT_EQ(game.take_pile_activations(), (std::vector<std::size_t>{0, 0}));
+    EXPECT_TRUE(game.take_pile_activations().empty());
+    // The view straight ahead misses it, and the bag of a pile without items can't be activated.
+    EXPECT_EQ(game.activate(), Activation::kNothing);
+    game.pile_inventory(0).take(0);
+    EXPECT_EQ(game.activate(to_bag), Activation::kNothing);
+    // Removing piles drops their activations, since their indices change.
+    game.pile_inventory(0).add(kPebble);
+    game.activate(to_bag);
+    game.pile_inventory(0).take(0);
+    game.update({}, 0.01f);
+    EXPECT_TRUE(game.take_pile_activations().empty());
+}
+
+TEST(GameTest, PilesWithItemsAreSavedAndLoaded) {
+    Game game = make_pile_game();
+    game.pile_inventory(*game.drop_pile()).add(kPebble, 3);
+    move_to(game, {3.0f, 1.0f, 0.0f});
+    game.pile_inventory(*game.drop_pile()).add(kCrown);
+    move_to(game, {-3.0f, 1.0f, 0.0f});
+    static_cast<void>(game.drop_pile());  // Without items, it isn't saved.
+    const SavedGame save = parse_saved_game(save_to_json(game.progress_save()));
+    ASSERT_TRUE(save.progress);
+    EXPECT_EQ(
+        save.progress->piles,
+        (std::vector<SavedItemPile>{{.center = {0.0f, 0.0f, 0.0f}, .items = {{.key = "pebble", .count = 3}}},
+                                    {.center = game.item_piles()[1].center, .items = {{.key = "crown", .count = 1}}}}));
+    EXPECT_FALSE(game.level_start_save().progress.has_value());
+
+    Game loaded = make_pile_game();
+    loaded.load(save);
+    ASSERT_EQ(loaded.item_piles().size(), 2U);
+    for (std::size_t i = 0; i < 2; ++i) {
+        EXPECT_EQ(loaded.item_piles()[i].center, game.item_piles()[i].center);
+        EXPECT_EQ(loaded.item_piles()[i].items, game.item_piles()[i].items);
+    }
+    // Starting the level again from its start has none.
+    loaded.load(loaded.level_start_save());
+    EXPECT_TRUE(loaded.item_piles().empty());
+}
+
+TEST(GameTest, LoadingAProgressLeavesOutUnknownItemsOfPilesAndPilesWithoutItems) {
+    Game game = make_pile_game();
+    SavedGame save = game.progress_save();
+    save.progress->piles = {{.center = {1.0f, 0.0f, 0.0f}, .items = {{.key = "unicorn"}, {.key = "gold_bar"}}},
+                            {.center = {3.0f, 0.0f, 0.0f}, .items = {{.key = "unicorn"}}}};
+    testing::internal::CaptureStderr();
+    game.load(save);
+    const std::string log = testing::internal::GetCapturedStderr();
+    ASSERT_EQ(game.item_piles().size(), 1U);
+    EXPECT_EQ(game.item_piles()[0].center, glm::vec3(1.0f, 0.0f, 0.0f));
+    EXPECT_EQ(game.item_piles()[0].items, Inventory({kGoldBar}));
+    EXPECT_NE(log.find("[warning] The saved item unicorn is unknown, so a pile of items loses it"), std::string::npos)
+        << log;
 }
 
 TEST(GameTest, ItemsAreSavedAtTheStartOfTheLevelAndANewGameHasNone) {

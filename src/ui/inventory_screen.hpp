@@ -44,10 +44,15 @@ struct ItemSelection {
 ///   inventory, and selects the stack that comes into its place, or keeps it selected if only some of its items moved.
 /// - The mouse wheel scrolls the grid under the pointer, and the keys scroll to the selected stack.
 /// - The Take all button, or T, moves all items of the container to the party's, in their order, without asking.
+/// - Without a container, the Drop items button asks to drop items (UiCommand::kDropItems): the main loop then shows
+/// the
+///   party's items next to those of the pile on the floor, where they are moved as to a chest. It can't be pressed
+///   while the party has no items or can't drop them, e.g. in the air, see Game::can_drop().
 /// - Escape or I closes the screen (UiCommand::kResume).
 ///
 /// The party's grid shows the total weight of its items, see format_weight(); with a container open, the Take all
-/// button is below the container's. Values of items are never shown.
+/// button is below the container's, and without one, the Drop items button is at the right below the party's. Values
+/// of items are never shown.
 class InventoryScreen : public Screen {
 public:
     /// Sizes at scale 1, in interface pixels, see Placement::scale.
@@ -66,12 +71,16 @@ public:
 
     /// The label of the button that takes all items of the container.
     static constexpr const char* kTakeAllLabel = "Take all";
+    /// The label of the button that asks to drop items, without a container.
+    static constexpr const char* kDropLabel = "Drop items";
 
     /// Shows the party's items alone, titled "Inventory".
     ///
-    /// \param catalog The kinds of items, for their names and weights. It must outlive the screen.
-    /// \param party   The party's items, which the screen changes. It must outlive the screen.
-    InventoryScreen(const ItemCatalog& catalog, Inventory& party);
+    /// \param catalog  The kinds of items, for their names and weights. It must outlive the screen.
+    /// \param party    The party's items, which the screen changes. It must outlive the screen.
+    /// \param can_drop Whether the party can drop items, see Game::can_drop(), which doesn't change while the screen
+    ///                 pauses the game. Without, the Drop items button can't be pressed.
+    InventoryScreen(const ItemCatalog& catalog, Inventory& party, bool can_drop = false);
 
     /// Shows the items of a container, titled `container_title`, on the left, and the party's on the right.
     ///
@@ -112,6 +121,10 @@ public:
     Placement grid_placement(std::size_t side, const PixelSize& picture) const;
     /// The Take all button over a picture of `picture` size, or nothing without a container.
     std::optional<Rect> take_all_button(const PixelSize& picture) const;
+    /// The Drop items button over a picture of `picture` size, or nothing with a container.
+    std::optional<Rect> drop_button(const PixelSize& picture) const;
+    /// Whether the Drop items button can be pressed: the party has items and can drop them.
+    bool can_drop() const;
 
 private:
     /// A grid and the inventory it shows.
@@ -135,7 +148,9 @@ private:
     /// Scrolls the grid under the pointer.
     void handle_scroll(const ScrollEvent& scroll, const PixelSize& picture);
     /// Selects or moves items with a click, or takes all with the button.
-    void handle_pointer(const PointerEvent& pointer, const PixelSize& picture);
+    ///
+    /// \return UiCommand::kDropItems if the Drop items button was pressed and can be.
+    std::optional<UiCommand> handle_pointer(const PointerEvent& pointer, const PixelSize& picture);
     /// Moves the selection by a key, see the class description.
     void navigate(NavKey key);
     /// Moves the selected stack to the other inventory, see move() without `select_moved`, after asking how many of its
@@ -167,6 +182,8 @@ private:
     std::vector<Side> sides_;
     std::optional<ItemSelection> selection_;
     bool take_all_hovered_ = false;  ///< Whether the pointer is over the Take all button.
+    bool party_can_drop_ = false;    ///< See the constructor.
+    bool drop_hovered_ = false;      ///< Whether the pointer is over the Drop items button.
     /// The cell of the last press of the main button, if it selected the item there, which a double click needs.
     std::optional<ItemSelection> last_selecting_press_;
     /// The empty cell of the last press of the main button. The second press of a double click there is ignored.

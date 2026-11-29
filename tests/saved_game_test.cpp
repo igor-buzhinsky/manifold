@@ -15,6 +15,8 @@
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 
 #include "level/level.hpp"
 #include "party/party.hpp"
@@ -249,7 +251,8 @@ TEST(SavedGameTest, ParsingRejectsInvalidMagic) {
     }
 }
 
-/// Progress of a level with a hurt party, a player in the air, a closing door and two chests, one empty.
+/// Progress of a level with a hurt party, a player in the air, a closing door, two chests, one empty, and a pile of
+/// items on the floor.
 LevelProgress make_progress() {
     std::vector<Character> party = make_party();
     party[1].hp = 7;
@@ -264,7 +267,8 @@ LevelProgress make_progress() {
                        .horizontal_velocity = {0.5f, -1.0f},
                        .on_ground = false},
             .doors = {{.openness = 0.25f, .target = 0.0f}, {.openness = 1.0f, .target = 1.0f}},
-            .chests = {{{.key = "pebble", .count = 1}, {.key = "gold_bar", .count = 2}}, {}}};
+            .chests = {{{.key = "pebble", .count = 1}, {.key = "gold_bar", .count = 2}}, {}},
+            .piles = {{.center = {2.5f, -1.0f, 0.5f}, .items = {{.key = "ruby", .count = 4}}}}};
 }
 
 /// A save of the start of a level at time 12.25, without progress.
@@ -297,6 +301,23 @@ TEST(SavedGameTest, JsonRoundTripKeepsTheProgress) {
               std::string::npos)
         << json;
     EXPECT_NE(json.find(R"("on_ground": false)"), std::string::npos) << json;
+    EXPECT_NE(json.find(R"("piles": [
+      {
+        "center": [
+          2.5,
+          -1.0,
+          0.5
+        ],
+        "items": [
+          {
+            "item": "ruby",
+            "count": 4
+          }
+        ]
+      }
+    ])"),
+              std::string::npos)
+        << json;
     EXPECT_NE(json.find(R"("openness": 0.25,
         "target": 0.0)"),
               std::string::npos)
@@ -305,6 +326,20 @@ TEST(SavedGameTest, JsonRoundTripKeepsTheProgress) {
     SavedGame start = parse_saved_game(json);
     start.progress.reset();
     EXPECT_EQ(start, make_level_start());
+}
+
+TEST(SavedGameTest, ProgressWithoutPilesHasNone) {
+    // Saves made before items could be dropped have no `piles`.
+    SavedGame save = make_level_start();
+    save.progress = make_progress();
+    nlohmann::json object = nlohmann::json::parse(save_to_json(save));
+    ASSERT_EQ(object["progress"].erase("piles"), 1U);
+    const std::string json = object.dump();
+    const SavedGame parsed = parse_saved_game(json);
+    ASSERT_TRUE(parsed.progress.has_value()) << json;
+    EXPECT_TRUE(parsed.progress->piles.empty());
+    save.progress->piles.clear();
+    EXPECT_EQ(parsed, save);
 }
 
 TEST(SavedGameTest, ProgressKeepsTheExactFloatsOfThePlayer) {
@@ -361,6 +396,16 @@ TEST(SavedGameTest, ParsingRejectsInvalidProgress) {
         {R"("target": 0.0)", R"("target": "0")"},
         {R"("gold_bar")", "null"},
         {R"("count": 2)", R"("count": "2")"},
+        {R"("piles": [)", R"("piles": 5, "x": [)"},
+        {R"("center": [)", R"("center": 1, "x": [)"},
+        {R"("ruby")", "7"},
+        {R"("items": [
+          {
+            "item": "ruby",
+            "count": 4
+          }
+        ])",
+         R"("items": [])"},
     };
     for (const auto& [from, to] : replacements) {
         std::string json = valid;

@@ -22,6 +22,7 @@
 #include "save/saved_game.hpp"
 #include "util/random.hpp"
 #include "world/door.hpp"
+#include "world/item_pile.hpp"
 #include "world/obstacle.hpp"
 #include "world/player.hpp"
 #include "world/world.hpp"
@@ -51,6 +52,8 @@ struct GameConfig {
     MagicConfig magic;
     /// How much landing from a fall hurts the characters.
     FallDamageConfig fall_damage;
+    /// How piles of dropped items look and how drops join them.
+    ItemPileConfig item_piles;
 };
 
 /// What the player wants to do during a frame, independent of the input device.
@@ -94,6 +97,7 @@ enum class Activation : std::uint8_t {
     kClosed,   ///< A door started to close.
     kRefused,  ///< The player looks at a door that can't start moving now, see Game::set_door_open().
     kChest,    ///< A chest was activated, see Game::take_chest_activations(), e.g. to show what it holds.
+    kPile,     ///< A pile of items was activated, see Game::take_pile_activations(), e.g. to show what it holds.
 };
 
 /// A landing that hurt the party, see Game::last_fall_impact().
@@ -204,8 +208,9 @@ public:
     /// are cut to their durations, which the data files may have shortened.
     ///
     /// With progress, level_start_save() still gives the save's start of the level, and the game time, the party, its
-    /// magic and items, the player, the doors and what the chests hold become those of the progress. The player
-    /// moves on as they moved then, e.g. falling, but footsteps start again as at the start of a level.
+    /// magic and items, the player, the doors, what the chests hold and the piles of items become those of the
+    /// progress. Piles whose items are all unknown are left out. The player moves on as they moved then, e.g. falling,
+    /// but footsteps start again as at the start of a level.
     ///
     /// \throws std::runtime_error if the level can't be generated, if the progress has another number of doors or
     ///         chests than the level, e.g. since level generation changed, or if the saved stacks of a kind of item
@@ -220,7 +225,8 @@ public:
     SavedGame level_start_save() const;
 
     /// What a save of the game as it is now holds: level_start_save() with SavedGame::progress, the game time, the
-    /// party, its magic and its items, the player, the doors and what the chests hold now. Noclip isn't saved.
+    /// party, its magic and its items, the player, the doors, what the chests hold and the piles of items that have
+    /// items now. Noclip isn't saved.
     SavedGame progress_save() const;
 
     /// Activates what the center of the player's view points at, or what is in another direction from the eyes, within
@@ -228,7 +234,9 @@ public:
     ///
     /// Aiming at a door that is not passable opens it, and aiming at a frame of a door opens or closes it, see
     /// set_door_open(). Aiming at a chest adds it to take_chest_activations(), each time, so that the main loop shows
-    /// what it holds. Walls, slabs and doors in front stop the view.
+    /// what it holds, and aiming at the bag of a pile of items, see bag_views() from the eyes, adds the pile to
+    /// take_pile_activations(). Walls, slabs and doors in front stop the view; piles have no collision, so a bag in
+    /// front of a chest or a door is activated rather than them.
     ///
     /// \param direction Unit vector from the eyes, e.g. through the point of the view that the player clicked, or none
     ///                  for the center of the view, see Player::view_direction(). The reach is the same either way.
@@ -275,6 +283,11 @@ public:
     /// when the next level starts.
     std::vector<std::size_t> take_chest_activations() { return std::exchange(chest_activations_, {}); }
 
+    /// The indices into item_piles() of the piles that were activated since the last call, in order, as
+    /// take_chest_activations() lists chests. Clears the list. The activations of a level are dropped when the next
+    /// level starts, and the list is cleared when update() removes piles without items, which changes the indices.
+    std::vector<std::size_t> take_pile_activations() { return std::exchange(pile_activations_, {}); }
+
     /// The spells that were cast since the last call, by update() or cast(), in the order they were cast, e.g. to play
     /// their sounds. Casts that failed for want of mana are not among them. Clears the list.
     std::vector<Spell> take_casts() { return std::exchange(casts_, {}); }
@@ -320,6 +333,31 @@ public:
     ///
     /// \throws std::out_of_range if there is no such chest.
     Inventory& chest_inventory(std::size_t index) { return chest_inventories_.at(index); }
+    /// The piles of items on the floor of the level, which the party dropped there, in the order they were made. The
+    /// party can take items out and put items in, see pile_inventory(). A pile without items is removed at the start of
+    /// the next update(), which moves the piles after it down by one, so the screen that shows what a pile holds, which
+    /// pauses the game, must close first. Saved by progress_save(); a level that starts again from its start has none.
+    std::span<const ItemPile> item_piles() const { return item_piles_; }
+    /// What pile `index` of item_piles() holds. The reference stays valid until the next update(), drop_pile() or start
+    /// of a level.
+    ///
+    /// \throws std::out_of_range if there is no such pile.
+    Inventory& pile_inventory(std::size_t index) { return item_piles_.at(index).items; }
+    /// How piles look and how drops join them, see GameConfig::item_piles.
+    const ItemPileConfig& item_pile_config() const { return item_pile_config_; }
+    /// Whether the party can drop items now: only while the player stands on the ground, so never with noclip or while
+    /// levitating, see Player::on_ground().
+    bool can_drop() const { return player_.on_ground(); }
+    /// The pile that the party drops items into now, if it can drop items (see can_drop()): the pile whose circle
+    /// overlaps the circle of the player's body most, on the floor the player stands on (see pile_for_drop()), or else
+    /// a new pile without items there, centered under the player. The new pile is removed at the next update() if it
+    /// gets no items.
+    ///
+    /// \return The index into item_piles(), or nothing if the party can't drop items now.
+    std::optional<std::size_t> drop_pile();
+    /// The bags of the piles, seen from `viewer`, which faces `viewer_yaw`, in the order of item_piles(), see
+    /// bag_view() and bag_size(). The bag of a pile without items has the smallest size.
+    std::vector<BagView> bag_views(const glm::vec3& viewer, float viewer_yaw) const;
     /// Whether Levitate is in effect, so that the player flies, see update().
     bool levitating() const { return magic_.active(Spell::kLevitate); }
     /// The state of each door of World::doors(), in the same order.
@@ -399,6 +437,7 @@ private:
     PartyConfig party_config_;
     MagicConfig magic_config_;
     FallDamageConfig fall_damage_config_;
+    ItemPileConfig item_pile_config_;
     /// Draws the damage of falls. It starts again from the level's seed in each level, so it isn't saved.
     Rng fall_random_;
     std::optional<FallImpact> last_fall_impact_;  ///< See last_fall_impact().
@@ -420,9 +459,11 @@ private:
     Inventory inventory_;                         ///< See inventory().
     Inventory level_start_inventory_;             ///< The party's items when the level started, see level_start_save().
     std::vector<Inventory> chest_inventories_;    ///< See chest_inventories().
+    std::vector<ItemPile> item_piles_;            ///< See item_piles().
     std::vector<DoorState> doors_;                ///< The state of each door of the level.
     std::vector<DoorMove> door_moves_;            ///< See take_door_moves().
     std::vector<std::size_t> chest_activations_;  ///< See take_chest_activations().
+    std::vector<std::size_t> pile_activations_;   ///< See take_pile_activations().
     std::vector<Spell> casts_;                    ///< See take_casts().
     int footsteps_ = 0;                           ///< See take_footsteps().
     /// How much of a step the player has moved on the ground since the last footstep, from 0 to 1. Running and

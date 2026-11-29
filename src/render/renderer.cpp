@@ -12,6 +12,7 @@
 #include <vector>
 
 #include <glad/gl.h>
+#include <glm/geometric.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
@@ -25,6 +26,7 @@
 #include "render/viewport.hpp"
 #include "render/world_mesh.hpp"
 #include "world/door.hpp"
+#include "world/item_pile.hpp"
 #include "world/torch.hpp"
 #include "world/world.hpp"
 
@@ -63,20 +65,15 @@ void main() {
 }
 )glsl";
 
-/// The size of the light array in kFragmentShader.
-static_assert(kMaxLights == 32, "update u_lights in kFragmentShader");
+/// The size of the light array in kLightingFunctions.
+static_assert(kMaxLights == 32, "update u_lights in kLightingFunctions");
 
-/// Lights each pixel with the ambient light and the point lights.
+/// The lights and the functions that light a point with them, which the fragment shaders of the world
+/// (kFragmentShaderStart) and of the sprites (kSpriteFragmentShaderStart) share: the ambient light and the point
+/// lights, with their shadows.
 ///
 /// Lighting is computed in linear RGB and then tonemapped and converted to sRGB for the display.
-constexpr const char* kFragmentShader = R"glsl(
-#version 410 core
-in vec3 v_position;
-in vec3 v_normal;
-in vec2 v_uv;
-in vec3 v_color;
-in float v_texture_weight;
-
+constexpr const char* kLightingFunctions = R"glsl(
 struct Light {
     vec4 position_range;   // xyz: position, w: range.
     vec4 color_intensity;  // rgb: color, a: intensity.
@@ -88,20 +85,15 @@ layout(std140) uniform Lights {
     int u_light_count;
 };
 
-uniform sampler2D u_texture;
 uniform samplerCubeArrayShadow u_shadow_maps;
 uniform vec3 u_ambient;
-uniform bool u_lighting;  // If false, the surface has its plain color, without lights or shadows.
-uniform bool u_cutaway;   // If true, back faces are the insides of solids that are cut open.
 uniform float u_shadow_bias;  // See kShadowBias.
-
-out vec4 frag_color;
 
 // Surfaces closer to a light than 0.3 m are lit as if they were 0.3 m away. This keeps the walls right
 // behind torch flames from turning white.
 const float kMinDistanceSquared = 0.09;
 
-// How much of light i reaches this point: 1 if nothing is in the way, 0 if it is in shadow.
+// How much of light i reaches `position`: 1 if nothing is in the way, 0 if it is in shadow.
 //
 // The shadow map holds, for each direction, the distance from the light to the back faces of what is in
 // the way, divided by the range. Linear filtering mixes the results of the 2 x 2 nearest texels, which
@@ -110,20 +102,75 @@ const float kMinDistanceSquared = 0.09;
 // This is called in non-uniform control flow, where implicit derivatives are undefined. That is harmless
 // only because the shadow maps have no mipmaps, so texture() doesn't use the level of detail. Adding
 // mipmaps would need the lookup to move out of the branches.
-float light_reaching(int i) {
+float light_reaching(int i, vec3 position) {
     float layer = u_lights[i].shadow.x;
     if (layer < 0.0) {
         return 1.0;
     }
-    vec3 from_light = v_position - u_lights[i].position_range.xyz;
+    vec3 from_light = position - u_lights[i].position_range.xyz;
     float reference = (length(from_light) - u_shadow_bias) / u_lights[i].position_range.w;
     return texture(u_shadow_maps, vec4(from_light, layer), reference);
+}
+
+// The light that reaches `position` on a surface with the unit `normal`, in linear RGB.
+//
+// `wrap` lets light reach around the surface, for a picture of a round object: 0 for a flat surface, which a light
+// reaches by the cosine of its angle to the normal, and 1 for one that a light reaches by half of that plus a half, so
+// even from the side, as if the light fell on the round object.
+vec3 irradiance(vec3 position, vec3 normal, float wrap) {
+    vec3 result = u_ambient;
+    for (int i = 0; i < u_light_count; ++i) {
+        vec3 to_light = u_lights[i].position_range.xyz - position;
+        float range = u_lights[i].position_range.w;
+        float distance_squared = dot(to_light, to_light);
+        if (distance_squared >= range * range) {
+            continue;  // Out of range, where the light adds nothing, which also saves the shadow map lookup.
+        }
+        float cosine = dot(normal, to_light * inversesqrt(max(distance_squared, 1e-6)));
+        float diffuse = max((cosine + wrap) / (1.0 + wrap), 0.0);
+        if (diffuse == 0.0) {
+            continue;  // Facing away from the light, which also saves the shadow map lookup.
+        }
+        // Inverse-square falloff, faded smoothly to zero at the range: (1 - (d / range)^4)^2.
+        float ratio = distance_squared / (range * range);
+        float window = clamp(1.0 - ratio * ratio, 0.0, 1.0);
+        vec3 light = u_lights[i].color_intensity.rgb * u_lights[i].color_intensity.a;
+        result += light * diffuse * window * window / max(distance_squared, kMinDistanceSquared) *
+                  light_reaching(i, position);
+    }
+    return result;
 }
 
 vec3 linear_to_srgb(vec3 color) {
     return mix(color * 12.92, 1.055 * pow(color, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, color));
 }
 
+// The color of the light `radiance` on the display: Reinhard tonemapping maps any brightness into [0, 1), which is
+// then converted to sRGB.
+vec4 display_color(vec3 radiance) {
+    return vec4(linear_to_srgb(radiance / (1.0 + radiance)), 1.0);
+}
+)glsl";
+
+/// Lights each pixel of the world with the ambient light and the point lights, see kLightingFunctions, which comes
+/// between its two parts.
+constexpr const char* kFragmentShaderStart = R"glsl(
+#version 410 core
+in vec3 v_position;
+in vec3 v_normal;
+in vec2 v_uv;
+in vec3 v_color;
+in float v_texture_weight;
+
+uniform sampler2D u_texture;
+uniform bool u_lighting;  // If false, the surface has its plain color, without lights or shadows.
+uniform bool u_cutaway;   // If true, back faces are the insides of solids that are cut open.
+
+out vec4 frag_color;
+)glsl";
+
+/// See kFragmentShaderStart.
+constexpr const char* kFragmentShaderEnd = R"glsl(
 // Color of the cut through a solid, as seen from above, already sRGB.
 const vec3 kCutColor = vec3(0.12, 0.12, 0.14);
 
@@ -132,40 +179,82 @@ void main() {
         frag_color = vec4(kCutColor, 1.0);
         return;
     }
-    vec3 normal = normalize(v_normal);
     // The texture has an sRGB format, so sampling returns linear RGB.
     vec3 albedo = v_color * mix(vec3(1.0), texture(u_texture, v_uv).rgb, v_texture_weight);
     if (!u_lighting) {
         frag_color = vec4(linear_to_srgb(albedo), 1.0);
         return;
     }
-
-    vec3 irradiance = u_ambient;
-    for (int i = 0; i < u_light_count; ++i) {
-        vec3 to_light = u_lights[i].position_range.xyz - v_position;
-        float range = u_lights[i].position_range.w;
-        float distance_squared = dot(to_light, to_light);
-        if (distance_squared >= range * range) {
-            continue;  // Out of range, where the light adds nothing, which also saves the shadow map lookup.
-        }
-        float diffuse = max(dot(normal, to_light * inversesqrt(max(distance_squared, 1e-6))), 0.0);
-        if (diffuse == 0.0) {
-            continue;  // Facing away from the light, which also saves the shadow map lookup.
-        }
-        // Inverse-square falloff, faded smoothly to zero at the range: (1 - (d / range)^4)^2.
-        float ratio = distance_squared / (range * range);
-        float window = clamp(1.0 - ratio * ratio, 0.0, 1.0);
-        vec3 light = u_lights[i].color_intensity.rgb * u_lights[i].color_intensity.a;
-        irradiance += light * diffuse * window * window / max(distance_squared, kMinDistanceSquared) *
-                      light_reaching(i);
-    }
-    vec3 radiance = albedo * irradiance;
-
-    // Reinhard tonemapping maps any brightness into [0, 1).
-    vec3 mapped = radiance / (1.0 + radiance);
-    frag_color = vec4(linear_to_srgb(mapped), 1.0);
+    frag_color = display_color(albedo * irradiance(v_position, normalize(v_normal), 0.0));
 }
 )glsl";
+
+/// Draws each sprite, e.g. the bag of a pile of items (see BagView), as a quad parallel to the picture's plane, which
+/// stands on its bottom edge: it turns around the vertical to face the camera, and leans back as the camera looks down,
+/// so that an object on the floor seen from above isn't flattened, as an upright quad would be. The picture is fitted
+/// into a square of the sprite's size, keeping its proportions.
+///
+/// It is drawn instanced: one instance per sprite, four vertices each, as a triangle strip.
+constexpr const char* kSpriteVertexShader = R"glsl(
+#version 410 core
+layout(location = 0) in vec3 a_bottom;
+layout(location = 1) in float a_size;
+
+uniform mat4 u_view_projection;
+uniform vec3 u_right;        // Horizontal unit vector to the right of the camera.
+uniform vec3 u_up;           // Unit vector up in the camera's picture.
+uniform float u_aspect;      // Width of the picture divided by its height.
+uniform float u_cut_height;  // See DrawOptions::cut_height. Only used while GL_CLIP_DISTANCE0 is on.
+
+out vec3 v_position;
+out vec2 v_uv;
+
+void main() {
+    vec2 extent = u_aspect >= 1.0 ? vec2(a_size, a_size / u_aspect) : vec2(a_size * u_aspect, a_size);
+    // Bottom left, bottom right, top left, top right.
+    vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+    // The rows of the picture are uploaded from the top down, so v grows downwards.
+    v_uv = vec2(corner.x, 1.0 - corner.y);
+    v_position = a_bottom + u_right * ((corner.x - 0.5) * extent.x) + u_up * (corner.y * extent.y);
+    gl_ClipDistance[0] = u_cut_height - v_position.z;
+    gl_Position = u_view_projection * vec4(v_position, 1.0);
+}
+)glsl";
+
+/// Lights the pixels of a sprite that its picture covers, see kLightingFunctions, which comes between its two parts,
+/// as a round object, and leaves out the others, so sprites need no sorting by depth.
+constexpr const char* kSpriteFragmentShaderStart = R"glsl(
+#version 410 core
+in vec3 v_position;
+in vec2 v_uv;
+
+uniform sampler2D u_texture;
+uniform bool u_lighting;  // If false, the sprite has its plain colors, without lights or shadows.
+uniform vec3 u_normal;    // Unit vector towards the camera, against the direction it looks.
+
+out vec4 frag_color;
+)glsl";
+
+/// See kSpriteFragmentShaderStart.
+constexpr const char* kSpriteFragmentShaderEnd = R"glsl(
+void main() {
+    // The texture has an sRGB format, so sampling returns linear RGB.
+    vec4 texel = texture(u_texture, v_uv);
+    if (texel.a < 0.5) {
+        discard;
+    }
+    if (!u_lighting) {
+        frag_color = vec4(linear_to_srgb(texel.rgb), 1.0);
+        return;
+    }
+    frag_color = display_color(texel.rgb * irradiance(v_position, u_normal, 1.0));
+}
+)glsl";
+
+/// The source of a fragment shader that lights with kLightingFunctions, which comes between `start` and `end`.
+std::string lit_fragment_shader(const char* start, const char* end) {
+    return std::string(start) + kLightingFunctions + end;
+}
 
 /// Draws only the depth of the world, so that the lit pass shades each pixel once, see Renderer::draw(). The position
 /// is computed as in kVertexShader, so that the depths match exactly.
@@ -206,7 +295,7 @@ void main() {
 /// Records the distance from the light, divided by its range, as the depth.
 ///
 /// The depth buffer then keeps the nearest of these distances in each direction. Storing distances,
-/// rather than the usual perspective depth, lets kFragmentShader compare them directly.
+/// rather than the usual perspective depth, lets light_reaching() of kLightingFunctions compare them directly.
 constexpr const char* kShadowFragmentShader = R"glsl(
 #version 410 core
 in vec3 v_position;
@@ -484,6 +573,12 @@ GpuLights to_gpu_lights(std::span<const PointLight> lights, std::span<const std:
     return block;
 }
 
+/// One sprite, as uploaded to the GPU for kSpriteVertexShader.
+struct SpriteInstance {
+    glm::vec3 bottom;  ///< See BagView::bottom.
+    float size;        ///< See BagView::size.
+};
+
 /// Uploads an image as a repeating texture with nearest-neighbour filtering and mipmaps.
 ///
 /// \return The texture name. The texture stays bound to GL_TEXTURE_2D.
@@ -547,8 +642,8 @@ GLuint create_shadow_framebuffer(GLuint shadow_maps) {
 
 }  // namespace
 
-Renderer::Renderer(const World& world, const Image& texture)
-    : program_(link_program(kVertexShader, kFragmentShader)),
+Renderer::Renderer(const World& world, const Image& texture, const Image& bag)
+    : program_(link_program(kVertexShader, lit_fragment_shader(kFragmentShaderStart, kFragmentShaderEnd).c_str())),
       texture_(upload_texture(texture)),
       flame_program_(link_program(kFlameVertexShader, kFlameFragmentShader)),
       flame_count_(static_cast<GLsizei>(world.torches().size())),
@@ -562,7 +657,14 @@ Renderer::Renderer(const World& world, const Image& texture)
       exit_program_(link_program(kExitVertexShader, kExitFragmentShader)),
       doors_(world.doors().begin(), world.doors().end()),
       door_texture_(upload_texture(make_door_texture(world.door_look()))),
-      marker_program_(link_program(kMarkerVertexShader, kMarkerFragmentShader)) {
+      marker_program_(link_program(kMarkerVertexShader, kMarkerFragmentShader)),
+      sprite_program_(link_program(kSpriteVertexShader,
+                                   lit_fragment_shader(kSpriteFragmentShaderStart, kSpriteFragmentShaderEnd).c_str())),
+      bag_texture_(upload_texture(bag)),
+      bag_aspect_(bag.height > 0 ? static_cast<float>(bag.width) / static_cast<float>(bag.height) : 1.0f) {
+    // The bag isn't repeated, so its edges don't take the texels of the opposite edges.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glGenVertexArrays(1, &vertex_array_);
     glBindVertexArray(vertex_array_);
     glGenBuffers(1, &vertex_buffer_);
@@ -635,6 +737,17 @@ Renderer::Renderer(const World& world, const Image& texture)
         glBindVertexArray(0);
     }
 
+    // The sprites' buffer is filled in draw(), which knows where they are.
+    glGenVertexArrays(1, &sprite_vertex_array_);
+    glBindVertexArray(sprite_vertex_array_);
+    glGenBuffers(1, &sprite_buffer_);
+    glBindBuffer(GL_ARRAY_BUFFER, sprite_buffer_);
+    set_vertex_attribute(0, 3, sizeof(SpriteInstance), offsetof(SpriteInstance, bottom));
+    set_vertex_attribute(1, 1, sizeof(SpriteInstance), offsetof(SpriteInstance, size));
+    glVertexAttribDivisor(0, 1);
+    glVertexAttribDivisor(1, 1);
+    glBindVertexArray(0);
+
     glGenVertexArrays(1, &marker_vertex_array_);
     glBindVertexArray(marker_vertex_array_);
     glGenBuffers(1, &marker_buffer_);
@@ -645,11 +758,13 @@ Renderer::Renderer(const World& world, const Image& texture)
     glGenBuffers(1, &light_buffer_);
     glBindBuffer(GL_UNIFORM_BUFFER, light_buffer_);
     glBufferData(GL_UNIFORM_BUFFER, sizeof(GpuLights), nullptr, GL_DYNAMIC_DRAW);
-    glUniformBlockBinding(program_, glGetUniformBlockIndex(program_, "Lights"), kLightsBinding);
-
-    glUseProgram(program_);
-    glUniform1i(glGetUniformLocation(program_, "u_texture"), 0);
-    glUniform1i(glGetUniformLocation(program_, "u_shadow_maps"), 1);
+    for (const GLuint lit : {program_, sprite_program_}) {
+        glUniformBlockBinding(lit, glGetUniformBlockIndex(lit, "Lights"), kLightsBinding);
+        glUseProgram(lit);
+        glUniform1i(glGetUniformLocation(lit, "u_texture"), 0);
+        glUniform1i(glGetUniformLocation(lit, "u_shadow_maps"), 1);
+    }
+    glUniform1f(glGetUniformLocation(sprite_program_, "u_aspect"), bag_aspect_);
     glUseProgram(flame_program_);
     glUniform2f(glGetUniformLocation(flame_program_, "u_size"), kFlameWidth, kFlameHeight);
 
@@ -660,6 +775,10 @@ Renderer::Renderer(const World& world, const Image& texture)
 }
 
 Renderer::~Renderer() {
+    glDeleteTextures(1, &bag_texture_);
+    glDeleteBuffers(1, &sprite_buffer_);
+    glDeleteVertexArrays(1, &sprite_vertex_array_);
+    glDeleteProgram(sprite_program_);
     glDeleteBuffers(1, &marker_buffer_);
     glDeleteVertexArrays(1, &marker_vertex_array_);
     glDeleteProgram(marker_program_);
@@ -814,8 +933,43 @@ void Renderer::update_doors(std::span<const DoorState> doors) {
     glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(std::span(vertices).size_bytes()), vertices.data());
 }
 
+void Renderer::draw_bags(const Camera& camera, const glm::mat4& view_projection, std::span<const BagView> bags,
+                         const Lighting& lighting, const DrawOptions& options) const {
+    if (bags.empty()) {
+        return;
+    }
+    std::vector<SpriteInstance> instances;
+    instances.reserve(bags.size());
+    for (const BagView& bag : bags) {
+        instances.push_back({.bottom = bag.bottom, .size = bag.size});
+    }
+    // Parallel to the picture, see kSpriteVertexShader.
+    const glm::vec3 right{std::sin(camera.yaw), -std::cos(camera.yaw), 0.0f};
+    const glm::vec3 normal = -camera.forward();
+    const glm::vec3 up = glm::cross(right, camera.forward());
+    glUseProgram(sprite_program_);
+    glUniformMatrix4fv(glGetUniformLocation(sprite_program_, "u_view_projection"), 1, GL_FALSE,
+                       glm::value_ptr(view_projection));
+    glUniform3fv(glGetUniformLocation(sprite_program_, "u_right"), 1, glm::value_ptr(right));
+    glUniform3fv(glGetUniformLocation(sprite_program_, "u_normal"), 1, glm::value_ptr(normal));
+    glUniform3fv(glGetUniformLocation(sprite_program_, "u_up"), 1, glm::value_ptr(up));
+    glUniform3fv(glGetUniformLocation(sprite_program_, "u_ambient"), 1, glm::value_ptr(lighting.ambient));
+    glUniform1i(glGetUniformLocation(sprite_program_, "u_lighting"), options.lighting ? 1 : 0);
+    glUniform1f(glGetUniformLocation(sprite_program_, "u_shadow_bias"), options.shadow_bias);
+    glUniform1f(glGetUniformLocation(sprite_program_, "u_cut_height"), options.cut_height.value_or(0.0f));
+    glBindTexture(GL_TEXTURE_2D, bag_texture_);
+    glBindVertexArray(sprite_vertex_array_);
+    glBindBuffer(GL_ARRAY_BUFFER, sprite_buffer_);
+    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(std::span(instances).size_bytes()), instances.data(),
+                 GL_STREAM_DRAW);
+    glDisable(GL_CULL_FACE);
+    glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, static_cast<GLsizei>(instances.size()));
+    glEnable(GL_CULL_FACE);
+    glBindTexture(GL_TEXTURE_2D, texture_);
+}
+
 void Renderer::draw(const Camera& camera, const Lighting& lighting, const Viewport& viewport, float time,
-                    std::span<const DoorState> doors, const DrawOptions& options) {
+                    std::span<const DoorState> doors, std::span<const BagView> bags, const DrawOptions& options) {
     update_doors(doors);
     // Without lighting, no lights are needed, nor their shadow maps.
     const std::span<const PointLight> used_lights =
@@ -897,6 +1051,7 @@ void Renderer::draw(const Camera& camera, const Lighting& lighting, const Viewpo
         glDepthMask(GL_TRUE);
         glDepthFunc(GL_LESS);
     }
+    draw_bags(camera, view_projection, bags, lighting, options);
 
     if (flame_count_ > 0) {
         // Flames turn to the camera only around the vertical, so they stay upright when looking up or down.

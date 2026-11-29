@@ -15,6 +15,7 @@
 #include "render/texture_image.hpp"
 #include "render/viewport.hpp"
 #include "world/door.hpp"
+#include "world/item_pile.hpp"
 #include "world/world.hpp"
 
 namespace manifold {
@@ -40,7 +41,8 @@ struct RenderStats {
     std::size_t triangles = 0;
 };
 
-/// Draws the world and the torch flames with OpenGL, with shadows from the lights that cast them.
+/// Draws the world, the torch flames and the bags of items on the floor with OpenGL, with shadows from the lights that
+/// cast them.
 ///
 /// Each light with a `shadow_id` gets a cube shadow map, which is kept for later frames as long as the
 /// light is drawn often enough, see ShadowCache. Lights and the world must therefore not move. A map is
@@ -58,11 +60,16 @@ public:
     /// torch_phase(i). The exit spins (see exit_spin_angle()), and is painted as an animated, partly see-through portal
     /// that pulses with its light (see exit_pulse()).
     ///
+    /// The bags of piles of items are sprites (see BagView) of the picture `bag`, lit like the world, as round objects,
+    /// with its shadows. They cast none.
+    ///
     /// \param world   The world to draw. Only its geometry is copied, so it doesn't need to outlive the
     ///                renderer.
     /// \param texture The texture of all surfaces, repeated as the mesh's texture coordinates say.
+    /// \param bag     The picture of a bag of items, with a transparent background: its pixels less than half opaque
+    ///                are left out.
     /// \throws std::runtime_error if a shader fails to compile or link.
-    Renderer(const World& world, const Image& texture);
+    Renderer(const World& world, const Image& texture, const Image& bag);
     ~Renderer();
     Renderer(const Renderer&) = delete;
     Renderer& operator=(const Renderer&) = delete;
@@ -70,7 +77,7 @@ public:
     Renderer& operator=(Renderer&&) = delete;
 
     /// Draws the shadow maps that are missing, then clears the bound framebuffer to black and draws the world,
-    /// the doors, the flames, the exit and the marker.
+    /// the doors, the bags, the flames, the exit and the marker.
     ///
     /// Without a cutaway, the depth of the world and the doors is drawn first, so that the lighting, which is most of
     /// the work, runs only for the surfaces that are seen.
@@ -81,9 +88,10 @@ public:
     /// \param time     Seconds since the start of the game, which animates the flames.
     /// \param doors    How far each door of the world is open, see Game::doors(). Doors without a state are drawn
     ///                 closed.
+    /// \param bags     The bags of the piles of items, as seen from the camera, see Game::bag_views().
     /// \param options  Options for inspecting the level.
     void draw(const Camera& camera, const Lighting& lighting, const Viewport& viewport, float time,
-              std::span<const DoorState> doors, const DrawOptions& options = {});
+              std::span<const DoorState> doors, std::span<const BagView> bags, const DrawOptions& options = {});
 
     /// What the last call of draw() did.
     const RenderStats& stats() const { return stats_; }
@@ -94,6 +102,13 @@ private:
     ///
     /// Changes the current program and the bound vertex array.
     void draw_exit(const Camera& camera, const glm::mat4& view_projection, float time, const DrawOptions& options);
+
+    /// Draws the bags, as kSpriteVertexShader says, with the lights and the shadow maps that draw() bound.
+    ///
+    /// Changes the current program, the bound vertex array and the buffer bound to GL_ARRAY_BUFFER, and binds the
+    /// level texture to GL_TEXTURE_2D again at the end.
+    void draw_bags(const Camera& camera, const glm::mat4& view_projection, std::span<const BagView> bags,
+                   const Lighting& lighting, const DrawOptions& options) const;
 
     /// Uploads the door halves again if a door has moved since they were last uploaded.
     ///
@@ -149,6 +164,11 @@ private:
     GLuint marker_program_ = 0;
     GLuint marker_vertex_array_ = 0;
     GLuint marker_buffer_ = 0;  ///< The marker's triangles, filled on every draw that has a marker.
+    GLuint sprite_program_ = 0;
+    GLuint sprite_vertex_array_ = 0;
+    GLuint sprite_buffer_ = 0;  ///< One SpriteInstance per bag, filled on every draw that has bags.
+    GLuint bag_texture_ = 0;
+    float bag_aspect_ = 1.0f;  ///< Width of the picture of a bag divided by its height.
     RenderStats stats_;
 };
 

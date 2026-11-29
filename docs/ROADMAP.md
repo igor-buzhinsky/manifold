@@ -261,8 +261,7 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
     Blender or taken from free packs. Props don't move, so they can join the level mesh and cast shadows like walls.
     This needs several textures per level, placement rules that keep doorways, ramps, the start and the exit free,
     and new collision shapes (or Jolt). A first version can use a few box-shaped props with box collision.
-  - Items lying on the level, implemented either as 3D objects (preferred) or billboard sprites, which the party can
-    pick up into its inventory. Monsters and other containers that hold items, filled by value as chests are.
+  - Monsters and other containers that hold items, filled by value as chests are.
 
 - **Small chests** (`Chest`): boxes with a lid of another color, at a small gap from a wall, without collision.
   In room levels, each room at least 2 x 2 tiles, except the start room, gets one with a chance of 20%, at a random
@@ -279,7 +278,8 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   characters their portrait, also in the save (format version 5). Level generation chooses them, each from its own
   random numbers. A file that can't be used gives no sound, a plain grey texture or an empty portrait, after a
   warning. Activating a chest, which ray casts now hit, plays its sound, one of the door opening sounds for now.
-- **Looking up and down by 40°** instead of 30°, so that E reaches a chest on the floor more easily.
+- **Looking up and down by 40°** instead of 30°, so that E reaches a chest on the floor more easily. (Since Dropping
+  items below, 45°.)
 - **Screenshots wait a frame**: the commands after `screenshot` run in the next frame. A screenshot is drawn after
   the commands of its frame, so a `teleport` right after it used to show in the picture.
 - **Full-screen mode and settings files**: `settings.json` in the root of the repo (next to the executable in a copy
@@ -313,12 +313,12 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   running. It catches the collision bug of narrow gaps fixed above on the old code. `scripts/scratch_build.py` builds
   throwaway programs against `manifold_core`. The `player_info` console command shows the player's position, view,
   velocity, whether they stand on the ground, noclip and Levitate; `level_info` no longer shows the player.
-- **Mouse look** (see [DECISIONS.md](DECISIONS.md)): M turns it on and off while playing, and the `mouse_look`
-  setting, `false` in the game's `settings.json`, says how the game starts; `mouse_sensitivity` is in degrees per
-  unit of mouse motion. While it is on, SDL's relative mouse mode hides the pointer and keeps it in the window, mouse
-  motion turns the view (`mouse_look_rotation()`, `PlayerInput::mouse_rotation`) within the same 40° of pitch, and a
-  left click activates at the center, as E does. Menus, the console and the debug overlay pause it, since they need
-  the pointer. Runs with `--exec` or `--screenshot` start with it off.
+- **Mouse look** (see [DECISIONS.md](DECISIONS.md)): M turns it on and off while playing, and the `mouse_look` setting,
+  `false` in the game's `settings.json`, says how the game starts; `mouse_sensitivity` is in degrees per unit of mouse
+  motion. While it is on, SDL's relative mouse mode hides the pointer and keeps it in the window, mouse motion turns the
+  view (`mouse_look_rotation()`, `PlayerInput::mouse_rotation`) within the same 40° (now 45°) of pitch, and a left click
+  activates at the center, as E does. Menus, the console and the debug overlay pause it, since they need the pointer.
+  Runs with `--exec` or `--screenshot` start with it off.
 - **Items and the party's inventory** (see [DECISIONS.md](DECISIONS.md)): `data/items.json` lists the kinds of items
   (`ItemCatalog`), each with a name, a value hidden from the player, a weight in grams and a chance, and `ITEM_ICONS` of
   the asset mapping gives their 64 × 64 icons. `data/` is a new directory for files that define the game rather than how
@@ -382,6 +382,19 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   have 5 to 7 times fewer obstacles and 3 to 4.5 times fewer triangles, which also makes drawing the shadow maps at
   the start of a level 3 to 4 times faster. The start of seed 7 in full screen went from 19.7 to over 100 FPS on that
   GPU.
+- **Dropping items on the floor** (see [DECISIONS.md](DECISIONS.md)): the Drop items button of the party's inventory
+  shows the party's items next to those of a pile on the floor (`ItemPile`, `Game::drop_pile()`), titled "Bag on the
+  floor", where they are moved as into a chest; only while the player stands on the ground. A pile is a circle of the
+  player's radius under the player; a drop whose circle overlaps piles on the same floor (within 0.5 m of height)
+  joins the one it overlaps most (`pile_for_drop()`), and a pile without items is removed at the next update. A pile is
+  drawn as a bag, a billboard of "Bag Icon" by Flowly (CC0, `ITEM_PILE_SPRITES` of the asset mapping), lit like the
+  world with shadows and leaning back as the camera looks down, 0.4 m from the pile's center on the far side from the
+  viewer, so that the party sees it in front of their feet when looking down, whichever way they face (`bag_view()`).
+  Its size is the side of a cube of the items' volume at 0.6 kg per litre, from 0.25 m to 0.8 m (`bag_size()`), with the
+  numbers in the `item_piles` group of `data/constants.json`. Activating a bag, which has no collision, shows its items
+  as for a chest. Piles are saved in the progress of `save.json` (`piles`, optional, so the format stays version 5).
+  Looking up and down now reaches 45° instead of 40°, which also makes chests easier to activate. The console has
+  `drop`, `piles`, `open pile N` and `open drop`.
 
 ## Later (unordered)
 
@@ -395,6 +408,9 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
 - **Fewer shadow maps per frame**: a limit on how many shadow maps are drawn in one frame, so that many torches at
   once don't cause a stutter. While a door moves, only the cube faces that can see it could be drawn again.
 - **More 3D level structure**: stairs (?), pits and bridges in generated levels.
+- **3D items in the world**: items on the floor as 3D models of their own (see Static 3D props in v0.4), e.g. a sword
+  or a heap of gems, instead of the bag that shows a pile of dropped items now, and items placed in levels, which the
+  party can pick up.
 - **In-game settings**: a screen in the game menu to change the settings of `settings.json`, such as full-screen
   mode, which writes them to the player's `settings.json`.
 - Spells chosen from a spell book or a quick bar instead of a key each, and a sign when a cast fails.

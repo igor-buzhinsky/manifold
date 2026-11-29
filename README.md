@@ -209,6 +209,8 @@ with its source, license, the files taken and how they were processed. A pack wh
   College of Music, CC-BY 3.0, converted to OGG Vorbis.
 - Gem icons: [Six grades of gems](https://opengameart.org/content/six-grades-of-gems) by
   [Hansjörg Malthaner](http://opengameart.org/users/varkalandar), CC-BY 3.0, recolored and scaled.
+- Bag of items on the floor: [Bag Icon](https://opengameart.org/content/bag-icon) by
+  [Flowly](https://opengameart.org/users/flowly), CC0 1.0, cropped.
 
 ## License
 
