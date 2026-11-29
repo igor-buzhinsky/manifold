@@ -115,7 +115,7 @@ it types can't be typed.
 |---|---|
 | `help` | List all commands |
 | `level_info` | Describe the level, depending on its layout, its texture (its key in the asset mapping and its index there, see [Assets](#assets)), its ambient light and the height of its water surface, if it has water. For rooms: how tiles map to world coordinates, the start, the exit, how many openings have doors and what they are made of, the chests with their tiles, and a plan of all layers (`@` the start, `E` the exit). For the debug layout: all obstacles, ramps, the exit and the chests |
-| `player_info` | Describe the player: where their feet are, yaw and pitch, whether they stand on the ground, the horizontal velocity and its speed, the vertical speed, and whether noclip is on and Levitate in effect. In a level with water, also how deep the player is in it (as a part of their height), whether they swim and have the eyes under water, the seconds of breath left and how long the party has been drowning |
+| `player_info` | Describe the player: where their feet are, yaw and pitch, whether they stand on the ground, the horizontal velocity and its speed, the vertical speed, and whether noclip is on and Levitate in effect. In a level with water, also how deep the player is in it (as a part of their height), whether they swim or climb out of it and have the eyes under water, the seconds of breath left and how long the party has been drowning |
 | `camera` | Show where the camera is |
 | `camera X Y Z YAW PITCH` | Put the camera at (X, Y, Z), looking towards YAW (counter-clockwise from +x) and PITCH (from -90, straight down, to 90). The player still moves with the keys |
 | `camera player` | Put the camera back at the player's eyes |

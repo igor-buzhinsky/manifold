@@ -160,15 +160,15 @@ struct AirTime {
 /// Checks the frame's landing or time in the air, see MovementViolation::kBriefGroundLoss and kLongFall.
 ///
 /// \param[in,out] air    The time in the air before the frame. Updated for the frame.
-/// \param was_on_ground  Whether the player was on the ground before the frame.
 /// \param start_z        The player's height before the frame.
-/// \param jumped         Whether the frame's input jumped.
+/// \param jumped         Whether the frame jumped from the ground, or went on with a climb out of the water, after
+///                       which a fall back is on purpose too.
 /// \return Whether the player has been in the air too long, so the run of the seed stops.
-bool check_air_time(AirTime& air, const Game& game, bool was_on_ground, float start_z, bool jumped, float dt, int frame,
-                    Recorder& recorder, MovementSimReport& report) {
+bool check_air_time(AirTime& air, const Game& game, float start_z, bool jumped, float dt, int frame, Recorder& recorder,
+                    MovementSimReport& report) {
     const glm::vec3& position = game.player().position();
-    if (game.swimming()) {
-        // The water holds the player up, so swimming is neither a fall nor a loss of the ground.
+    if (game.swimming() || game.climbing()) {
+        // The water holds the player up, so swimming is neither a fall nor a loss of the ground, nor is climbing out.
         air = AirTime{};
         return false;
     }
@@ -186,7 +186,7 @@ bool check_air_time(AirTime& air, const Game& game, bool was_on_ground, float st
         return false;
     }
     if (!air.in_air) {
-        air = AirTime{.in_air = true, .start_z = start_z, .jumped = jumped && was_on_ground, .frames = 0};
+        air = AirTime{.in_air = true, .start_z = start_z, .jumped = jumped, .frames = 0};
     }
     ++air.frames;
     if (static_cast<float>(air.frames) * dt > kMaxAirTime) {
@@ -221,12 +221,14 @@ void run_seed(const MovementSimConfig& config, LayoutKind layout, std::uint64_t 
             }
         }
         PlayerInput input = keys;
-        if (frame % period != 0 && !game.swimming()) {
+        if (frame % period != 0 && !game.swimming() && !game.climbing()) {
             input.rise = 0.0f;  // A jump is a single press, while swimming up or down is held.
         }
         const bool was_on_ground = game.player().on_ground();
         // Swimming up from the floor is no jump.
         const bool jumped = input.rise > 0.0f && was_on_ground && !game.swimming();
+        // Leaving a climb out of the water in the air, the player falls back on purpose, as after a jump.
+        const bool climbed = game.climbing();
         report.jumps += jumped ? 1 : 0;
         const glm::vec3 start = game.player().position();
         const int level_starts = game.level_starts();
@@ -249,7 +251,7 @@ void run_seed(const MovementSimConfig& config, LayoutKind layout, std::uint64_t 
         if (overlap > kMaxOverlap) {
             recorder.add(MovementViolation::kOverlap, game, frame, std::format("{:.4f} m deep", overlap));
         }
-        if (check_air_time(air, game, was_on_ground, start.z, jumped, config.dt, frame, recorder, report)) {
+        if (check_air_time(air, game, start.z, jumped || climbed, config.dt, frame, recorder, report)) {
             return;
         }
     }

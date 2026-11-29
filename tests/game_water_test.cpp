@@ -195,6 +195,59 @@ TEST(GameWaterTest, SwimmingIntoARampWalksUpItOutOfTheWater) {
     EXPECT_NEAR(game.player().position().z, 2.5f, 1e-3f);
 }
 
+/// A level flooded up to 2 m, with the player swimming at x = 0 and a block from x = 2 to 6 whose top is at `top`.
+Game make_ledge_game(float top) {
+    World world({.x_min = -10.0f, .x_max = 10.0f, .y_min = -10.0f, .y_max = 10.0f, .height = 6.0f});
+    world.add_obstacle({.base_center = {4.0f, 0.0f, 0.0f}, .half_size = glm::vec2(2.0f), .height = top, .yaw = 0.0f});
+    Level level{
+        .layout = LayoutKind::kDebug, .world = std::move(world), .player_start = {0.0f, 0.0f, 0.0f}, .info = ""};
+    level.water_level = 2.0f;
+    return {make_config(), std::move(level)};
+}
+
+TEST(GameWaterTest, SwimmingUpAndTowardsALedgeClimbsOntoIt) {
+    // Under the surface, and up to 0.5 m above it.
+    for (const float top : {1.7f, 2.4f}) {
+        Game game = make_ledge_game(top);
+        EXPECT_TRUE(run_until(game, {.forward = 1.0f, .rise = 1.0f}, [&game] {
+            return game.player().position().x > 3.0f;
+        })) << top;
+        EXPECT_TRUE(game.player().on_ground()) << top;
+        EXPECT_FALSE(game.swimming()) << top;
+        EXPECT_FALSE(game.climbing()) << top;
+        EXPECT_NEAR(game.player().position().z, top, 1e-3f) << top;
+        // And walks on.
+        run(game, {.forward = 1.0f}, 0.5f);
+        EXPECT_NEAR(game.player().position().z, top, 1e-3f) << top;
+        EXPECT_TRUE(game.player().on_ground()) << top;
+    }
+}
+
+TEST(GameWaterTest, ALedgeTooHighOrWithoutSwimmingUpIsNotClimbed) {
+    Game high = make_ledge_game(2.7f);
+    run(high, {.forward = 1.0f, .rise = 1.0f}, 5.0f);
+    EXPECT_LT(high.player().position().x, 2.0f);
+    EXPECT_TRUE(high.swimming());
+    EXPECT_NEAR(high.player().position().z, 2.0f - 1.44f, 1e-3f);
+
+    Game forward_only = make_ledge_game(1.7f);
+    run(forward_only, {.forward = 1.0f}, 5.0f);
+    EXPECT_LT(forward_only.player().position().x, 2.0f);
+    EXPECT_FALSE(forward_only.climbing());
+}
+
+TEST(GameWaterTest, LettingGoOfAClimbFallsBackIntoTheWater) {
+    Game game = make_ledge_game(2.4f);
+    EXPECT_TRUE(run_until(game, {.forward = 1.0f, .rise = 1.0f},
+                          [&game] { return game.player().position().z > 2.0f - 1.44f + 0.3f; }));
+    EXPECT_TRUE(game.climbing());
+    EXPECT_FALSE(game.swimming());
+    run(game, {}, 3.0f);
+    EXPECT_FALSE(game.climbing());
+    EXPECT_TRUE(game.swimming());
+    EXPECT_LT(game.player().position().x, 2.0f);
+}
+
 TEST(GameWaterTest, LevitationAndNoclipIgnoreTheWater) {
     Game game = make_game(3.0f);
     game.set_noclip(true);

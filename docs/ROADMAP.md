@@ -418,7 +418,8 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   down with the depth at the feet, from the walking speed to the swimming speed of 1.2 m/s at 80% of the player's
   height, and running slows down to walking at 50%. From 80%, the player swims (`Game::swimming()`): no gravity, Page
   Up and Page Down swim up and down as with Levitate, at 1.2 m/s, no higher than floating with the feet at that depth,
-  and a fall into the water slows down to the speed of the keys with a time constant of 0.3 s. With the eyes under
+  and a fall into the water slows down to the speed of the keys with a time constant of 0.3 s. Swimming up and
+  towards a ledge whose top is at most 0.5 m above the water climbs onto it (`Game::climbing()`). With the eyes under
   water, the party holds its breath for 60 s, then drowns: each living character loses 100 (t / 120 s)² hit points
   after t seconds without air, so an ordinary person is dead after 3 minutes under water (`advance_breath()`,
   `src/party/drowning.hpp`), and the picture turns 12% to 35% red. Above water, the breath comes back at 10 s per

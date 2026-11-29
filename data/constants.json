@@ -26,6 +26,7 @@
     "max_run_depth": 0.5,
     "swim_depth": 0.8,
     "swim_speed": 1.2,
+    "max_climb_above_water": 0.5,
     "stop_time": 0.3
   },
   "drowning": {

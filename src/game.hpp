@@ -42,6 +42,10 @@ struct WaterMovementConfig {
     /// Speed of swimming, in metres per second, in any direction. Walking slows down in proportion to the depth, from
     /// GameConfig::walk_speed on dry ground to this at `swim_depth`. An ordinary swimmer.
     float swim_speed = 1.2f;
+    /// How high above the water surface the top of a ledge may be at most for a swimmer to climb onto it, in metres:
+    /// swimming up against the ledge with the keys towards it lifts the swimmer above floating, at `swim_speed`, until
+    /// the feet are over its top. About what arms can push a body up onto.
+    float max_climb_above_water = 0.5f;
     /// How fast the water stops a fall or a jump into it, faster than `swim_speed`: the time in which the difference to
     /// the speed that the keys ask for shrinks to 1 / e, in seconds, until the speed is that of swimming. Positive.
     float stop_time = 0.3f;
@@ -187,6 +191,11 @@ public:
     ///
     /// While the player's eyes are under water, without noclip, the party holds its breath, and when it runs out, each
     /// living character drowns, see advance_breath() and GameConfig::drowning. Above water, the breath comes back.
+    ///
+    /// A swimmer who swims up and towards a ledge, whose top is at most WaterMovementConfig::max_climb_above_water
+    /// above the surface and which they can stand on a radius ahead, climbs: rises above floating, at the speed of
+    /// swimming, until the feet are at its top, where the keys move them onto it, see climbing(). Letting go of the
+    /// keys before falls back into the water.
     ///
     /// First of all, the party's magic advances, see PartyMagic::advance(), and then the spells of `input.casts` are
     /// cast, see cast(). So a spell cast in this frame lasts its whole duration from the end of the frame, and a
@@ -417,6 +426,9 @@ public:
     /// Whether the player swims, see update(): is in water at least WaterMovementConfig::swim_depth deep at their
     /// position now, without noclip or Levitate, so that the next update swims.
     bool swimming() const;
+    /// Whether the player climbed out of the water onto a ledge in the last update and isn't up yet, see update(), so
+    /// that the next update goes on as swimming.
+    bool climbing() const { return climbing_; }
     /// Whether the player's eyes are under the water surface.
     bool eyes_under_water() const;
     /// The party's breath, see advance_breath(). Full at the start of each level.
@@ -494,13 +506,18 @@ private:
     /// \param step_length   The length of a step of the frame's gait, kWalkStepLength or kRunStepLength, in metres.
     void count_footsteps(float walked, float landing_speed, float step_length);
 
+    /// The height of the top of a ledge that a swimmer can climb onto, see update(): something the player's body can
+    /// stand on a radius ahead in the direction of `walk`, higher than the feet (by more than kStandingDistance) and at
+    /// most at `max_top`, with room for the body above it, or nothing.
+    std::optional<float> ledge_top(const glm::vec3& walk, float max_top, std::span<const Obstacle> blockers) const;
+
     /// Moves a player who flies with noclip or Levitate by `displacement`, see update().
     void fly(const glm::vec3& displacement, std::span<const Obstacle> blockers);
 
     /// Moves a swimming player, see update(): like Levitate, at the speed of swimming, no higher than floating.
     ///
     /// \param walk Unit direction of the keys' horizontal movement times their rate, at most 1 long.
-    /// \return False, with nothing done, if the player doesn't swim, see swimming().
+    /// \return False, with nothing done, if the player neither swims nor climbs, see swimming() and climbing().
     bool swim(const PlayerInput& input, const glm::vec3& walk, float dt, std::span<const Obstacle> blockers);
 
     /// The speeds of walking in the water at the player's feet, see WaterMovementConfig, in metres per second: the
@@ -537,7 +554,8 @@ private:
     FallDamageConfig fall_damage_config_;
     WaterMovementConfig water_config_;
     DrowningConfig drowning_config_;
-    Breath breath_;  ///< See breath().
+    Breath breath_;          ///< See breath().
+    bool climbing_ = false;  ///< See climbing().
     ItemPileConfig item_pile_config_;
     /// Draws the damage of falls. It starts again from the level's seed in each level, so it isn't saved.
     Rng fall_random_;

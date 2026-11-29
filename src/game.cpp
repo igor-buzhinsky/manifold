@@ -140,6 +140,7 @@ void Game::teleport(const glm::vec3& position, std::optional<float> yaw) {
     player_.set_vertical_speed(0.0f);
     player_.set_horizontal_velocity(glm::vec2(0.0f));
     player_.set_on_ground(false);
+    climbing_ = false;
     footsteps_ = 0;
     step_progress_ = 1.0f - kFirstStepFraction;
     if (yaw) {
@@ -252,6 +253,7 @@ void Game::load(const SavedGame& save) {
     player_.set_horizontal_velocity(progress.player.horizontal_velocity);
     player_.set_on_ground(progress.player.on_ground);
     breath_ = progress.breath;
+    climbing_ = false;
     breath_.air = std::min(breath_.air, drowning_config_.breath);
 }
 
@@ -316,6 +318,7 @@ void Game::start_level(Level level, std::uint64_t seed, int level_number, std::o
     fall_random_.seed(seed ^ kFallSeedSalt);
     last_fall_impact_.reset();
     breath_ = Breath::full(drowning_config_);
+    climbing_ = false;
 }
 
 bool Game::cast(Spell spell) {
@@ -608,7 +611,8 @@ std::pair<float, float> Game::wading_speeds() const {
 
 bool Game::swim(const PlayerInput& input, const glm::vec3& walk, float dt, std::span<const Obstacle> blockers) {
     const std::optional<float> water_level = level_.water_level;
-    if (!water_level || !swimming()) {
+    if (!water_level || !(swimming() || climbing_)) {
+        climbing_ = false;
         return false;
     }
     const float speed = water_config_.swim_speed;
@@ -624,15 +628,32 @@ bool Game::swim(const PlayerInput& input, const glm::vec3& walk, float dt, std::
     }
     glm::vec3 displacement = walk * speed * dt;
     displacement.z = vertical_speed * dt;
-    // A swimmer floats with the feet at the swimming depth, so rising stops there.
+    // A swimmer floats with the feet at the swimming depth, so rising stops there, unless they climb onto a ledge in
+    // the direction of the keys, up to its top.
     const float floating = *water_level - (water_config_.swim_depth * player_.height());
+    std::optional<float> ledge;
+    if (input.rise > 0.0f && glm::length(walk) > 0.0f) {
+        ledge = ledge_top(walk, *water_level + water_config_.max_climb_above_water, blockers);
+    }
+    const float highest = ledge ? std::max(*ledge, floating) : floating;
     const glm::vec3 start = player_.position();
     const bool was_on_ground = player_.on_ground();
-    if (start.z + displacement.z > floating) {
-        displacement.z = std::max(floating - start.z, 0.0f);
+    if (start.z + displacement.z > highest) {
+        displacement.z = std::max(highest - start.z, 0.0f);
         vertical_speed = std::min(vertical_speed, 0.0f);
     }
-    const SlideResult result = move_and_slide(level_.world, player_.body(), displacement, blockers);
+    SlideResult result = move_and_slide(level_.world, player_.body(), displacement, blockers);
+    climbing_ = ledge && result.position.z < *ledge - kSwimDepthTolerance;
+    if (ledge && !climbing_) {
+        // Up on the ledge: standing on it, if the keys moved the swimmer over it.
+        const SlideResult snapped = move_and_slide(
+            level_.world, {.base = result.position, .radius = player_.radius(), .height = player_.height()},
+            {0.0f, 0.0f, -kMinSnapDistance}, blockers);
+        if (snapped.correction.z > 0.0f) {
+            result.position = snapped.position;
+            result.correction.z = snapped.correction.z;
+        }
+    }
     player_.set_position(result.position);
     player_.set_horizontal_velocity(glm::vec2(result.position - start) / dt);
     const bool landed = vertical_speed < 0.0f && result.correction.z > 0.0f;
@@ -642,6 +663,29 @@ bool Game::swim(const PlayerInput& input, const glm::vec3& walk, float dt, std::
     player_.set_on_ground(result.correction.z > 0.0f);
     land(landed && !was_on_ground ? -vertical_speed : 0.0f);
     return true;
+}
+
+std::optional<float> Game::ledge_top(const glm::vec3& walk, float max_top, std::span<const Obstacle> blockers) const {
+    const glm::vec3 start = player_.position();
+    if (max_top <= start.z) {
+        return std::nullopt;
+    }
+    // The body goes up to the highest top, a radius ahead, and down again onto what is there.
+    VerticalCylinder body = player_.body();
+    body.base = move_and_slide(level_.world, body, {0.0f, 0.0f, max_top - start.z}, blockers).position;
+    const glm::vec3 step = glm::normalize(walk) * player_.radius();
+    const glm::vec3 ahead = move_and_slide(level_.world, body, step, blockers).position;
+    if (glm::length(glm::vec2(ahead - body.base)) < player_.radius() / 2.0f) {
+        return std::nullopt;  // Something is in the way up there too.
+    }
+    body.base = ahead;
+    const SlideResult down = move_and_slide(level_.world, body, {0.0f, 0.0f, start.z - ahead.z}, blockers);
+    // The step ahead may push the body up onto a top a little higher than `max_top`.
+    if (down.correction.z <= 0.0f || down.position.z <= start.z + kStandingDistance ||
+        down.position.z > max_top + kStandingDistance) {
+        return std::nullopt;
+    }
+    return down.position.z;
 }
 
 bool Game::swimming() const {

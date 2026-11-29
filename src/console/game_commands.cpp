@@ -118,10 +118,15 @@ std::string describe_player(const Game& game) {
         glm::length(velocity), player.vertical_speed(), game.noclip() ? "on" : "off",
         game.levitating() ? "in effect" : "not in effect");
     if (game.water_level()) {
+        const char* moving = "";
+        if (game.swimming()) {
+            moving = ", swimming";
+        } else if (game.climbing()) {
+            moving = ", climbing out";
+        }
         text += std::format("\nIn water {:.0f}% of the height{}{}, breath {:.1f} s, drowning for {:.1f} s",
-                            game.submersion() * 100.0f, game.swimming() ? ", swimming" : "",
-                            game.eyes_under_water() ? ", eyes under water" : "", game.breath().air,
-                            game.breath().drowning_time);
+                            game.submersion() * 100.0f, moving, game.eyes_under_water() ? ", eyes under water" : "",
+                            game.breath().air, game.breath().drowning_time);
     }
     return text;
 }
