@@ -77,8 +77,8 @@ rewrites.
 - Omnidirectional shadows from cubemap shadow maps, limited to the nearest N lights. (The first plan was
   about 4–8. Static lights made more affordable: all 31 torch lights in use cast shadows, see v0.2.)
 - Forward rendering first. Move to clustered forward or deferred only if the light count requires it. A depth
-  pre-pass (except in cutaways) lets the lighting run only once per pixel, for the nearest surface, and each pixel skips the lights out of
-  its range, with their shadow map lookups.
+  pre-pass (except in cutaways) lets the lighting run only once per pixel, for the nearest surface, and each pixel
+  skips the lights out of its range, with their shadow map lookups.
 - Retro look: low-res textures with nearest-neighbour filtering, optional low-res render target,
   distance fog, billboard sprites for items and creatures.
 
@@ -183,8 +183,9 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   `level_info` shows it.
 - **Faster collision**: the world sorts its obstacles, ramps and doors into grids of 2 m cells (`SpatialGrid`), and
   collision tests only those in the cells under the player, instead of all of them (about 12k obstacles and 660
-  doors in room levels). A move takes about 0.5 µs instead of 58 µs. Ray casts test only the obstacles and doors in
-  the cells under the box around the ray, which is small for short rays such as the reach for activating doors.
+  doors in room levels; 2k to 3k obstacles since v0.4, see Faster rendering). A move takes about 0.5 µs instead of
+  58 µs. Ray casts test only the obstacles and doors in the cells under the box around the ray, which is small for
+  short rays such as the reach for activating doors.
 - **Audio: footsteps, entering portals, doors**. Portals: each level picks its exit sound among the OGG files in
   `assets/sounds/portal/` from the level seed, and plays it when the player enters the exit (SDL3 audio, decoded with stb_vorbis). Doors: level generation gives each door a random open and close sound, from `assets/sounds/door_open/`
   and `assets/sounds/door_close/`, played when the door starts to move. Footsteps: the directory of the level's texture (grass, wood, metal or stone) gives the level's texture kind, and walking plays a random footstep of that kind every
@@ -373,6 +374,13 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   main loop opens the Game over menu (`make_game_over_menu()`: Restart last level, New game, Exit game), which can't be
   left with Escape. Then `save.json` is deleted, so that the game can't go back to just before the death, and while the
   party is dead, neither save is written and the exit doesn't start the next level.
+- **Faster rendering**: the `profile` console command measures the phases of frames, also the GPU's work (see
+  Profiling in [DEBUGGING.md](../DEBUGGING.md)). It showed that the GPU set the frame rate of room levels, almost all
+  of it in the lighting of each pixel: 14–20 FPS in full screen on a built-in Intel GPU. Each pixel now skips the
+  lights out of its range, a depth pre-pass lets only the nearest surface be lit, and the walls and the floors between
+  layers are blocks of many tiles each instead of one per tile (`cover_with_rectangles()`), so room levels have about
+  5 times fewer obstacles and 3 to 4.5 times fewer triangles, which also makes drawing the shadow maps at the start of
+  a level about 3 times faster. The start of seed 7 in full screen went from 19.7 to over 100 FPS on that GPU.
 
 ## Later (unordered)
 

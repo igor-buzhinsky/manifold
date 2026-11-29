@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <functional>
 #include <map>
 #include <numbers>
 #include <optional>
@@ -552,6 +553,76 @@ std::string draw_plan(const LayeredPlan& plan) {
 
 namespace {
 
+/// The tiles of a grid that cover_with_rectangles() still has to cover.
+class TilesToCover {
+public:
+    TilesToCover(int width, int height, const std::function<bool(int, int)>& selected)
+        : width_(width), height_(height), selected_(selected), covered_(tile_count(width, height), false) {}
+
+    /// Whether tile (x, y) is inside the grid, selected and not covered yet.
+    bool open(int x, int y) const {
+        return x >= 0 && y >= 0 && x < width_ && y < height_ && !covered_[index(x, y)] && selected_(x, y);
+    }
+
+    /// Whether the tiles of row y from x to x + width - 1 are all open().
+    bool row_open(int x, int y, int width) const {
+        for (int column = x; column < x + width; ++column) {
+            if (!open(column, y)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// Marks the tiles of a rectangle as covered.
+    void cover(const TileRect& rect) {
+        for (int y = rect.y; y < rect.y + rect.height; ++y) {
+            for (int x = rect.x; x < rect.x + rect.width; ++x) {
+                covered_[index(x, y)] = true;
+            }
+        }
+    }
+
+private:
+    static std::size_t tile_count(int width, int height) {
+        return static_cast<std::size_t>(std::max(width, 0)) * static_cast<std::size_t>(std::max(height, 0));
+    }
+    std::size_t index(int x, int y) const {
+        return (static_cast<std::size_t>(y) * static_cast<std::size_t>(width_)) + static_cast<std::size_t>(x);
+    }
+
+    int width_;
+    int height_;
+    std::function<bool(int, int)> selected_;
+    std::vector<bool> covered_;
+};
+
+}  // namespace
+
+std::vector<TileRect> cover_with_rectangles(int width, int height, const std::function<bool(int, int)>& selected) {
+    TilesToCover tiles(width, height, selected);
+    std::vector<TileRect> rects;
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            if (!tiles.open(x, y)) {
+                continue;
+            }
+            TileRect rect{.x = x, .y = y, .width = 1, .height = 1};
+            while (tiles.open(rect.x + rect.width, y)) {
+                ++rect.width;
+            }
+            while (tiles.row_open(rect.x, rect.y + rect.height, rect.width)) {
+                ++rect.height;
+            }
+            tiles.cover(rect);
+            rects.push_back(rect);
+        }
+    }
+    return rects;
+}
+
+namespace {
+
 /// Where the tiles and the layers of a plan are in the world.
 struct GridPlacement {
     float tile = 0.0f;           ///< Side of a tile, in metres.
@@ -567,39 +638,40 @@ struct GridPlacement {
     }
 };
 
-/// Adds a block from the floor to the ceiling for every wall tile of every layer.
+/// Adds a block that covers a rectangle of tiles, from height `z` up by `height`.
+void add_block(World& world, const GridPlacement& grid, const TileRect& rect, float z, float height) {
+    const glm::vec2 size{static_cast<float>(rect.width), static_cast<float>(rect.height)};
+    world.add_obstacle({.base_center = grid.at(static_cast<float>(rect.x) + (size.x / 2.0f),
+                                               static_cast<float>(rect.y) + (size.y / 2.0f), z),
+                        .half_size = size * grid.tile / 2.0f,
+                        .height = height,
+                        .yaw = 0.0f});
+}
+
+/// Adds blocks from the floor to the ceiling that cover the wall tiles of every layer, a few tiles each, see
+/// cover_with_rectangles().
 void add_walls(World& world, const LayeredPlan& plan, const GridPlacement& grid, float height) {
     for (std::size_t index = 0; index < plan.layers.size(); ++index) {
         const RoomPlan& layer = plan.layers[index];
-        for (int y = 0; y < layer.height; ++y) {
-            for (int x = 0; x < layer.width; ++x) {
-                if (layer.tile(x, y) == Tile::kWall) {
-                    world.add_obstacle({.base_center = grid.tile_center(x, y, grid.floor_z[index]),
-                                        .half_size = glm::vec2(grid.tile / 2.0f),
-                                        .height = height,
-                                        .yaw = 0.0f});
-                }
-            }
+        const auto is_wall = [&layer](int x, int y) { return layer.tile(x, y) == Tile::kWall; };
+        for (const TileRect& rect : cover_with_rectangles(layer.width, layer.height, is_wall)) {
+            add_block(world, grid, rect, grid.floor_z[index], height);
         }
     }
 }
 
-/// Adds the floors between layers as thin blocks, except at holes and where neither layer has anything.
+/// Adds the floors between layers as thin blocks, a few tiles each (see cover_with_rectangles()), except at holes and
+/// where neither layer has anything.
 void add_slabs(World& world, const LayeredPlan& plan, const GridPlacement& grid, float height, float thickness) {
     for (std::size_t index = 0; index + 1 < plan.layers.size(); ++index) {
         const RoomPlan& below = plan.layers[index];
         const RoomPlan& above = plan.layers[index + 1];
-        const float slab_z = grid.floor_z[index] + height;
-        for (int y = 0; y < below.height; ++y) {
-            for (int x = 0; x < below.width; ++x) {
-                const bool used = below.tile(x, y) != Tile::kEmpty || above.tile(x, y) != Tile::kEmpty;
-                if (used && !plan.is_hole(static_cast<int>(index), x, y)) {
-                    world.add_obstacle({.base_center = grid.tile_center(x, y, slab_z),
-                                        .half_size = glm::vec2(grid.tile / 2.0f),
-                                        .height = thickness,
-                                        .yaw = 0.0f});
-                }
-            }
+        const auto has_slab = [&plan, &below, &above, index](int x, int y) {
+            const bool used = below.tile(x, y) != Tile::kEmpty || above.tile(x, y) != Tile::kEmpty;
+            return used && !plan.is_hole(static_cast<int>(index), x, y);
+        };
+        for (const TileRect& rect : cover_with_rectangles(below.width, below.height, has_slab)) {
+            add_block(world, grid, rect, grid.floor_z[index] + height, thickness);
         }
     }
 }

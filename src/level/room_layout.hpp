@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -181,11 +182,36 @@ LayeredPlan plan_layers(const RoomLayoutConfig& config, LevelRng& rng);
 /// around the rooms of all layers are cropped.
 std::string draw_plan(const LayeredPlan& plan);
 
+/// A rectangle of tiles, covering the square from (x, y) to (x + width, y + height) in tile units.
+struct TileRect {
+    int x = 0;       ///< First tile along x.
+    int y = 0;       ///< First tile along y.
+    int width = 0;   ///< Number of tiles along x.
+    int height = 0;  ///< Number of tiles along y.
+
+    bool operator==(const TileRect&) const = default;
+};
+
+/// Covers the selected tiles of a grid with rectangles that don't overlap and cover no other tile, e.g. so that a
+/// wall is a few long blocks instead of a block per tile, which makes the world mesh and the shadow maps much cheaper
+/// to draw.
+///
+/// The cover is greedy, not the smallest possible: going row by row from y = 0, and along x in each row, each selected
+/// tile that isn't covered yet starts a rectangle. It grows along x while the tiles are selected and not covered, then
+/// along y while all tiles of its next row are.
+///
+/// \param width    Number of tiles along x.
+/// \param height   Number of tiles along y.
+/// \param selected Whether tile (x, y) is to be covered.
+/// \return The rectangles, in the order they were started.
+std::vector<TileRect> cover_with_rectangles(int width, int height, const std::function<bool(int, int)>& selected);
+
 /// Layers of rooms on a grid of square tiles, connected by openings in their walls and by holes in the
 /// floors between the layers.
 ///
-/// Each wall tile becomes a non-rotated block from the floor to the ceiling of its layer. The floors
-/// between layers are made of thin blocks, one per tile, except at holes and where both layers are empty.
+/// The wall tiles of each layer become non-rotated blocks from the floor to the ceiling of the layer. The floors
+/// between layers are thin blocks, at all tiles except holes and where both layers are empty. Neighboring tiles share
+/// blocks, a rectangle of tiles each, see cover_with_rectangles().
 /// Ramps are wedges under their holes.
 /// Torches hang in the middle of wall tile sides that face the floor of a room, but not where a ramp runs
 /// along the wall. Each such side gets a torch with the same chance, chosen for the level uniformly from
