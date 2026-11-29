@@ -58,6 +58,9 @@ struct LevelWaterConfig {
     /// default, so that the player may start in water up to the thighs (0.68 m for a player of 1.8 m), but never with
     /// the head under water.
     float min_depth_below_eyes = 1.0f;
+    /// Chance that the torches of each flame, in the order of TorchFlame, burn under water in a level, each in [0, 1],
+    /// see choose_torches_burn_under_water(): orange fire rarely, the magical blue and green flames more often.
+    std::array<double, 3> burning_torches{0.1, 0.5, 0.4};
 
     bool operator==(const LevelWaterConfig&) const = default;
 };
@@ -72,6 +75,11 @@ struct LevelWaterConfig {
 ///         `config.min_depth_below_eyes` above the bottom.
 std::optional<float> choose_water_level(const LevelWaterConfig& config, float start_eye_height,
                                         std::uint64_t level_seed);
+
+/// Chooses whether the torches of each flame, in the order of TorchFlame, burn under water in the level generated from
+/// `level_seed`, each with its chance of `config.burning_torches`. The choice depends only on the seed and the chances,
+/// and is independent of the other random choices made from the seed, also of the water's.
+std::array<bool, 3> choose_torches_burn_under_water(const LevelWaterConfig& config, std::uint64_t level_seed);
 
 /// The texture of the surfaces of a level: one of the files of the key of its kind in the asset mapping, see
 /// level_textures_key().
@@ -114,6 +122,10 @@ struct Level {
     /// The height of the water surface, below which the whole level is filled with water, or nothing if the level has
     /// no water. The layouts make none; Game chooses it for the levels it generates, see choose_water_level().
     std::optional<float> water_level = std::nullopt;  // NOLINT(readability-redundant-member-init)
+    /// Whether the torches of each flame, in the order of TorchFlame, burn under water: those whose flame is below
+    /// `water_level` go out otherwise, see Game::torches_out(). All burn unless Game chooses otherwise, see
+    /// choose_torches_burn_under_water().
+    std::array<bool, 3> torches_burn_under_water{true, true, true};
 };
 
 /// A way of generating levels.

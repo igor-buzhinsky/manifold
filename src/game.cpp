@@ -34,6 +34,7 @@
 #include "world/item_pile.hpp"
 #include "world/obstacle.hpp"
 #include "world/player.hpp"
+#include "world/torch.hpp"
 #include "world/world.hpp"
 
 namespace manifold {
@@ -68,6 +69,7 @@ Level generate_game_level(const LevelConfig& config, std::optional<LayoutKind> l
     Level level = generate_level(config, layout, player.radius, seed, level_number == 0);
     const float eye_height = level.player_start.z + player.height - Player::kEyeDepth;
     level.water_level = choose_water_level(config.water, eye_height, seed);
+    level.torches_burn_under_water = choose_torches_burn_under_water(config.water, seed);
     return level;
 }
 
@@ -714,6 +716,22 @@ float Game::submersion() const {
         return 0.0f;
     }
     return std::clamp((*level_.water_level - player_.position().z) / player_.height(), 0.0f, 1.0f);
+}
+
+std::vector<std::size_t> Game::torches_out() const {
+    std::vector<std::size_t> out;
+    if (!level_.water_level) {
+        return out;
+    }
+    const std::span<const Torch> torches = level_.world.torches();
+    for (std::size_t i = 0; i < torches.size(); ++i) {
+        const Torch& torch = torches[i];
+        if (torch.flame_bottom().z < *level_.water_level &&
+            !level_.torches_burn_under_water.at(static_cast<std::size_t>(torch.flame))) {
+            out.push_back(i);
+        }
+    }
+    return out;
 }
 
 bool Game::eyes_under_water() const { return level_.water_level && player_.eye_position().z < *level_.water_level; }

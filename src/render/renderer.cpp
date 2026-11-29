@@ -642,21 +642,14 @@ constexpr std::size_t kShadowSlots = 48;
 /// Distance of the shell around the level boundary (see build_shadow_faces()) from the boundary, in metres.
 constexpr float kShellThickness = 0.1f;
 
-/// One flame, as uploaded to the GPU for kFlameVertexShader.
-struct FlameInstance {
-    glm::vec3 bottom;    ///< Center of the flame's bottom edge, see Torch::flame_bottom().
-    float phase;         ///< See torch_phase().
-    std::int32_t flame;  ///< The TorchFlame, as an index into the color arrays of kFlameFragmentShader.
-};
-
 // kFlameFragmentShader has the colors of each TorchFlame at the index of its value.
 static_assert(static_cast<int>(TorchFlame::kOrange) == 0 && static_cast<int>(TorchFlame::kBlue) == 1 &&
                   static_cast<int>(TorchFlame::kGreen) == 2,
               "update the flame colors in kFlameFragmentShader");
 
 /// The flames of the torches, in the same order.
-std::vector<FlameInstance> make_flames(std::span<const Torch> torches) {
-    std::vector<FlameInstance> flames;
+std::vector<Renderer::FlameInstance> make_flames(std::span<const Torch> torches) {
+    std::vector<Renderer::FlameInstance> flames;
     flames.reserve(torches.size());
     for (std::size_t i = 0; i < torches.size(); ++i) {
         flames.push_back({.bottom = torches[i].flame_bottom(),
@@ -759,6 +752,7 @@ Renderer::Renderer(const World& world, const Image& texture, std::span<const Ima
       texture_(upload_texture(texture)),
       flame_program_(link_program(kFlameVertexShader, with_water(kFlameFragmentShader).c_str())),
       flame_count_(static_cast<GLsizei>(world.torches().size())),
+      flames_(make_flames(world.torches())),
       depth_program_(link_program(kDepthVertexShader, kDepthFragmentShader)),
       shadow_program_(link_program(kShadowVertexShader, kShadowFragmentShader)),
       shadow_maps_(create_shadow_maps()),
@@ -807,13 +801,12 @@ Renderer::Renderer(const World& world, const Image& texture, std::span<const Ima
     set_vertex_attribute(4, 1, sizeof(Vertex), offsetof(Vertex, texture_weight));
 
     // Each flame is one instance: its attributes advance once per instance, not per vertex.
-    const std::vector<FlameInstance> flames = make_flames(world.torches());
     glGenVertexArrays(1, &flame_vertex_array_);
     glBindVertexArray(flame_vertex_array_);
     glGenBuffers(1, &flame_buffer_);
     glBindBuffer(GL_ARRAY_BUFFER, flame_buffer_);
-    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(std::span(flames).size_bytes()), flames.data(),
-                 GL_STATIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(std::span(flames_).size_bytes()), flames_.data(),
+                 GL_DYNAMIC_DRAW);
     set_vertex_attribute(0, 3, sizeof(FlameInstance), offsetof(FlameInstance, bottom));
     set_vertex_attribute(1, 1, sizeof(FlameInstance), offsetof(FlameInstance, phase));
     // An integer attribute needs glVertexAttribIPointer, which keeps it from being converted to float.
@@ -1096,6 +1089,22 @@ void Renderer::draw_bags(const Camera& camera, const glm::mat4& view_projection,
     glBindTexture(GL_TEXTURE_2D, texture_);
 }
 
+void Renderer::update_flames(std::span<const std::size_t> torches_out) {
+    if (std::ranges::equal(torches_out, torches_out_)) {
+        return;
+    }
+    torches_out_.assign(torches_out.begin(), torches_out.end());
+    std::vector<FlameInstance> burning;
+    for (std::size_t i = 0; i < flames_.size(); ++i) {
+        if (std::ranges::find(torches_out, i) == torches_out.end()) {
+            burning.push_back(flames_[i]);
+        }
+    }
+    flame_count_ = static_cast<GLsizei>(burning.size());
+    glBindBuffer(GL_ARRAY_BUFFER, flame_buffer_);
+    glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(std::span(burning).size_bytes()), burning.data());
+}
+
 void Renderer::use_with_water(GLuint program) const {
     glUseProgram(program);
     glUniform3fv(glGetUniformLocation(program, "u_eye"), 1, glm::value_ptr(water_uniforms_.eye));
@@ -1129,7 +1138,8 @@ void Renderer::draw_water(const glm::mat4& view_projection, const Lighting& ligh
 
 void Renderer::draw(const Camera& camera, const Lighting& lighting, const Viewport& viewport, float time,
                     std::span<const DoorState> doors, std::span<const BagView> bags, std::optional<float> water,
-                    const DrawOptions& options) {
+                    std::span<const std::size_t> torches_out, const DrawOptions& options) {
+    update_flames(torches_out);
     water_uniforms_.eye = camera.position;
     water_uniforms_.level = water.value_or(kNoWater);
     water_uniforms_.fog = water_fog_color(lighting, camera.position, options.lighting);

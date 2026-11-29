@@ -131,10 +131,15 @@ std::string describe_player(const Game& game) {
     return text;
 }
 
-/// The height of the water surface of the level, or that it has none, for level_info and water.
+/// The height of the water surface of the level, or that it has none, for level_info and water, and how many of its
+/// torches are out under water.
 std::string describe_water(const Game& game) {
     const std::optional<float> water = game.water_level();
-    return water ? std::format("Water surface at z = {:.2f}", *water) : std::string("No water");
+    if (!water) {
+        return "No water";
+    }
+    return std::format("Water surface at z = {:.2f}, {} of {} torches out under water", *water,
+                       game.torches_out().size(), game.world().torches().size());
 }
 
 /// Adds the water command, which shows, sets or drains the water of the level.

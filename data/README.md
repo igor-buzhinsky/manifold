@@ -31,12 +31,13 @@ here doesn't break them, except a test that these files load without problems or
     less). The damage grows with the square of the speed above `safe_speed`, and doesn't depend on `max_hp`.
   - `water`: the chance that a level is flooded (`level_chance`), how far below the player's eyes at the start its
     surface is at least (`min_depth_below_eyes`, in metres; the surface is drawn uniformly from the bottom of the level
-    up to there), and how the player moves in water (`WaterMovementConfig` in `src/game.hpp`): the depth at the feet, as
-    a part of the player's height, from which running is walking (`max_run_depth`) and from which the player swims
-    (`swim_depth`, at least `max_run_depth`), the `swim_speed` in metres per second (at most `player.walk_speed`), to
-    which walking slows down with the depth, how high above the surface the top of a ledge may be for a swimmer to climb
-    onto it (`max_climb_above_water`, in metres), and the `stop_time` in seconds over which water slows down a fall into
-    it.
+    up to there), the chance that the torches of each flame burn under water in a level (`burning_torch_chances`:
+    `orange`, `blue`, `green`, each from 0 to 1), and how the player moves in water (`WaterMovementConfig` in
+    `src/game.hpp`): the depth at the feet, as a part of the player's height, from which running is walking
+    (`max_run_depth`) and from which the player swims (`swim_depth`, at least `max_run_depth`), the `swim_speed` in
+    metres per second (at most `player.walk_speed`), to which walking slows down with the depth, how high above the
+    surface the top of a ledge may be for a swimmer to climb onto it (`max_climb_above_water`, in metres), and the
+    `stop_time` in seconds over which water slows down a fall into it.
   - `drowning`: how long the party holds its `breath` under water, in seconds, how long after that drowning takes 100
     hit points (`full_damage_time`, in seconds; the damage grows with the square of the time without air), and how many
     seconds of breath come back per second above water (`recovery`), see `DrowningConfig` in

@@ -1197,8 +1197,9 @@ to the depth at the feet, to the swimming speed at shoulder depth (80% of the he
 depth (50%); from shoulder depth, the player swims as with Levitate, at 1.2 m/s, no higher than floating with the head
 above water, and a fall into the water slows down to the speed of the keys. Swimming up and towards a ledge whose top is
 at most 0.5 m above the water rises above floating, at the speed of swimming, until the feet are at its top, and steps
-onto it. With the eyes under water, the party shares one breath of 60 s; then each character loses 100 (t / 120)² hit
-points after t seconds without air, with no spread.
+onto it. Torches whose flame is under water go out, unless each level's draw for their flame, orange with a chance of
+10%, blue 50% and green 40%, lets them burn there. With the eyes under water, the party shares one breath of 60 s; then
+each character loses 100 (t / 120)² hit points after t seconds without air, with no spread.
 
 Gains:
 
@@ -1213,6 +1214,9 @@ Gains:
   ramp walks up it out of the water. Climbing onto ledges, as one pulls oneself out of a pool, keeps blocks and floors
   just under or above the surface reachable. It rises at the swimming speed rather than jumping to the top, so the
   movement stays as fast as swimming.
+- Ordinary fire goes out under water, while the colder flames, which feel magical, may burn on, and a choice per level
+  keeps all torches of one flame alike, so the player learns it once per level. The choice has its own random numbers,
+  so levels are otherwise the same.
 - Drowning by the square of the time without air starts slowly and quickens, as losing consciousness does; with 100 hit
   points as an ordinary person, death after 3 minutes under water is close to real drowning, and characters with more
   hit points last longer. Since all characters breathe the same, they share one breath and the same damage.

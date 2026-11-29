@@ -111,7 +111,7 @@ glm::vec3 level_ambient(std::uint64_t level_seed, const glm::vec3& texture_color
 
 Lighting scene_lighting(const LightSettings& settings, const std::optional<glm::vec3>& eyes,
                         std::span<const Torch> torches, const std::optional<LevelExit>& exit, float time,
-                        const glm::vec3& viewer) {
+                        const glm::vec3& viewer, std::span<const std::size_t> torches_out) {
     Lighting lighting{.ambient = settings.ambient, .lights = {}};
     std::size_t max_lights = std::clamp<std::size_t>(settings.max_lights, 1, kMaxLights);
     if (eyes) {
@@ -122,6 +122,10 @@ Lighting scene_lighting(const LightSettings& settings, const std::optional<glm::
         --max_lights;
     }
     std::vector<PointLight> candidates = torch_lights(torches, time, settings.torch);
+    // The light of torch i has the shadow id i.
+    std::erase_if(candidates, [torches_out](const PointLight& light) {
+        return light.shadow_id && std::ranges::find(torches_out, *light.shadow_id) != torches_out.end();
+    });
     if (exit) {
         candidates.push_back(exit_light(*exit, time, settings.exit));
     }

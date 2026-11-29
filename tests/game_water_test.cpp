@@ -1,4 +1,5 @@
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <utility>
@@ -16,6 +17,7 @@
 #include "party/spells.hpp"
 #include "save/saved_game.hpp"
 #include "world/player.hpp"
+#include "world/torch.hpp"
 #include "world/world.hpp"
 
 namespace manifold {
@@ -317,6 +319,42 @@ TEST(GameWaterTest, NoclipAndLevitateEndAClimb) {
         const float z = game.player().position().z;
         game.update({.rise = 1.0f}, 0.1f);
         EXPECT_NEAR(game.player().position().z - z, 0.2f, 1e-3f) << noclip;
+    }
+}
+
+/// A level with an orange torch whose flame is at about 1.7 m, and a blue one at about 3.7 m.
+Level make_torch_level() {
+    World world({.x_min = -10.0f, .x_max = 10.0f, .y_min = -10.0f, .y_max = 10.0f, .height = 6.0f});
+    world.add_torch({.mount = {-10.0f, 0.0f, 1.6f}, .yaw = 0.0f, .flame = TorchFlame::kOrange});
+    world.add_torch({.mount = {-10.0f, 2.0f, 3.6f}, .yaw = 0.0f, .flame = TorchFlame::kBlue});
+    return {.layout = LayoutKind::kDebug, .world = std::move(world), .player_start = {0.0f, 0.0f, 0.0f}, .info = ""};
+}
+
+TEST(GameWaterTest, TorchesUnderWaterGoOutUnlessTheirFlameBurnsThere) {
+    Level level = make_torch_level();
+    level.torches_burn_under_water = {false, true, true};
+    Game game(make_config(), std::move(level));
+    EXPECT_TRUE(game.torches_out().empty());
+    game.set_water_level(1.0f);
+    EXPECT_TRUE(game.torches_out().empty());
+    game.set_water_level(3.0f);
+    EXPECT_EQ(game.torches_out(), (std::vector<std::size_t>{0}));
+    // The blue torch burns under water in this level.
+    game.set_water_level(5.0f);
+    EXPECT_EQ(game.torches_out(), (std::vector<std::size_t>{0}));
+
+    Level all_out = make_torch_level();
+    all_out.torches_burn_under_water = {false, false, false};
+    all_out.water_level = 5.0f;
+    EXPECT_EQ(Game(make_config(), std::move(all_out)).torches_out(), (std::vector<std::size_t>{0, 1}));
+}
+
+TEST(GameWaterTest, GeneratedLevelsChooseWhichTorchesBurnUnderWaterFromTheirSeed) {
+    GameConfig config = make_config();
+    config.level.water.chance = 1.0;
+    for (std::uint64_t seed = 1; seed <= 10; ++seed) {
+        const Game game(config, seed, LayoutKind::kDebug);
+        EXPECT_EQ(game.level().torches_burn_under_water, choose_torches_burn_under_water(config.level.water, seed));
     }
 }
 

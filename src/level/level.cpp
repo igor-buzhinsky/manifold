@@ -45,6 +45,17 @@ std::optional<float> choose_water_level(const LevelWaterConfig& config, float st
     return random_float(random, 0.0f, highest);
 }
 
+std::array<bool, 3> choose_torches_burn_under_water(const LevelWaterConfig& config, std::uint64_t level_seed) {
+    // Mixing the seed keeps the choice independent of the other random choices made from it.
+    constexpr std::uint64_t kTorchSeedSalt = 0x9b05688c2b3e6c1fULL;
+    Rng random(level_seed ^ kTorchSeedSalt);
+    std::array<bool, 3> burn{};
+    for (std::size_t i = 0; i < burn.size(); ++i) {
+        burn.at(i) = random_chance(random, config.burning_torches.at(i));
+    }
+    return burn;
+}
+
 LevelTexture choose_level_texture(const AssetCounts& counts, std::uint64_t level_seed) {
     // Mixing the seed keeps the choice independent of the random numbers used by level generation.
     constexpr std::uint64_t kTextureSeedSalt = 0x9e3779b97f4a7c15ULL;

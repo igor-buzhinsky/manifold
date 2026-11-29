@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <vector>
@@ -51,6 +52,13 @@ struct RenderStats {
 /// Needs a current OpenGL 4.1 core context, see Window for its whole lifetime.
 class Renderer {
 public:
+    /// One flame, as uploaded to the GPU for kFlameVertexShader in renderer.cpp.
+    struct FlameInstance {
+        glm::vec3 bottom;    ///< Center of the flame's bottom edge, see Torch::flame_bottom().
+        float phase;         ///< See torch_phase().
+        std::int32_t flame;  ///< The TorchFlame, as an index into the color arrays of kFlameFragmentShader.
+    };
+
     /// Compiles the shaders and uploads the meshes of the world, its texture and the flames to the GPU.
     ///
     /// The world, with the chests (see build_chest_mesh()), casts shadows, see build_world_mesh() and
@@ -98,15 +106,20 @@ public:
     /// \param bags     The bags of the piles of items, see Game::bag_views().
     /// \param water    The height of the water surface, or nothing if the level has no water, see
     ///                 Level::water_level.
+    /// \param torches_out The indices into World::torches() of the torches whose flames aren't drawn, see
+    ///                    Game::torches_out(). Their handles still are.
     /// \param options  Options for inspecting the level.
     void draw(const Camera& camera, const Lighting& lighting, const Viewport& viewport, float time,
               std::span<const DoorState> doors, std::span<const BagView> bags, std::optional<float> water,
-              const DrawOptions& options = {});
+              std::span<const std::size_t> torches_out, const DrawOptions& options = {});
 
     /// What the last call of draw() did.
     const RenderStats& stats() const { return stats_; }
 
 private:
+    /// Uploads the flames of the torches that burn into flame_buffer_ if `torches_out` changed since the last upload.
+    void update_flames(std::span<const std::size_t> torches_out);
+
     /// What the shaders need to show the water, see use_with_water().
     struct WaterUniforms {
         glm::vec3 eye{0.0f};  ///< Where the camera is.
@@ -167,9 +180,11 @@ private:
     GLuint light_buffer_ = 0;  ///< Uniform buffer with the lights, filled on every draw.
     GLuint flame_program_ = 0;
     GLuint flame_vertex_array_ = 0;
-    GLuint flame_buffer_ = 0;  ///< One FlameInstance per torch.
-    GLsizei flame_count_ = 0;
-    GLuint depth_program_ = 0;  ///< Draws only depth, for the pre-pass of draw().
+    GLuint flame_buffer_ = 0;               ///< One FlameInstance per torch that burns.
+    GLsizei flame_count_ = 0;               ///< How many flames flame_buffer_ holds.
+    std::vector<FlameInstance> flames_;     ///< The flame of each torch of the world, in its order.
+    std::vector<std::size_t> torches_out_;  ///< The torches whose flames flame_buffer_ leaves out.
+    GLuint depth_program_ = 0;              ///< Draws only depth, for the pre-pass of draw().
     GLuint shadow_program_ = 0;
     GLuint shadow_maps_ = 0;  ///< Cube map array with the shadow map of each slot of `shadow_cache_`.
     GLuint shadow_framebuffer_ = 0;

@@ -193,10 +193,12 @@ glm::vec3 level_ambient(std::uint64_t level_seed, const glm::vec3& texture_color
 /// \param exit     The level exit, see exit_light(), or none.
 /// \param time     Seconds since the start of the game.
 /// \param viewer   Where the scene is seen from, see select_lights().
+/// \param torches_out The indices into `torches` of the torches that don't burn, e.g. under water, see
+///                    Game::torches_out(), which give no light.
 /// \return The player's light first, if there is one, then the chosen lights of the torches and the exit, nearest
 ///         first.
 Lighting scene_lighting(const LightSettings& settings, const std::optional<glm::vec3>& eyes,
                         std::span<const Torch> torches, const std::optional<LevelExit>& exit, float time,
-                        const glm::vec3& viewer);
+                        const glm::vec3& viewer, std::span<const std::size_t> torches_out = {});
 
 }  // namespace manifold
