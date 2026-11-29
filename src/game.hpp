@@ -180,7 +180,8 @@ public:
     /// In water (see water_level()), walking and running slow down with the depth at the feet, see WaterMovementConfig,
     /// and from WaterMovementConfig::swim_depth, the player swims, see swimming(): moves as with Levitate, at
     /// WaterMovementConfig::swim_speed, but rises no higher than to float with the feet that deep, and a fall or a jump
-    /// into the water, faster than swimming, slows down to the speed of the keys over WaterMovementConfig::stop_time. A
+    /// into the water, faster than swimming, slows down to the speed of the keys over WaterMovementConfig::stop_time,
+    /// while the horizontal velocity of a jump becomes that of the keys at once. A
     /// swimmer is on the ground only while touching a floor below, and makes no footsteps. Hitting the floor while
     /// still sinking fast hurts as a landing does. Noclip and Levitate ignore the water, except for the breath.
     ///

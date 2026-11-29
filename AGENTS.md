@@ -44,8 +44,7 @@ print `OK` (it takes about a minute):
 
 It plays 40 seeds of each layout, with the settings of the files in `data/`, with random walking, running, stepping
 aside, standing, turning, looking, jumping and swimming up and down (it floods half of the first levels deep enough to
-swim), and opens and closes doors near the player, and checks the player's
-movement after every frame: no brief losses of the ground, no overlaps with the geometry or closed doors, no endless
+swim), and opens and closes doors near the player, and checks the player's movement after every frame: no brief losses of the ground, no overlaps with the geometry or closed doors, no endless
 falls, no speeds above running. It exits with 1 if one is broken, and lists examples with their layout, seed, level
 and frame (`--help` tells more). A run with more seeds or longer is worth it for a change that touches collision
 itself.

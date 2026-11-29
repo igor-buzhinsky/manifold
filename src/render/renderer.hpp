@@ -82,7 +82,9 @@ public:
     ///
     /// With water, everything is seen through the water between it and the camera, see through_water(): tinted blue and
     /// faded into the color of the water, which water_fog_color() lights by the lights around the camera. The surface
-    /// is a see-through rectangle over the level's bounds, lit as the world, nearly opaque from below.
+    /// is a see-through rectangle over the level's bounds, lit as the world, nearly opaque from below. The exit, also
+    /// see-through, is drawn before the surface if its center is on the other side of it from the camera, and after it
+    /// otherwise.
     ///
     /// Without a cutaway, the depth of the world and the doors is drawn first, so that the lighting, which is most of
     /// the work, runs only for the surfaces that are seen.

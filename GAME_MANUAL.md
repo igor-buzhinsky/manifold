@@ -240,17 +240,18 @@ has its own two sounds, picked when the level is generated.
 
 A level is flooded with a chance of 30%: the water surface is somewhere from the bottom of the level up to 1 m below the
 player's eyes at the start, so the party may start in water, but never with the head under it. From above, the water is
-clear, with a blue tint that grows with the depth; under water, everything fades into its blue with the distance, as far
-as about 7 m, and the surface above is a rippling blue ceiling.
+clear, with a blue tint that grows with the depth; under water, everything fades into its blue with the distance, by
+two thirds at 7 m, and the surface above is a rippling blue ceiling.
 
 Walking slows down with the depth of the water, from 2.5 m/s on dry ground to 1.2 m/s, the speed of swimming, where the
 water reaches the shoulders, and running slows down faster, down to walking where the water reaches the waist (half of
 the party's height), and from there on, running is walking. Where the water reaches the shoulders (80% of the height,
 1.44 m), the party swims: it doesn't fall, moves at 1.2 m/s in every direction, Page Up and Page Down swim up and down
-as with Levitate, and it floats with the head above water, no higher. A fall or a jump into deep water slows down within
-about a second, so deep water saves the party from a fall that would hurt, unless it is too shallow to stop it before the
-floor. A swimmer who reaches a floor or a ramp where the water is shallower walks out of the water. Swimming makes no
-footsteps. Noclip and Levitate fly as without water.
+as with Levitate, and it floats with the head above water, no higher. Swimming has no momentum sideways: a running jump
+into deep water stops there at once and swims on at the keys' speed. A fall or a jump into deep water slows down within
+about a second, so deep water saves the party from a fall that would hurt, unless it is too shallow to stop it before
+the floor. A swimmer who reaches a floor or a ramp where the water is shallower walks out of the water. Swimming makes
+no footsteps. Noclip and Levitate fly as without water.
 
 While the eyes are under water, the party holds its breath for 60 seconds. Then it drowns: each character loses hit
 points ever faster, so that an ordinary person of 100 hit points is dead 2 minutes later, after 3 minutes under water in
