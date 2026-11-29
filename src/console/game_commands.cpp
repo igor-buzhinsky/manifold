@@ -104,12 +104,12 @@ void add_walk_commands(Console& console, ConsoleState& state) {
     }
 }
 
-/// Describes the player's state for the player_info command: where they are and look, how they move, and noclip and
-/// Levitate.
+/// Describes the player's state for the player_info command: where they are and look, how they move, noclip and
+/// Levitate, and in a level with water, how deep in it they are and the party's breath.
 std::string describe_player(const Game& game) {
     const Player& player = game.player();
     const glm::vec2& velocity = player.horizontal_velocity();
-    return std::format(
+    std::string text = std::format(
         "Player at ({:.2f}, {:.2f}, {:.2f}), yaw {:.1f} deg, pitch {:.1f} deg\n"
         "{}, horizontal velocity ({:.2f}, {:.2f}) m/s, {:.2f} m/s, vertical speed {:.2f} m/s\n"
         "Noclip {}, Levitate {}",
@@ -117,24 +117,57 @@ std::string describe_player(const Game& game) {
         to_degrees(player.pitch()), player.on_ground() ? "On the ground" : "In the air", velocity.x, velocity.y,
         glm::length(velocity), player.vertical_speed(), game.noclip() ? "on" : "off",
         game.levitating() ? "in effect" : "not in effect");
+    if (game.water_level()) {
+        text += std::format("\nIn water {:.0f}% of the height{}{}, breath {:.1f} s, drowning for {:.1f} s",
+                            game.submersion() * 100.0f, game.swimming() ? ", swimming" : "",
+                            game.eyes_under_water() ? ", eyes under water" : "", game.breath().air,
+                            game.breath().drowning_time);
+    }
+    return text;
+}
+
+/// The height of the water surface of the level, or that it has none, for level_info and water.
+std::string describe_water(const Game& game) {
+    const std::optional<float> water = game.water_level();
+    return water ? std::format("Water surface at z = {:.2f}", *water) : std::string("No water");
+}
+
+/// Adds the water command, which shows, sets or drains the water of the level.
+void add_water_command(Console& console, Game& game) {
+    const std::string water_usage = "water [HEIGHT | off]";
+    console.add("water", water_usage,
+                "Shows the height of the level's water surface, or fills the level with water up to HEIGHT, or drains "
+                "it, until the level starts again.",
+                [&game, water_usage](std::span<const std::string> arguments) {
+                    if (arguments.empty()) {
+                        log_info("{}", describe_water(game));
+                    } else if (arguments.size() == 1 && arguments[0] == "off") {
+                        game.set_water_level(std::nullopt);
+                    } else {
+                        expect_count(arguments, 1, water_usage);
+                        game.set_water_level(parse_float_argument(arguments[0]));
+                    }
+                });
 }
 
 /// Adds the commands that inspect and move the player and the camera: level_info, player_info, camera, teleport,
-/// walk, run, next_level, load and noclip.
+/// walk, run, next_level, load, water and noclip.
 void add_player_commands(Console& console, CommandQueue& queue, Game& game, ConsoleState& state) {
     add_walk_commands(console, state);
-    console.add(
-        "level_info", "level_info", "Describes the level, depending on its layout, its texture and its ambient light.",
-        [&game, &state](std::span<const std::string> arguments) {
-            expect_count(arguments, 0, "level_info");
-            const glm::vec3& ambient = state.view.level_ambient;
-            const LevelTexture& texture = game.level().texture;
-            log_info("Level seed {}, layout {}:\n{}Texture {} {}\nAmbient light ({:.3f}, {:.3f}, {:.3f})", game.seed(),
-                     layout_name(game.level().layout), game.level().info,
-                     asset_key_name(level_textures_key(texture.kind)), texture.index, ambient.r, ambient.g, ambient.b);
-        });
+    add_water_command(console, game);
+    console.add("level_info", "level_info",
+                "Describes the level, depending on its layout, its texture, its ambient light and its water.",
+                [&game, &state](std::span<const std::string> arguments) {
+                    expect_count(arguments, 0, "level_info");
+                    const glm::vec3& ambient = state.view.level_ambient;
+                    const LevelTexture& texture = game.level().texture;
+                    log_info("Level seed {}, layout {}:\n{}Texture {} {}\nAmbient light ({:.3f}, {:.3f}, {:.3f})\n{}",
+                             game.seed(), layout_name(game.level().layout), game.level().info,
+                             asset_key_name(level_textures_key(texture.kind)), texture.index, ambient.r, ambient.g,
+                             ambient.b, describe_water(game));
+                });
     console.add("player_info", "player_info",
-                "Describes the player: position, view, velocity, whether on the ground, noclip and Levitate.",
+                "Describes the player: position, view, velocity, whether on the ground, noclip, Levitate and water.",
                 [&game](std::span<const std::string> arguments) {
                     expect_count(arguments, 0, "player_info");
                     log_info("{}", describe_player(game));

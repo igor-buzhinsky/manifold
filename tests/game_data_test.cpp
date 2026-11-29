@@ -171,6 +171,9 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_FLOAT_EQ(game.fall_damage.safe_speed, 6.0f);
     EXPECT_FLOAT_EQ(game.fall_damage.full_damage_speed, 18.0f);
     EXPECT_FLOAT_EQ(game.fall_damage.spread, 0.0f);
+    EXPECT_DOUBLE_EQ(game.level.water.chance, 0.3);
+    EXPECT_FLOAT_EQ(game.water.swim_depth, 0.8f);
+    EXPECT_FLOAT_EQ(game.drowning.breath, 60.0f);
     EXPECT_EQ(game.level.object_chances.torch_flames, (std::array<double, 3>{0.0, 1.0, 3.0}));
     EXPECT_EQ(game.level.chest_loot.golden.max_total_value, 9000);
     EXPECT_EQ(lights.player_color, glm::vec3(0.5f, 0.25f, 2.0f));
@@ -260,6 +263,20 @@ TEST(GameDataTest, ChecksTheLimitsOfTheConstants) {
     EXPECT_EQ(problems,
               "constants.json: item_piles has a max_drop_depth below drop_distance and player.radius together, which a "
               "drop down a ramp of 45 degrees needs");
+    json["item_piles"]["max_drop_depth"] = 1.0;
+
+    // Running must end before swimming starts, and swimming can't be faster than walking, 3 m/s here.
+    json["water"]["max_run_depth"] = 0.9;
+    json["water"]["swim_speed"] = 3.5;
+    json["water"]["swim_depth"] = 0;
+    problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
+    EXPECT_EQ(problems, "constants.json: water.swim_depth is 0, not a number above 0 and up to 1");
+    json["water"]["swim_depth"] = 0.8;
+    problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
+    EXPECT_EQ(problems, "constants.json: water.max_run_depth 0.9 is above water.swim_depth 0.8");
+    json["water"]["max_run_depth"] = 0.5;
+    problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
+    EXPECT_EQ(problems, "constants.json: water has a swim_speed above player.walk_speed");
 }
 
 TEST(GameDataTest, ChecksTheLimitsOfTheLevelLayouts) {

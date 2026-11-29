@@ -29,6 +29,16 @@ here doesn't break them, except a test that these files load without problems or
     landing speed that takes 100 hit points on average (`full_damage_speed`, faster than `safe_speed`), and the
     `spread` of each character's damage around that of the speed, as a part of it from 0 to 1 (0.3: up to 30% more or
     less). The damage grows with the square of the speed above `safe_speed`, and doesn't depend on `max_hp`.
+  - `water`: the chance that a level is flooded (`level_chance`), how far below the player's eyes at the start its
+    surface is at least (`min_depth_below_eyes`, in metres; the surface is drawn uniformly from the bottom of the level
+    up to there), and how the player moves in water (`WaterMovementConfig` in `src/game.hpp`): the depth at the feet,
+    as a part of the player's height, from which running is walking (`max_run_depth`) and from which the player swims
+    (`swim_depth`, at least `max_run_depth`), the `swim_speed` in metres per second (at most `player.walk_speed`), to
+    which walking slows down with the depth, and the `stop_time` in seconds over which water slows down a fall into it.
+  - `drowning`: how long the party holds its `breath` under water, in seconds, how long after that drowning takes 100
+    hit points (`full_damage_time`, in seconds; the damage grows with the square of the time without air), and how many
+    seconds of breath come back per second above water (`recovery`), see `DrowningConfig` in
+    `src/party/drowning.hpp`.
   - `level_objects`: the weights of the flames of torches (`torch_flames`: `orange`, `blue`, `green`, which needn't add
     up to 1), the `golden_chest_chance`, and how a `wooden_chest` and a `golden_chest` are filled: how many items are
     drawn (`min_draws` to `max_draws`), which values the items may have (`min_item_value` to `max_item_value`), and the
@@ -59,6 +69,6 @@ narrow for the player. If anything is wrong, the game doesn't start, and the log
 field, e.g. `data/spells.json: levitate.duration is -1, not a positive number`.
 
 A save keeps the party's mana and spells but not the level, which is generated again from its seed. So a saved game
-gives another level once `level_layouts.json` or the torch flames, the golden chest chance or the loot of chests in
-`constants.json` change, as it does when items or assets change. A spell in effect lasts at most its new `duration`
+gives another level once `level_layouts.json` or the torch flames, the golden chest chance, the loot of chests or the
+water of levels in `constants.json` change, as it does when items or assets change. A spell in effect lasts at most its new `duration`
 after loading.

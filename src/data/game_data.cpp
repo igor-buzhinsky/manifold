@@ -59,6 +59,8 @@ constexpr Range kNonNegative{.min = 0.0, .max = kFloatMax};
 constexpr Range kPositive{.min = 0.0, .max = kFloatMax, .above_min = true};
 /// A chance, from 0 to 1.
 constexpr Range kFraction{.min = 0.0, .max = 1.0};
+/// A part of something, above 0 and up to 1.
+constexpr Range kPositiveFraction{.min = 0.0, .max = 1.0, .above_min = true};
 /// A number of things or of attempts: an integer from 0 to 1000, or 1000000 for attempts. The limits keep huge
 /// values, such as a typo with too many zeros, from taking all memory or time.
 constexpr Range kSmallCount{.min = 0.0, .max = 1000.0};
@@ -90,6 +92,9 @@ std::string describe(const Range& range, bool integer) {
         }
         return std::format("{} {} {}", kind, range.above_min ? "above" : "of", format_limit(range.min)) +
                (range.above_min ? "" : " or more");
+    }
+    if (range.above_min) {
+        return std::format("{} above {} and up to {}", kind, format_limit(range.min), format_limit(range.max));
     }
     return std::format("{} from {} to {}", kind, format_limit(range.min), format_limit(range.max));
 }
@@ -442,6 +447,23 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     falls.order("safe_speed", game.fall_damage.safe_speed, "full_damage_speed", game.fall_damage.full_damage_speed,
                 true);
     falls.finish();
+
+    FieldReader water = file.object("water");
+    water.number("level_chance", game.level.water.chance, kFraction);
+    water.number("min_depth_below_eyes", game.level.water.min_depth_below_eyes, kNonNegative);
+    water.number("max_run_depth", game.water.max_run_depth, kPositiveFraction);
+    water.number("swim_depth", game.water.swim_depth, kPositiveFraction);
+    water.number("swim_speed", game.water.swim_speed, kPositive);
+    water.number("stop_time", game.water.stop_time, kPositive);
+    water.order("max_run_depth", game.water.max_run_depth, "swim_depth", game.water.swim_depth);
+    water.check(game.water.swim_speed <= game.walk_speed, "has a swim_speed above player.walk_speed");
+    water.finish();
+
+    FieldReader drowning = file.object("drowning");
+    drowning.number("breath", game.drowning.breath, kNonNegative);
+    drowning.number("full_damage_time", game.drowning.full_damage_time, kPositive);
+    drowning.number("recovery", game.drowning.recovery, kPositive);
+    drowning.finish();
 
     FieldReader objects = file.object("level_objects");
     LevelObjectChances& chances = game.level.object_chances;

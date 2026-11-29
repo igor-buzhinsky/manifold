@@ -41,8 +41,8 @@ struct RenderStats {
     std::size_t triangles = 0;
 };
 
-/// Draws the world, the torch flames and the bags of items on the floor with OpenGL, with shadows from the lights that
-/// cast them.
+/// Draws the world, the torch flames, the bags of items on the floor and the water with OpenGL, with shadows from the
+/// lights that cast them.
 ///
 /// Each light with a `shadow_id` gets a cube shadow map, which is kept for later frames as long as the
 /// light is drawn often enough, see ShadowCache. Lights and the world must therefore not move. A map is
@@ -78,7 +78,11 @@ public:
     Renderer& operator=(Renderer&&) = delete;
 
     /// Draws the shadow maps that are missing, then clears the bound framebuffer to black and draws the world,
-    /// the doors, the bags, the flames, the exit and the marker.
+    /// the doors, the bags, the flames, the water surface, the exit and the marker.
+    ///
+    /// With water, everything is seen through the water between it and the camera, see through_water(): tinted blue and
+    /// faded into the color of the water, which water_fog_color() lights by the lights around the camera. The surface
+    /// is a see-through rectangle over the level's bounds, lit as the world, nearly opaque from below.
     ///
     /// Without a cutaway, the depth of the world and the doors is drawn first, so that the lighting, which is most of
     /// the work, runs only for the surfaces that are seen.
@@ -90,14 +94,24 @@ public:
     /// \param doors    How far each door of the world is open, see Game::doors(). Doors without a state are drawn
     ///                 closed.
     /// \param bags     The bags of the piles of items, see Game::bag_views().
+    /// \param water    The height of the water surface, or nothing if the level has no water, see
+    ///                 Level::water_level.
     /// \param options  Options for inspecting the level.
     void draw(const Camera& camera, const Lighting& lighting, const Viewport& viewport, float time,
-              std::span<const DoorState> doors, std::span<const BagView> bags, const DrawOptions& options = {});
+              std::span<const DoorState> doors, std::span<const BagView> bags, std::optional<float> water,
+              const DrawOptions& options = {});
 
     /// What the last call of draw() did.
     const RenderStats& stats() const { return stats_; }
 
 private:
+    /// What the shaders need to show the water, see use_with_water().
+    struct WaterUniforms {
+        glm::vec3 eye{0.0f};  ///< Where the camera is.
+        float level = 0.0f;   ///< Height of the surface, far below the level without water.
+        glm::vec3 fog{0.0f};  ///< See water_fog_color().
+    };
+
     /// Draws the exit, if the level has one, blended over what is drawn already. Leaves GL_CLIP_DISTANCE0 as it
     /// is, so the exit is cut like the rest.
     ///
@@ -110,6 +124,17 @@ private:
     /// level texture to GL_TEXTURE_2D again at the end.
     void draw_bags(const Camera& camera, const glm::mat4& view_projection, std::span<const BagView> bags,
                    const Lighting& lighting, const DrawOptions& options) const;
+
+    /// Draws the water surface at `water_uniforms_`, blended over what is drawn already, with the lights and the shadow
+    /// maps that draw() bound. Leaves GL_CLIP_DISTANCE0 as it is, so the surface is cut like the rest.
+    ///
+    /// Changes the current program and the bound vertex array.
+    void draw_water(const glm::mat4& view_projection, const Lighting& lighting, float time,
+                    const DrawOptions& options) const;
+
+    /// Gives `program` the uniforms of water_functions() in renderer.cpp from `water_uniforms_`. Changes the current
+    /// program to it.
+    void use_with_water(GLuint program) const;
 
     /// Uploads the door halves again if a door has moved since they were last uploaded.
     ///
@@ -170,6 +195,10 @@ private:
     GLuint sprite_buffer_ = 0;          ///< One SpriteInstance per bag, filled on every draw that has bags.
     std::vector<GLuint> bag_textures_;  ///< The picture of each size of bags.
     std::vector<float> bag_aspects_;    ///< Width of each picture of bag_textures_ divided by its height.
+    GLuint water_program_ = 0;
+    GLuint water_vertex_array_ = 0;  ///< Without attributes, see kWaterVertexShader.
+    WorldBounds bounds_;             ///< The bounds of the world, which the water surface covers.
+    WaterUniforms water_uniforms_;   ///< The water of the current draw(), for use_with_water().
     RenderStats stats_;
 };
 

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -24,6 +25,7 @@
 #include "render/shadow_map.hpp"
 #include "render/texture_image.hpp"
 #include "render/viewport.hpp"
+#include "render/water.hpp"
 #include "render/world_mesh.hpp"
 #include "world/door.hpp"
 #include "world/item_pile.hpp"
@@ -64,6 +66,49 @@ void main() {
     gl_Position = u_view_projection * vec4(a_position, 1.0);
 }
 )glsl";
+
+/// The GLSL that shows what is seen through water, as through_water() of render/water.hpp does, with its uniforms:
+/// u_eye (where the camera is), u_water_level (the height of the surface, far below the level if it has no water) and
+/// u_water_fog (see water_fog_color()).
+std::string water_functions() {
+    return std::format(R"glsl(
+uniform vec3 u_eye;
+uniform float u_water_level;
+uniform vec3 u_water_fog;
+
+const float kWaterVisibility = {};
+const float kWaterTintDistance = {};
+const vec3 kWaterTint = vec3({}, {}, {});
+
+float underwater_length(vec3 point) {{
+    float length = distance(u_eye, point);
+    bool eye_under = u_eye.z < u_water_level;
+    bool point_under = point.z < u_water_level;
+    if (eye_under == point_under) {{
+        return eye_under ? length : 0.0;
+    }}
+    float cross = (u_water_level - u_eye.z) / (point.z - u_eye.z);
+    return eye_under ? cross * length : (1.0 - cross) * length;
+}}
+
+// `color`, a display color at `point`, as seen through the water between it and the eye.
+vec3 through_water(vec3 color, vec3 point) {{
+    float length = underwater_length(point);
+    if (length <= 0.0) {{
+        return color;
+    }}
+    vec3 tinted = mix(color, color * kWaterTint, 1.0 - exp(-length / kWaterTintDistance));
+    return mix(tinted, u_water_fog, 1.0 - exp(-length / kWaterVisibility));
+}}
+)glsl",
+                       kWaterVisibility, kWaterTintDistance, kWaterTint.r, kWaterTint.g, kWaterTint.b);
+}
+
+/// `source`, a shader, with water_functions() after the line of its version.
+std::string with_water(const std::string& source) {
+    const std::size_t line_end = source.find('\n', source.find("#version")) + 1;
+    return source.substr(0, line_end) + water_functions() + source.substr(line_end);
+}
 
 /// The size of the light array in kLightingFunctions.
 static_assert(kMaxLights == 32, "update u_lights in kLightingFunctions");
@@ -182,10 +227,11 @@ void main() {
     // The texture has an sRGB format, so sampling returns linear RGB.
     vec3 albedo = v_color * mix(vec3(1.0), texture(u_texture, v_uv).rgb, v_texture_weight);
     if (!u_lighting) {
-        frag_color = vec4(linear_to_srgb(albedo), 1.0);
+        frag_color = vec4(through_water(linear_to_srgb(albedo), v_position), 1.0);
         return;
     }
-    frag_color = display_color(albedo * irradiance(v_position, normalize(v_normal), 0.0));
+    vec3 color = display_color(albedo * irradiance(v_position, normalize(v_normal), 0.0)).rgb;
+    frag_color = vec4(through_water(color, v_position), 1.0);
 }
 )glsl";
 
@@ -244,16 +290,17 @@ void main() {
         discard;
     }
     if (!u_lighting) {
-        frag_color = vec4(linear_to_srgb(texel.rgb), 1.0);
+        frag_color = vec4(through_water(linear_to_srgb(texel.rgb), v_position), 1.0);
         return;
     }
-    frag_color = display_color(texel.rgb * irradiance(v_position, u_normal, 1.0));
+    vec3 color = display_color(texel.rgb * irradiance(v_position, u_normal, 1.0)).rgb;
+    frag_color = vec4(through_water(color, v_position), 1.0);
 }
 )glsl";
 
 /// The source of a fragment shader that lights with kLightingFunctions, which comes between `start` and `end`.
 std::string lit_fragment_shader(const char* start, const char* end) {
-    return std::string(start) + kLightingFunctions + end;
+    return with_water(std::string(start) + kLightingFunctions + end);
 }
 
 /// Draws only the depth of the world, so that the lit pass shades each pixel once, see Renderer::draw(). The position
@@ -322,6 +369,7 @@ uniform vec3 u_right;  // Horizontal unit vector to the right of the camera.
 uniform vec2 u_size;   // Width and height of a flame, in metres.
 uniform float u_cut_height;  // See DrawOptions::cut_height. Only used while GL_CLIP_DISTANCE0 is on.
 
+out vec3 v_position;
 out vec2 v_uv;
 flat out float v_phase;
 flat out int v_flame;
@@ -333,6 +381,7 @@ void main() {
     v_uv = corner;
     v_phase = a_phase;
     vec3 position = a_bottom + u_right * ((corner.x - 0.5) * u_size.x) + vec3(0.0, 0.0, corner.y * u_size.y);
+    v_position = position;
     gl_ClipDistance[0] = u_cut_height - position.z;
     gl_Position = u_view_projection * vec4(position, 1.0);
 }
@@ -345,6 +394,7 @@ void main() {
 /// discarded, so flames need no sorting by depth.
 constexpr const char* kFlameFragmentShader = R"glsl(
 #version 410 core
+in vec3 v_position;
 in vec2 v_uv;  // x across the flame, y from the bottom up, both in [0, 1].
 flat in float v_phase;
 flat in int v_flame;  // TorchFlame: 0 orange, 1 blue, 2 green.
@@ -387,7 +437,7 @@ void main() {
     }
     // Already sRGB: the flame is as bright as the display allows.
     vec3 color = heat > 0.65 ? kCore[v_flame] : heat > 0.35 ? kMiddle[v_flame] : kEdge[v_flame];
-    frag_color = vec4(color, 1.0);
+    frag_color = vec4(through_water(color, v_position), 1.0);
 }
 )glsl";
 
@@ -473,7 +523,7 @@ void main() {
     }
     float facing = abs(dot(normalize(v_normal), normalize(u_camera - v_position)));
     alpha *= mix(0.35, 1.0, facing);
-    frag_color = vec4(color * (0.55 + 0.45 * u_pulse), alpha);
+    frag_color = vec4(through_water(color * (0.55 + 0.45 * u_pulse), v_position), alpha);
 }
 )glsl";
 
@@ -498,6 +548,68 @@ void main() {
     frag_color = vec4(1.0, 0.2, 0.9, 1.0);
 }
 )glsl";
+
+/// Draws the water surface: a horizontal rectangle over the level's bounds at the height of the water, as a triangle
+/// strip of four vertices without attributes.
+constexpr const char* kWaterVertexShader = R"glsl(
+#version 410 core
+uniform mat4 u_view_projection;
+uniform vec4 u_bounds;       // x_min, y_min, x_max and y_max of the level.
+uniform float u_water_level;  // Height of the surface.
+uniform float u_cut_height;  // See DrawOptions::cut_height. Only used while GL_CLIP_DISTANCE0 is on.
+
+out vec3 v_position;
+
+void main() {
+    vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+    v_position = vec3(mix(u_bounds.xy, u_bounds.zw, corner), u_water_level);
+    gl_ClipDistance[0] = u_cut_height - v_position.z;
+    gl_Position = u_view_projection * vec4(v_position, 1.0);
+}
+)glsl";
+
+/// Lights the water surface, see kLightingFunctions, which comes between its two parts: blocky ripples of dark and
+/// light blue that drift over time, lit from the side the camera is on. From above, it is mostly see-through, and less
+/// at a grazing angle, as real water reflects more there. From below, it is nearly opaque, as water reflects most
+/// light back down beyond a steep angle, and fades into the water's color with the distance, as Daggerfall shows it.
+constexpr const char* kWaterFragmentShaderStart = R"glsl(
+#version 410 core
+in vec3 v_position;
+
+uniform bool u_lighting;  // If false, the surface has its plain color, without lights or shadows.
+uniform float u_time;     // Seconds since the start of the game.
+
+out vec4 frag_color;
+)glsl";
+
+/// See kWaterFragmentShaderStart.
+constexpr const char* kWaterFragmentShaderEnd = R"glsl(
+const float kTexelsPerMetre = 16.0;  // Big texels, for the retro look.
+// Colors of the troughs and the crests of the ripples, linear RGB.
+const vec3 kTrough = vec3(0.03, 0.12, 0.2);
+const vec3 kCrest = vec3(0.16, 0.42, 0.55);
+
+float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+void main() {
+    // Wrapping the cells keeps the arguments of sin() small, where they are precise.
+    vec2 cell = mod(floor(v_position.xy * kTexelsPerMetre), 256.0);
+    float wave = sin(0.45 * cell.x + 0.21 * cell.y + 0.9 * u_time) + sin(0.33 * cell.y - 0.17 * cell.x - 0.7 * u_time);
+    float shade = clamp(0.5 + 0.22 * wave + 0.2 * (hash(cell) - 0.5), 0.0, 1.0);
+    vec3 albedo = mix(kTrough, kCrest, shade);
+    bool from_below = u_eye.z < u_water_level;
+    vec3 normal = vec3(0.0, 0.0, from_below ? -1.0 : 1.0);
+    vec3 color = u_lighting ? display_color(albedo * irradiance(v_position, normal, 0.0)).rgb : linear_to_srgb(albedo);
+    float facing = abs(normalize(u_eye - v_position).z);
+    float alpha = from_below ? mix(0.95, 0.75, facing) : mix(0.6, 0.2, facing);
+    frag_color = vec4(through_water(color, v_position), alpha);
+}
+)glsl";
+
+/// Height of the water surface given to the shaders for a level without water: far below any level.
+constexpr float kNoWater = -1e9f;
 
 /// One light in the `Lights` uniform block, laid out as std140 wants it.
 struct GpuLight {
@@ -645,7 +757,7 @@ GLuint create_shadow_framebuffer(GLuint shadow_maps) {
 Renderer::Renderer(const World& world, const Image& texture, std::span<const Image> bags)
     : program_(link_program(kVertexShader, lit_fragment_shader(kFragmentShaderStart, kFragmentShaderEnd).c_str())),
       texture_(upload_texture(texture)),
-      flame_program_(link_program(kFlameVertexShader, kFlameFragmentShader)),
+      flame_program_(link_program(kFlameVertexShader, with_water(kFlameFragmentShader).c_str())),
       flame_count_(static_cast<GLsizei>(world.torches().size())),
       depth_program_(link_program(kDepthVertexShader, kDepthFragmentShader)),
       shadow_program_(link_program(kShadowVertexShader, kShadowFragmentShader)),
@@ -654,12 +766,15 @@ Renderer::Renderer(const World& world, const Image& texture, std::span<const Ima
       shadow_cache_(kShadowSlots),
       shadow_ranges_(kShadowSlots, 0.0f),
       shadow_positions_(kShadowSlots, glm::vec3(0.0f)),
-      exit_program_(link_program(kExitVertexShader, kExitFragmentShader)),
+      exit_program_(link_program(kExitVertexShader, with_water(kExitFragmentShader).c_str())),
       doors_(world.doors().begin(), world.doors().end()),
       door_texture_(upload_texture(make_door_texture(world.door_look()))),
       marker_program_(link_program(kMarkerVertexShader, kMarkerFragmentShader)),
       sprite_program_(link_program(kSpriteVertexShader,
-                                   lit_fragment_shader(kSpriteFragmentShaderStart, kSpriteFragmentShaderEnd).c_str())) {
+                                   lit_fragment_shader(kSpriteFragmentShaderStart, kSpriteFragmentShaderEnd).c_str())),
+      water_program_(link_program(kWaterVertexShader,
+                                  lit_fragment_shader(kWaterFragmentShaderStart, kWaterFragmentShaderEnd).c_str())),
+      bounds_(world.bounds()) {
     for (const Image& bag : bags) {
         bag_textures_.push_back(upload_texture(bag));
         // The bag isn't repeated, so its edges don't take the texels of the opposite edges.
@@ -760,12 +875,14 @@ Renderer::Renderer(const World& world, const Image& texture, std::span<const Ima
     glGenBuffers(1, &light_buffer_);
     glBindBuffer(GL_UNIFORM_BUFFER, light_buffer_);
     glBufferData(GL_UNIFORM_BUFFER, sizeof(GpuLights), nullptr, GL_DYNAMIC_DRAW);
-    for (const GLuint lit : {program_, sprite_program_}) {
+    for (const GLuint lit : {program_, sprite_program_, water_program_}) {
         glUniformBlockBinding(lit, glGetUniformBlockIndex(lit, "Lights"), kLightsBinding);
         glUseProgram(lit);
         glUniform1i(glGetUniformLocation(lit, "u_texture"), 0);
         glUniform1i(glGetUniformLocation(lit, "u_shadow_maps"), 1);
     }
+    // The water surface has no vertex attributes, but drawing needs a vertex array.
+    glGenVertexArrays(1, &water_vertex_array_);
     glUseProgram(flame_program_);
     glUniform2f(glGetUniformLocation(flame_program_, "u_size"), kFlameWidth, kFlameHeight);
 
@@ -780,6 +897,8 @@ Renderer::~Renderer() {
     glDeleteBuffers(1, &sprite_buffer_);
     glDeleteVertexArrays(1, &sprite_vertex_array_);
     glDeleteProgram(sprite_program_);
+    glDeleteVertexArrays(1, &water_vertex_array_);
+    glDeleteProgram(water_program_);
     glDeleteBuffers(1, &marker_buffer_);
     glDeleteVertexArrays(1, &marker_vertex_array_);
     glDeleteProgram(marker_program_);
@@ -883,7 +1002,7 @@ void Renderer::draw_exit(const Camera& camera, const glm::mat4& view_projection,
     if (!exit_center_) {
         return;
     }
-    glUseProgram(exit_program_);
+    use_with_water(exit_program_);
     glUniformMatrix4fv(glGetUniformLocation(exit_program_, "u_view_projection"), 1, GL_FALSE,
                        glm::value_ptr(view_projection));
     glUniform3fv(glGetUniformLocation(exit_program_, "u_center"), 1, glm::value_ptr(*exit_center_));
@@ -943,7 +1062,7 @@ void Renderer::draw_bags(const Camera& camera, const glm::mat4& view_projection,
     const glm::vec3 right{std::sin(camera.yaw), -std::cos(camera.yaw), 0.0f};
     const glm::vec3 normal = -camera.forward();
     const glm::vec3 up = glm::cross(right, camera.forward());
-    glUseProgram(sprite_program_);
+    use_with_water(sprite_program_);
     glUniformMatrix4fv(glGetUniformLocation(sprite_program_, "u_view_projection"), 1, GL_FALSE,
                        glm::value_ptr(view_projection));
     glUniform3fv(glGetUniformLocation(sprite_program_, "u_right"), 1, glm::value_ptr(right));
@@ -977,8 +1096,43 @@ void Renderer::draw_bags(const Camera& camera, const glm::mat4& view_projection,
     glBindTexture(GL_TEXTURE_2D, texture_);
 }
 
+void Renderer::use_with_water(GLuint program) const {
+    glUseProgram(program);
+    glUniform3fv(glGetUniformLocation(program, "u_eye"), 1, glm::value_ptr(water_uniforms_.eye));
+    glUniform1f(glGetUniformLocation(program, "u_water_level"), water_uniforms_.level);
+    glUniform3fv(glGetUniformLocation(program, "u_water_fog"), 1, glm::value_ptr(water_uniforms_.fog));
+}
+
+void Renderer::draw_water(const glm::mat4& view_projection, const Lighting& lighting, float time,
+                          const DrawOptions& options) const {
+    use_with_water(water_program_);
+    glUniformMatrix4fv(glGetUniformLocation(water_program_, "u_view_projection"), 1, GL_FALSE,
+                       glm::value_ptr(view_projection));
+    glUniform4f(glGetUniformLocation(water_program_, "u_bounds"), bounds_.x_min, bounds_.y_min, bounds_.x_max,
+                bounds_.y_max);
+    glUniform1f(glGetUniformLocation(water_program_, "u_cut_height"), options.cut_height.value_or(0.0f));
+    glUniform1i(glGetUniformLocation(water_program_, "u_lighting"), options.lighting ? 1 : 0);
+    glUniform3fv(glGetUniformLocation(water_program_, "u_ambient"), 1, glm::value_ptr(lighting.ambient));
+    glUniform1f(glGetUniformLocation(water_program_, "u_shadow_bias"), options.shadow_bias);
+    glUniform1f(glGetUniformLocation(water_program_, "u_time"), time);
+    glBindVertexArray(water_vertex_array_);
+    // See-through, so drawn after everything opaque, without writing depth, and seen from both sides.
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    glDisable(GL_CULL_FACE);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glEnable(GL_CULL_FACE);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+}
+
 void Renderer::draw(const Camera& camera, const Lighting& lighting, const Viewport& viewport, float time,
-                    std::span<const DoorState> doors, std::span<const BagView> bags, const DrawOptions& options) {
+                    std::span<const DoorState> doors, std::span<const BagView> bags, std::optional<float> water,
+                    const DrawOptions& options) {
+    water_uniforms_.eye = camera.position;
+    water_uniforms_.level = water.value_or(kNoWater);
+    water_uniforms_.fog = water_fog_color(lighting, camera.position, options.lighting);
     update_doors(doors);
     // Without lighting, no lights are needed, nor their shadow maps.
     const std::span<const PointLight> used_lights =
@@ -998,7 +1152,7 @@ void Renderer::draw(const Camera& camera, const Lighting& lighting, const Viewpo
     glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(GpuLights), &lights);
     glBindBufferBase(GL_UNIFORM_BUFFER, kLightsBinding, light_buffer_);
 
-    glUseProgram(program_);
+    use_with_water(program_);
     glUniformMatrix4fv(glGetUniformLocation(program_, "u_view_projection"), 1, GL_FALSE,
                        glm::value_ptr(view_projection));
     glUniform3fv(glGetUniformLocation(program_, "u_ambient"), 1, glm::value_ptr(lighting.ambient));
@@ -1065,7 +1219,7 @@ void Renderer::draw(const Camera& camera, const Lighting& lighting, const Viewpo
     if (flame_count_ > 0) {
         // Flames turn to the camera only around the vertical, so they stay upright when looking up or down.
         const glm::vec3 right{std::sin(camera.yaw), -std::cos(camera.yaw), 0.0f};
-        glUseProgram(flame_program_);
+        use_with_water(flame_program_);
         glUniformMatrix4fv(glGetUniformLocation(flame_program_, "u_view_projection"), 1, GL_FALSE,
                            glm::value_ptr(view_projection));
         glUniform3fv(glGetUniformLocation(flame_program_, "u_right"), 1, glm::value_ptr(right));
@@ -1075,6 +1229,9 @@ void Renderer::draw(const Camera& camera, const Lighting& lighting, const Viewpo
         glDisable(GL_CULL_FACE);
         glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, flame_count_);
         glEnable(GL_CULL_FACE);
+    }
+    if (water) {
+        draw_water(view_projection, lighting, time, options);
     }
     draw_exit(camera, view_projection, time, options);
     glDisable(GL_CLIP_DISTANCE0);

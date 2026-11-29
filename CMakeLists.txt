@@ -80,6 +80,7 @@ add_library(manifold_core STATIC
     src/level/level.cpp
     src/level/room_layout.cpp
     src/level/texture_kind.cpp
+    src/party/drowning.cpp
     src/party/fall_damage.cpp
     src/party/party.cpp
     src/party/spells.cpp
@@ -93,6 +94,7 @@ add_library(manifold_core STATIC
     src/render/stb_image_write.cpp
     src/render/texture_image.cpp
     src/render/viewport.cpp
+    src/render/water.cpp
     src/render/world_mesh.cpp
     src/save/saved_game.cpp
     src/settings/settings.cpp
@@ -199,9 +201,11 @@ if(MANIFOLD_BUILD_TESTS)
         tests/crosshair_test.cpp
         tests/damage_flash_test.cpp
         tests/door_test.cpp
+        tests/drowning_test.cpp
         tests/fall_damage_test.cpp
         tests/game_commands_test.cpp
         tests/game_test.cpp
+        tests/game_water_test.cpp
         tests/inventory_screen_test.cpp
         tests/item_split_dialog_test.cpp
         tests/inventory_test.cpp
@@ -228,6 +232,7 @@ if(MANIFOLD_BUILD_TESTS)
         tests/spells_test.cpp
         tests/spell_sounds_test.cpp
         tests/random_test.cpp
+        tests/render_water_test.cpp
         tests/raycast_test.cpp
         tests/text_field_test.cpp
         tests/room_layout_test.cpp

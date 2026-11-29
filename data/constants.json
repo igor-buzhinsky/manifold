@@ -20,6 +20,19 @@
     "full_damage_speed": 18.0,
     "spread": 0.3
   },
+  "water": {
+    "level_chance": 0.3,
+    "min_depth_below_eyes": 1.0,
+    "max_run_depth": 0.5,
+    "swim_depth": 0.8,
+    "swim_speed": 1.2,
+    "stop_time": 0.3
+  },
+  "drowning": {
+    "breath": 60,
+    "full_damage_time": 120,
+    "recovery": 10
+  },
   "level_objects": {
     "torch_flames": {
       "orange": 0.5,

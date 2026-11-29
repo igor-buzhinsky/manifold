@@ -27,6 +27,14 @@ float damage_flash_opacity(float elapsed, int damage) {
     return peak * (1.0f - (elapsed / kDamageFlashDuration));
 }
 
+float drowning_opacity(float drowning_time, float full_damage_time) {
+    if (drowning_time <= 0.0f) {
+        return 0.0f;
+    }
+    const float part = full_damage_time > 0.0f ? std::min(drowning_time / full_damage_time, 1.0f) : 1.0f;
+    return kDrowningMinOpacity + ((kDrowningMaxOpacity - kDrowningMinOpacity) * part);
+}
+
 void add_damage_flash(OverlayMesh& mesh, const PixelSize& picture, float opacity) {
     if (opacity <= 0.0f) {
         return;

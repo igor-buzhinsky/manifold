@@ -76,7 +76,9 @@ struct MovementSimExample {
 
 /// What a movement simulation found.
 struct MovementSimReport {
-    long frames = 0;     ///< Frames simulated, over all seeds and layouts.
+    long frames = 0;  ///< Frames simulated, over all seeds and layouts.
+    /// Frames in which the player swam, see Game::swimming(), which count no time in the air.
+    long swimming_frames = 0;
     int levels = 0;      ///< Levels played, including the next levels reached through an exit.
     int jumps = 0;       ///< Jumps made.
     int real_drops = 0;  ///< Falls of at least kRealDrop without a jump, e.g. off the side of a ramp.
@@ -93,7 +95,9 @@ struct MovementSimReport {
 /// Plays levels with random input and checks invariants of the player's movement after every frame.
 ///
 /// For each layout and seed, a game starts at that seed and the player walks, runs, steps aside, stands, turns, looks
-/// up and down and jumps at random, with new keys every 0.7 s, for MovementSimConfig::seconds. Each time, the door
+/// up and down and jumps at random, with new keys every 0.7 s, for MovementSimConfig::seconds. In water deep enough,
+/// the player swims instead, and holds the key to swim up or down, see Game::update(). Half of the first levels get
+/// water up to 2.5 m above the start, deeper than levels have, so that the player swims there. Each time, the door
 /// nearest to the player, if one is within 4 m, starts to open or close with a chance of 50%, unless the game refuses.
 /// A level whose exit is reached is followed by the next one, as in the game. The random choices depend only on the
 /// seed, so a run can be repeated. It checks the invariants of MovementViolation.

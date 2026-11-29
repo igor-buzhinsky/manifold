@@ -11,6 +11,7 @@
 #include <glm/vec3.hpp>
 
 #include "level/level.hpp"
+#include "party/drowning.hpp"
 #include "party/party.hpp"
 #include "party/spells.hpp"
 #include "world/door.hpp"
@@ -69,6 +70,8 @@ struct LevelProgress {
     /// The piles of items on the floor that have items, in order, see Game::item_piles().
     // Without the initializer, GCC warns about progress that leaves it out.
     std::vector<SavedItemPile> piles = {};  // NOLINT(readability-redundant-member-init)
+    /// The party's breath, see Game::breath().
+    Breath breath = {};  // NOLINT(readability-redundant-member-init)
 
     bool operator==(const LevelProgress&) const = default;
 };
@@ -107,7 +110,7 @@ struct SavedGame {
 ///
 /// Increase it when the meaning of the fields changes, e.g. when level generation from a seed changes, so older
 /// saves are refused instead of giving other levels.
-inline constexpr int kSaveFormatVersion = 5;
+inline constexpr int kSaveFormatVersion = 6;
 
 /// Writes a save as JSON: an object with `version` (kSaveFormatVersion), `seed`, `level_number`, `time`, `party`,
 /// `mana`, `max_mana`, `spells`, `inventory`, only if the layout was given, `layout` with its name, see
@@ -122,8 +125,9 @@ inline constexpr int kSaveFormatVersion = 5;
 /// `progress` is an object with `time`, `party`, `mana`, `max_mana`, `spells` and `inventory` as above, `player` (an
 /// object with `position` [x, y, z], `yaw`, `pitch`, `vertical_speed`, `horizontal_velocity` [x, y] and `on_ground`),
 /// `doors` (an array with an object of `openness` and `target` for each door), `chests` (an array with an array of
-/// stacks of items for each chest, as in `inventory`) and `piles` (an array with an object for each pile of items on
-/// the floor: its `center` [x, y, z] and its `items`, stacks as in `inventory`).
+/// stacks of items for each chest, as in `inventory`), `piles` (an array with an object for each pile of items on
+/// the floor: its `center` [x, y, z] and its `items`, stacks as in `inventory`) and `breath` (an object with `air`
+/// and `drowning_time`, see Breath).
 std::string save_to_json(const SavedGame& save);
 
 /// Reads a save written by save_to_json().
@@ -138,7 +142,8 @@ std::string save_to_json(const SavedGame& save);
 ///         made before stacking have; a save without it, made before the party had items, has none. `progress` is
 ///         optional, but if it is there, it must have all its fields, with the same checks, a `time` not before the
 ///         level's, finite numbers for the player, a `pitch` within the limits of Player::pitch() and a `yaw` within
-///         [0, 2 pi), doors with an `openness` from 0 to 1 and a `target` of 0 or 1, and piles with at least one stack.
+///         [0, 2 pi), doors with an `openness` from 0 to 1 and a `target` of 0 or 1, piles with at least one stack, and
+///         a `breath` with a non-negative `air` and `drowning_time`, which Game::load() cuts to DrowningConfig::breath.
 ///         `piles` may be missing, in saves made before items could be dropped, which have none. Unknown fields are
 ///         ignored.
 SavedGame parse_saved_game(std::string_view json);

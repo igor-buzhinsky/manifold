@@ -34,5 +34,14 @@ TEST(DamageFlashTest, CoversThePictureOnlyWhileVisible) {
     }
 }
 
+TEST(DamageFlashTest, DrowningIsRedderTheLongerItLasts) {
+    EXPECT_FLOAT_EQ(drowning_opacity(0.0f, 120.0f), 0.0f);
+    EXPECT_FLOAT_EQ(drowning_opacity(1e-3f, 120.0f),
+                    kDrowningMinOpacity + ((kDrowningMaxOpacity - kDrowningMinOpacity) * 1e-3f / 120.0f));
+    EXPECT_FLOAT_EQ(drowning_opacity(60.0f, 120.0f), (kDrowningMinOpacity + kDrowningMaxOpacity) / 2.0f);
+    EXPECT_FLOAT_EQ(drowning_opacity(120.0f, 120.0f), kDrowningMaxOpacity);
+    EXPECT_FLOAT_EQ(drowning_opacity(500.0f, 120.0f), kDrowningMaxOpacity);
+}
+
 }  // namespace
 }  // namespace manifold
