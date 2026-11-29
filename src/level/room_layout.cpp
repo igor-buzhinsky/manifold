@@ -648,7 +648,7 @@ void add_block(World& world, const GridPlacement& grid, const TileRect& rect, fl
                         .yaw = 0.0f});
 }
 
-/// Adds blocks from the floor to the ceiling that cover the wall tiles of every layer, a few tiles each, see
+/// Adds blocks from the floor to the ceiling that cover the wall tiles of every layer, a rectangle of tiles each, see
 /// cover_with_rectangles().
 void add_walls(World& world, const LayeredPlan& plan, const GridPlacement& grid, float height) {
     for (std::size_t index = 0; index < plan.layers.size(); ++index) {
@@ -660,8 +660,8 @@ void add_walls(World& world, const LayeredPlan& plan, const GridPlacement& grid,
     }
 }
 
-/// Adds the floors between layers as thin blocks, a few tiles each (see cover_with_rectangles()), except at holes and
-/// where neither layer has anything.
+/// Adds the floors between layers as thin blocks, a rectangle of tiles each (see cover_with_rectangles()), except at
+/// holes and where neither layer has anything.
 void add_slabs(World& world, const LayeredPlan& plan, const GridPlacement& grid, float height, float thickness) {
     for (std::size_t index = 0; index + 1 < plan.layers.size(); ++index) {
         const RoomPlan& below = plan.layers[index];
