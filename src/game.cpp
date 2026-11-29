@@ -549,9 +549,10 @@ void Game::move_player(const PlayerInput& input, float dt, std::span<const Obsta
     bool landed = vertical_speed < 0.0f && result.correction.z > 0.0f;
 
     // Walking down a slope, the ground drops away faster than gravity pulls the player down at first. If
-    // there is ground close below, move down onto it, so the player doesn't fall in small hops.
+    // there is ground close below, move down onto it, so the player doesn't fall in small hops. Standing still in a
+    // very short frame, the fall can be lost to rounding, so the ground just below is looked for too.
     if (!landed && player_.on_ground() && vertical_speed <= 0.0f) {
-        const float snap = glm::length(glm::vec2(displacement)) * max_snap_slope_;
+        const float snap = std::max(glm::length(glm::vec2(displacement)) * max_snap_slope_, kMinSnapDistance);
         const SlideResult snapped = move_and_slide(level_.world, player_.body(), {0.0f, 0.0f, -snap}, blockers);
         if (snapped.correction.z > 0.0f) {
             player_.set_position(snapped.position);

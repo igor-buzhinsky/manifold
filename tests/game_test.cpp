@@ -467,6 +467,26 @@ TEST(GameTest, EachLevelHasTheTextureOfItsSeedAmongTheAssets) {
     }
 }
 
+TEST(GameTest, AVeryShortFrameKeepsThePlayerOnTheGroundHighUp) {
+    // At 6.6 m, a float changes by about 5e-7 m at least, more than gravity pulls a standing player down in 0.1 ms
+    // (1e-7 m), so that fall is lost to rounding.
+    World world({.x_min = -10.0f, .x_max = 10.0f, .y_min = -10.0f, .y_max = 10.0f, .height = 10.0f});
+    world.add_obstacle({.base_center = {0.0f, 0.0f, 0.0f}, .half_size = glm::vec2(5.0f), .height = 6.6f});
+    Game game(make_config(), Level{.layout = LayoutKind::kDebug,
+                                   .world = std::move(world),
+                                   .player_start = {0.0f, 0.0f, 6.6f},
+                                   .info = "A platform 6.6 m high"});
+    ASSERT_TRUE(game.player().on_ground());
+    for (int frame = 0; frame < 10; ++frame) {
+        game.update({}, 1e-4f);
+        EXPECT_TRUE(game.player().on_ground()) << frame;
+        EXPECT_EQ(game.player().position().z, 6.6f);
+    }
+    // So a jump in the next frame isn't lost.
+    game.update({.rise = 1.0f}, 1e-4f);
+    EXPECT_GT(game.player().vertical_speed(), 0.0f);
+}
+
 TEST(GameTest, StandingOnFloorKeepsVerticalSpeedZero) {
     Game game(make_config(), 1, LayoutKind::kDebug);
     for (int i = 0; i < 10; ++i) {
