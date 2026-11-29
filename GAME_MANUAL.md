@@ -186,15 +186,16 @@ where they were put while the party is in the level. A level that starts again, 
 again. Items moved to the other grid join the stack of their kind there, or start a new stack at its end.
 
 The Drop items button, at the bottom right of the party's inventory, drops items on the floor: it shows the party's
-items next to those of a bag on the floor, titled "Bag on the floor", and items are moved into the bag as into a chest.
-It works only while the party stands on the ground, not in the air or while levitating. The bag lies under the party, in
-a circle as large as the party's: if that circle overlaps the circle of a bag already there, the items join the bag
-whose circle it overlaps most, so that the floor doesn't fill with bags. A bag that gets no items, or loses all of them,
-is gone. A bag is drawn a little away from the center of its circle, on the far side from the party, so that the party
-sees it in front of their feet when looking down, whichever way they face. It is larger the heavier its items are, from
-a small pouch for a few gems to a large sack, and it doesn't block the way. Activating it, with E or a click, shows what
-it holds next to the party's items, as for a chest. E reaches a bag up to 2 m away horizontally, also when looking down
-at it from farther along the view, and while the party stands on a bag's circle, E opens that bag if the view points at
+items next to those of a bag on the floor, titled "Items on the floor", and items are moved into the bag as into a
+chest. It works only while the party stands on the ground, not in the air or while levitating. The bag lies under the
+party, in a circle as large as the party's: if that circle overlaps the circle of a bag already there, the items join
+the bag whose circle it overlaps most, so that the floor doesn't fill with bags. A bag that gets no items, or loses all
+of them, is gone. A bag is drawn a little away from the center of its circle, on the far side from the party, so that
+the party sees it in front of their feet when looking down, whichever way they face. It has one of four sizes by the
+weight of its items: a pouch of 0.3 m below 5 kg, 0.45 m from 5 kg, 0.6 m from 20 kg and a sack of 0.8 m from 60 kg. It
+is drawn as blocky as the walls, and it doesn't block the way. Activating it, with E or a click, shows what it holds
+next to the party's items, as for a chest. E reaches a bag up to 2 m away horizontally, also when looking down at it
+from farther along the view, and while the party stands on a bag's circle, E opens that bag if the view points at
 nothing else, since the bag at the party's feet is below the center of the view. Bags stay where they are while the
 party is in the level, and are saved; a level that starts again from its start has none.
 

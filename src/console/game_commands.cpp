@@ -685,7 +685,8 @@ void add_pile_commands(Console& console, Game& game) {
                             "bag {:.2f} m{}",
                             i, pile.center.x, pile.center.y, pile.center.z, item_count(pile.items.item_count()),
                             stack_count(pile.items.size()), format_weight(weight), pile.items.value(game.items()),
-                            bag_size(weight, game.item_pile_config()), describe_items(pile.items, game.items()));
+                            game.item_pile_config().bags.at(bag_size_index(weight, game.item_pile_config())).size,
+                            describe_items(pile.items, game.items()));
                     }
                     log_info("{} piles{}", piles.size(), list);
                 });

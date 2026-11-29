@@ -36,10 +36,11 @@ here doesn't break them, except a test that these files load without problems or
     [DEBUGGING.md](../DEBUGGING.md#items).
   - `item_piles`: the items that the party drops on the floor (`ItemPileConfig` in `src/world/item_pile.hpp`): how far
     from the center of its pile a bag is drawn, on the far side from the viewer (`bag_offset`, in metres, less than the
-    player's `radius`), the smallest and the largest size of a bag (`min_bag_size`, `max_bag_size`, in metres), how many
-    kilograms a litre of a bag weighs (`bag_density`), which with the weight of its items gives its size, and by how
-    much the floors of two piles may differ to be the same floor, which a drop can join (`same_floor_height`, in
-    metres).
+    player's `radius`), the four sizes of bags in `bags` (`small`, `medium`, `large` and `huge`, each with its `size`
+    in metres and the `min_weight` of items in kilograms from which a bag has it; each larger and for heavier items
+    than the one before, and `small` from 0), how many pixels of the bag's picture make a metre of a bag
+    (`bag_texels_per_metre`, 64 as the textures of levels, so bags are as blocky as walls), and by how much the floors
+    of two piles may differ to be the same floor, which a drop can join (`same_floor_height`, in metres).
   - `lighting`: the `candlelight` (`color` as linear RGB, `intensity` at 1 m, `range` in metres), the `intensity` and
     `range` of each `torch` and of the `exit`, the `fade_distance` over which lights fade out before they are left out,
     and the `level_ambient_luminance` of the ambient light of the levels that have it. The debug overlay changes the

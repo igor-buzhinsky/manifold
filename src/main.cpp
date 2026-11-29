@@ -198,17 +198,25 @@ manifold::Image load_texture_of_level(const manifold::Game& game, const manifold
     return std::move(*image);
 }
 
-/// Loads the picture of the bags of items on the floor, the first file of manifold::AssetKey::kItemPileSprites. If it
-/// can't be used, bags are plain grey squares, after a warning.
-manifold::Image load_bag_sprite(const manifold::AssetMapping& assets) {
+/// Loads the pictures of the bags of items on the floor, from the first file of manifold::AssetKey::kItemPileSprites:
+/// one for each size of manifold::ItemPileConfig::bags, scaled down to its
+/// manifold::ItemPileConfig::bag_texels_per_metre, see manifold::scale_to_texel_density(), so that it is as blocky as
+/// the walls. If the file can't be used, bags are plain grey squares, after a warning.
+std::vector<manifold::Image> load_bag_sprites(const manifold::AssetMapping& assets,
+                                              const manifold::ItemPileConfig& config) {
     const std::optional<std::filesystem::path> path = assets.path(manifold::AssetKey::kItemPileSprites, 0);
-    std::optional<manifold::Image> image = path ? manifold::load_image(*path) : std::nullopt;
+    const std::optional<manifold::Image> image = path ? manifold::load_image(*path) : std::nullopt;
     if (!image) {
         manifold::log_warning("Sprite {} 0 can't be used, so bags of items are grey squares",
                               manifold::asset_key_name(manifold::AssetKey::kItemPileSprites));
-        return manifold::fallback_texture();
     }
-    return std::move(*image);
+    std::vector<manifold::Image> sprites;
+    sprites.reserve(config.bags.size());
+    for (const manifold::BagSize& bag : config.bags) {
+        sprites.push_back(image ? manifold::scale_to_texel_density(*image, bag.size, config.bag_texels_per_metre)
+                                : manifold::fallback_texture());
+    }
+    return sprites;
 }
 
 /// The sounds of doors and chests, loaded once for all levels.
@@ -292,7 +300,7 @@ void start_level(std::optional<manifold::Renderer>& renderer, const manifold::Ga
     view.level_ambient =
         manifold::level_ambient(game.seed(), manifold::mean_linear_color(texture), view.lights.level_ambient_luminance);
     view.lights.ambient = view.level_ambient;
-    renderer.emplace(game.world(), texture, load_bag_sprite(assets));
+    renderer.emplace(game.world(), texture, load_bag_sprites(assets, game.item_pile_config()));
 }
 
 /// The images of the portraits of the party, which are loaded again whenever the party gets other portraits, and draws
@@ -1382,7 +1390,7 @@ void close_old_level_screens(Ui& ui, const manifold::Game& game) {
 }
 
 /// The title of the items of a pile on the floor, next to the party's.
-constexpr const char* kPileTitle = "Bag on the floor";
+constexpr const char* kPileTitle = "Items on the floor";
 
 /// Opens the inventory that `request` asks for over the open screens, instead of another one that is open. A chest or
 /// a pile that the level doesn't have, or a drop while the party can't drop items, is logged as a warning.

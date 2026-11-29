@@ -1,6 +1,7 @@
 #include "world/item_pile.hpp"
 
 #include <cmath>
+#include <cstddef>
 #include <numbers>
 #include <optional>
 #include <vector>
@@ -20,6 +21,8 @@ namespace {
 constexpr float kPi = std::numbers::pi_v<float>;
 constexpr float kRadius = 0.6f;
 constexpr float kSameFloor = 0.5f;
+/// The default settings, whose bags are 0.4 m from the centers of their piles, the smallest 0.3 m large.
+const ItemPileConfig kConfig;
 
 /// A pile with one item at `center`.
 ItemPile pile_at(const glm::vec3& center) { return {.center = center, .items = Inventory({0})}; }
@@ -49,32 +52,38 @@ TEST(ItemPileTest, DropJoinsOnlyPilesOnTheSameFloor) {
     EXPECT_EQ(pile_for_drop(piles, {0.0f, 0.0f, 0.0f}, kRadius, kSameFloor), 2U);
 }
 
-TEST(ItemPileTest, BagGrowsWithTheCubeRootOfTheWeightWithinItsLimits) {
+TEST(ItemPileTest, BagHasTheLargestSizeWhoseWeightTheItemsReach) {
     const ItemPileConfig config;
-    EXPECT_FLOAT_EQ(bag_size(0, config), config.min_bag_size);
-    EXPECT_FLOAT_EQ(bag_size(10, config), config.min_bag_size);  // A few gems.
-    // 60 kg at 0.6 kg per litre are 100 litres, a cube of 0.464 m.
-    EXPECT_NEAR(bag_size(60000, config), std::cbrt(0.1f), 1e-5f);
-    // 480 kg are 8 times as much, twice as large, but the bag isn't larger than its limit.
-    EXPECT_FLOAT_EQ(bag_size(480000, config), config.max_bag_size);
+    EXPECT_EQ(bag_size_index(0, config), 0U);
+    EXPECT_EQ(bag_size_index(10, config), 0U);  // A few gems.
+    EXPECT_EQ(bag_size_index(4999, config), 0U);
+    EXPECT_EQ(bag_size_index(5000, config), 1U);
+    EXPECT_EQ(bag_size_index(40000, config), 2U);
+    EXPECT_EQ(bag_size_index(60000, config), 3U);
+    EXPECT_EQ(bag_size_index(1000000, config), 3U);
+    // Each size is larger than the one before.
+    for (std::size_t i = 1; i < kBagSizeCount; ++i) {
+        EXPECT_GT(config.bags.at(i).size, config.bags.at(i - 1).size);
+    }
 }
 
 TEST(ItemPileTest, BagIsBehindTheCenterSeenFromAfar) {
     const glm::vec3 center{5.0f, 0.0f, 0.0f};
     // Whichever way the viewer faces.
     for (const float yaw : {0.0f, 1.0f, kPi}) {
-        const BagView bag = bag_view(center, kRadius, {0.0f, 0.0f, 1.7f}, yaw, 0.3f, 0.4f);
+        const BagView bag = bag_view(center, kRadius, {0.0f, 0.0f, 1.7f}, yaw, 0, kConfig);
         EXPECT_NEAR(bag.bottom.x, 5.4f, 1e-5f);
         EXPECT_NEAR(bag.bottom.y, 0.0f, 1e-5f);
         EXPECT_FLOAT_EQ(bag.bottom.z, 0.0f);
         EXPECT_FLOAT_EQ(bag.size, 0.3f);
+        EXPECT_EQ(bag.size_index, 0U);
     }
 }
 
 TEST(ItemPileTest, BagIsInFrontOfAViewerAtTheCenter) {
     const glm::vec3 center{1.0f, 2.0f, 0.0f};
     for (const float yaw : {0.0f, kPi / 2.0f, 4.0f}) {
-        const BagView bag = bag_view(center, kRadius, center + glm::vec3(0.0f, 0.0f, 1.7f), yaw, 0.3f, 0.4f);
+        const BagView bag = bag_view(center, kRadius, center + glm::vec3(0.0f, 0.0f, 1.7f), yaw, 0, kConfig);
         EXPECT_NEAR(bag.bottom.x, 1.0f + (0.4f * std::cos(yaw)), 1e-5f);
         EXPECT_NEAR(bag.bottom.y, 2.0f + (0.4f * std::sin(yaw)), 1e-5f);
     }
@@ -84,11 +93,11 @@ TEST(ItemPileTest, BagMovesSmoothlyAsTheViewerWalksOverThePile) {
     // Walking along x over the pile and facing +y, the bag turns from behind the center (+x) to in front of the viewer
     // (+y) and back to behind the center (-x), without jumps.
     const glm::vec3 center{0.0f, 0.0f, 0.0f};
-    glm::vec3 previous = bag_view(center, kRadius, {-1.0f, 0.0f, 1.7f}, kPi / 2.0f, 0.3f, 0.4f).bottom;
+    glm::vec3 previous = bag_view(center, kRadius, {-1.0f, 0.0f, 1.7f}, kPi / 2.0f, 0, kConfig).bottom;
     EXPECT_NEAR(previous.x, 0.4f, 1e-5f);
     for (int step = 1; step <= 200; ++step) {
         const float x = -1.0f + (0.01f * static_cast<float>(step));
-        const glm::vec3 bottom = bag_view(center, kRadius, {x, 0.0f, 1.7f}, kPi / 2.0f, 0.3f, 0.4f).bottom;
+        const glm::vec3 bottom = bag_view(center, kRadius, {x, 0.0f, 1.7f}, kPi / 2.0f, 0, kConfig).bottom;
         EXPECT_LT(glm::length(bottom - previous), 0.03f) << x;
         EXPECT_NEAR(glm::length(glm::vec2(bottom)), 0.4f, 1e-5f);
         previous = bottom;

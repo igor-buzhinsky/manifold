@@ -60,16 +60,18 @@ public:
     /// torch_phase(i). The exit spins (see exit_spin_angle()), and is painted as an animated, partly see-through portal
     /// that pulses with its light (see exit_pulse()).
     ///
-    /// The bags of piles of items are sprites (see BagView) of the picture `bag`, lit like the world, as round objects,
-    /// with its shadows. They cast none.
+    /// The bags of piles of items are sprites (see BagView) of the pictures `bags`, lit like the world, as round
+    /// objects, with its shadows. They cast none.
     ///
     /// \param world   The world to draw. Only its geometry is copied, so it doesn't need to outlive the
     ///                renderer.
     /// \param texture The texture of all surfaces, repeated as the mesh's texture coordinates say.
-    /// \param bag     The picture of a bag of items, with a transparent background: its pixels less than half opaque
-    ///                are left out.
+    /// \param bags    The picture of a bag of items of each size of ItemPileConfig::bags, see scale_to_texel_density(),
+    /// with
+    ///                a transparent background: their pixels less than half opaque are left out. A bag of a size
+    ///                beyond them has the last.
     /// \throws std::runtime_error if a shader fails to compile or link.
-    Renderer(const World& world, const Image& texture, const Image& bag);
+    Renderer(const World& world, const Image& texture, std::span<const Image> bags);
     ~Renderer();
     Renderer(const Renderer&) = delete;
     Renderer& operator=(const Renderer&) = delete;
@@ -166,9 +168,9 @@ private:
     GLuint marker_buffer_ = 0;  ///< The marker's triangles, filled on every draw that has a marker.
     GLuint sprite_program_ = 0;
     GLuint sprite_vertex_array_ = 0;
-    GLuint sprite_buffer_ = 0;  ///< One SpriteInstance per bag, filled on every draw that has bags.
-    GLuint bag_texture_ = 0;
-    float bag_aspect_ = 1.0f;  ///< Width of the picture of a bag divided by its height.
+    GLuint sprite_buffer_ = 0;          ///< One SpriteInstance per bag, filled on every draw that has bags.
+    std::vector<GLuint> bag_textures_;  ///< The picture of each size of bags.
+    std::vector<float> bag_aspects_;    ///< Width of each picture of bag_textures_ divided by its height.
     RenderStats stats_;
 };
 

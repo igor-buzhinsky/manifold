@@ -361,7 +361,7 @@ public:
     /// \return The index into item_piles(), or nothing if the party can't drop items now.
     std::optional<std::size_t> drop_pile();
     /// The bags of the piles, seen from `viewer`, which faces `viewer_yaw`, in the order of item_piles(), see
-    /// bag_view() and bag_size(). The bag of a pile without items has the smallest size.
+    /// bag_view() and bag_size_index(). The bag of a pile without items has the smallest size.
     std::vector<BagView> bag_views(const glm::vec3& viewer, float viewer_yaw) const;
     /// Whether Levitate is in effect, so that the player flies, see update().
     bool levitating() const { return magic_.active(Spell::kLevitate); }

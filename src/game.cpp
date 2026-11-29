@@ -373,8 +373,8 @@ std::vector<BagView> Game::bag_views(const glm::vec3& viewer, float viewer_yaw) 
     std::vector<BagView> bags;
     bags.reserve(item_piles_.size());
     for (const ItemPile& pile : item_piles_) {
-        const float size = bag_size(pile.items.weight(level_config_.items), item_pile_config_);
-        bags.push_back(bag_view(pile.center, player_.radius(), viewer, viewer_yaw, size, item_pile_config_.bag_offset));
+        const std::size_t size = bag_size_index(pile.items.weight(level_config_.items), item_pile_config_);
+        bags.push_back(bag_view(pile.center, player_.radius(), viewer, viewer_yaw, size, item_pile_config_));
     }
     return bags;
 }
