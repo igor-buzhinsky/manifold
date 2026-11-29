@@ -611,7 +611,7 @@ std::pair<float, float> Game::wading_speeds() const {
 
 bool Game::swim(const PlayerInput& input, const glm::vec3& walk, float dt, std::span<const Obstacle> blockers) {
     const std::optional<float> water_level = level_.water_level;
-    if (!water_level || !(swimming() || climbing_)) {
+    if (!water_level || noclip_ || levitating() || !(swimming() || climbing_)) {
         climbing_ = false;
         return false;
     }
@@ -634,6 +634,9 @@ bool Game::swim(const PlayerInput& input, const glm::vec3& walk, float dt, std::
     std::optional<float> ledge;
     if (input.rise > 0.0f && glm::length(walk) > 0.0f) {
         ledge = ledge_top(walk, *water_level + water_config_.max_climb_above_water, blockers);
+        if (ledge && (*ledge <= floating || (!climbing_ && !touches_ahead(walk, blockers)))) {
+            ledge.reset();  // Swum onto rather than climbed, or not reached yet.
+        }
     }
     const float highest = ledge ? std::max(*ledge, floating) : floating;
     const glm::vec3 start = player_.position();
@@ -643,17 +646,21 @@ bool Game::swim(const PlayerInput& input, const glm::vec3& walk, float dt, std::
         vertical_speed = std::min(vertical_speed, 0.0f);
     }
     SlideResult result = move_and_slide(level_.world, player_.body(), displacement, blockers);
-    climbing_ = ledge && result.position.z < *ledge - kSwimDepthTolerance;
-    if (ledge && !climbing_) {
-        // Up on the ledge: standing on it, if the keys moved the swimmer over it.
+    bool on_ledge = false;
+    if (ledge && result.position.z >= *ledge - kSwimDepthTolerance) {
+        // At the top: no more rising, and standing on the ledge once the keys moved the swimmer over it. Until then,
+        // the climb goes on at the top.
+        vertical_speed = std::min(vertical_speed, 0.0f);
         const SlideResult snapped = move_and_slide(
             level_.world, {.base = result.position, .radius = player_.radius(), .height = player_.height()},
             {0.0f, 0.0f, -kMinSnapDistance}, blockers);
         if (snapped.correction.z > 0.0f) {
             result.position = snapped.position;
             result.correction.z = snapped.correction.z;
+            on_ledge = true;
         }
     }
+    climbing_ = ledge && !on_ledge;
     player_.set_position(result.position);
     player_.set_horizontal_velocity(glm::vec2(result.position - start) / dt);
     const bool landed = vertical_speed < 0.0f && result.correction.z > 0.0f;
@@ -663,6 +670,12 @@ bool Game::swim(const PlayerInput& input, const glm::vec3& walk, float dt, std::
     player_.set_on_ground(result.correction.z > 0.0f);
     land(landed && !was_on_ground ? -vertical_speed : 0.0f);
     return true;
+}
+
+bool Game::touches_ahead(const glm::vec3& walk, std::span<const Obstacle> blockers) const {
+    const glm::vec3 step = glm::normalize(walk) * kLedgeReach;
+    const glm::vec3 moved = move_and_slide(level_.world, player_.body(), step, blockers).position;
+    return glm::length(glm::vec2(moved - player_.position())) < kLedgeReach / 2.0f;
 }
 
 std::optional<float> Game::ledge_top(const glm::vec3& walk, float max_top, std::span<const Obstacle> blockers) const {
