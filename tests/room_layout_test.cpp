@@ -548,18 +548,116 @@ Level generate(std::uint64_t seed, const RoomLayoutConfig& config = make_config(
     return RoomLayout(config).generate(0.6f, rng);
 }
 
-/// Counts the tiles that get a slab block between layer `lower` and the layer above.
-std::size_t count_slab_tiles(const LayeredPlan& plan, int lower) {
-    const RoomPlan& below = plan.layers.at(static_cast<std::size_t>(lower));
-    const RoomPlan& above = plan.layers.at(static_cast<std::size_t>(lower) + 1);
-    std::size_t count = 0;
-    for (int y = 0; y < below.height; ++y) {
-        for (int x = 0; x < below.width; ++x) {
-            const bool used = below.tile(x, y) != Tile::kEmpty || above.tile(x, y) != Tile::kEmpty;
-            count += used && !plan.is_hole(lower, x, y) ? 1 : 0;
+/// Index of tile (x, y) in a grid `width` tiles wide, row by row.
+std::size_t tile_index(int x, int y, int width) {
+    return (static_cast<std::size_t>(y) * static_cast<std::size_t>(width)) + static_cast<std::size_t>(x);
+}
+
+/// Adds 1 to the count of each tile of a rectangle, in `counts` of a grid `width` tiles wide.
+void count_tiles(const TileRect& rect, int width, std::vector<int>& counts) {
+    for (int y = rect.y; y < rect.y + rect.height; ++y) {
+        for (int x = rect.x; x < rect.x + rect.width; ++x) {
+            ++counts.at(tile_index(x, y, width));
         }
     }
-    return count;
+}
+
+TEST(RoomLayoutTest, RectanglesCoverNothingWhenNothingIsSelected) {
+    EXPECT_TRUE(cover_with_rectangles(4, 3, [](int, int) { return false; }).empty());
+    EXPECT_TRUE(cover_with_rectangles(0, 0, [](int, int) { return true; }).empty());
+}
+
+TEST(RoomLayoutTest, RectanglesGrowAlongXThenAlongY) {
+    // y = 2:  # # . #
+    // y = 1:  # # # #
+    // y = 0:  # # # #
+    const auto selected = [](int x, int y) { return x != 2 || y != 2; };
+    EXPECT_EQ(cover_with_rectangles(4, 3, selected),
+              (std::vector<TileRect>{{.x = 0, .y = 0, .width = 4, .height = 2},
+                                     {.x = 0, .y = 2, .width = 2, .height = 1},
+                                     {.x = 3, .y = 2, .width = 1, .height = 1}}));
+}
+
+TEST(RoomLayoutTest, RectanglesCoverEachSelectedTileOnce) {
+    // A ring of walls around a room, with an opening, and a lone pillar: the shapes of room plans.
+    constexpr int kWidth = 7;
+    constexpr int kHeight = 5;
+    const auto selected = [](int x, int y) {
+        const bool ring = (x == 0 || x == kWidth - 2 || y == 0 || y == kHeight - 1) && x < kWidth - 1;
+        const bool opening = x == 0 && y == 2;
+        const bool pillar = x == kWidth - 1 && y == 2;
+        return (ring && !opening) || pillar;
+    };
+    std::vector<int> covered(tile_index(0, kHeight, kWidth), 0);
+    const std::vector<TileRect> rects = cover_with_rectangles(kWidth, kHeight, selected);
+    for (const TileRect& rect : rects) {
+        count_tiles(rect, kWidth, covered);
+    }
+    for (int y = 0; y < kHeight; ++y) {
+        for (int x = 0; x < kWidth; ++x) {
+            EXPECT_EQ(covered.at(tile_index(x, y, kWidth)), selected(x, y) ? 1 : 0) << x << ", " << y;
+        }
+    }
+    // The bottom row, the two pieces of the left side, the right side down to the top row, the rest of the top row and
+    // the pillar.
+    EXPECT_EQ(rects.size(), 6U);
+}
+
+/// The tiles that a block of a room level covers. Its edges must lie on the edges of tiles.
+TileRect block_tiles(const Obstacle& block, const WorldBounds& bounds, float tile_size) {
+    const auto to_tile = [tile_size](float metres) {
+        const float tiles = metres / tile_size;
+        EXPECT_NEAR(tiles, std::round(tiles), 1e-4f);
+        return static_cast<int>(std::lround(tiles));
+    };
+    const int x = to_tile(block.base_center.x - block.half_size.x - bounds.x_min);
+    const int y = to_tile(block.base_center.y - block.half_size.y - bounds.y_min);
+    return {.x = x,
+            .y = y,
+            .width = to_tile(block.base_center.x + block.half_size.x - bounds.x_min) - x,
+            .height = to_tile(block.base_center.y + block.half_size.y - bounds.y_min) - y};
+}
+
+/// How many blocks of a room level cover each tile.
+struct BlockCover {
+    std::vector<std::vector<int>> walls;  ///< For each layer.
+    std::vector<std::vector<int>> slabs;  ///< For the floor above each layer but the last.
+    std::size_t blocks = 0;               ///< Walls and slabs.
+    std::size_t frames = 0;               ///< Door frames, which are left out of the counts.
+};
+
+/// Counts how many blocks of a room level cover each tile, and checks that the blocks are walls or slabs.
+BlockCover count_block_cover(const Level& level, const RoomLayoutConfig& config, std::size_t layers) {
+    const std::size_t tiles = tile_index(0, config.grid_height, config.grid_width);
+    BlockCover cover{.walls = std::vector<std::vector<int>>(layers, std::vector<int>(tiles, 0)),
+                     .slabs = std::vector<std::vector<int>>(layers - 1, std::vector<int>(tiles, 0))};
+    const float layer_step = config.height + config.slab_thickness;
+    for (const Obstacle& obstacle : level.world.obstacles()) {
+        if (obstacle.surface == Surface::kDark) {
+            ++cover.frames;  // Door frames are checked by DoorsFillOpeningsAcrossTheWayBetweenRooms.
+            continue;
+        }
+        ++cover.blocks;
+        EXPECT_FLOAT_EQ(obstacle.yaw, 0.0f);
+        const TileRect rect = block_tiles(obstacle, level.world.bounds(), config.tile_size);
+        const bool inside = rect.x >= 0 && rect.y >= 0 && rect.x + rect.width <= config.grid_width &&
+                            rect.y + rect.height <= config.grid_height;
+        EXPECT_TRUE(inside) << rect.x << ", " << rect.y << ", " << rect.width << " x " << rect.height;
+        const float layer = obstacle.base_center.z / layer_step;
+        if (!inside) {
+            continue;
+        }
+        if (obstacle.height == config.height) {
+            // Walls stand on the floor of a layer.
+            EXPECT_NEAR(layer, std::round(layer), 1e-5f);
+            count_tiles(rect, config.grid_width, cover.walls.at(static_cast<std::size_t>(std::lround(layer))));
+        } else {
+            EXPECT_FLOAT_EQ(obstacle.height, config.slab_thickness);
+            EXPECT_NEAR(obstacle.base_center.z + config.slab_thickness, std::ceil(layer) * layer_step, 1e-4f);
+            count_tiles(rect, config.grid_width, cover.slabs.at(static_cast<std::size_t>(std::floor(layer))));
+        }
+    }
+    return cover;
 }
 
 TEST(RoomLayoutTest, WallTilesAndFloorsBetweenLayersBecomeBlocks) {
@@ -568,36 +666,31 @@ TEST(RoomLayoutTest, WallTilesAndFloorsBetweenLayersBecomeBlocks) {
     const LayeredPlan plan = make_layered_plan(5);  // The same seed gives the same plan as inside generate().
     EXPECT_EQ(level.layout, LayoutKind::kRooms);
 
-    const float layer_step = config.height + config.slab_thickness;
-    std::size_t walls = 0;
-    std::size_t slabs = 0;
-    std::size_t frames = 0;
-    for (const Obstacle& obstacle : level.world.obstacles()) {
-        if (obstacle.surface == Surface::kDark) {
-            ++frames;  // Door frames are checked by DoorsFillOpeningsAcrossTheWayBetweenRooms.
-            continue;
-        }
-        EXPECT_FLOAT_EQ(obstacle.half_size.x, config.tile_size / 2.0f);
-        EXPECT_FLOAT_EQ(obstacle.half_size.y, config.tile_size / 2.0f);
-        EXPECT_FLOAT_EQ(obstacle.yaw, 0.0f);
-        const float layer = obstacle.base_center.z / layer_step;
-        if (obstacle.height == config.height) {
-            // Walls stand on the floor of a layer.
-            EXPECT_NEAR(layer, std::round(layer), 1e-5f);
-            ++walls;
-        } else {
-            EXPECT_FLOAT_EQ(obstacle.height, config.slab_thickness);
-            EXPECT_NEAR(obstacle.base_center.z + config.slab_thickness, std::ceil(layer) * layer_step, 1e-4f);
-            ++slabs;
+    // Each wall tile, and each tile with a floor above it, is covered by exactly one block, and no other tile is.
+    const BlockCover cover = count_block_cover(level, config, plan.layers.size());
+    std::size_t tiles = 0;
+    for (std::size_t index = 0; index < plan.layers.size(); ++index) {
+        const RoomPlan& layer = plan.layers[index];
+        const bool has_floor_above = index + 1 < plan.layers.size();
+        for (int y = 0; y < layer.height; ++y) {
+            for (int x = 0; x < layer.width; ++x) {
+                const std::size_t tile = tile_index(x, y, layer.width);
+                const bool wall = layer.tile(x, y) == Tile::kWall;
+                EXPECT_EQ(cover.walls[index][tile], wall ? 1 : 0) << "layer " << index << " tile " << x << ", " << y;
+                const bool used = has_floor_above && (layer.tile(x, y) != Tile::kEmpty ||
+                                                      plan.layers[index + 1].tile(x, y) != Tile::kEmpty);
+                const bool slab = used && !plan.is_hole(static_cast<int>(index), x, y);
+                if (has_floor_above) {
+                    EXPECT_EQ(cover.slabs[index][tile], slab ? 1 : 0)
+                        << "slab above layer " << index << " tile " << x << ", " << y;
+                }
+                tiles += (wall ? 1 : 0) + (slab ? 1 : 0);
+            }
         }
     }
-    std::size_t expected_walls = 0;
-    for (const RoomPlan& layer : plan.layers) {
-        expected_walls += static_cast<std::size_t>(std::count(layer.tiles.begin(), layer.tiles.end(), Tile::kWall));
-    }
-    EXPECT_EQ(walls, expected_walls);
-    EXPECT_EQ(frames, 2 * level.world.doors().size());
-    EXPECT_EQ(slabs, count_slab_tiles(plan, 0) + count_slab_tiles(plan, 1));
+    // Neighboring tiles share blocks: far fewer blocks than tiles.
+    EXPECT_LT(cover.blocks * 3, tiles);
+    EXPECT_EQ(cover.frames, 2 * level.world.doors().size());
 
     const WorldBounds& bounds = level.world.bounds();
     EXPECT_FLOAT_EQ(bounds.x_max - bounds.x_min, static_cast<float>(config.grid_width) * config.tile_size);
