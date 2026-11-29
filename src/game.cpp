@@ -357,19 +357,23 @@ void Game::update(const PlayerInput& input, float dt) {
     }
 }
 
+glm::vec3 Game::drop_spot() const {
+    const float yaw = player_.yaw();
+    return player_.position() + (item_pile_config_.drop_distance * glm::vec3(std::cos(yaw), std::sin(yaw), 0.0f));
+}
+
 std::optional<glm::vec3> Game::drop_point() const {
     if (!player_.on_ground()) {
         return std::nullopt;
     }
-    const float yaw = player_.yaw();
-    const glm::vec3 ahead =
-        player_.position() + (item_pile_config_.drop_distance * glm::vec3(std::cos(yaw), std::sin(yaw), 0.0f));
+    const glm::vec3 ahead = drop_spot();
     const float reach = item_pile_config_.same_floor_height;
     const VerticalCylinder probe{
         .base = ahead + glm::vec3(0.0f, 0.0f, reach), .radius = kDropProbeSize, .height = kDropProbeSize};
     const SlideResult fall =
         move_and_slide(level_.world, probe, {0.0f, 0.0f, -(reach + item_pile_config_.max_drop_depth)}, door_blockers());
-    // A probe that something pushed sideways started in it; one that wasn't pushed up found no floor.
+    // A probe that wasn't pushed up found no floor. One that was pushed sideways caught an edge, such as the side of a
+    // ramp or a ledge right below the spot. (Above the feet, the spot is within the player's free circle.)
     constexpr float kMaxSideways = 1e-3f;
     if (glm::length(glm::vec2(fall.position - probe.base)) > kMaxSideways || fall.correction.z <= 0.0f ||
         fall.position.z - player_.position().z >= reach) {
@@ -429,11 +433,11 @@ Activation Game::activate(std::optional<glm::vec3> direction) {
     }
     const std::optional<RayHit> hit = far_hit && far_hit->distance <= kActivationReach ? far_hit : std::nullopt;
     if (!hit || hit->target == RayTarget::kWorld) {
-        // The bag under the player's feet is below the center of the view.
+        // The bag in front of the player's feet is below the center of the view.
         if (!direction) {
-            if (const std::optional<std::size_t> under = pile_under(item_piles_, player_.position(), player_.radius(),
-                                                                    item_pile_config_.same_floor_height)) {
-                pile_activations_.push_back(*under);
+            if (const std::optional<std::size_t> at_feet =
+                    pile_at_feet(item_piles_, drop_spot(), player_.radius(), item_pile_config_)) {
+                pile_activations_.push_back(*at_feet);
                 return Activation::kPile;
             }
         }

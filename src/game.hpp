@@ -239,8 +239,8 @@ public:
     /// front of a chest or a door is activated rather than them. A bag lies on the floor, which a view down by
     /// Player::kMaxPitch meets farther than kActivationReach, so a bag is within reach if the point where the view
     /// meets it is within kActivationReach of the eyes horizontally. If the center of the view activates nothing, while
-    /// a pile with items is at the player's feet (see pile_under()), it activates that pile, whose bag is below the
-    /// view.
+    /// a pile with items is in front of the player's feet (see pile_at_feet()), it activates that pile, whose bag is
+    /// below the view.
     ///
     /// \param direction Unit vector from the eyes, e.g. through the point of the view that the player clicked, or none
     ///                  for the center of the view, see Player::view_direction(). The reach is the same either way.
@@ -350,15 +350,16 @@ public:
     Inventory& pile_inventory(std::size_t index) { return item_piles_.at(index).items; }
     /// How piles look and how drops join them, see GameConfig::item_piles.
     const ItemPileConfig& item_pile_config() const { return item_pile_config_; }
-    /// Where a pile that the party drops items into now is made, if it can drop items: on the floor
+    /// Where a pile that the party drops items into now is made, if it can drop items: on the floor below drop_spot(),
     /// ItemPileConfig::drop_distance in front of the player, in the direction they face.
     ///
     /// Only while the player stands on the ground, so never with noclip or while levitating (see Player::on_ground()),
-    /// and only where that floor is less than ItemPileConfig::same_floor_height above the player's feet and less than
-    /// ItemPileConfig::max_drop_depth below them, so that items can be dropped up or down a ramp, but not into a hole
-    /// down to the floor below. A thin upright probe falls there from that height above the feet to that depth below
-    /// them: if it finds no floor, or if something it starts in pushes it sideways, such as a wall, a higher block or a
-    /// closed door, there is no such point.
+    /// and only where that floor is less than ItemPileConfig::max_drop_depth below the player's feet, so that items can
+    /// be dropped up or down a ramp, but not over a hole or a ledge down to a floor far below. A thin upright probe
+    /// falls there from ItemPileConfig::same_floor_height above the feet to that depth below them: if it finds no
+    /// floor, or is pushed sideways by an edge below the feet, such as the side of a ramp, there is no such point. The
+    /// spot is within the player's circle, which nothing enters above the feet, so it is never in a wall, a block or a
+    /// door, and on a ramp up, it is still below the feet, which rest on the highest point of the ramp under them.
     std::optional<glm::vec3> drop_point() const;
     /// Whether the party can drop items now, see drop_point().
     bool can_drop() const { return drop_point().has_value(); }
@@ -439,6 +440,10 @@ private:
     /// Hurts the party by a landing at `impact_speed`, in metres per second, positive downwards, see update(). Without
     /// a landing in the frame, `impact_speed` is 0, which doesn't hurt.
     void land(float impact_speed);
+
+    /// The point ItemPileConfig::drop_distance in front of the player, in the direction they face, at the height of
+    /// their feet, see drop_point().
+    glm::vec3 drop_spot() const;
 
     /// The blockers of the doors that are not passable, see Door::blocker().
     std::vector<Obstacle> door_blockers() const;

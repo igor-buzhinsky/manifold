@@ -663,7 +663,7 @@ void add_pile_commands(Console& console, Game& game) {
             if (!pile) {
                 throw CommandError(
                     "the party can drop items only while standing on the ground, with a floor in front of them "
-                    "on about the same height");
+                    "at about the same height");
             }
             try {
                 move_items(game.inventory(), *stack, count, game.pile_inventory(*pile));

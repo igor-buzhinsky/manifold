@@ -1439,6 +1439,11 @@ TEST(GameTest, ItemsCanBeDroppedUpAndDownARampButNotIntoAHole) {
     EXPECT_NEAR(down->z, 1.0f, 0.01f);
     EXPECT_EQ(game.drop_pile(), 0U);
     EXPECT_NEAR(game.item_piles()[0].center.z, down->z, 1e-6f);
+    // Looking down at it, below the view, E opens it, though it lies 0.625 m below the feet.
+    game.pile_inventory(0).add(kPebble);
+    game.update({.mouse_rotation = {0.0f, -Player::kMaxPitch}}, 0.0f);
+    EXPECT_EQ(game.activate(), Activation::kPile);
+    EXPECT_EQ(game.take_pile_activations(), (std::vector<std::size_t>{0}));
     // At the far edge of the platform, the floor ahead is 2.5 m below, so nothing can be dropped there.
     game.teleport({5.9f, 0.0f, 2.6f}, 0.0f);
     EXPECT_TRUE(run_until(game, {}, [&game] { return game.player().on_ground(); }));
@@ -1449,18 +1454,6 @@ TEST(GameTest, ItemsCanBeDroppedUpAndDownARampButNotIntoAHole) {
     game.teleport(game.player().position(), kPi);
     EXPECT_TRUE(run_until(game, {}, [&game] { return game.player().on_ground(); }));
     EXPECT_TRUE(game.can_drop());
-}
-
-TEST(GameTest, ItemsCanBeDroppedOnlyWhereTheProbeFallsFreely) {
-    // A block 0.7 m high, more than the probe starts above the feet, with its edge 0.65 m ahead, beyond the drop 0.4 m
-    // ahead. Then the block is moved under the drop, so the probe starts inside it and is pushed out.
-    const GameConfig config = make_config();
-    for (const float edge : {0.65f, 0.3f}) {
-        World world({.x_min = -10.0f, .x_max = 10.0f, .y_min = -10.0f, .y_max = 10.0f, .height = 6.0f});
-        world.add_obstacle({.base_center = {edge + 1.0f, 0.0f, 0.0f}, .half_size = glm::vec2(1.0f), .height = 0.7f});
-        const Game game(config, Level{.layout = LayoutKind::kDebug, .world = std::move(world), .info = ""});
-        EXPECT_EQ(game.can_drop(), edge > 0.4f) << edge;
-    }
 }
 
 TEST(GameTest, DropsJoinThePileTheyOverlapMostAndPilesKeepTheirItems) {
@@ -1518,14 +1511,14 @@ TEST(GameTest, ActivatingTheBagOfAPileReportsThePile) {
     game.update({.click = to_bag}, 0.0f);
     EXPECT_EQ(game.take_pile_activations(), (std::vector<std::size_t>{0, 0}));
     EXPECT_TRUE(game.take_pile_activations().empty());
-    // A click beside it misses it, and the bag of a pile without items can't be activated, also not under the party.
+    // A click beside it misses it, and the bag of a pile without items can't be activated, also not with E.
     EXPECT_EQ(game.activate(glm::normalize(to_bag + glm::vec3(0.0f, 0.5f, 0.0f))), Activation::kNothing);
     game.pile_inventory(0).take(0);
     EXPECT_EQ(game.activate(to_bag), Activation::kNothing);
     EXPECT_EQ(game.activate(), Activation::kNothing);
 }
 
-TEST(GameTest, ESeesTheBagOfASmallPileFromAfarAndTheOneUnderThePartyBelowTheView) {
+TEST(GameTest, ESeesTheBagOfASmallPileFromAfarAndTheOneInFrontOfTheFeetBelowTheView) {
     Game game = make_pile_game();
     game.pile_inventory(*game.drop_pile()).add(kPebble);
     ASSERT_EQ(game.bag_views()[0].size_index, 0U);
@@ -1534,8 +1527,11 @@ TEST(GameTest, ESeesTheBagOfASmallPileFromAfarAndTheOneUnderThePartyBelowTheView
     // The bag at the feet is below the view, which meets nothing else, so E opens that pile.
     EXPECT_EQ(game.activate(), Activation::kPile);
     EXPECT_EQ(game.take_pile_activations(), (std::vector<std::size_t>{0}));
-    // A click elsewhere doesn't.
+    // A click elsewhere doesn't, nor does E after turning round, with the pile behind the player.
     EXPECT_EQ(game.activate(glm::vec3(0.0f, 1.0f, 0.0f)), Activation::kNothing);
+    game.update({.mouse_rotation = {kPi, 0.0f}}, 0.0f);
+    EXPECT_EQ(game.activate(), Activation::kNothing);
+    game.update({.mouse_rotation = {kPi, 0.0f}}, 0.0f);
     // Farther back, the view meets the small bag at its foot, within reach horizontally but not along the view.
     bool seen = false;
     for (int step = 0; step <= 30 && !seen; ++step) {

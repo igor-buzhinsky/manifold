@@ -1403,7 +1403,7 @@ void open_inventory(const manifold::InventoryRequest& request, Ui& ui, manifold:
         if (!pile) {
             manifold::log_warning(
                 "The party can drop items only while standing on the ground, with a floor in front of "
-                "them on about the same height");
+                "them at about the same height");
             return;
         }
         if (*pile >= game.item_piles().size()) {

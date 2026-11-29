@@ -46,10 +46,12 @@ struct ItemPileConfig {
     float bag_texels_per_metre = 64.0f;
     /// Piles whose floors differ by less than this, in metres, are on the same floor, so a drop can join them, see
     /// pile_for_drop(). Less than the height of a layer of rooms, more than a step up a ramp under the player's body.
+    /// Also how far above the player's feet the probe of Game::drop_point() starts.
     float same_floor_height = 0.5f;
     /// How far below the player's feet the floor where items are dropped may be, in metres, see Game::drop_point().
     /// On a ramp, the player's flat feet rest on the highest point under their circle, so a drop down a ramp of 45° is
     /// up to drop_distance and the player's radius, 1 m, lower; a hole down to the next layer of rooms is much deeper.
+    /// It must be at least that sum, see parse_constants().
     float max_drop_depth = 1.0f;
 
     /// The radius of a pile, for a player of `player_radius`: what is left of it beyond drop_distance, so that a pile
@@ -80,13 +82,15 @@ using ItemPiles = std::deque<ItemPile>;
 std::optional<std::size_t> pile_for_drop(const ItemPiles& piles, const glm::vec3& center, float radius,
                                          float same_floor_height);
 
-/// The pile at the feet of a player who stands at `center`, whose bag is below the center of the player's view: of the
-/// piles with items on the same floor whose centers are within `radius`, the player's, of `center`, the one whose
-/// center is nearest.
+/// The pile in front of a player's feet, whose bag is below the center of the player's view: of the piles with items
+/// whose centers are within `radius`, the player's, of `spot`, the point ItemPileConfig::drop_distance in front of
+/// the player at the height of their feet, the one whose center is nearest. Only piles where a drop could have put them
+/// count: less than ItemPileConfig::same_floor_height higher than the feet and less than
+/// ItemPileConfig::max_drop_depth lower, e.g. down a ramp. Piles behind the player are more than `radius` away.
 ///
-/// \return The index into `piles`, or nothing if the player stands on none.
-std::optional<std::size_t> pile_under(const ItemPiles& piles, const glm::vec3& center, float radius,
-                                      float same_floor_height);
+/// \return The index into `piles`, or nothing if there is none.
+std::optional<std::size_t> pile_at_feet(const ItemPiles& piles, const glm::vec3& spot, float radius,
+                                        const ItemPileConfig& config);
 
 /// Which size of ItemPileConfig::bags the bag of a pile whose items weigh `weight` grams has: the largest whose
 /// `min_weight` the items reach, or the smallest.

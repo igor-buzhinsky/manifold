@@ -485,6 +485,9 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     piles.number("same_floor_height", pile.same_floor_height, kPositive);
     piles.number("max_drop_depth", pile.max_drop_depth, kPositive);
     piles.check(pile.drop_distance < game.player.radius, "has a drop_distance not below player.radius");
+    piles.check(pile.max_drop_depth >= pile.drop_distance + game.player.radius,
+                "has a max_drop_depth below drop_distance and player.radius together, which a drop down a ramp of 45 "
+                "degrees needs");
     piles.finish();
 
     FieldReader lighting = file.object("lighting");
