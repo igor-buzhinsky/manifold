@@ -406,6 +406,10 @@ public:
     static constexpr float kFirstStepFraction = 0.25f;
     /// Moving less than this in a frame, in metres, counts as standing still for footsteps, e.g. pushing into a wall.
     static constexpr float kStandingDistance = 1e-4f;
+    /// How far down a player on the ground looks for the ground after moving, at least, in metres, see update(). In a
+    /// very short frame, gravity pulls a standing player down by less than a float can add to their height (at 6.6 m,
+    /// a frame under about 0.15 ms), so the fall doesn't reach the floor; looking this far finds it.
+    static constexpr float kMinSnapDistance = 1e-3f;
     /// How far from the eyes the player can activate things, in metres. For bags, horizontally, see activate().
     static constexpr float kActivationReach = 2.0f;
     /// The radius and the height of the probe that finds the floor where items are dropped, see drop_point(), in

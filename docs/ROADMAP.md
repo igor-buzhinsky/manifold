@@ -399,6 +399,12 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   the view points at nothing else. Piles are saved in the progress of `save.json` (`piles`, optional, so the format
   stays version 5). Looking up and down now reaches 45° instead of 40°, which also makes chests easier to activate. The
   console has `drop`, `piles`, `open pile N` and `open drop`.
+- **No loss of the ground in very short frames**: standing still, gravity pulls the player down by g·dt² in a frame, and
+  the push back out of the floor tells that they stand on it. In a frame shorter than about 0.15 ms, at a height of 6.6
+  m, that is less than a float can add to the height, so the player lost the ground for a frame, which disabled the Drop
+  items button and could lose a jump; it happened with vsync off at thousands of frames per second, and in the first
+  frames of runs with `--exec`. After moving, a player on the ground now looks for the ground at least 1 mm below
+  (`Game::kMinSnapDistance`), as walking down a ramp already did farther.
 
 ## Later (unordered)
 
