@@ -1176,8 +1176,7 @@ manifold::PlayerInput read_input(const Ui& ui, const manifold::ViewSettings& vie
 
 /// Draws the game into the bound framebuffer, as `view` shows it, with the crosshair if the view has it, the red of a
 /// landing that hurt the party, see manifold::damage_flash_opacity(), and of drowning, see
-/// manifold::drowning_opacity(), the portraits of the party, the spells in effect
-/// and the bar of mana.
+/// manifold::drowning_opacity(), the portraits of the party, the spells in effect and the bar of mana.
 ///
 /// \param renderer         Draws the world.
 /// \param overlay_renderer Draws the crosshair.

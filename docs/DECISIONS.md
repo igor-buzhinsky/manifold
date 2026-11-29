@@ -1232,6 +1232,8 @@ Drawbacks:
 - A level can't have pools at different heights or dry rooms below the surface.
 - The color of the fog is that of the light at the camera, so a torch far away under water doesn't brighten the water
   near it, and looking from a dark place into a lit one under water shows dark water there.
-- The surface is drawn across the level's whole bounds, also inside solid blocks, where it can't be seen anyway, and on
-  a floor at the same height as the surface, the two can flicker.
+- The surface is drawn across the level's whole bounds, also inside solid blocks. It can't be seen there in play, but in
+  a cutaway, the cut insides of solids below the surface look flooded. On a floor at the same height as the surface, the
+  two can flicker.
+- Swimming has no sideways momentum, so a running jump into deep water stops dead there, while a fall slows down.
 - There is no sound of water and no bar of breath yet: only the red of drowning tells that the breath ran out.

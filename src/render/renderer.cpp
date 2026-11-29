@@ -81,24 +81,24 @@ const float kWaterTintDistance = {};
 const vec3 kWaterTint = vec3({}, {}, {});
 
 float underwater_length(vec3 point) {{
-    float length = distance(u_eye, point);
+    float sight = distance(u_eye, point);
     bool eye_under = u_eye.z < u_water_level;
     bool point_under = point.z < u_water_level;
     if (eye_under == point_under) {{
-        return eye_under ? length : 0.0;
+        return eye_under ? sight : 0.0;
     }}
-    float cross = (u_water_level - u_eye.z) / (point.z - u_eye.z);
-    return eye_under ? cross * length : (1.0 - cross) * length;
+    float crossing = (u_water_level - u_eye.z) / (point.z - u_eye.z);
+    return eye_under ? crossing * sight : (1.0 - crossing) * sight;
 }}
 
 // `color`, a display color at `point`, as seen through the water between it and the eye.
 vec3 through_water(vec3 color, vec3 point) {{
-    float length = underwater_length(point);
-    if (length <= 0.0) {{
+    float under = underwater_length(point);
+    if (under <= 0.0) {{
         return color;
     }}
-    vec3 tinted = mix(color, color * kWaterTint, 1.0 - exp(-length / kWaterTintDistance));
-    return mix(tinted, u_water_fog, 1.0 - exp(-length / kWaterVisibility));
+    vec3 tinted = mix(color, color * kWaterTint, 1.0 - exp(-under / kWaterTintDistance));
+    return mix(tinted, u_water_fog, 1.0 - exp(-under / kWaterVisibility));
 }}
 )glsl",
                        kWaterVisibility, kWaterTintDistance, kWaterTint.r, kWaterTint.g, kWaterTint.b);
@@ -1230,10 +1230,18 @@ void Renderer::draw(const Camera& camera, const Lighting& lighting, const Viewpo
         glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, flame_count_);
         glEnable(GL_CULL_FACE);
     }
+    // Both are see-through, so the one on the far side of the surface from the camera goes first.
+    const bool exit_beyond_water =
+        water && exit_center_ && ((exit_center_->z < *water) != (camera.position.z < *water));
+    if (exit_beyond_water) {
+        draw_exit(camera, view_projection, time, options);
+    }
     if (water) {
         draw_water(view_projection, lighting, time, options);
     }
-    draw_exit(camera, view_projection, time, options);
+    if (!exit_beyond_water) {
+        draw_exit(camera, view_projection, time, options);
+    }
     glDisable(GL_CLIP_DISTANCE0);
 
     if (!options.marker.empty()) {

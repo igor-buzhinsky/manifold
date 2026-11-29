@@ -183,6 +183,21 @@ TEST(GameCommandsTest, WalkAndRunSetTheFramesToMove) {
     fixture.expect_error("run");
 }
 
+TEST(GameCommandsTest, WaterIsShownSetAndDrained) {
+    Fixture fixture;
+    fixture.run("water");
+    EXPECT_FALSE(fixture.game.water_level());
+    fixture.run("water 1.5");
+    EXPECT_EQ(fixture.game.water_level(), 1.5f);
+    fixture.run("water");
+    EXPECT_EQ(fixture.game.water_level(), 1.5f);
+    fixture.run("water off");
+    EXPECT_FALSE(fixture.game.water_level());
+    fixture.expect_error("water deep");
+    fixture.expect_error("water 1 2");
+    EXPECT_FALSE(fixture.game.water_level());
+}
+
 TEST(GameCommandsTest, CutawaySetsAndClearsTheHeight) {
     Fixture fixture;
     EXPECT_FALSE(fixture.state.view.cutaway.has_value());

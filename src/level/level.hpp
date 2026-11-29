@@ -55,7 +55,8 @@ struct LevelWaterConfig {
     /// unless they ask for it; the constants file has the chance of the game.
     double chance = 0.0;
     /// How far below the player's eyes at the start of the level the water surface is at least, in metres. 1 m by
-    /// default, so that the player may start in water up to the chest, but never with the head under water.
+    /// default, so that the player may start in water up to the thighs (0.68 m for a player of 1.8 m), but never with
+    /// the head under water.
     float min_depth_below_eyes = 1.0f;
 
     bool operator==(const LevelWaterConfig&) const = default;
