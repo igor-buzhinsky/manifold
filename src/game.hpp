@@ -16,6 +16,7 @@
 #include "level/layout_factory.hpp"
 #include "level/level.hpp"
 #include "level/texture_kind.hpp"
+#include "party/drowning.hpp"
 #include "party/fall_damage.hpp"
 #include "party/party.hpp"
 #include "party/spells.hpp"
@@ -28,6 +29,23 @@
 #include "world/world.hpp"
 
 namespace manifold {
+
+/// How the player moves in water, see Game::update(). Depths are of the water at the player's feet, as parts of the
+/// player's height.
+struct WaterMovementConfig {
+    /// The depth from which running is impossible, from 0 to 1: up to it, the speed that running adds to walking falls
+    /// in proportion to the depth. Half the height: about the waist.
+    float max_run_depth = 0.5f;
+    /// The depth from which the player swims instead of walking, from 0 to 1: about the shoulders. A swimmer floats
+    /// with the feet this deep, so the head stays above water, unless they dive.
+    float swim_depth = 0.8f;
+    /// Speed of swimming, in metres per second, in any direction. Walking slows down in proportion to the depth, from
+    /// GameConfig::walk_speed on dry ground to this at `swim_depth`. An ordinary swimmer.
+    float swim_speed = 1.2f;
+    /// How fast the water stops a fall or a jump into it, faster than `swim_speed`: the time in which the difference to
+    /// the speed that the keys ask for shrinks to 1 / e, in seconds, until the speed is that of swimming. Positive.
+    float stop_time = 0.3f;
+};
 
 /// Settings for a new game.
 struct GameConfig {
@@ -52,6 +70,10 @@ struct GameConfig {
     MagicConfig magic;
     /// How much landing from a fall hurts the characters.
     FallDamageConfig fall_damage;
+    /// How the player moves in water.
+    WaterMovementConfig water;
+    /// How long the party holds its breath under water, and how drowning hurts.
+    DrowningConfig drowning;
     /// How piles of dropped items look and how drops join them.
     ItemPileConfig item_piles;
 };
@@ -74,8 +96,8 @@ struct PlayerInput {
     /// speed instead.
     bool run = false;
     float strafe = 0.0f;  ///< Positive steps right, negative left.
-    /// Positive jumps, or flies up with noclip or levitation. Negative flies down with noclip or levitation. A jump
-    /// needs a new press: rise must have been <= 0 in the previous frame.
+    /// Positive jumps, or flies up with noclip or levitation, or swims up. Negative flies or swims down. A jump needs a
+    /// new press: rise must have been <= 0 in the previous frame.
     float rise = 0.0f;
     /// Whether the activation key is held. A new press activates what the player looks at, see Game::activate().
     bool activate = false;
@@ -154,6 +176,16 @@ public:
     /// moves up and down by `input.rise`, doesn't fall, and goes through everything. While Levitate is in effect, the
     /// player flies the same way but is stopped by obstacles, walls and doors, makes no footsteps and doesn't stick to
     /// ramps; when it ends in the air, the player falls from rest, also horizontally, as after noclip.
+    ///
+    /// In water (see water_level()), walking and running slow down with the depth at the feet, see WaterMovementConfig,
+    /// and from WaterMovementConfig::swim_depth, the player swims, see swimming(): moves as with Levitate, at
+    /// WaterMovementConfig::swim_speed, but rises no higher than to float with the feet that deep, and a fall or a jump
+    /// into the water, faster than swimming, slows down to the speed of the keys over WaterMovementConfig::stop_time. A
+    /// swimmer is on the ground only while touching a floor below, and makes no footsteps. Hitting the floor while
+    /// still sinking fast hurts as a landing does. Noclip and Levitate ignore the water, except for the breath.
+    ///
+    /// While the player's eyes are under water, without noclip, the party holds its breath, and when it runs out, each
+    /// living character drowns, see advance_breath() and GameConfig::drowning. Above water, the breath comes back.
     ///
     /// First of all, the party's magic advances, see PartyMagic::advance(), and then the spells of `input.casts` are
     /// cast, see cast(). So a spell cast in this frame lasts its whole duration from the end of the frame, and a
@@ -372,6 +404,26 @@ public:
     /// The bags of the piles, in the order of item_piles(), see bag_view() and bag_size_index(). The bag of a pile
     /// without items has the smallest size.
     std::vector<BagView> bag_views() const;
+    /// The height of the water surface of the level, below which it is filled with water, or nothing if it has none,
+    /// see Level::water_level.
+    std::optional<float> water_level() const { return level_.water_level; }
+    /// Changes the water of the level, e.g. as a cheat to look at it: its surface height, or nothing for no water. The
+    /// level start save doesn't keep it, since it is generated again from the seed.
+    void set_water_level(std::optional<float> water_level) { level_.water_level = water_level; }
+    /// How deep the water is at the player's feet, as a part of the player's height, from 0 (none) to 1 (over the
+    /// head).
+    float submersion() const;
+    /// Whether the player swims, see update(): is in water at least WaterMovementConfig::swim_depth deep at their
+    /// position now, without noclip or Levitate, so that the next update swims.
+    bool swimming() const;
+    /// Whether the player's eyes are under the water surface.
+    bool eyes_under_water() const;
+    /// The party's breath, see advance_breath(). Full at the start of each level.
+    const Breath& breath() const { return breath_; }
+    /// How the player moves in water, see GameConfig::water.
+    const WaterMovementConfig& water_config() const { return water_config_; }
+    /// How long the party holds its breath, see GameConfig::drowning.
+    const DrowningConfig& drowning_config() const { return drowning_config_; }
     /// Whether Levitate is in effect, so that the player flies, see update().
     bool levitating() const { return magic_.active(Spell::kLevitate); }
     /// The state of each door of World::doors(), in the same order.
@@ -441,6 +493,22 @@ private:
     /// \param step_length   The length of a step of the frame's gait, kWalkStepLength or kRunStepLength, in metres.
     void count_footsteps(float walked, float landing_speed, float step_length);
 
+    /// Moves a player who flies with noclip or Levitate by `displacement`, see update().
+    void fly(const glm::vec3& displacement, std::span<const Obstacle> blockers);
+
+    /// Moves a swimming player, see update(): like Levitate, at the speed of swimming, no higher than floating.
+    ///
+    /// \param walk Unit direction of the keys' horizontal movement times their rate, at most 1 long.
+    /// \return False, with nothing done, if the player doesn't swim, see swimming().
+    bool swim(const PlayerInput& input, const glm::vec3& walk, float dt, std::span<const Obstacle> blockers);
+
+    /// The speeds of walking in the water at the player's feet, see WaterMovementConfig, in metres per second: the
+    /// walking speed, which slows down from GameConfig::walk_speed on dry ground to the swimming speed at
+    /// WaterMovementConfig::swim_depth, and what running adds to it, which shrinks from the difference of
+    /// GameConfig::run_speed and walk_speed to 0 at WaterMovementConfig::max_run_depth. With noclip or Levitate, those
+    /// of dry ground.
+    std::pair<float, float> wading_speeds() const;
+
     /// Hurts the party by a landing at `impact_speed`, in metres per second, positive downwards, see update(). Without
     /// a landing in the frame, `impact_speed` is 0, which doesn't hurt.
     void land(float impact_speed);
@@ -466,6 +534,9 @@ private:
     PartyConfig party_config_;
     MagicConfig magic_config_;
     FallDamageConfig fall_damage_config_;
+    WaterMovementConfig water_config_;
+    DrowningConfig drowning_config_;
+    Breath breath_;  ///< See breath().
     ItemPileConfig item_pile_config_;
     /// Draws the damage of falls. It starts again from the level's seed in each level, so it isn't saved.
     Rng fall_random_;

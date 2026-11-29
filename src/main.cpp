@@ -1175,7 +1175,8 @@ manifold::PlayerInput read_input(const Ui& ui, const manifold::ViewSettings& vie
 }
 
 /// Draws the game into the bound framebuffer, as `view` shows it, with the crosshair if the view has it, the red of a
-/// landing that hurt the party, see manifold::damage_flash_opacity(), the portraits of the party, the spells in effect
+/// landing that hurt the party, see manifold::damage_flash_opacity(), and of drowning, see
+/// manifold::drowning_opacity(), the portraits of the party, the spells in effect
 /// and the bar of mana.
 ///
 /// \param renderer         Draws the world.
@@ -1212,7 +1213,7 @@ void draw_game(manifold::Renderer& renderer, const manifold::OverlayRenderer& ov
         }
     }
     renderer.draw(
-        camera, lighting, viewport, game.animation_time(), game.doors(), bags,
+        camera, lighting, viewport, game.animation_time(), game.doors(), bags, game.water_level(),
         {.lighting = view.lighting, .marker = arrow, .cut_height = view.cutaway, .shadow_bias = view.shadow_bias});
     // The crosshair shows where the player looks, which a camera put in place doesn't.
     if (view.crosshair && !view.camera) {
@@ -1220,10 +1221,16 @@ void draw_game(manifold::Renderer& renderer, const manifold::OverlayRenderer& ov
         manifold::add_crosshair(crosshair, {.width = viewport.width, .height = viewport.height});
         overlay_renderer.draw(crosshair, viewport);
     }
+    // The red of drowning, under that of a landing.
+    float opacity = manifold::drowning_opacity(game.breath().drowning_time, game.drowning_config().full_damage_time);
     if (const std::optional<manifold::FallImpact>& impact = game.last_fall_impact()) {
-        manifold::OverlayMesh flash;
-        const float opacity =
+        const float flash =
             manifold::damage_flash_opacity(static_cast<float>(game.time() - impact->time), impact->damage);
+        // Two layers of red, as if drawn over each other.
+        opacity = 1.0f - ((1.0f - opacity) * (1.0f - flash));
+    }
+    if (opacity > 0.0f) {
+        manifold::OverlayMesh flash;
         manifold::add_damage_flash(flash, {.width = viewport.width, .height = viewport.height}, opacity);
         overlay_renderer.draw(flash, viewport);
     }

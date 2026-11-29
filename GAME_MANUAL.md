@@ -5,12 +5,12 @@
 | Key | Action |
 |---|---|
 | W / S | Walk forward / backward, at 2.5 m/s (a brisk walk) |
-| Shift (left or right) + W | Run forward, at 4.5 m/s. Only the forward part of the movement is faster: walking backward and stepping aside stay at walking speed. Running into a wall, a block or a door at more than 30° from along it slows down to walking speed, also when sliding along it; at a shallower angle, the party slides along it at running speed. Running works on the ground and with noclip, but not while Levitate is in effect. In the air, the party keeps the speed it had when it left the ground, so a running jump goes farther |
+| Shift (left or right) + W | Run forward, at 4.5 m/s. Only the forward part of the movement is faster: walking backward and stepping aside stay at walking speed. Running into a wall, a block or a door at more than 30° from along it slows down to walking speed, also when sliding along it; at a shallower angle, the party slides along it at running speed. Running works on the ground and with noclip, but not while Levitate is in effect, and it slows down in water, see Water below. In the air, the party keeps the speed it had when it left the ground, so a running jump goes farther |
 | A / D | Step left / right |
 | Left / Right arrow | Turn left / right |
 | Up / Down arrow | Look up / down (at most 45° each way) |
-| Page Up | Jump (0.5 m high under Earth gravity, higher where gravity is weaker). Press again for the next jump. In the air, after a jump or a step off a ledge, the party keeps the horizontal speed and direction it had when it left the ground: the keys don't change them, and turning only turns the view. A wall stops only the part of the movement into it. With noclip or Levitate: fly up |
-| Page Down | With noclip or Levitate: fly down |
+| Page Up | Jump (0.5 m high under Earth gravity, higher where gravity is weaker). Press again for the next jump. In the air, after a jump or a step off a ledge, the party keeps the horizontal speed and direction it had when it left the ground: the keys don't change them, and turning only turns the view. A wall stops only the part of the movement into it. With noclip or Levitate: fly up. Swimming: swim up, no higher than afloat with the head above water, see Water below |
+| Page Down | With noclip or Levitate: fly down. Swimming: swim down, see Water below |
 | E | Activate what the center of the view points at, up to 2 m away: open a closed door, open or close a door by aiming at one of its dark frames, or open a chest or a bag of items on the floor to see what it holds (see Inventory below). Press again for the next activation |
 | Mouse | With mouse look on: turn left / right and look up / down (at most 45° each way, as with the keys), see Mouse look below |
 | Left mouse button | Activate what the clicked point of the view shows, as E does when aiming at it: from the eyes, up to 2 m away. The point can be anywhere in the view, also beyond the 45° that the view can be turned up or down. Each click activates once. Clicks on the portraits of the party, or between them, on the spells in effect or between them, and on the bar of mana do nothing, nor do clicks while the console is open, while the debug overlay has the keyboard, and while `camera` shows the view from elsewhere. With mouse look on, a click activates what the center of the view points at, as E does |
@@ -135,7 +135,8 @@ chooses the portraits at random, all different, and each character's gender goes
 portrait, or between them, does nothing yet, and doesn't activate what is behind it. If the game has fewer portraits
 than characters, the last characters have an empty dark place instead.
 
-A character has 100 hit points, those of an ordinary person, and only falls take them away so far. Landing at more
+A character has 100 hit points, those of an ordinary person, and only falls and drowning (see Water below) take them
+away so far. Landing at more
 than 8.5 m/s, after a fall of more than about 3.7 m, hurts, so dropping from one layer of rooms to the next (3.3 m)
 doesn't: the faster the landing, the more, in proportion to its energy beyond that speed. A fall of 6.6 m takes about
 23 hit points, one of 10 m about 50, and one of 16.5 m about 100. Each character gets its own share, up to 30% more or less
@@ -235,6 +236,30 @@ in it.
 A door makes a sound when it starts to open and when it starts to close, also with the `door` command. Each door
 has its own two sounds, picked when the level is generated.
 
+### Water
+
+A level is flooded with a chance of 30%: the water surface is somewhere from the bottom of the level up to 1 m below the
+player's eyes at the start, so the party may start in water, but never with the head under it. From above, the water is
+clear, with a blue tint that grows with the depth; under water, everything fades into its blue with the distance, as far
+as about 7 m, and the surface above is a rippling blue ceiling.
+
+Walking slows down with the depth of the water, from 2.5 m/s on dry ground to 1.2 m/s, the speed of swimming, where the
+water reaches the shoulders, and running slows down faster, down to walking where the water reaches the waist (half of
+the party's height), and from there on, running is walking. Where the water reaches the shoulders (80% of the height,
+1.44 m), the party swims: it doesn't fall, moves at 1.2 m/s in every direction, Page Up and Page Down swim up and down
+as with Levitate, and it floats with the head above water, no higher. A fall or a jump into deep water slows down within
+about a second, so deep water saves the party from a fall that would hurt, unless it is too shallow to stop it before the
+floor. A swimmer who reaches a floor or a ramp where the water is shallower walks out of the water. Swimming makes no
+footsteps. Noclip and Levitate fly as without water.
+
+While the eyes are under water, the party holds its breath for 60 seconds. Then it drowns: each character loses hit
+points ever faster, so that an ordinary person of 100 hit points is dead 2 minutes later, after 3 minutes under water in
+all, and a character with more hit points lasts longer. The screen turns slightly red while the party drowns, redder as
+it goes on. Back above water, drowning stops at once, and the breath comes back within 6 seconds. Each level starts with
+a full breath. Noclip needs no air.
+
+### Chests
+
 Small chests stand at walls. In room levels, each room at least 2 tiles wide and deep, except the one where the player
 starts, has a chest with a chance of 20%. In the debug layout, chests stand below every third torch, unless something is in the way. A chest is wooden,
 or golden with a chance of 20%. Chests don't block the way. Activating one, by looking down at it with E or by clicking
@@ -266,7 +291,7 @@ gender and hit points, the party's mana and the spells in effect with the time l
 it carried with the number of each stack, see [DEBUGGING.md](DEBUGGING.md#items)), and the layout if it was given with
 `--layout`. `save.json` also holds the progress in the level: the game time, the party, its mana, spells and items when
 it was saved, where the player was, where they looked and how they moved, how far each door was open and where it moved,
-what each chest held, and the bags of items on the floor. Noclip isn't saved. Levels are generated again from their
+what each chest held, the bags of items on the floor and the party's breath. Noclip isn't saved. Levels are generated again from their
 seed, so a save of an older version of the game may give another level, or be refused if the save format changed; a
 `save.json` whose level has other numbers of doors or chests than the level generated again can't be loaded.
 

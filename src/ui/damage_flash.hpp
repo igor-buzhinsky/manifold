@@ -22,6 +22,17 @@ inline constexpr float kDamageFlashFullDamage = 100.0f;
 /// `elapsed`, and without damage.
 float damage_flash_opacity(float elapsed, int damage);
 
+// While the party drowns, see Game::breath(), the picture stays slightly red, and redder as drowning goes on.
+
+/// The opacity of the red when drowning starts, and when it has gone on for DrowningConfig::full_damage_time or longer.
+inline constexpr float kDrowningMinOpacity = 0.12f;
+inline constexpr float kDrowningMaxOpacity = 0.35f;
+
+/// The opacity of the red of drowning for `drowning_time` seconds without air, see Breath::drowning_time: 0 without
+/// drowning, otherwise from kDrowningMinOpacity to kDrowningMaxOpacity in proportion to the time, up to
+/// `full_damage_time`, see DrowningConfig::full_damage_time.
+float drowning_opacity(float drowning_time, float full_damage_time);
+
 /// Adds a red rectangle over the whole picture with `opacity`, if it is positive.
 ///
 /// \param[out] mesh Where the rectangle is appended.

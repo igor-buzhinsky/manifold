@@ -19,6 +19,7 @@
 #include "items/item_catalog.hpp"
 #include "level/layout_factory.hpp"
 #include "level/level.hpp"
+#include "party/drowning.hpp"
 #include "party/fall_damage.hpp"
 #include "party/party.hpp"
 #include "party/spells.hpp"
@@ -55,15 +56,24 @@ Player at_start(PlayerParams params, const Level& level) {
     return player;
 }
 
-/// Generates the level of a game, see generate_level(). The first level of a game gets a torch on the free wall side of
-/// the start room nearest to where the player starts, if there is one, since the party has no light of its own until it
-/// casts Candlelight.
+/// Generates the level of a game, see generate_level(), with water, see choose_water_level(). The first level of a game
+/// gets a torch on the free wall side of the start room nearest to where the player starts, if there is one, since the
+/// party has no light of its own until it casts Candlelight.
 ///
+/// \param player       The player, whose radius must stay free of obstacles at the start, and the height of whose
+///                     eyes there limits the water.
 /// \param level_number How many levels came before it: 0 for the first level.
-Level generate_game_level(const LevelConfig& config, std::optional<LayoutKind> layout, float clearance,
+Level generate_game_level(const LevelConfig& config, std::optional<LayoutKind> layout, const PlayerParams& player,
                           std::uint64_t seed, int level_number) {
-    return generate_level(config, layout, clearance, seed, level_number == 0);
+    Level level = generate_level(config, layout, player.radius, seed, level_number == 0);
+    const float eye_height = level.player_start.z + player.height - Player::kEyeDepth;
+    level.water_level = choose_water_level(config.water, eye_height, seed);
+    return level;
 }
+
+/// Water closer to the swimming depth than this, in metres, counts as that deep, so that a swimmer who floats at the
+/// top keeps swimming despite rounding.
+constexpr float kSwimDepthTolerance = 1e-3f;
 
 /// What the chests of `level` hold at its start, see Game::chest_inventories().
 std::vector<Inventory> level_chest_inventories(const Level& level) {
@@ -85,7 +95,7 @@ constexpr std::uint64_t kFallSeedSalt = 0x3c6ef372fe94f82bULL;
 }  // namespace
 
 Game::Game(const GameConfig& config, std::uint64_t seed, std::optional<LayoutKind> layout)
-    : Game(config, generate_game_level(config.level, layout, config.player.radius, seed, 0), seed) {
+    : Game(config, generate_game_level(config.level, layout, config.player, seed, 0), seed) {
     given_layout_ = layout;
 }
 
@@ -101,6 +111,9 @@ Game::Game(const GameConfig& config, Level level, std::uint64_t seed)
       party_config_(config.party),
       magic_config_(config.magic),
       fall_damage_config_(config.fall_damage),
+      water_config_(config.water),
+      drowning_config_(config.drowning),
+      breath_(Breath::full(config.drowning)),
       item_pile_config_(config.item_piles),
       fall_random_(seed ^ kFallSeedSalt),
       seed_(seed),
@@ -136,12 +149,12 @@ void Game::teleport(const glm::vec3& position, std::optional<float> yaw) {
 
 void Game::next_level() {
     const std::uint64_t seed = next_level_seed(seed_);
-    start_level(generate_game_level(level_config_, std::nullopt, player_params_.radius, seed, level_number_ + 1), seed,
+    start_level(generate_game_level(level_config_, std::nullopt, player_params_, seed, level_number_ + 1), seed,
                 level_number_ + 1, std::nullopt);
 }
 
 void Game::new_game(std::uint64_t seed, std::optional<LayoutKind> layout) {
-    Level level = generate_game_level(level_config_, layout, player_params_.radius, seed, 0);
+    Level level = generate_game_level(level_config_, layout, player_params_, seed, 0);
     time_ = 0.0;
     party_ = make_new_party(seed);
     magic_ = PartyMagic::fresh(magic_config_);
@@ -190,7 +203,7 @@ PartyMagic cut_spells(PartyMagic magic, const MagicConfig& config) {
 }  // namespace
 
 void Game::load(const SavedGame& save) {
-    Level level = generate_game_level(level_config_, save.layout, player_params_.radius, save.seed, save.level_number);
+    Level level = generate_game_level(level_config_, save.layout, player_params_, save.seed, save.level_number);
     if (save.progress) {
         const std::size_t doors = level.world.doors().size();
         const std::size_t chests = level.world.chests().size();
@@ -238,6 +251,8 @@ void Game::load(const SavedGame& save) {
     player_.set_vertical_speed(progress.player.vertical_speed);
     player_.set_horizontal_velocity(progress.player.horizontal_velocity);
     player_.set_on_ground(progress.player.on_ground);
+    breath_ = progress.breath;
+    breath_.air = std::min(breath_.air, drowning_config_.breath);
 }
 
 SavedGame Game::level_start_save() const {
@@ -264,7 +279,8 @@ SavedGame Game::progress_save() const {
                                       .on_ground = player_.on_ground()},
                            .doors = doors_,
                            .chests = {},
-                           .piles = {}};
+                           .piles = {},
+                           .breath = breath_};
     progress.chests.reserve(chest_inventories_.size());
     for (const Inventory& chest : chest_inventories_) {
         progress.chests.push_back(saved_stacks(level_config_.items, chest));
@@ -299,6 +315,7 @@ void Game::start_level(Level level, std::uint64_t seed, int level_number, std::o
     step_progress_ = 1.0f - kFirstStepFraction;
     fall_random_.seed(seed ^ kFallSeedSalt);
     last_fall_impact_.reset();
+    breath_ = Breath::full(drowning_config_);
 }
 
 bool Game::cast(Spell spell) {
@@ -340,6 +357,7 @@ void Game::update(const PlayerInput& input, float dt) {
         door.advance(dt);
     }
     move_player(input, dt, door_blockers());
+    apply_drowning_damage(party_, advance_breath(breath_, drowning_config_, eyes_under_water() && !noclip_, dt));
     const bool activate_pressed = input.activate && !activate_held_;
     activate_held_ = input.activate;
     if (activate_pressed) {
@@ -501,20 +519,19 @@ void Game::move_player(const PlayerInput& input, float dt, std::span<const Obsta
     }
     const glm::vec3 forward{std::cos(player_.yaw()), std::sin(player_.yaw()), 0.0f};
     const glm::vec3 right{forward.y, -forward.x, 0.0f};
-    const glm::vec3 walk = ((direction.x * forward) + (direction.y * right)) * walk_speed_ * dt;
+    const glm::vec3 keys = (direction.x * forward) + (direction.y * right);
+    if (swim(input, keys, dt, blockers)) {
+        return;
+    }
+    const bool flying = noclip_ || levitating();
+    const auto [walk_speed, run_extra] = wading_speeds();
+    const glm::vec3 walk = keys * walk_speed * dt;
     // Running only adds speed forward, in the horizontal direction of the view.
-    bool running = input.run && direction.x > 0.0f && !levitating();
-    glm::vec3 displacement = running ? walk + (direction.x * (run_speed_ - walk_speed_) * dt * forward) : walk;
-    if (noclip_ || levitating()) {
-        // Levitation is like noclip, but stopped by what is in the way. Without gravity there is nothing to stand on,
-        // so there are no footsteps and no sticking to ramps. When noclip is turned off or the spell ends in the air,
-        // the fall starts from rest.
+    bool running = input.run && direction.x > 0.0f && !levitating() && run_extra > 0.0f;
+    glm::vec3 displacement = running ? walk + (direction.x * run_extra * dt * forward) : walk;
+    if (flying) {
         displacement.z = input.rise * walk_speed_ * dt;
-        player_.set_position(noclip_ ? player_.position() + displacement
-                                     : move_and_slide(level_.world, player_.body(), displacement, blockers).position);
-        player_.set_vertical_speed(0.0f);
-        player_.set_horizontal_velocity(glm::vec2(0.0f));
-        player_.set_on_ground(false);
+        fly(displacement, blockers);
         return;
     }
     // In the air, there is nothing to push off: the player keeps the horizontal velocity of the take-off, whatever the
@@ -569,6 +586,80 @@ void Game::move_player(const PlayerInput& input, float dt, std::span<const Obsta
                     running ? kRunStepLength : kWalkStepLength);
     land(landing_speed);
 }
+
+void Game::fly(const glm::vec3& displacement, std::span<const Obstacle> blockers) {
+    // Levitation is like noclip, but stopped by what is in the way. Without gravity there is nothing to stand on, so
+    // there are no footsteps and no sticking to ramps. When noclip is turned off or the spell ends in the air, the fall
+    // starts from rest.
+    player_.set_position(noclip_ ? player_.position() + displacement
+                                 : move_and_slide(level_.world, player_.body(), displacement, blockers).position);
+    player_.set_vertical_speed(0.0f);
+    player_.set_horizontal_velocity(glm::vec2(0.0f));
+    player_.set_on_ground(false);
+}
+
+std::pair<float, float> Game::wading_speeds() const {
+    const float depth = noclip_ || levitating() ? 0.0f : submersion();
+    const float walk =
+        walk_speed_ + ((water_config_.swim_speed - walk_speed_) * std::min(depth / water_config_.swim_depth, 1.0f));
+    const float run_extra = (run_speed_ - walk_speed_) * std::max(1.0f - (depth / water_config_.max_run_depth), 0.0f);
+    return {walk, run_extra};
+}
+
+bool Game::swim(const PlayerInput& input, const glm::vec3& walk, float dt, std::span<const Obstacle> blockers) {
+    const std::optional<float> water_level = level_.water_level;
+    if (!water_level || !swimming()) {
+        return false;
+    }
+    const float speed = water_config_.swim_speed;
+    // The keys move the swimmer at once, as with Levitate, but a fall or a jump into the water, faster than swimming,
+    // slows down to the speed of the keys first.
+    const float wanted = input.rise * speed;
+    float vertical_speed = player_.vertical_speed();
+    if (std::abs(vertical_speed) > speed) {
+        vertical_speed = wanted + ((vertical_speed - wanted) * std::exp(-dt / water_config_.stop_time));
+    }
+    if (std::abs(vertical_speed) <= speed) {
+        vertical_speed = wanted;
+    }
+    glm::vec3 displacement = walk * speed * dt;
+    displacement.z = vertical_speed * dt;
+    // A swimmer floats with the feet at the swimming depth, so rising stops there.
+    const float floating = *water_level - (water_config_.swim_depth * player_.height());
+    const glm::vec3 start = player_.position();
+    const bool was_on_ground = player_.on_ground();
+    if (start.z + displacement.z > floating) {
+        displacement.z = std::max(floating - start.z, 0.0f);
+        vertical_speed = std::min(vertical_speed, 0.0f);
+    }
+    const SlideResult result = move_and_slide(level_.world, player_.body(), displacement, blockers);
+    player_.set_position(result.position);
+    player_.set_horizontal_velocity(glm::vec2(result.position - start) / dt);
+    const bool landed = vertical_speed < 0.0f && result.correction.z > 0.0f;
+    const bool bumped = vertical_speed > 0.0f && result.correction.z < 0.0f;
+    player_.set_vertical_speed(landed || bumped ? 0.0f : vertical_speed);
+    // Touching the floor below is standing on it, so that walking goes on from there once the water is shallower.
+    player_.set_on_ground(result.correction.z > 0.0f);
+    land(landed && !was_on_ground ? -vertical_speed : 0.0f);
+    return true;
+}
+
+bool Game::swimming() const {
+    if (!level_.water_level || noclip_ || levitating()) {
+        return false;
+    }
+    const float depth = *level_.water_level - player_.position().z;
+    return depth >= (water_config_.swim_depth * player_.height()) - kSwimDepthTolerance;
+}
+
+float Game::submersion() const {
+    if (!level_.water_level) {
+        return 0.0f;
+    }
+    return std::clamp((*level_.water_level - player_.position().z) / player_.height(), 0.0f, 1.0f);
+}
+
+bool Game::eyes_under_water() const { return level_.water_level && player_.eye_position().z < *level_.water_level; }
 
 void Game::land(float impact_speed) {
     const int damage = apply_fall_damage(party_, fall_damage_config_, impact_speed, fall_random_);

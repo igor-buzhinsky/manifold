@@ -363,6 +363,12 @@ LevelProgress parse_progress(const nlohmann::json& object, double level_time) {
             progress.piles.push_back(parse_pile(pile));
         }
     }
+    const nlohmann::json& breath = field(object, "breath");
+    if (!breath.is_object()) {
+        throw_invalid("breath", breath, "an object");
+    }
+    progress.breath.air = parse_float(breath, "air", 0.0f);
+    progress.breath.drowning_time = parse_float(breath, "drowning_time", 0.0f);
     return progress;
 }
 
@@ -423,6 +429,7 @@ nlohmann::ordered_json progress_to_json(const LevelProgress& progress) {
             {{"center", {pile.center.x, pile.center.y, pile.center.z}}, {"items", item_stacks_to_json(pile.items)}});
     }
     json["piles"] = std::move(piles);
+    json["breath"] = {{"air", progress.breath.air}, {"drowning_time", progress.breath.drowning_time}};
     return json;
 }
 

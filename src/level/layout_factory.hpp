@@ -30,6 +30,9 @@ struct LevelConfig {
     ChestLoot chest_loot;
     /// How the torches and chests of every layout are chosen.
     LevelObjectChances object_chances;
+    /// How often a level has water and how high, see choose_water_level(). The layouts don't use it: Game adds the
+    /// water to the levels it generates.
+    LevelWaterConfig water;
     DebugLayoutConfig debug;
     /// 0 by default and in the data files: the debug layout is for testing, and is used when it is asked for.
     float debug_probability = 0.0f;

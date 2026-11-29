@@ -254,8 +254,9 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
 
 - TODO
   - Monsters as billboard sprites, with Recast/Detour navigation.
-  - **Water**: water volumes in levels, transparent water surfaces, underwater fog and tint.
-  - **Swimming and diving** (including breath), buoyancy for floating objects.
+  - **Water sounds**: splashes when falling into water, swimming, walking in water, and the muffled sound under water.
+  - **Buoyancy** for floating objects.
+  - **Breath on the screen**: a bar of the breath left while the eyes are under water, as Daggerfall shows it.
   - **Static 3D props** loaded from glTF, with simple collision shapes (boxes, cylinders, hulls): furniture and
     decoration such as tables, crates, pillars and statues, and models for braziers, crystals and items, made in
     Blender or taken from free packs. Props don't move, so they can join the level mesh and cast shadows like walls.
@@ -405,6 +406,26 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   items button and could lose a jump; it happened with vsync off at thousands of frames per second, and in the first
   frames of runs with `--exec`. After moving, a player on the ground now looks for the ground at least 1 mm below
   (`Game::kMinSnapDistance`), as walking down a ramp already did farther.
+
+- **Water and swimming** (see [DECISIONS.md](DECISIONS.md)): 30% of levels (`water.level_chance` of
+  `data/constants.json`) are flooded up to a height drawn uniformly from the bottom of the level (z = 0) to 1 m below
+  the player's eyes at the start (`choose_water_level()`, from the level's seed with its own salt), also in the debug
+  layout, as `Level::water_level`. Everything seen through water is tinted blue over 1 m and fades into the color of the
+  water over 7 m of the line of sight under water, in every shader of the world (`through_water()`,
+  `src/render/water.hpp`); the color of the water is lit by the lights around the camera, at least 3 m away, so it is
+  dark in the dark. The surface is a rectangle over the level, drawn after the opaque things with blocky ripples that
+  drift, lit as the world, see-through from above (more at a steep view) and nearly opaque from below. Walking slows
+  down with the depth at the feet, from the walking speed to the swimming speed of 1.2 m/s at 80% of the player's
+  height, and running slows down to walking at 50%. From 80%, the player swims (`Game::swimming()`): no gravity, Page
+  Up and Page Down swim up and down as with Levitate, at 1.2 m/s, no higher than floating with the feet at that depth,
+  and a fall into the water slows down to the speed of the keys with a time constant of 0.3 s. With the eyes under
+  water, the party holds its breath for 60 s, then drowns: each living character loses 100 (t / 120 s)² hit points
+  after t seconds without air, so an ordinary person is dead after 3 minutes under water (`advance_breath()`,
+  `src/party/drowning.hpp`), and the picture turns 12% to 35% red. Above water, the breath comes back at 10 s per
+  second. The numbers are in the `water` and `drowning` groups of `data/constants.json`. The breath is saved (format
+  version 6, also since levels change with water). The `water` console command shows, sets or drains the water,
+  `level_info` and `player_info` tell about it, and the movement simulation floods half of its first levels up to
+  2.5 m above the start, so the player swims.
 
 ## Later (unordered)
 

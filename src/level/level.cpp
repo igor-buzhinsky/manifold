@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "level/texture_kind.hpp"
 #include "util/asset_index.hpp"
@@ -27,6 +28,21 @@ bool level_has_ambient_light(std::uint64_t level_seed) {
     constexpr std::uint64_t kAmbientSeedSalt = 0xd1b54a32d192ed03ULL;
     Rng random(level_seed ^ kAmbientSeedSalt);
     return random_chance(random, 0.5);
+}
+
+std::optional<float> choose_water_level(const LevelWaterConfig& config, float start_eye_height,
+                                        std::uint64_t level_seed) {
+    // Mixing the seed keeps the choice independent of the other random choices made from it.
+    constexpr std::uint64_t kWaterSeedSalt = 0x510e527fade682d1ULL;
+    Rng random(level_seed ^ kWaterSeedSalt);
+    if (!random_chance(random, config.chance)) {
+        return std::nullopt;
+    }
+    const float highest = start_eye_height - config.min_depth_below_eyes;
+    if (highest <= 0.0f) {
+        return std::nullopt;
+    }
+    return random_float(random, 0.0f, highest);
 }
 
 LevelTexture choose_level_texture(const AssetCounts& counts, std::uint64_t level_seed) {

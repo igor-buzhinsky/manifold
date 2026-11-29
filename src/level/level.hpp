@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -48,6 +49,29 @@ ChestLook choose_chest_look(LevelRng& rng, const LevelObjectChances& chances = {
 /// level_ambient(). The choice depends only on the seed, and is independent of the other random choices made from it.
 bool level_has_ambient_light(std::uint64_t level_seed);
 
+/// How often levels have water and how high it may be, read from the constants file, see load_game_data().
+struct LevelWaterConfig {
+    /// Chance that a level has water, in [0, 1], see choose_water_level(). 0 by default, so that tests get no water
+    /// unless they ask for it; the constants file has the chance of the game.
+    double chance = 0.0;
+    /// How far below the player's eyes at the start of the level the water surface is at least, in metres. 1 m by
+    /// default, so that the player may start in water up to the chest, but never with the head under water.
+    float min_depth_below_eyes = 1.0f;
+
+    bool operator==(const LevelWaterConfig&) const = default;
+};
+
+/// Chooses the height of the water surface of the level generated from `level_seed`: with the chance
+/// `config.chance`, a height drawn uniformly from the bottom of the level (z = 0) to `config.min_depth_below_eyes`
+/// below `start_eye_height`, and below which the level is filled with water. The choice depends only on the seed and
+/// the arguments, and is independent of the other random choices made from the seed.
+///
+/// \param start_eye_height The height of the player's eyes at the start of the level, in metres.
+/// \return The height of the surface, or nothing if the level has no water, also when the eyes are less than
+///         `config.min_depth_below_eyes` above the bottom.
+std::optional<float> choose_water_level(const LevelWaterConfig& config, float start_eye_height,
+                                        std::uint64_t level_seed);
+
 /// The texture of the surfaces of a level: one of the files of the key of its kind in the asset mapping, see
 /// level_textures_key().
 struct LevelTexture {
@@ -86,6 +110,9 @@ struct Level {
     /// Empty for layouts without rooms. generate_level() may add the one nearest to the start, which takes it out.
     // Without the initializer, GCC warns about levels that leave it out, such as those built by hand in tests.
     std::vector<Torch> free_start_torches = {};  // NOLINT(readability-redundant-member-init)
+    /// The height of the water surface, below which the whole level is filled with water, or nothing if the level has
+    /// no water. The layouts make none; Game chooses it for the levels it generates, see choose_water_level().
+    std::optional<float> water_level = std::nullopt;  // NOLINT(readability-redundant-member-init)
 };
 
 /// A way of generating levels.

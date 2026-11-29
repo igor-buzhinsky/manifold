@@ -44,9 +44,13 @@ constexpr float kMaxFrames = 1e9f;
 constexpr float kDoorReach = 4.0f;
 /// The chance that the nearest door is opened or closed when new keys are chosen.
 constexpr double kDoorChance = 0.5;
+/// The chance that the first level of a seed is flooded deeper than levels are, so that the player swims.
+constexpr double kDeepWaterChance = 0.5;
+/// How high above the player's feet at the start the water of a flooded level may be at most, in metres.
+constexpr float kDeepWaterHeight = 2.5f;
 
 /// New random keys: mostly forward, sometimes backward or neither (standing or only stepping aside), sometimes with a
-/// step aside, a turn, a look up or down, running or a jump.
+/// step aside, a turn, a look up or down, running, or a jump or swimming up, or swimming down.
 PlayerInput random_input(Rng& rng) {
     PlayerInput input;
     constexpr std::array<double, 3> kForwardWeights{0.7, 0.1, 0.2};  // Forward, backward, neither.
@@ -62,9 +66,9 @@ PlayerInput random_input(Rng& rng) {
         input.look = random_float(rng, -1.0f, 1.0f);
     }
     input.run = random_chance(rng, 0.5);
-    if (random_chance(rng, 0.2)) {
-        input.rise = 1.0f;  // Only in the first frame of the period, see run_seed().
-    }
+    constexpr std::array<double, 3> kRiseWeights{0.2, 0.1, 0.7};  // Up, down, neither.
+    constexpr std::array<float, 3> kRise{1.0f, -1.0f, 0.0f};
+    input.rise = kRise.at(random_weighted_index(rng, kRiseWeights));  // Held only while swimming, see run_seed().
     return input;
 }
 
@@ -163,6 +167,11 @@ struct AirTime {
 bool check_air_time(AirTime& air, const Game& game, bool was_on_ground, float start_z, bool jumped, float dt, int frame,
                     Recorder& recorder, MovementSimReport& report) {
     const glm::vec3& position = game.player().position();
+    if (game.swimming()) {
+        // The water holds the player up, so swimming is neither a fall nor a loss of the ground.
+        air = AirTime{};
+        return false;
+    }
     if (game.player().on_ground()) {
         if (air.in_air && !air.jumped) {
             const float drop = air.start_z - position.z;
@@ -195,6 +204,9 @@ void run_seed(const MovementSimConfig& config, LayoutKind layout, std::uint64_t 
     Game game(game_config, seed, layout);
     Recorder recorder(report, config.examples, seed);
     Rng rng(seed ^ kInputSalt);
+    if (random_chance(rng, kDeepWaterChance)) {
+        game.set_water_level(random_float(rng, 0.0f, game.player().position().z + kDeepWaterHeight));
+    }
     const int frames = static_cast<int>(std::lround(config.seconds / config.dt));
     const int period = std::max(1, static_cast<int>(std::lround(kInputPeriod / config.dt)));
     const float max_step = (game_config.run_speed * kSpeedMargin * config.dt) + kMaxPush;
@@ -209,16 +221,18 @@ void run_seed(const MovementSimConfig& config, LayoutKind layout, std::uint64_t 
             }
         }
         PlayerInput input = keys;
-        if (frame % period != 0) {
-            input.rise = 0.0f;  // A jump is a single press.
+        if (frame % period != 0 && !game.swimming()) {
+            input.rise = 0.0f;  // A jump is a single press, while swimming up or down is held.
         }
         const bool was_on_ground = game.player().on_ground();
-        const bool jumped = input.rise > 0.0f && was_on_ground;
+        // Swimming up from the floor is no jump.
+        const bool jumped = input.rise > 0.0f && was_on_ground && !game.swimming();
         report.jumps += jumped ? 1 : 0;
         const glm::vec3 start = game.player().position();
         const int level_starts = game.level_starts();
         game.update(input, config.dt);
         ++report.frames;
+        report.swimming_frames += game.swimming() ? 1 : 0;
         if (game.level_starts() != level_starts) {
             // The exit was reached: a new level, where the player starts on the floor.
             ++report.levels;
@@ -281,8 +295,9 @@ MovementSimReport run_movement_sim(const MovementSimConfig& config) {
 }
 
 std::string format_movement_sim_report(const MovementSimReport& report) {
-    std::string text = std::format("{} frames, {} levels, {} jumps, {} real drops, {} door moves\n", report.frames,
-                                   report.levels, report.jumps, report.real_drops, report.door_moves);
+    std::string text =
+        std::format("{} frames, {} swimming, {} levels, {} jumps, {} real drops, {} door moves\n", report.frames,
+                    report.swimming_frames, report.levels, report.jumps, report.real_drops, report.door_moves);
     for (std::size_t i = 0; i < kMovementViolationCount; ++i) {
         text +=
             std::format("{}: {}\n", movement_violation_name(static_cast<MovementViolation>(i)), report.counts.at(i));

@@ -114,8 +114,8 @@ it types can't be typed.
 | Command | Action |
 |---|---|
 | `help` | List all commands |
-| `level_info` | Describe the level, depending on its layout, its texture (its key in the asset mapping and its index there, see [Assets](#assets)) and its ambient light. For rooms: how tiles map to world coordinates, the start, the exit, how many openings have doors and what they are made of, the chests with their tiles, and a plan of all layers (`@` the start, `E` the exit). For the debug layout: all obstacles, ramps, the exit and the chests |
-| `player_info` | Describe the player: where their feet are, yaw and pitch, whether they stand on the ground, the horizontal velocity and its speed, the vertical speed, and whether noclip is on and Levitate in effect |
+| `level_info` | Describe the level, depending on its layout, its texture (its key in the asset mapping and its index there, see [Assets](#assets)), its ambient light and the height of its water surface, if it has water. For rooms: how tiles map to world coordinates, the start, the exit, how many openings have doors and what they are made of, the chests with their tiles, and a plan of all layers (`@` the start, `E` the exit). For the debug layout: all obstacles, ramps, the exit and the chests |
+| `player_info` | Describe the player: where their feet are, yaw and pitch, whether they stand on the ground, the horizontal velocity and its speed, the vertical speed, and whether noclip is on and Levitate in effect. In a level with water, also how deep the player is in it (as a part of their height), whether they swim and have the eyes under water, the seconds of breath left and how long the party has been drowning |
 | `camera` | Show where the camera is |
 | `camera X Y Z YAW PITCH` | Put the camera at (X, Y, Z), looking towards YAW (counter-clockwise from +x) and PITCH (from -90, straight down, to 90). The player still moves with the keys |
 | `camera player` | Put the camera back at the player's eyes |
@@ -139,6 +139,7 @@ it types can't be typed.
 | `piles` | List the bags of items on the floor (piles): their numbers, the centers of their circles, the stacks of items they hold with their total weight and value, and the size of the bag, one of four by the weight, see `item_piles` in [data/README.md](data/README.md). A pile that the Drop items button made and that got no items is listed until the game goes on |
 | `open inventory\|chest N\|pile N\|drop` | Show the party's inventory, as I does, chest N (see `chests`) or pile N (see `piles`) with the party's items, as activating it does, or the bag that items are dropped into with the party's items, as the Drop items button does (which fails, with a warning, where `drop` fails), instead of an inventory that is open. The commands after it run in the next frame, when it is open, so that a screenshot shows it. `menu close` closes it |
 | `noclip [on\|off]` | Let the player fly through obstacles and walls, without falling, with Page Up / Page Down, or not |
+| `water [HEIGHT\|off]` | Show the height of the level's water surface, or fill the level with water up to HEIGHT, or drain it. The level gets its own water back when it starts again, e.g. after `load` |
 | `cutaway HEIGHT` | Leave out everything above HEIGHT, to look into a layer from a camera above it. Solids that are cut open are dark. For room levels, `level_info` tells the height for each layer |
 | `cutaway off` | Show everything again |
 | `arrow [on\|off]` | Show an arrow at the player's feet, pointing where the player faces. It is drawn on top of everything, so it is seen through floors and walls, and also when the player is above a `cutaway` |

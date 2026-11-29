@@ -73,7 +73,7 @@ TEST(SavedGameTest, JsonRoundTripKeepsAllFields) {
 TEST(SavedGameTest, JsonHasTheLayoutOnlyIfItWasGiven) {
     const std::string json = save_to_json(
         {.seed = 5, .level_number = 1, .layout = std::nullopt, .time = 2.5, .party = make_party(), .magic = {}});
-    EXPECT_NE(json.find("\"version\": 5"), std::string::npos) << json;
+    EXPECT_NE(json.find("\"version\": 6"), std::string::npos) << json;
     EXPECT_NE(json.find("\"seed\": 5"), std::string::npos) << json;
     EXPECT_NE(json.find(R"("portrait": {
         "key": "PORTRAITS_FEMALE",
@@ -109,7 +109,7 @@ std::string with_party(const std::string& fields) { return "{" + fields + ", " +
 
 TEST(SavedGameTest, ParsingIgnoresUnknownFields) {
     const SavedGame save =
-        parse_saved_game(with_party(R"("version": 5, "seed": 9, "level_number": 2, "time": 1, "note": "hello")"));
+        parse_saved_game(with_party(R"("version": 6, "seed": 9, "level_number": 2, "time": 1, "note": "hello")"));
     EXPECT_EQ(save, (SavedGame{.seed = 9,
                                .level_number = 2,
                                .layout = std::nullopt,
@@ -120,9 +120,9 @@ TEST(SavedGameTest, ParsingIgnoresUnknownFields) {
 
 TEST(SavedGameTest, SavesWithoutAnInventoryHaveNoItemsAndKeysOfOlderSavesAreOneItemEach) {
     EXPECT_TRUE(
-        parse_saved_game(with_party(R"("version": 5, "seed": 9, "level_number": 2, "time": 1)")).inventory.empty());
+        parse_saved_game(with_party(R"("version": 6, "seed": 9, "level_number": 2, "time": 1)")).inventory.empty());
     EXPECT_EQ(
-        parse_saved_game(with_party(R"("version": 5, "seed": 9, "level_number": 2, "time": 1, )"
+        parse_saved_game(with_party(R"("version": 6, "seed": 9, "level_number": 2, "time": 1, )"
                                     R"("inventory": ["A", {"item": "B", "count": 3}, "A"])"))
             .inventory,
         (std::vector<SavedItemStack>{{.key = "A", .count = 1}, {.key = "B", .count = 3}, {.key = "A", .count = 1}}));
@@ -132,7 +132,7 @@ TEST(SavedGameTest, SavesWithoutAnInventoryHaveNoItemsAndKeysOfOlderSavesAreOneI
           R"("inventory": [{"item": "A", "count": 0}])", R"("inventory": [{"item": "A", "count": 1.5}])",
           R"("inventory": [{"item": "A", "count": 2147483648}])"}) {
         EXPECT_THROW(parse_saved_game(with_party(
-                         std::string(R"("version": 5, "seed": 9, "level_number": 2, "time": 1, )") + inventory)),
+                         std::string(R"("version": 6, "seed": 9, "level_number": 2, "time": 1, )") + inventory)),
                      std::runtime_error)
             << inventory;
     }
@@ -150,20 +150,21 @@ TEST(SavedGameTest, ParsingRejectsInvalidSaves) {
         R"("version": 2, "seed": 1, "level_number": 0, "time": 0)",
         R"("version": 3, "seed": 1, "level_number": 0, "time": 0)",
         R"("version": 4, "seed": 1, "level_number": 0, "time": 0)",
-        R"("version": 6, "seed": 1, "level_number": 0, "time": 0)",
-        R"("version": 5.5, "seed": 1, "level_number": 0, "time": 0)",
-        R"("version": 5, "level_number": 0, "time": 0)",
-        R"("version": 5, "seed": -1, "level_number": 0, "time": 0)",
-        R"("version": 5, "seed": 1.5, "level_number": 0, "time": 0)",
-        R"("version": 5, "seed": "1", "level_number": 0, "time": 0)",
-        R"("version": 5, "seed": 1, "level_number": -1, "time": 0)",
-        R"("version": 5, "seed": 1, "level_number": 3000000000, "time": 0)",
-        R"("version": 5, "seed": 1, "time": 0)",
-        R"("version": 5, "seed": 1, "level_number": 0)",
-        R"("version": 5, "seed": 1, "level_number": 0, "time": -1)",
-        R"("version": 5, "seed": 1, "level_number": 0, "time": "0")",
-        R"("version": 5, "seed": 1, "level_number": 0, "time": 0, "layout": "maze")",
-        R"("version": 5, "seed": 1, "level_number": 0, "time": 0, "layout": 1)",
+        R"("version": 5, "seed": 1, "level_number": 0, "time": 0)",
+        R"("version": 7, "seed": 1, "level_number": 0, "time": 0)",
+        R"("version": 6.5, "seed": 1, "level_number": 0, "time": 0)",
+        R"("version": 6, "level_number": 0, "time": 0)",
+        R"("version": 6, "seed": -1, "level_number": 0, "time": 0)",
+        R"("version": 6, "seed": 1.5, "level_number": 0, "time": 0)",
+        R"("version": 6, "seed": "1", "level_number": 0, "time": 0)",
+        R"("version": 6, "seed": 1, "level_number": -1, "time": 0)",
+        R"("version": 6, "seed": 1, "level_number": 3000000000, "time": 0)",
+        R"("version": 6, "seed": 1, "time": 0)",
+        R"("version": 6, "seed": 1, "level_number": 0)",
+        R"("version": 6, "seed": 1, "level_number": 0, "time": -1)",
+        R"("version": 6, "seed": 1, "level_number": 0, "time": "0")",
+        R"("version": 6, "seed": 1, "level_number": 0, "time": 0, "layout": "maze")",
+        R"("version": 6, "seed": 1, "level_number": 0, "time": 0, "layout": 1)",
     };
     for (const char* fields : invalid_fields) {
         EXPECT_THROW(parse_saved_game(with_party(fields)), std::runtime_error) << fields;
@@ -172,7 +173,7 @@ TEST(SavedGameTest, ParsingRejectsInvalidSaves) {
 
 TEST(SavedGameTest, ParsingRejectsInvalidParties) {
     const std::string fields =
-        R"({"version": 5, "seed": 1, "level_number": 0, "time": 0, "mana": 1, "max_mana": 1, "spells": [])";
+        R"({"version": 6, "seed": 1, "level_number": 0, "time": 0, "mana": 1, "max_mana": 1, "spells": [])";
     EXPECT_THROW(parse_saved_game(fields + "}"), std::runtime_error);
     const std::array invalid_parties = {
         R"([])",
@@ -219,7 +220,7 @@ TEST(SavedGameTest, JsonHasTheSpellsInEffectByName) {
 }
 
 TEST(SavedGameTest, ParsingRejectsInvalidMagic) {
-    const std::string fields = R"({"version": 5, "seed": 1, "level_number": 0, "time": 0, )"
+    const std::string fields = R"({"version": 6, "seed": 1, "level_number": 0, "time": 0, )"
                                R"("party": [{"portrait": null, "gender": "male", "hp": 1, "max_hp": 2}])";
     const SavedGame valid = parse_saved_game(
         fields + R"(, "mana": 0, "max_mana": 10, "spells": [{"spell": "candlelight", "remaining": 60}]})");
@@ -251,8 +252,8 @@ TEST(SavedGameTest, ParsingRejectsInvalidMagic) {
     }
 }
 
-/// Progress of a level with a hurt party, a player in the air, a closing door, two chests, one empty, and a pile of
-/// items on the floor.
+/// Progress of a level with a hurt party, a player in the air, a closing door, two chests, one empty, a pile of items
+/// on the floor, and a party that drowns.
 LevelProgress make_progress() {
     std::vector<Character> party = make_party();
     party[1].hp = 7;
@@ -268,7 +269,8 @@ LevelProgress make_progress() {
                        .on_ground = false},
             .doors = {{.openness = 0.25f, .target = 0.0f}, {.openness = 1.0f, .target = 1.0f}},
             .chests = {{{.key = "pebble", .count = 1}, {.key = "gold_bar", .count = 2}}, {}},
-            .piles = {{.center = {2.5f, -1.0f, 0.5f}, .items = {{.key = "ruby", .count = 4}}}}};
+            .piles = {{.center = {2.5f, -1.0f, 0.5f}, .items = {{.key = "ruby", .count = 4}}}},
+            .breath = {.air = 0.0f, .drowning_time = 12.5f}};
 }
 
 /// A save of the start of a level at time 12.25, without progress.
@@ -301,6 +303,12 @@ TEST(SavedGameTest, JsonRoundTripKeepsTheProgress) {
               std::string::npos)
         << json;
     EXPECT_NE(json.find(R"("on_ground": false)"), std::string::npos) << json;
+    EXPECT_NE(json.find(R"("breath": {
+      "air": 0.0,
+      "drowning_time": 12.5
+    })"),
+              std::string::npos)
+        << json;
     EXPECT_NE(json.find(R"("piles": [
       {
         "center": [
@@ -399,6 +407,9 @@ TEST(SavedGameTest, ParsingRejectsInvalidProgress) {
         {R"("piles": [)", R"("piles": 5, "x": [)"},
         {R"("center": [)", R"("center": 1, "x": [)"},
         {R"("ruby")", "7"},
+        {R"("air": 0.0)", R"("air": -1.0)"},
+        {R"("drowning_time": 12.5)", R"("drowning_time": "12.5")"},
+        {R"("breath": {)", R"("breath": 1, "x": {)"},
         {R"("items": [
           {
             "item": "ruby",
@@ -414,7 +425,7 @@ TEST(SavedGameTest, ParsingRejectsInvalidProgress) {
         json.replace(at, from.size(), to);
         EXPECT_THROW(parse_saved_game(json), std::runtime_error) << from << " -> " << to;
     }
-    for (const char* field : {"party", "player", "doors", "chests"}) {
+    for (const char* field : {"party", "player", "doors", "chests", "breath", "air", "drowning_time"}) {
         std::string json = valid;
         const std::size_t progress = json.find(R"("progress")");
         const std::size_t at = json.find(std::string("\"") + field + "\"", progress);
@@ -423,7 +434,7 @@ TEST(SavedGameTest, ParsingRejectsInvalidProgress) {
         EXPECT_THROW(parse_saved_game(json), std::runtime_error) << field;
     }
     for (const char* progress : {R"("progress": 1)", R"("progress": [])", R"("progress": {})"}) {
-        EXPECT_THROW(parse_saved_game(with_party(std::string(R"("version": 5, "seed": 9, "level_number": 2, )"
+        EXPECT_THROW(parse_saved_game(with_party(std::string(R"("version": 6, "seed": 9, "level_number": 2, )"
                                                              R"("time": 1, )") +
                                                  progress)),
                      std::runtime_error)
@@ -466,7 +477,7 @@ TEST_F(SaveFileTest, WritingReplacesTheSaveWithoutLeavingATemporaryFile) {
 TEST_F(SaveFileTest, ReadingFailsForMissingOrBrokenFiles) {
     EXPECT_THROW(read_save_file(dir() / "missing.json"), std::runtime_error);
     const std::filesystem::path broken = dir() / "broken.json";
-    std::ofstream(broken) << R"({"version": 5, "seed": 1)";
+    std::ofstream(broken) << R"({"version": 6, "seed": 1)";
     EXPECT_THROW(read_save_file(broken), std::runtime_error);
 }
 

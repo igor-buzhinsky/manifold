@@ -28,9 +28,9 @@ constexpr const char* kUsage =
     "                    [--examples K] | --help\n"
     "Plays N seeds from S of each layout (default 40 from 1, both layouts) for T seconds each (default 30), in\n"
     "frames of DT seconds (default 1/60, at most 0.35), with random walking, running, stepping aside, standing,\n"
-    "turning, looking and jumping, and opening and closing doors near the player, and checks the player's movement\n"
-    "after every frame. Shows K examples of each kind of violation (default 5). Uses the settings of the game's\n"
-    "data files in the source tree.\n"
+    "turning, looking, jumping and swimming up and down (half of the first levels are flooded deep enough to swim),\n"
+    "and opening and closing doors near the player, and checks the player's movement after every frame. Shows K\n"
+    "examples of each kind of violation (default 5). Uses the settings of the game's data files in the source tree.\n"
     "Exits with 0 if all invariants hold, 1 if one is broken, and 2 on a wrong command line or another error.\n";
 
 /// Parses a whole argument as a number of type T.

@@ -1,0 +1,47 @@
+#include "party/drowning.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <span>
+
+#include "party/party.hpp"
+
+namespace manifold {
+
+float drowning_damage(const DrowningConfig& config, float drowning_time) {
+    if (drowning_time <= 0.0f) {
+        return 0.0f;
+    }
+    const float part = drowning_time / config.full_damage_time;
+    return kFullDrowningDamage * part * part;
+}
+
+int advance_breath(Breath& breath, const DrowningConfig& config, bool underwater, float dt) {
+    if (dt <= 0.0f) {
+        return 0;
+    }
+    if (!underwater) {
+        breath.drowning_time = 0.0f;
+        breath.air = std::min(breath.air + (config.recovery * dt), config.breath);
+        return 0;
+    }
+    const float before = drowning_damage(config, breath.drowning_time);
+    const float air_used = std::min(breath.air, dt);
+    breath.air -= air_used;
+    breath.drowning_time += dt - air_used;
+    const float after = drowning_damage(config, breath.drowning_time);
+    return static_cast<int>(std::floor(after) - std::floor(before));
+}
+
+void apply_drowning_damage(std::span<Character> party, int damage) {
+    if (damage <= 0) {
+        return;
+    }
+    for (Character& character : party) {
+        if (!character.dead()) {
+            character.hp -= std::min(damage, character.hp);
+        }
+    }
+}
+
+}  // namespace manifold
