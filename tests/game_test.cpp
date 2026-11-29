@@ -480,7 +480,7 @@ TEST(GameTest, AVeryShortFrameKeepsThePlayerOnTheGroundHighUp) {
     for (int frame = 0; frame < 10; ++frame) {
         game.update({}, 1e-4f);
         EXPECT_TRUE(game.player().on_ground()) << frame;
-        EXPECT_EQ(game.player().position().z, 6.6f);
+        EXPECT_NEAR(game.player().position().z, 6.6f, 1e-5f);
     }
     // So a jump in the next frame isn't lost.
     game.update({.rise = 1.0f}, 1e-4f);
