@@ -1232,6 +1232,12 @@ Rejected alternatives:
 - **Swimming at the walking speed**: 2.5 m/s is a racing swimmer's speed.
 - **A jump from floating** to get onto ledges: a swimmer can't push off water, and the floating feet are 1.44 m below
   the surface, so a jump of 0.5 m wouldn't reach a ledge at the surface anyway.
+- **A draw for each torch** whether it burns under water: a level would mix burning and dark torches of the same flame
+  without a reason the player could see.
+- **All torches going out under water**, whatever the flame: the blue and green flames would be no different from
+  fire.
+- **Going out when the light point is under water** rather than the flame's bottom: a flame half under water would
+  still burn.
 - **2 HP per second after 60 s** (the first idea of the request): a constant rate kills an ordinary person in 50 s
   more, with no time for a struggle that gets worse.
 - **Drowning with a spread for each character**, as falls have: every character runs out of air at the same time.
@@ -1245,4 +1251,6 @@ Drawbacks:
   a cutaway, the cut insides of solids below the surface look flooded. On a floor at the same height as the surface, the
   two can flicker.
 - Swimming has no sideways momentum, so a running jump into deep water stops dead there, while a fall slows down.
+- A torch goes out as soon as the bottom of its flame is under water, also with most of the flame above it, and it goes
+  out without smoke or sound. A torch lights again at once when the `water` command lowers the water.
 - There is no sound of water and no bar of breath yet: only the red of drowning tells that the breath ran out.

@@ -80,14 +80,17 @@ float torch_flicker(float time, float phase);
 /// \param params How bright and how far the light shines.
 PointLight torch_light(const Torch& torch, float time, float phase, const TorchLightParams& params = {});
 
-/// The lights of all torches at a moment, in the same order as the torches.
+/// The lights of the torches that burn at a moment, in the same order as the torches.
 ///
 /// They cast shadows: the light of torch i has `shadow_id` i.
 ///
-/// \param torches The torches. Torch i flickers with torch_phase(i).
-/// \param time    Seconds since the start of the game.
-/// \param params  How bright and how far the lights shine.
-std::vector<PointLight> torch_lights(std::span<const Torch> torches, float time, const TorchLightParams& params = {});
+/// \param torches     The torches. Torch i flickers with torch_phase(i).
+/// \param time        Seconds since the start of the game.
+/// \param params      How bright and how far the lights shine.
+/// \param torches_out The indices into `torches` of the torches that don't burn, e.g. under water, see
+///                    Game::torches_out(), which give no light.
+std::vector<PointLight> torch_lights(std::span<const Torch> torches, float time, const TorchLightParams& params = {},
+                                     std::span<const std::size_t> torches_out = {});
 
 /// Color of the light of the level exit, linear RGB: blue, a little lighter than its cube.
 inline constexpr glm::vec3 kExitLightColor{0.15f, 0.35f, 1.0f};

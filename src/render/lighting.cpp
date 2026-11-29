@@ -51,10 +51,14 @@ PointLight torch_light(const Torch& torch, float time, float phase, const TorchL
             .range = params.range};
 }
 
-std::vector<PointLight> torch_lights(std::span<const Torch> torches, float time, const TorchLightParams& params) {
+std::vector<PointLight> torch_lights(std::span<const Torch> torches, float time, const TorchLightParams& params,
+                                     std::span<const std::size_t> torches_out) {
     std::vector<PointLight> lights;
     lights.reserve(torches.size());
     for (std::size_t i = 0; i < torches.size(); ++i) {
+        if (std::ranges::find(torches_out, i) != torches_out.end()) {
+            continue;
+        }
         PointLight light = torch_light(torches[i], time, torch_phase(i), params);
         light.shadow_id = static_cast<std::uint32_t>(i);
         lights.push_back(light);
@@ -121,11 +125,7 @@ Lighting scene_lighting(const LightSettings& settings, const std::optional<glm::
                                    .range = settings.player_range});
         --max_lights;
     }
-    std::vector<PointLight> candidates = torch_lights(torches, time, settings.torch);
-    // The light of torch i has the shadow id i.
-    std::erase_if(candidates, [torches_out](const PointLight& light) {
-        return light.shadow_id && std::ranges::find(torches_out, *light.shadow_id) != torches_out.end();
-    });
+    std::vector<PointLight> candidates = torch_lights(torches, time, settings.torch, torches_out);
     if (exit) {
         candidates.push_back(exit_light(*exit, time, settings.exit));
     }
