@@ -20,6 +20,9 @@ enum class UiCommand : std::uint8_t {
     /// Load the save of the start of the level, see SaveKind::kLevelStart.
     kLoadLevelStart,
     kExit,  ///< Quit the game.
+    /// Close the screen and show the party's items next to those of the pile on the floor that they would be dropped
+    /// into, see Game::drop_pile().
+    kDropItems,
 };
 
 /// The icon of an item that a screen shows, see Screen::add_icons(). The main loop draws it over the shapes of the

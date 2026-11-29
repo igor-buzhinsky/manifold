@@ -1,0 +1,88 @@
+#pragma once
+
+#include <cstddef>
+#include <optional>
+#include <span>
+
+#include <glm/vec3.hpp>
+
+#include "items/inventory.hpp"
+#include "world/obstacle.hpp"
+
+namespace manifold {
+
+/// How piles of items on the floor look and how drops join them, see ItemPile.
+struct ItemPileConfig {
+    /// How far from the center of its pile a bag is drawn, on the far side from the viewer, in metres. A pile is under
+    /// the party, so a bag at its center couldn't be seen: looking down by Player::kMaxPitch, the nearest floor that
+    /// can be seen is about 0.31 m from the player's center. It is less than the radius of a pile, the player's, so
+    /// that the bag of a pile that the party made at a wall isn't in the wall.
+    float bag_offset = 0.4f;
+    /// The size of the bag of the lightest pile, in metres, see bag_size(). A bag of a few gems would be a few
+    /// centimetres across, too small to be seen.
+    float min_bag_size = 0.25f;
+    /// The size of the bag of the heaviest pile, in metres, see bag_size().
+    float max_bag_size = 0.8f;
+    /// How heavy a bag full of items is per litre, in kilograms, which sets the size of a bag of a weight, see
+    /// bag_size(). Items lie loosely in a bag, so it is lighter than water.
+    float bag_density = 0.6f;
+    /// Piles whose floors differ by less than this, in metres, are on the same floor, so a drop can join them, see
+    /// pile_for_drop(). Less than the height of a layer of rooms, more than a step up a ramp under the player's body.
+    float same_floor_height = 0.5f;
+};
+
+/// Items that lie on the floor, which the party dropped there.
+///
+/// A pile is a circle on the floor of the radius of the player's body, centered where the player stood when it was
+/// made. It is drawn as a bag, a sprite whose size grows with the weight of the items, see bag_view(). It doesn't
+/// collide with anything.
+struct ItemPile {
+    glm::vec3 center{0.0f};  ///< Center of the circle, on the floor.
+    Inventory items;         ///< What lies there. A pile without items is removed, see Game::item_piles().
+};
+
+/// Which pile a drop at `center` joins: of the piles on the same floor (see ItemPileConfig::same_floor_height) whose
+/// circles of `radius` overlap the circle of the drop, the one that overlaps it most, i.e. whose center is nearest.
+/// Piles without items count too: such a pile was just made for a drop, see Game::drop_pile(), so the next drop at the
+/// same place should join it rather than make another.
+///
+/// \return The index into `piles`, or nothing if the drop makes a new pile.
+std::optional<std::size_t> pile_for_drop(std::span<const ItemPile> piles, const glm::vec3& center, float radius,
+                                         float same_floor_height);
+
+/// The size of the bag of a pile whose items weigh `weight` grams: the side of a cube of the volume of the items at
+/// ItemPileConfig::bag_density, within [min_bag_size, max_bag_size]. The bag's picture is fitted into a square of this
+/// side, see BagView.
+float bag_size(long long weight, const ItemPileConfig& config);
+
+/// Where and how large the bag of a pile is drawn, as seen from a viewer.
+struct BagView {
+    /// The middle of the bottom of the bag, on the floor. The bag's picture is fitted into a square of `size` that
+    /// stands upright here and faces the viewer, with its bottom edge on the floor.
+    glm::vec3 bottom{0.0f};
+    float size = 0.0f;  ///< The side of the square, in metres, see bag_size().
+};
+
+/// Where the bag of a pile is drawn, seen from `viewer`.
+///
+/// The bag is `offset` from the center of the pile, on the side away from the viewer, so that a party that stands on
+/// the pile sees it in front of them when looking down, whichever way they face. Seen from farther than `radius`, the
+/// pile's radius, it is right behind the center, in the direction from the viewer. Closer, the direction turns towards
+/// the viewer's yaw, the more the closer the viewer is to the center, so the bag moves smoothly as the viewer walks
+/// over the pile and is in front of a viewer at its center. (It jumps only where the center is right behind the viewer,
+/// and the bag out of sight.)
+///
+/// \param center     The center of the pile, see ItemPile::center.
+/// \param radius     The radius of the pile.
+/// \param viewer     The eyes or the camera, see Player::eye_position().
+/// \param viewer_yaw Where the viewer faces: radians counter-clockwise from +x.
+/// \param size       The size of the bag, see bag_size().
+/// \param offset     See ItemPileConfig::bag_offset.
+BagView bag_view(const glm::vec3& center, float radius, const glm::vec3& viewer, float viewer_yaw, float size,
+                 float offset);
+
+/// A box around a bag, e.g. for the ray of activation: a cube of the bag's size standing on the floor at its bottom,
+/// turned to face `viewer`.
+Obstacle bag_box(const BagView& bag, const glm::vec3& viewer);
+
+}  // namespace manifold

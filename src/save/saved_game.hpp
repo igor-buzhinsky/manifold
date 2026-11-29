@@ -47,6 +47,14 @@ struct SavedItemStack {
     bool operator==(const SavedItemStack&) const = default;
 };
 
+/// A pile of items on the floor in a save, see ItemPile.
+struct SavedItemPile {
+    glm::vec3 center{0.0f};             ///< See ItemPile::center.
+    std::vector<SavedItemStack> items;  ///< Its stacks, in order, at least one.
+
+    bool operator==(const SavedItemPile&) const = default;
+};
+
 /// What changed in a level since its start, for a save made in the middle of it, see SavedGame::progress.
 struct LevelProgress {
     double time = 0.0;             ///< Game time when the save was made, in seconds, see Game::time().
@@ -58,6 +66,9 @@ struct LevelProgress {
     std::vector<DoorState> doors;
     /// The items of each chest of World::chests(), in the same order, see Game::chest_inventories().
     std::vector<std::vector<SavedItemStack>> chests;
+    /// The piles of items on the floor that have items, in order, see Game::item_piles().
+    // Without the initializer, GCC warns about progress that leaves it out.
+    std::vector<SavedItemPile> piles = {};  // NOLINT(readability-redundant-member-init)
 
     bool operator==(const LevelProgress&) const = default;
 };
@@ -110,8 +121,9 @@ inline constexpr int kSaveFormatVersion = 5;
 ///
 /// `progress` is an object with `time`, `party`, `mana`, `max_mana`, `spells` and `inventory` as above, `player` (an
 /// object with `position` [x, y, z], `yaw`, `pitch`, `vertical_speed`, `horizontal_velocity` [x, y] and `on_ground`),
-/// `doors` (an array with an object of `openness` and `target` for each door) and `chests` (an array with an array of
-/// stacks of items for each chest, as in `inventory`).
+/// `doors` (an array with an object of `openness` and `target` for each door), `chests` (an array with an array of
+/// stacks of items for each chest, as in `inventory`) and `piles` (an array with an object for each pile of items on
+/// the floor: its `center` [x, y, z] and its `items`, stacks as in `inventory`).
 std::string save_to_json(const SavedGame& save);
 
 /// Reads a save written by save_to_json().
@@ -126,7 +138,9 @@ std::string save_to_json(const SavedGame& save);
 ///         made before stacking have; a save without it, made before the party had items, has none. `progress` is
 ///         optional, but if it is there, it must have all its fields, with the same checks, a `time` not before the
 ///         level's, finite numbers for the player, a `pitch` within the limits of Player::pitch() and a `yaw` within
-///         [0, 2 pi), and doors with an `openness` from 0 to 1 and a `target` of 0 or 1. Unknown fields are ignored.
+///         [0, 2 pi), doors with an `openness` from 0 to 1 and a `target` of 0 or 1, and piles with at least one stack.
+///         `piles` may be missing, in saves made before items could be dropped, which have none. Unknown fields are
+///         ignored.
 SavedGame parse_saved_game(std::string_view json);
 
 /// Writes a save file, replacing the old one.

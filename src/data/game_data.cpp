@@ -34,6 +34,7 @@
 #include "render/lighting.hpp"
 #include "util/log.hpp"
 #include "util/text_file.hpp"
+#include "world/item_pile.hpp"
 #include "world/torch.hpp"
 
 namespace manifold {
@@ -456,6 +457,17 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     read_loot(objects.object("wooden_chest"), game.level.chest_loot.wooden, "wooden chests");
     read_loot(objects.object("golden_chest"), game.level.chest_loot.golden, "golden chests");
     objects.finish();
+
+    FieldReader piles = file.object("item_piles");
+    ItemPileConfig& pile = game.item_piles;
+    piles.number("bag_offset", pile.bag_offset, kNonNegative);
+    piles.number("min_bag_size", pile.min_bag_size, kPositive);
+    piles.number("max_bag_size", pile.max_bag_size, kPositive);
+    piles.number("bag_density", pile.bag_density, kPositive);
+    piles.number("same_floor_height", pile.same_floor_height, kPositive);
+    piles.order("min_bag_size", pile.min_bag_size, "max_bag_size", pile.max_bag_size);
+    piles.check(pile.bag_offset < game.player.radius, "has a bag_offset not below player.radius");
+    piles.finish();
 
     FieldReader lighting = file.object("lighting");
     FieldReader candlelight = lighting.object("candlelight");

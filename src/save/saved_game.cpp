@@ -305,6 +305,23 @@ DoorState parse_door(const nlohmann::json& object) {
     return door;
 }
 
+/// Reads a pile of items of the progress of a save.
+///
+/// \throws std::runtime_error if a field is missing or wrong, or the pile has no stacks.
+SavedItemPile parse_pile(const nlohmann::json& object) {
+    if (!object.is_object()) {
+        throw_invalid("pile", object, "an object");
+    }
+    SavedItemPile pile;
+    const std::array<float, 3> center = parse_floats<3>(object, "center");
+    pile.center = {center[0], center[1], center[2]};
+    pile.items = parse_item_stacks(field(object, "items"), "items");
+    if (pile.items.empty()) {
+        throw_invalid("items", field(object, "items"), "a non-empty array of stacks of items");
+    }
+    return pile;
+}
+
 /// Reads the progress of a save made in the middle of a level.
 ///
 /// \param level_time The game time at the start of the level, which the progress can't be before.
@@ -336,6 +353,15 @@ LevelProgress parse_progress(const nlohmann::json& object, double level_time) {
     }
     for (const nlohmann::json& chest : chests) {
         progress.chests.push_back(parse_item_stacks(chest, "chest"));
+    }
+    // Saves made before items could be dropped have no piles.
+    if (const auto piles = object.find("piles"); piles != object.end()) {
+        if (!piles->is_array()) {
+            throw_invalid("piles", *piles, "an array");
+        }
+        for (const nlohmann::json& pile : *piles) {
+            progress.piles.push_back(parse_pile(pile));
+        }
     }
     return progress;
 }
@@ -391,6 +417,12 @@ nlohmann::ordered_json progress_to_json(const LevelProgress& progress) {
         chests.push_back(item_stacks_to_json(chest));
     }
     json["chests"] = std::move(chests);
+    nlohmann::ordered_json piles = nlohmann::ordered_json::array();
+    for (const SavedItemPile& pile : progress.piles) {
+        piles.push_back(
+            {{"center", {pile.center.x, pile.center.y, pile.center.z}}, {"items", item_stacks_to_json(pile.items)}});
+    }
+    json["piles"] = std::move(piles);
     return json;
 }
 

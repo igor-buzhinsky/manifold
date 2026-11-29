@@ -8,12 +8,12 @@
 | Shift (left or right) + W | Run forward, at 4.5 m/s. Only the forward part of the movement is faster: walking backward and stepping aside stay at walking speed. Running into a wall, a block or a door at more than 30° from along it slows down to walking speed, also when sliding along it; at a shallower angle, the party slides along it at running speed. Running works on the ground and with noclip, but not while Levitate is in effect. In the air, the party keeps the speed it had when it left the ground, so a running jump goes farther |
 | A / D | Step left / right |
 | Left / Right arrow | Turn left / right |
-| Up / Down arrow | Look up / down (at most 40° each way) |
+| Up / Down arrow | Look up / down (at most 45° each way) |
 | Page Up | Jump (0.5 m high under Earth gravity, higher where gravity is weaker). Press again for the next jump. In the air, after a jump or a step off a ledge, the party keeps the horizontal speed and direction it had when it left the ground: the keys don't change them, and turning only turns the view. A wall stops only the part of the movement into it. With noclip or Levitate: fly up |
 | Page Down | With noclip or Levitate: fly down |
-| E | Activate what the center of the view points at, up to 2 m away: open a closed door, open or close a door by aiming at one of its dark frames, or open a chest to see what it holds (see Inventory below). Press again for the next activation |
-| Mouse | With mouse look on: turn left / right and look up / down (at most 40° each way, as with the keys), see Mouse look below |
-| Left mouse button | Activate what the clicked point of the view shows, as E does when aiming at it: from the eyes, up to 2 m away. The point can be anywhere in the view, also beyond the 40° that the view can be turned up or down. Each click activates once. Clicks on the portraits of the party, or between them, on the spells in effect or between them, and on the bar of mana do nothing, nor do clicks while the console is open, while the debug overlay has the keyboard, and while `camera` shows the view from elsewhere. With mouse look on, a click activates what the center of the view points at, as E does |
+| E | Activate what the center of the view points at, up to 2 m away: open a closed door, open or close a door by aiming at one of its dark frames, or open a chest or a bag of items on the floor to see what it holds (see Inventory below). Press again for the next activation |
+| Mouse | With mouse look on: turn left / right and look up / down (at most 45° each way, as with the keys), see Mouse look below |
+| Left mouse button | Activate what the clicked point of the view shows, as E does when aiming at it: from the eyes, up to 2 m away. The point can be anywhere in the view, also beyond the 45° that the view can be turned up or down. Each click activates once. Clicks on the portraits of the party, or between them, on the spells in effect or between them, and on the bar of mana do nothing, nor do clicks while the console is open, while the debug overlay has the keyboard, and while `camera` shows the view from elsewhere. With mouse look on, a click activates what the center of the view points at, as E does |
 | I | Open or close the party's inventory, see Inventory below |
 | M | Turn mouse look on or off, see Mouse look below |
 | C | Cast Candlelight, see Spells below |
@@ -77,7 +77,7 @@ Clicks on them, or between the boxes, don't activate what is behind.
 ## Mouse look
 
 With mouse look on, the mouse turns the view, as the arrow keys do: moving it left or right turns, and moving it up or
-down looks up or down, at most 40° each way. The mouse pointer is hidden and kept in the window, and a left click
+down looks up or down, at most 45° each way. The mouse pointer is hidden and kept in the window, and a left click
 activates what the crosshair points at, as E does. The arrow keys still turn the view too. The click that gives the
 game's window the focus back doesn't activate.
 
@@ -185,6 +185,17 @@ one at most five, usually two to four, and more valuable ones. Items can be move
 where they were put while the party is in the level. A level that starts again, e.g. after loading, has its chests full
 again. Items moved to the other grid join the stack of their kind there, or start a new stack at its end.
 
+The Drop items button, at the bottom right of the party's inventory, drops items on the floor: it shows the party's
+items next to those of a bag on the floor, titled "Bag on the floor", and items are moved into the bag as into a chest.
+It works only while the party stands on the ground, not in the air or while levitating. The bag lies under the party, in
+a circle as large as the party's: if that circle overlaps the circle of a bag already there, the items join the bag
+whose circle it overlaps most, so that the floor doesn't fill with bags. A bag that gets no items, or loses all of them,
+is gone. A bag is drawn a little away from the center of its circle, on the far side from the party, so that the party
+sees it in front of their feet when looking down, whichever way they face. It is larger the heavier its items are, from
+a small pouch for a few gems to a large sack, and it doesn't block the way. Activating it, with E or a click, shows what
+it holds next to the party's items, as for a chest. Bags stay where they are while the party is in the level, and are
+saved; a level that starts again from its start has none.
+
 Moving a stack of more than one item to the other grid, in any of the ways below, first asks how many of them to move,
 all by default: Left and Right, the - and + buttons or the mouse wheel change the number by one, Up and Down by ten,
 and clicking or dragging the slider chooses it. Enter or Move moves them, Escape, Cancel or a click outside the dialog
@@ -193,11 +204,12 @@ inventory alone, without a chest, never asks. Take all moves everything without 
 
 | Key | Action |
 |---|---|
-| Left mouse button | On a stack: select it, which shows its name, number of items and weight at the bottom. On an empty cell: move the selected stack to that grid, the party's or the chest's; in its own grid it goes to the end, and the stacks after its old place move up |
+| Left mouse button | On a stack: select it, which shows its name, number of items and weight at the bottom. On an empty cell: move the selected stack to that grid, the party's or the chest's (or the bag's); in its own grid it goes to the end, and the stacks after its old place move up |
 | Arrow keys | Move the selection, from one grid to the other at their edges. Without a selection, select the first stack |
 | Double click | With a chest open: move the stack from the chest to the party's items, or from the party's into the chest. Without a chest, it only selects the stack |
 | Enter or Space | With a chest open: move the selected stack to the other grid, and select the stack that comes into its place, or keep the rest selected if only some of its items moved |
-| T, or the Take all button | Move all items of the chest to the party's, in their order |
+| T, or the Take all button | Move all items of the chest (or the bag) to the party's, in their order |
+| Drop items button | In the party's inventory alone: show the party's items next to those of the bag on the floor that they would be dropped into, see above |
 | Mouse wheel | Scroll the grid under the pointer. Each grid has an empty cell after its stacks, so that a stack can always be put there |
 | Escape or I | Close the inventory. While the dialog that asks how many items to move is open, Escape only closes the dialog |
 
@@ -250,10 +262,10 @@ then (each character's portrait, as its key and index in the asset mapping, see 
 gender and hit points, the party's mana and the spells in effect with the time left of each, and the keys of the items
 it carried with the number of each stack, see [DEBUGGING.md](DEBUGGING.md#items)), and the layout if it was given with
 `--layout`. `save.json` also holds the progress in the level: the game time, the party, its mana, spells and items when
-it was saved, where the player was, where they looked and how they moved, how far each door was open and where it
-moved, and what each chest held. Noclip isn't saved. Levels are generated again from their seed, so a save of an older
-version of the game may give another level, or be refused if the save format changed; a `save.json` whose level has
-other numbers of doors or chests than the level generated again can't be loaded.
+it was saved, where the player was, where they looked and how they moved, how far each door was open and where it moved,
+what each chest held, and the bags of items on the floor. Noclip isn't saved. Levels are generated again from their
+seed, so a save of an older version of the game may give another level, or be refused if the save format changed; a
+`save.json` whose level has other numbers of doors or chests than the level generated again can't be loaded.
 
 A run with `--exec` or `--screenshot` (see the Console section of [DEBUGGING.md](DEBUGGING.md#console)) never saves,
 not even the levels reached after its commands or when it quits, so that test runs don't replace the player's saves.

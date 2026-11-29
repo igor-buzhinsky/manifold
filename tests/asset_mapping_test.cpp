@@ -44,6 +44,8 @@ TEST(AssetMappingTest, EachTextureKindHasItsFootstepsAndTextures) {
     EXPECT_EQ(asset_key_name(level_textures_key(TextureKind::kStone)), "LEVEL_TEXTURES_STONE");
     EXPECT_EQ(asset_key_type(AssetKey::kChestOpenSounds), AssetType::kSound);
     EXPECT_EQ(asset_key_type(AssetKey::kAnyPortraits), AssetType::kPortrait);
+    EXPECT_EQ(asset_key_type(AssetKey::kItemPileSprites), AssetType::kSprite);
+    EXPECT_EQ(asset_key_name(AssetKey::kItemPileSprites), "ITEM_PILE_SPRITES");
 }
 
 TEST(AssetMappingTest, ChoiceIsAnIndexOfTheFilesAndReachesEach) {
@@ -198,6 +200,7 @@ bool is_usable(AssetKey key, const std::filesystem::path& path) {
         case AssetType::kLevelTexture:
             return load_level_texture(path).has_value();
         case AssetType::kPortrait:
+        case AssetType::kSprite:
             return load_image(path).has_value();
     }
     return false;

@@ -23,6 +23,7 @@ enum class AssetType : std::uint8_t {
     kSound,         ///< An OGG Vorbis file, see load_sound().
     kLevelTexture,  ///< A PNG file of at most kMaxTextureSize pixels in each dimension, see load_level_texture().
     kPortrait,      ///< A PNG file, see load_image().
+    kSprite,        ///< A PNG file with a transparent background, drawn as a billboard in the world, see load_image().
 };
 
 /// The keys of the asset mapping: what the game uses assets for. Each key has a list of files, see AssetMapping.
@@ -42,15 +43,17 @@ enum class AssetKey : std::uint8_t {
     kMalePortraits,        ///< Portraits of male characters.
     kFemalePortraits,      ///< Portraits of female characters.
     kAnyPortraits,         ///< Portraits of characters of either gender, e.g. a skeleton.
+    kItemPileSprites,      ///< Bags that show piles of items on the floor, see ItemPile. The first is used.
 };
 
 /// All keys of the asset mapping, in the order of AssetKey.
-inline constexpr std::array<AssetKey, 15> kAssetKeys{
+inline constexpr std::array<AssetKey, 16> kAssetKeys{
     AssetKey::kDoorOpenSounds,      AssetKey::kDoorCloseSounds,     AssetKey::kChestOpenSounds,
     AssetKey::kExitSounds,          AssetKey::kGrassFootstepSounds, AssetKey::kWoodFootstepSounds,
     AssetKey::kMetalFootstepSounds, AssetKey::kStoneFootstepSounds, AssetKey::kGrassLevelTextures,
     AssetKey::kWoodLevelTextures,   AssetKey::kMetalLevelTextures,  AssetKey::kStoneLevelTextures,
     AssetKey::kMalePortraits,       AssetKey::kFemalePortraits,     AssetKey::kAnyPortraits,
+    AssetKey::kItemPileSprites,
 };
 
 /// The name of a key in the asset mapping file, e.g. `DOOR_OPEN_SOUNDS`, `FOOTSTEP_SOUNDS_GRASS`,

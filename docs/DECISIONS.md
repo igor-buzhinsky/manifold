@@ -728,14 +728,15 @@ Drawbacks:
 
 ## 2026-11-24: Mouse look toggled with M, off by default, paused while the pointer is needed
 
-Status: **ACCEPTED**. Done in v0.4.
+Status: **ACCEPTED**. Done in v0.4. (The limit of pitch is 45° since dropping items, 2026-11-29.)
 
-Decision: the mouse can turn the view, as the arrow keys do, within the same 40° of pitch. M turns mouse look on and
-off while playing, and the `mouse_look` setting, `false` in the game's `settings.json`, says how the game starts; M
-doesn't write the setting. `mouse_sensitivity` gives degrees per unit of mouse motion, 0.1 by default. While mouse look
-is on, SDL's relative mouse mode hides the pointer and keeps it in the window, and a left click activates what the
-center of the view points at, as E does. Menus, the console and the debug overlay pause mouse look, since they are
-used with the pointer, and it goes on again when they close. Runs with `--exec` or `--screenshot` start with it off.
+Decision: the mouse can turn the view, as the arrow keys do, within the same 40° of pitch (45° since dropping items, see
+below). M turns mouse look on and off while playing, and the `mouse_look` setting, `false` in the game's
+`settings.json`, says how the game starts; M doesn't write the setting. `mouse_sensitivity` gives degrees per unit of
+mouse motion, 0.1 by default. While mouse look is on, SDL's relative mouse mode hides the pointer and keeps it in the
+window, and a left click activates what the center of the view points at, as E does. Menus, the console and the debug
+overlay pause mouse look, since they are used with the pointer, and it goes on again when they close. Runs with `--exec`
+or `--screenshot` start with it off.
 
 Gains:
 
@@ -1108,3 +1109,62 @@ Drawbacks:
 - Only falls hurt so far, so the Game over menu is only reached by them or by the `hp` cheat.
 - The Game over menu's Restart last level loads `save_level_start.json`, so in runs that don't save, such as those with
   `--exec`, it loads whatever save is there, as the other menus do.
+
+## 2026-11-29: Dropped items in piles under the party, drawn as a bag that grows with their weight
+
+Status: **ACCEPTED**. Done in v0.4.
+
+Decision: the Drop items button of the party's inventory shows the party's items next to those of a pile on the floor,
+where they are moved as into a chest, only while the player stands on the ground. A pile (`ItemPile`) is a circle of
+the player's radius, centered under the player when it was made. A drop joins the pile on the same floor (heights within
+0.5 m) whose circle overlaps the player's most, which for circles of one radius is the one with the nearest center, and
+otherwise makes a new pile, which is removed at the next update if it gets no items, as is any pile that loses all its
+items. A pile is drawn as a billboard of one picture of a bag, lit like the world, with shadows, but casting none. The
+bag is drawn 0.4 m from the pile's center, away from the viewer; near the center, the direction turns towards where the
+viewer faces, so a party that stands on the pile sees the bag in front of their feet when looking down, whichever way
+they face. It stands on its bottom edge and leans back as the camera looks down, parallel to the picture, so that it
+isn't flattened when seen from above. Its size is the side of a cube of the items' volume at 0.6 kg per litre, from
+0.25 m to 0.8 m. Activating a bag, which has no collision, shows its items as for a chest. Looking up and down reaches
+45° instead of 40°, so that the bag of a pile under the party can be seen. Piles are saved in the progress of a save.
+
+Gains:
+
+- Items can be left behind, e.g. to make room once the inventory has a limit of weight, with the screen and the moves
+  that chests already have.
+- Joining the pile that a drop overlaps most keeps the floor from filling with bags of one item each, also when the
+  party drops items one by one while moving a little.
+- The bag is seen right after a drop, when looking down, without placing it where it might be in a wall: 0.4 m is less
+  than the player's radius, so it is never beyond the wall that the player stands at. Looking down by 45°, the nearest
+  floor that can be seen is about 0.31 m from the player's center.
+- The bag's size tells at a glance how much lies there, and a cube of the volume is about how large a sack of that
+  weight is. One picture scaled on the GPU needs no extra files.
+- Lights and shadows fall on the bag as on the world, so it doesn't glow in a dark room.
+- A missing `piles` in a save means none, so older saves still load without a new version.
+
+Rejected alternatives:
+
+- **3D models of items** (preferred in the roadmap): each item would need a model, and the game can't load models
+  yet; moved to Later.
+- **Three or four pictures of bags of different sizes**: sizes would jump at thresholds of weight, and scaling one
+  picture looks the same.
+- **A bag at a fixed spot of its pile**, e.g. in front of where the party faced when it was made: it doesn't move as the
+  viewer walks around, but after turning, or dropping into a pile behind the party, the party doesn't see where the
+  items went until it turns back.
+- **A bag at the center of the pile**: under the player, where it can't be seen.
+- **Dropping in the air onto the floor below**: a cast down to the floor, and a pile that may land far below, e.g. at
+  the bottom of a hole, for little gain.
+- **Upright billboards**, as flames are: seen from above, they shrink to a thin line.
+- **Billboards without lighting**, as flames are: a bag would glow in the dark.
+- **A pile for every drop**: many bags of one item each, which clutter the floor.
+
+Drawbacks:
+
+- Seen from close by, the bag moves around its pile as the viewer walks, which a real bag doesn't do, and it jumps where
+  the pile's center is right behind the viewer, where it is out of sight.
+- Looking straight ahead, the floor within about 2.5 m isn't seen, so a bag at the feet shows only when looking down.
+- Bags of a few gems all have the smallest size, which only real weight can change.
+- The bag of a pile at the edge of a floor can float over the hole next to it, since the pile isn't checked against
+  the floor.
+- A pile without items lives until the next update, so the `piles` command lists the one that the Drop items button
+  made while the screen is open.
+- Bags cast no shadows.
