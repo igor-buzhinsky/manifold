@@ -29,6 +29,7 @@
 #include "util/random.hpp"
 #include "world/chest.hpp"
 #include "world/door.hpp"
+#include "world/geometry.hpp"
 #include "world/item_pile.hpp"
 #include "world/obstacle.hpp"
 #include "world/player.hpp"
@@ -356,25 +357,47 @@ void Game::update(const PlayerInput& input, float dt) {
     }
 }
 
-std::optional<std::size_t> Game::drop_pile() {
-    if (!can_drop()) {
+std::optional<glm::vec3> Game::drop_point() const {
+    if (!player_.on_ground()) {
         return std::nullopt;
     }
-    const glm::vec3 center = player_.position();
+    const float yaw = player_.yaw();
+    const glm::vec3 ahead =
+        player_.position() + (item_pile_config_.drop_distance * glm::vec3(std::cos(yaw), std::sin(yaw), 0.0f));
+    const float reach = item_pile_config_.same_floor_height;
+    const VerticalCylinder probe{
+        .base = ahead + glm::vec3(0.0f, 0.0f, reach), .radius = kDropProbeSize, .height = kDropProbeSize};
+    const SlideResult fall =
+        move_and_slide(level_.world, probe, {0.0f, 0.0f, -(reach + item_pile_config_.max_drop_depth)}, door_blockers());
+    // A probe that something pushed sideways started in it; one that wasn't pushed up found no floor.
+    constexpr float kMaxSideways = 1e-3f;
+    if (glm::length(glm::vec2(fall.position - probe.base)) > kMaxSideways || fall.correction.z <= 0.0f ||
+        fall.position.z - player_.position().z >= reach) {
+        return std::nullopt;
+    }
+    return fall.position;
+}
+
+std::optional<std::size_t> Game::drop_pile() {
+    const std::optional<glm::vec3> center = drop_point();
+    if (!center) {
+        return std::nullopt;
+    }
     if (const std::optional<std::size_t> pile =
-            pile_for_drop(item_piles_, center, player_.radius(), item_pile_config_.same_floor_height)) {
+            pile_for_drop(item_piles_, *center, item_pile_config_.pile_radius(player_.radius()),
+                          item_pile_config_.same_floor_height)) {
         return pile;
     }
-    item_piles_.push_back({.center = center, .items = {}});
+    item_piles_.push_back({.center = *center, .items = {}});
     return item_piles_.size() - 1;
 }
 
-std::vector<BagView> Game::bag_views(const glm::vec3& viewer, float viewer_yaw) const {
+std::vector<BagView> Game::bag_views() const {
     std::vector<BagView> bags;
     bags.reserve(item_piles_.size());
     for (const ItemPile& pile : item_piles_) {
         const std::size_t size = bag_size_index(pile.items.weight(level_config_.items), item_pile_config_);
-        bags.push_back(bag_view(pile.center, player_.radius(), viewer, viewer_yaw, size, item_pile_config_));
+        bags.push_back(bag_view(pile.center, size, item_pile_config_));
     }
     return bags;
 }
@@ -389,7 +412,7 @@ Activation Game::activate(std::optional<glm::vec3> direction) {
     // The nearest bag in front of what the ray hit. Piles have no collision, so they don't stop the ray otherwise.
     std::optional<std::size_t> pile;
     float pile_distance = far_hit ? far_hit->distance : bag_reach;
-    const std::vector<BagView> bags = bag_views(view.origin, player_.yaw());
+    const std::vector<BagView> bags = bag_views();
     for (std::size_t i = 0; i < bags.size(); ++i) {
         if (item_piles_[i].items.empty()) {
             continue;

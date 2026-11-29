@@ -63,15 +63,16 @@ void parse_level_layouts(std::string_view json, std::string_view source, LevelCo
 /// - `level_objects`: `torch_flames`, an object with the weights `orange`, `blue` and `green`, and
 ///   `golden_chest_chance`, see LevelObjectChances, and `wooden_chest` and `golden_chest`, each an object with the
 ///   fields of ContainerLoot, see ChestLoot;
-/// - `item_piles`: `bag_offset` (metres), `bags` with an object of `size` (metres) and `min_weight` (kilograms) for
-///   each name of kBagSizeNames, `bag_texels_per_metre` and `same_floor_height` (metres), see ItemPileConfig;
+/// - `item_piles`: `drop_distance` (metres), `bags` with an object of `size` (metres) and `min_weight` (kilograms) for
+///   each name of kBagSizeNames, `bag_texels_per_metre`, `same_floor_height` and `max_drop_depth` (metres), see
+///   ItemPileConfig;
 /// - `lighting`: `candlelight` with `color` (an array of 3 numbers, linear RGB), `intensity` and `range`, the
 ///   player's light of LightSettings; `torch` and `exit`, each with `intensity` and `range`; `fade_distance` and
 ///   `level_ambient_luminance`.
 ///
 /// Besides the type and range of each field, it checks that the walk isn't faster than the run, that the smallest of a
 /// range of the loot isn't above its largest, that each size of bags is larger and for heavier items than the one
-/// before, from a weight of 0, that a bag is closer to the center of its pile than the player's radius, and that not
+/// before, from a weight of 0, that a drop puts its pile closer to the player than the player's radius, and that not
 /// all torch flames have a weight of 0. A party has at most 6 characters, which the HUD has room for, the ranges of
 /// lights are at least 0.1 m, and the draws of loot at most 1000. A loot whose largest total is below its dearest item
 /// only gets a warning, see check_container_loot().

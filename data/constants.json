@@ -43,7 +43,7 @@
     }
   },
   "item_piles": {
-    "bag_offset": 0.4,
+    "drop_distance": 0.4,
     "bags": {
       "small": {"size": 0.3, "min_weight": 0},
       "medium": {"size": 0.45, "min_weight": 5},
@@ -51,7 +51,8 @@
       "huge": {"size": 0.8, "min_weight": 60}
     },
     "bag_texels_per_metre": 64,
-    "same_floor_height": 0.5
+    "same_floor_height": 0.5,
+    "max_drop_depth": 1.0
   },
   "lighting": {
     "candlelight": {

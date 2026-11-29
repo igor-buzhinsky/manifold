@@ -1205,7 +1205,7 @@ void draw_game(manifold::Renderer& renderer, const manifold::OverlayRenderer& ov
     const manifold::Viewport viewport = manifold::fit_viewport(framebuffer, manifold::kAspectRatio);
     // The bags as the camera sees them. A pile without items, which the screen that drops items into it made, has none.
     std::vector<manifold::BagView> bags;
-    const std::vector<manifold::BagView> views = game.bag_views(camera.position, camera.yaw);
+    const std::vector<manifold::BagView> views = game.bag_views();
     for (std::size_t i = 0; i < views.size(); ++i) {
         if (!game.item_piles()[i].items.empty()) {
             bags.push_back(views[i]);
@@ -1401,7 +1401,9 @@ void open_inventory(const manifold::InventoryRequest& request, Ui& ui, manifold:
     if (!request.chest && (request.pile || request.drop)) {
         const std::optional<std::size_t> pile = request.pile ? request.pile : game.drop_pile();
         if (!pile) {
-            manifold::log_warning("The party can drop items only while standing on the ground");
+            manifold::log_warning(
+                "The party can drop items only while standing on the ground, with a floor in front of "
+                "them on about the same height");
             return;
         }
         if (*pile >= game.item_piles().size()) {

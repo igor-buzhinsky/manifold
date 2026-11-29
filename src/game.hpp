@@ -234,13 +234,13 @@ public:
     ///
     /// Aiming at a door that is not passable opens it, and aiming at a frame of a door opens or closes it, see
     /// set_door_open(). Aiming at a chest adds it to take_chest_activations(), each time, so that the main loop shows
-    /// what it holds, and aiming at the bag of a pile of items, see bag_views() from the eyes, adds the pile to
+    /// what it holds, and aiming at the bag of a pile of items, see bag_views(), adds the pile to
     /// take_pile_activations(). Walls, slabs and doors in front stop the view; piles have no collision, so a bag in
     /// front of a chest or a door is activated rather than them. A bag lies on the floor, which a view down by
     /// Player::kMaxPitch meets farther than kActivationReach, so a bag is within reach if the point where the view
     /// meets it is within kActivationReach of the eyes horizontally. If the center of the view activates nothing, while
-    /// the player stands in the circle of a pile with items (see pile_under()), it activates that pile, whose bag is
-    /// at the player's feet, below the view.
+    /// a pile with items is at the player's feet (see pile_under()), it activates that pile, whose bag is below the
+    /// view.
     ///
     /// \param direction Unit vector from the eyes, e.g. through the point of the view that the player clicked, or none
     ///                  for the center of the view, see Player::view_direction(). The reach is the same either way.
@@ -350,19 +350,27 @@ public:
     Inventory& pile_inventory(std::size_t index) { return item_piles_.at(index).items; }
     /// How piles look and how drops join them, see GameConfig::item_piles.
     const ItemPileConfig& item_pile_config() const { return item_pile_config_; }
-    /// Whether the party can drop items now: only while the player stands on the ground, so never with noclip or while
-    /// levitating, see Player::on_ground().
-    bool can_drop() const { return player_.on_ground(); }
-    /// The pile that the party drops items into now, if it can drop items (see can_drop()): the pile whose circle
-    /// overlaps the circle of the player's body most, on the floor the player stands on (see pile_for_drop()), or else
-    /// a new pile without items there, centered under the player. The new pile is removed at the next update() if it
-    /// gets no items.
+    /// Where a pile that the party drops items into now is made, if it can drop items: on the floor
+    /// ItemPileConfig::drop_distance in front of the player, in the direction they face.
+    ///
+    /// Only while the player stands on the ground, so never with noclip or while levitating (see Player::on_ground()),
+    /// and only where that floor is less than ItemPileConfig::same_floor_height above the player's feet and less than
+    /// ItemPileConfig::max_drop_depth below them, so that items can be dropped up or down a ramp, but not into a hole
+    /// down to the floor below. A thin upright probe falls there from that height above the feet to that depth below
+    /// them: if it finds no floor, or if something it starts in pushes it sideways, such as a wall, a higher block or a
+    /// closed door, there is no such point.
+    std::optional<glm::vec3> drop_point() const;
+    /// Whether the party can drop items now, see drop_point().
+    bool can_drop() const { return drop_point().has_value(); }
+    /// The pile that the party drops items into now, if it can drop items (see drop_point()): the pile whose circle
+    /// overlaps the circle there most, on that floor (see pile_for_drop()), or else a new pile without items there. The
+    /// new pile is removed at the next update() if it gets no items.
     ///
     /// \return The index into item_piles(), or nothing if the party can't drop items now.
     std::optional<std::size_t> drop_pile();
-    /// The bags of the piles, seen from `viewer`, which faces `viewer_yaw`, in the order of item_piles(), see
-    /// bag_view() and bag_size_index(). The bag of a pile without items has the smallest size.
-    std::vector<BagView> bag_views(const glm::vec3& viewer, float viewer_yaw) const;
+    /// The bags of the piles, in the order of item_piles(), see bag_view() and bag_size_index(). The bag of a pile
+    /// without items has the smallest size.
+    std::vector<BagView> bag_views() const;
     /// Whether Levitate is in effect, so that the player flies, see update().
     bool levitating() const { return magic_.active(Spell::kLevitate); }
     /// The state of each door of World::doors(), in the same order.
@@ -399,6 +407,10 @@ public:
     static constexpr float kStandingDistance = 1e-4f;
     /// How far from the eyes the player can activate things, in metres. For bags, horizontally, see activate().
     static constexpr float kActivationReach = 2.0f;
+    /// The radius and the height of the probe that finds the floor where items are dropped, see drop_point(), in
+    /// metres. Its flat bottom rests on the highest point under it, so a pile on a ramp of 45° is at most this high
+    /// above it.
+    static constexpr float kDropProbeSize = 0.01f;
     /// How far along the view a bag can be activated at most, in metres, see activate(). A view down by
     /// Player::kMaxPitch meets the floor 2.4 m from the eyes; a click near the bottom of the view goes steeper.
     static constexpr float kMaxBagReach = 5.0f;

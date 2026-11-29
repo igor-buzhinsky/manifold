@@ -1110,26 +1110,27 @@ Drawbacks:
 - The Game over menu's Restart last level loads `save_level_start.json`, so in runs that don't save, such as those with
   `--exec`, it loads whatever save is there, as the other menus do.
 
-## 2026-11-29: Dropped items in piles under the party, drawn as a bag that grows with their weight
+## 2026-11-29: Dropped items in piles in front of the party, drawn as bags of four sizes
 
 Status: **ACCEPTED**. Done in v0.4.
 
 Decision: the Drop items button of the party's inventory shows the party's items next to those of a pile on the floor,
-where they are moved as into a chest, only while the player stands on the ground. A pile (`ItemPile`) is a circle of the
-player's radius, centered under the player when it was made. A drop joins the pile on the same floor (heights within 0.5
-m) whose circle overlaps the player's most, which for circles of one radius is the one with the nearest center, and
-otherwise makes a new pile, which is removed at the next update if it gets no items, as is any pile that loses all its
-items. A pile is drawn as a billboard of one picture of a bag, lit like the world, with shadows, but casting none. The
-bag is drawn 0.4 m from the pile's center, away from the viewer; near the center, the direction turns towards where the
-viewer faces, so a party that stands on the pile sees the bag in front of their feet when looking down, whichever way
-they face. It stands on its bottom edge and leans back as the camera looks down, parallel to the picture, so that it
-isn't flattened when seen from above. It has one of four sizes by the weight of its items: a pouch of 0.3 m below 5 kg,
-0.45 m from 5 kg, 0.6 m from 20 kg and a sack of 0.8 m from 60 kg. For each size, the one picture is scaled down on the
-CPU, averaging its pixels, to 64 pixels per metre, as many as the textures of levels have, so that bags are as blocky as
-walls. Activating a bag, which has no collision, shows its items as for a chest; a bag is within reach if the view meets
-it within 2 m of the eyes horizontally, since looking down by 45° meets the floor 2.4 m from the eyes, and E that
-activates nothing else, while the party stands in a pile's circle, opens that pile. Looking up and down reaches 45°
-instead of 40°, so that the bag of a pile under the party can be seen. Piles are saved in the progress of a save.
+where they are moved as into a chest. A drop puts its pile 0.4 m in front of the player, in the direction they face, on
+the floor that a thin upright probe finds there, falling from 0.5 m above the player's feet to 1 m below them: only
+while the player stands on the ground, and only if the probe finds a floor in that range without being pushed sideways
+by a wall, a block or a closed door. A pile (`ItemPile`) is a circle of the rest of the player's radius, 0.2 m, so it is
+within the player's circle. A drop joins the pile on the same floor (heights within 0.5 m) whose circle overlaps its own
+most, which for circles of one radius is the one with the nearest center, and otherwise makes a new pile, which is
+removed at the next update if it gets no items, as is any pile that loses all its items. A pile is drawn at its center
+as a billboard of one picture of a bag, lit like the world, with shadows, but casting none. It stands on its bottom edge
+and leans back as the camera looks down, parallel to the picture, so that it isn't flattened when seen from above. It
+has one of four sizes by the weight of its items: a pouch of 0.3 m below 5 kg, 0.45 m from 5 kg, 0.6 m from 20 kg and a
+sack of 0.8 m from 60 kg. For each size, the one picture is scaled down on the CPU, averaging its pixels, to 64 pixels
+per metre, as many as the textures of levels have, so that bags are as blocky as walls. Activating a bag, which has no
+collision, shows its items as for a chest; a bag is within reach if the view meets it within 2 m of the eyes
+horizontally, since looking down by 45° meets the floor 2.4 m from the eyes, and E that activates nothing else opens the
+pile whose center is within the player's radius, whose bag is below the view. Looking up and down reaches 45° instead of
+40°, so that the bag in front of the feet can be seen. Piles are saved in the progress of a save.
 
 Gains:
 
@@ -1137,9 +1138,11 @@ Gains:
   that chests already have.
 - Joining the pile that a drop overlaps most keeps the floor from filling with bags of one item each, also when the
   party drops items one by one while moving a little.
-- The bag is seen right after a drop, when looking down, without placing its bottom where it might be in a wall: 0.4 m
-  is less than the player's radius, so its bottom is never beyond the wall that the player stands at. Looking down by
-  45°, the nearest floor that can be seen is about 0.31 m from the player's center.
+- A bag stays where it was dropped, as a real one does, and is seen right after a drop, when looking down: by 45°, the
+  nearest floor that can be seen is about 0.31 m from the player's center, and the bag is 0.4 m away.
+- A pile is within the player's circle, which is never in a wall, so the bottom of its bag isn't either.
+- The floor of a drop follows ramps up and down, and a drop at the edge of a hole or a ledge is refused instead of
+  putting a bag in the air or far below.
 - The bag's size tells at a glance roughly how much lies there, and four sizes are easy to tell apart. One picture
   scaled in code needs no extra files, and scaling it to the texel density of the walls makes it fit their look.
 - Lights and shadows fall on the bag as on the world, so it doesn't glow in a dark room.
@@ -1147,34 +1150,35 @@ Gains:
 
 Rejected alternatives:
 
-- **3D models of items** (preferred in the roadmap): each item would need a model, and the game can't load models
-  yet; moved to Later.
-- **A size that grows smoothly with the weight**, e.g. the side of a cube of the items' volume (the first version of
-  this change): a 40 kg bag was only 0.4 m, and each size would need its own scaled picture to be as blocky as the
-  walls.
+- **3D models of items** (preferred in the roadmap): each item would need a model, and the game can't load models yet;
+  moved to Later.
+- **Piles under the party, of the player's radius, with the bag drawn 0.4 m from the center on the far side from the
+  viewer** (the first version of this change): the party saw the bag in front of their feet whichever way they faced,
+  but seen from close by, the bag moved around its pile as the viewer walked.
+- **A bag at the center of a pile under the player**: it can't be seen.
+- **A size that grows smoothly with the weight**, e.g. the side of a cube of the items' volume (also a first version): a
+  40 kg bag was only 0.4 m, and each size would need its own scaled picture to be as blocky as the walls.
 - **The bag's picture at its own resolution**: 2 to 7 times finer than the walls, it looked too detailed.
-- **Pixelating in the shader**: picking one texel of the picture for each block loses detail, and averaging there
-  would take many samples per pixel; averaging once on the CPU costs nothing per frame.
-- **A bag at a fixed spot of its pile**, e.g. in front of where the party faced when it was made: it doesn't move as the
-  viewer walks around, but after turning, or dropping into a pile behind the party, the party doesn't see where the
-  items went until it turns back.
-- **A bag at the center of the pile**: under the player, where it can't be seen.
+- **Pixelating in the shader**: picking one texel of the picture for each block loses detail, and averaging there would
+  take many samples per pixel; averaging once on the CPU costs nothing per frame.
 - **Dropping in the air onto the floor below**: a cast down to the floor, and a pile that may land far below, e.g. at
   the bottom of a hole, for little gain.
+- **One limit of height for drops up and down**: the player's flat feet rest on the highest point of a ramp under them,
+  so a drop down a ramp of 45° is up to 1 m lower than the feet; allowing 1 m up too would let a pile land on a block
+  too high to step onto.
 - **Upright billboards**, as flames are: seen from above, they shrink to a thin line.
 - **Billboards without lighting**, as flames are: a bag would glow in the dark.
 - **A pile for every drop**: many bags of one item each, which clutter the floor.
 
 Drawbacks:
 
-- Seen from close by, the bag moves around its pile as the viewer walks, which a real bag doesn't do, and it jumps where
-  the pile's center is right behind the viewer, where it is out of sight.
+- After turning away, the party no longer sees the bag it dropped, and drops while turning on the spot by more than
+  about 60° make new piles.
 - Looking straight ahead, the floor within about 2.5 m isn't seen, so a bag at the feet shows only when looking down.
 - Bags of a few gems all have the smallest size, and bags of 5 and 19 kg look the same.
-- The bag of a pile at the edge of a floor can float over the hole next to it, since the pile isn't checked against
-  the floor.
-- A pile without items lives until the next update, so the `piles` command lists the one that the Drop items button
-  made while the screen is open.
+- A bag at the edge of a floor can still hang over the hole next to it, since only the floor at its center is checked.
+- A pile without items lives until the next update, so the `piles` command lists the one that the Drop items button made
+  while the screen is open.
 - Bags cast no shadows.
 - The sides and the top of a large bag next to a wall can reach into it, where the wall hides them.
 - Bags are within reach of E farther along the view than doors and chests, which are reached within 2 m of the eyes.

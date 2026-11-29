@@ -21,7 +21,7 @@ namespace {
 constexpr float kPi = std::numbers::pi_v<float>;
 constexpr float kRadius = 0.6f;
 constexpr float kSameFloor = 0.5f;
-/// The default settings, whose bags are 0.4 m from the centers of their piles, the smallest 0.3 m large.
+/// The default settings: drops 0.4 m in front of the player, the smallest bag 0.3 m large.
 const ItemPileConfig kConfig;
 
 /// A pile with one item at `center`.
@@ -72,45 +72,16 @@ TEST(ItemPileTest, BagHasTheLargestSizeWhoseWeightTheItemsReach) {
     }
 }
 
-TEST(ItemPileTest, BagIsBehindTheCenterSeenFromAfar) {
-    const glm::vec3 center{5.0f, 0.0f, 0.0f};
-    // Whichever way the viewer faces.
-    for (const float yaw : {0.0f, 1.0f, kPi}) {
-        const BagView bag = bag_view(center, kRadius, {0.0f, 0.0f, 1.7f}, yaw, 0, kConfig);
-        EXPECT_NEAR(bag.bottom.x, 5.4f, 1e-5f);
-        EXPECT_NEAR(bag.bottom.y, 0.0f, 1e-5f);
-        EXPECT_FLOAT_EQ(bag.bottom.z, 0.0f);
-        EXPECT_FLOAT_EQ(bag.size, 0.3f);
-        EXPECT_EQ(bag.size_index, 0U);
-    }
+TEST(ItemPileTest, BagIsAtTheCenterOfItsPile) {
+    const BagView bag = bag_view({1.0f, 2.0f, 0.5f}, 2, kConfig);
+    EXPECT_EQ(bag.bottom, glm::vec3(1.0f, 2.0f, 0.5f));
+    EXPECT_FLOAT_EQ(bag.size, kConfig.bags[2].size);
+    EXPECT_EQ(bag.size_index, 2U);
+    // A pile is within the player's circle.
+    EXPECT_FLOAT_EQ(kConfig.pile_radius(0.6f) + kConfig.drop_distance, 0.6f);
 }
 
-TEST(ItemPileTest, BagIsInFrontOfAViewerAtTheCenter) {
-    const glm::vec3 center{1.0f, 2.0f, 0.0f};
-    for (const float yaw : {0.0f, kPi / 2.0f, 4.0f}) {
-        const BagView bag = bag_view(center, kRadius, center + glm::vec3(0.0f, 0.0f, 1.7f), yaw, 0, kConfig);
-        EXPECT_NEAR(bag.bottom.x, 1.0f + (0.4f * std::cos(yaw)), 1e-5f);
-        EXPECT_NEAR(bag.bottom.y, 2.0f + (0.4f * std::sin(yaw)), 1e-5f);
-    }
-}
-
-TEST(ItemPileTest, BagMovesSmoothlyAsTheViewerWalksOverThePile) {
-    // Walking along x over the pile and facing +y, the bag turns from behind the center (+x) to in front of the viewer
-    // (+y) and back to behind the center (-x), without jumps.
-    const glm::vec3 center{0.0f, 0.0f, 0.0f};
-    glm::vec3 previous = bag_view(center, kRadius, {-1.0f, 0.0f, 1.7f}, kPi / 2.0f, 0, kConfig).bottom;
-    EXPECT_NEAR(previous.x, 0.4f, 1e-5f);
-    for (int step = 1; step <= 200; ++step) {
-        const float x = -1.0f + (0.01f * static_cast<float>(step));
-        const glm::vec3 bottom = bag_view(center, kRadius, {x, 0.0f, 1.7f}, kPi / 2.0f, 0, kConfig).bottom;
-        EXPECT_LT(glm::length(bottom - previous), 0.03f) << x;
-        EXPECT_NEAR(glm::length(glm::vec2(bottom)), 0.4f, 1e-5f);
-        previous = bottom;
-    }
-    EXPECT_NEAR(previous.x, -0.4f, 1e-5f);
-}
-
-TEST(ItemPileTest, PlayerStandsOnThePileWhoseCircleHoldsThemAndHasItems) {
+TEST(ItemPileTest, PileAtTheFeetIsTheNearestWithItemsWithinThePlayersRadius) {
     ItemPiles piles{pile_at({0.0f, 0.0f, 0.0f}), pile_at({0.5f, 0.0f, 0.0f}), pile_at({0.2f, 0.0f, 3.0f})};
     EXPECT_EQ(pile_under(piles, {0.3f, 0.0f, 0.0f}, kRadius, kSameFloor), 1U);
     EXPECT_EQ(pile_under(piles, {0.2f, 0.0f, 0.0f}, kRadius, kSameFloor), 0U);

@@ -638,37 +638,40 @@ void add_item_commands(Console& console, CommandQueue& queue, Game& game, Consol
 /// Adds the commands of piles of items on the floor: drop and piles.
 void add_pile_commands(Console& console, Game& game) {
     const std::string drop_usage = "drop ITEM [COUNT]";
-    console.add("drop", drop_usage,
-                "Drops COUNT of the party's items of the key ITEM, by default all, into the pile under the party, as "
-                "the Drop items button does, also without the screen.",
-                [&game, drop_usage](std::span<const std::string> arguments) {
-                    if (arguments.size() != 1) {
-                        expect_count(arguments, 2, drop_usage);
-                    }
-                    const std::optional<ItemId> item = game.items().find(arguments[0]);
-                    if (!item) {
-                        throw CommandError("no such item: " + arguments[0]);
-                    }
-                    const std::optional<std::size_t> stack = game.inventory().find(*item);
-                    if (!stack) {
-                        throw CommandError("the party has no " + arguments[0]);
-                    }
-                    const int has = game.inventory().stacks()[*stack].count;
-                    const int count = arguments.size() == 2 ? parse_int_argument(arguments[1]) : has;
-                    if (count < 1 || count > has) {
-                        throw CommandError(std::format("count must be from 1 to {}: {}", has, arguments[1]));
-                    }
-                    const std::optional<std::size_t> pile = game.drop_pile();
-                    if (!pile) {
-                        throw CommandError("the party can drop items only while standing on the ground");
-                    }
-                    try {
-                        move_items(game.inventory(), *stack, count, game.pile_inventory(*pile));
-                    } catch (const std::overflow_error&) {
-                        throw CommandError("the pile's stack of that item can't take so many more");
-                    }
-                    log_info("The party drops {} x {} into pile {}", count, game.items().at(*item).name, *pile);
-                });
+    console.add(
+        "drop", drop_usage,
+        "Drops COUNT of the party's items of the key ITEM, by default all, into the pile in front of the party, as "
+        "the Drop items button does, also without the screen.",
+        [&game, drop_usage](std::span<const std::string> arguments) {
+            if (arguments.size() != 1) {
+                expect_count(arguments, 2, drop_usage);
+            }
+            const std::optional<ItemId> item = game.items().find(arguments[0]);
+            if (!item) {
+                throw CommandError("no such item: " + arguments[0]);
+            }
+            const std::optional<std::size_t> stack = game.inventory().find(*item);
+            if (!stack) {
+                throw CommandError("the party has no " + arguments[0]);
+            }
+            const int has = game.inventory().stacks()[*stack].count;
+            const int count = arguments.size() == 2 ? parse_int_argument(arguments[1]) : has;
+            if (count < 1 || count > has) {
+                throw CommandError(std::format("count must be from 1 to {}: {}", has, arguments[1]));
+            }
+            const std::optional<std::size_t> pile = game.drop_pile();
+            if (!pile) {
+                throw CommandError(
+                    "the party can drop items only while standing on the ground, with a floor in front of them "
+                    "on about the same height");
+            }
+            try {
+                move_items(game.inventory(), *stack, count, game.pile_inventory(*pile));
+            } catch (const std::overflow_error&) {
+                throw CommandError("the pile's stack of that item can't take so many more");
+            }
+            log_info("The party drops {} x {} into pile {}", count, game.items().at(*item).name, *pile);
+        });
 
     console.add("piles", "piles",
                 "Lists the piles of items on the floor: where their centers are, their items, and the size of their "

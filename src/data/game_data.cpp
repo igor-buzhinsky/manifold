@@ -460,7 +460,7 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
 
     FieldReader piles = file.object("item_piles");
     ItemPileConfig& pile = game.item_piles;
-    piles.number("bag_offset", pile.bag_offset, kNonNegative);
+    piles.number("drop_distance", pile.drop_distance, kNonNegative);
     FieldReader bags = piles.object("bags");
     // The sizes are compared only once all were read right, so that a wrong one, which keeps its default, isn't
     // compared too.
@@ -483,7 +483,8 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     bags.finish();
     piles.number("bag_texels_per_metre", pile.bag_texels_per_metre, kPositive);
     piles.number("same_floor_height", pile.same_floor_height, kPositive);
-    piles.check(pile.bag_offset < game.player.radius, "has a bag_offset not below player.radius");
+    piles.number("max_drop_depth", pile.max_drop_depth, kPositive);
+    piles.check(pile.drop_distance < game.player.radius, "has a drop_distance not below player.radius");
     piles.finish();
 
     FieldReader lighting = file.object("lighting");

@@ -1,9 +1,7 @@
 #include "world/item_pile.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <numbers>
 #include <optional>
 
 #include <glm/geometric.hpp>
@@ -62,22 +60,8 @@ std::size_t bag_size_index(long long weight, const ItemPileConfig& config) {
     return index;
 }
 
-BagView bag_view(const glm::vec3& center, float radius, const glm::vec3& viewer, float viewer_yaw,
-                 std::size_t size_index, const ItemPileConfig& config) {
-    constexpr float kPi = std::numbers::pi_v<float>;
-    const glm::vec2 away = glm::vec2(center) - glm::vec2(viewer);
-    const float distance = glm::length(away);
-    float angle = viewer_yaw;
-    if (distance > 0.0f) {
-        // Turn from the yaw towards the direction away from the viewer, along the shorter way round.
-        const float share = radius > 0.0f ? std::min(distance / radius, 1.0f) : 1.0f;
-        const float turn = std::remainder(std::atan2(away.y, away.x) - viewer_yaw, 2.0f * kPi);
-        angle += share * turn;
-    }
-    const glm::vec3 direction{std::cos(angle), std::sin(angle), 0.0f};
-    return {.bottom = center + (config.bag_offset * direction),
-            .size = config.bags.at(size_index).size,
-            .size_index = size_index};
+BagView bag_view(const glm::vec3& center, std::size_t size_index, const ItemPileConfig& config) {
+    return {.bottom = center, .size = config.bags.at(size_index).size, .size_index = size_index};
 }
 
 Obstacle bag_box(const BagView& bag, const glm::vec3& viewer) {

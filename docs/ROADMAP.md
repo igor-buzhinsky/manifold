@@ -384,20 +384,21 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   GPU.
 - **Dropping items on the floor** (see [DECISIONS.md](DECISIONS.md)): the Drop items button of the party's inventory
   shows the party's items next to those of a pile on the floor (`ItemPile`, `Game::drop_pile()`), titled "Items on the
-  floor", where they are moved as into a chest; only while the player stands on the ground. A pile is a circle of the
-  player's radius under the player; a drop whose circle overlaps piles on the same floor (within 0.5 m of height) joins
-  the one it overlaps most (`pile_for_drop()`), and a pile without items is removed at the next update. A pile is drawn
-  as a bag, a billboard of "Bag Icon" by Flowly (CC0, `ITEM_PILE_SPRITES` of the asset mapping), lit like the world with
-  shadows and leaning back as the camera looks down, 0.4 m from the pile's center on the far side from the viewer, so
-  that the party sees it in front of their feet when looking down, whichever way they face (`bag_view()`). It has one of
-  four sizes by the weight of its items, 0.3 m below 5 kg, 0.45 m from 5 kg, 0.6 m from 20 kg and 0.8 m from 60 kg
-  (`bag_size_index()`), each with the picture scaled down on the CPU to the 64 pixels per metre of the textures of
-  levels, so it is as blocky as the walls (`scale_to_texel_density()`), with the numbers in the `item_piles` group of
-  `data/constants.json`. Activating a bag, which has no collision, shows its items as for a chest; it is within reach if
-  the view meets it within 2 m of the eyes horizontally, and E opens the pile under the party if the view points at
-  nothing else. Piles are saved in the progress of `save.json` (`piles`, optional, so the format stays version 5).
-  Looking up and down now reaches 45° instead of 40°, which also makes chests easier to activate. The console has
-  `drop`, `piles`, `open pile N` and `open drop`.
+  floor", where they are moved as into a chest. A drop puts its pile 0.4 m in front of the player, where they face, on
+  the floor that a thin probe finds there (`Game::drop_point()`): only while the player stands on the ground, and only
+  if that floor is less than 0.5 m higher and less than 1 m lower than the feet, so up or down a ramp but not into a
+  hole. A pile is a circle of 0.2 m, the rest of the player's radius, so it is within the player's circle; a drop whose
+  circle overlaps piles on the same floor (within 0.5 m of height) joins the one it overlaps most (`pile_for_drop()`),
+  and a pile without items is removed at the next update. A pile is drawn at its center as a bag, a billboard of "Bag
+  Icon" by Flowly (CC0, `ITEM_PILE_SPRITES` of the asset mapping), lit like the world with shadows and leaning back as
+  the camera looks down. It has one of four sizes by the weight of its items, 0.3 m below 5 kg, 0.45 m from 5 kg, 0.6 m
+  from 20 kg and 0.8 m from 60 kg (`bag_size_index()`), each with the picture scaled down on the CPU to the 64 pixels
+  per metre of the textures of levels, so it is as blocky as the walls (`scale_to_texel_density()`), with the numbers in
+  the `item_piles` group of `data/constants.json`. Activating a bag, which has no collision, shows its items as for a
+  chest; it is within reach if the view meets it within 2 m of the eyes horizontally, and E opens the pile at the
+  party's feet if the view points at nothing else. Piles are saved in the progress of `save.json` (`piles`, optional, so
+  the format stays version 5). Looking up and down now reaches 45° instead of 40°, which also makes chests easier to
+  activate. The console has `drop`, `piles`, `open pile N` and `open drop`.
 
 ## Later (unordered)
 
