@@ -61,6 +61,11 @@ TEST(ItemPileTest, BagHasTheLargestSizeWhoseWeightTheItemsReach) {
     EXPECT_EQ(bag_size_index(40000, config), 2U);
     EXPECT_EQ(bag_size_index(60000, config), 3U);
     EXPECT_EQ(bag_size_index(1000000, config), 3U);
+    // A threshold that a float holds only nearly is reached by its weight in grams.
+    ItemPileConfig tenth = config;
+    tenth.bags[1].min_weight = 0.1f;
+    EXPECT_EQ(bag_size_index(99, tenth), 0U);
+    EXPECT_EQ(bag_size_index(100, tenth), 1U);
     // Each size is larger than the one before.
     for (std::size_t i = 1; i < kBagSizeCount; ++i) {
         EXPECT_GT(config.bags.at(i).size, config.bags.at(i - 1).size);

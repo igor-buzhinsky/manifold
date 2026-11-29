@@ -186,6 +186,15 @@ TEST(DownscaleTest, DownscalingAveragesTheCoveredPixelsByTheirOpacity) {
     EXPECT_EQ(std::vector<std::uint8_t>(small.pixels.begin() + 4, small.pixels.end()),
               (std::vector<std::uint8_t>{255, 255, 255, 223}));
     EXPECT_EQ(downscale(image, 0, 1).width, 0);
+    // A transparent pixel gets the mean color of the visible ones, not black: one red and three white, opaque, and one
+    // white, half as opaque, are 3.5 / 4.5 of green and blue in linear light, 228 in sRGB.
+    Image wide = plain_image(5, 2, {0, 0, 0, 0});
+    std::ranges::copy(image.pixels.begin(), image.pixels.begin() + 16, wide.pixels.begin());
+    std::ranges::copy(image.pixels.begin() + 16, image.pixels.end(), wide.pixels.begin() + 20);
+    const Image three = downscale(wide, 5, 1);
+    EXPECT_EQ(three.pixels[19], 0);
+    EXPECT_EQ(std::vector<std::uint8_t>(three.pixels.begin() + 16, three.pixels.begin() + 19),
+              (std::vector<std::uint8_t>{255, 228, 228}));
 }
 
 TEST(DownscaleTest, MidGreyIsAveragedInLinearLight) {

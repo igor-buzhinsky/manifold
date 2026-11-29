@@ -240,6 +240,14 @@ TEST(GameDataTest, ChecksTheLimitsOfTheConstants) {
     EXPECT_EQ(problems, "constants.json: item_piles.bags has a small.min_weight that isn't 0");
     json["item_piles"]["bags"]["small"]["min_weight"] = 0;
 
+    // A wrong size isn't compared with the others, which would compare its default.
+    json["item_piles"]["bags"]["small"]["size"] = 0.5;
+    json["item_piles"]["bags"]["medium"]["size"] = "x";
+    problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
+    EXPECT_EQ(problems, "constants.json: item_piles.bags.medium.size is \"x\", not a positive number");
+    json["item_piles"]["bags"]["small"]["size"] = 0.3;
+    json["item_piles"]["bags"]["medium"]["size"] = 0.45;
+
     // The bag of a pile made at a wall would be in the wall.
     json["item_piles"]["bag_offset"] = 0.5;
     problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
