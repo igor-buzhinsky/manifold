@@ -553,7 +553,7 @@ TEST(GameCommandsTest, PilesAreListed) {
     fixture.run("piles");
     log = testing::internal::GetCapturedStderr();
     EXPECT_NE(log.find(std::format("1 piles\nPile 0: at ({:.2f}, {:.2f}, {:.2f}), 2 items in 1 stack, weight 3.000, "
-                                   "value 400, bag 0.25 m\n0: 2 x crown (Crown)",
+                                   "value 400, bag 0.30 m\n0: 2 x crown (Crown)",
                                    center.x, center.y, center.z)),
               std::string::npos)
         << log;

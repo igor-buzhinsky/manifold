@@ -44,9 +44,13 @@
   },
   "item_piles": {
     "bag_offset": 0.4,
-    "min_bag_size": 0.25,
-    "max_bag_size": 0.8,
-    "bag_density": 0.6,
+    "bags": {
+      "small": {"size": 0.3, "min_weight": 0},
+      "medium": {"size": 0.45, "min_weight": 5},
+      "large": {"size": 0.6, "min_weight": 20},
+      "huge": {"size": 0.8, "min_weight": 60}
+    },
+    "bag_texels_per_metre": 64,
     "same_floor_height": 0.5
   },
   "lighting": {

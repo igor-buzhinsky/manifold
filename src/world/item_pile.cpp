@@ -50,16 +50,20 @@ std::optional<std::size_t> pile_under(const ItemPiles& piles, const glm::vec3& c
     return nearest_pile(piles, center, radius, same_floor_height, true);
 }
 
-float bag_size(long long weight, const ItemPileConfig& config) {
+std::size_t bag_size_index(long long weight, const ItemPileConfig& config) {
     constexpr double kGramsPerKilogram = 1000.0;
-    constexpr double kLitresPerCubicMetre = 1000.0;
-    const double volume = static_cast<double>(std::max(weight, 0LL)) / kGramsPerKilogram /
-                          (static_cast<double>(config.bag_density) * kLitresPerCubicMetre);
-    return std::clamp(static_cast<float>(std::cbrt(volume)), config.min_bag_size, config.max_bag_size);
+    const double kilograms = static_cast<double>(weight) / kGramsPerKilogram;
+    std::size_t index = 0;
+    for (std::size_t i = 1; i < config.bags.size(); ++i) {
+        if (kilograms >= static_cast<double>(config.bags.at(i).min_weight)) {
+            index = i;
+        }
+    }
+    return index;
 }
 
-BagView bag_view(const glm::vec3& center, float radius, const glm::vec3& viewer, float viewer_yaw, float size,
-                 float offset) {
+BagView bag_view(const glm::vec3& center, float radius, const glm::vec3& viewer, float viewer_yaw,
+                 std::size_t size_index, const ItemPileConfig& config) {
     constexpr float kPi = std::numbers::pi_v<float>;
     const glm::vec2 away = glm::vec2(center) - glm::vec2(viewer);
     const float distance = glm::length(away);
@@ -71,7 +75,9 @@ BagView bag_view(const glm::vec3& center, float radius, const glm::vec3& viewer,
         angle += share * turn;
     }
     const glm::vec3 direction{std::cos(angle), std::sin(angle), 0.0f};
-    return {.bottom = center + (offset * direction), .size = size};
+    return {.bottom = center + (config.bag_offset * direction),
+            .size = config.bags.at(size_index).size,
+            .size_index = size_index};
 }
 
 Obstacle bag_box(const BagView& bag, const glm::vec3& viewer) {

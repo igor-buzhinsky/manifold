@@ -19,6 +19,7 @@
 #include "party/spells.hpp"
 #include "render/lighting.hpp"
 #include "util/text_file.hpp"
+#include "world/item_pile.hpp"
 
 namespace manifold {
 namespace {
@@ -155,13 +156,14 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["lighting"]["candlelight"]["color"] = {0.5, 0.25, 2};
     json["lighting"]["torch"]["range"] = 12;
     json["item_piles"]["bag_offset"] = 0.3;
-    json["item_piles"]["max_bag_size"] = 1;
+    json["item_piles"]["bags"]["huge"]["size"] = 1;
     GameConfig game;
     LightSettings lights;
     parse_constants(json.dump(), "constants.json", game, lights);
     EXPECT_FLOAT_EQ(game.item_piles.bag_offset, 0.3f);
-    EXPECT_FLOAT_EQ(game.item_piles.max_bag_size, 1.0f);
-    EXPECT_FLOAT_EQ(game.item_piles.bag_density, 0.6f);
+    EXPECT_FLOAT_EQ(game.item_piles.bags[3].size, 1.0f);
+    EXPECT_EQ(game.item_piles.bags[1], (BagSize{.size = 0.45f, .min_weight = 5.0f}));
+    EXPECT_FLOAT_EQ(game.item_piles.bag_texels_per_metre, 64.0f);
     EXPECT_FLOAT_EQ(game.turn_speed, std::numbers::pi_v<float>);
     EXPECT_FLOAT_EQ(game.walk_speed, 3.0f);
     EXPECT_EQ(game.party.size, 4U);
@@ -227,12 +229,18 @@ TEST(GameDataTest, ChecksTheLimitsOfTheConstants) {
     EXPECT_EQ(problems, "constants.json: fall_damage.safe_speed 18 is not below fall_damage.full_damage_speed 18");
 
     json["fall_damage"]["safe_speed"] = 8;
-    json["item_piles"]["min_bag_size"] = 0.9;
+    json["item_piles"]["bags"]["large"]["size"] = 0.4;
     problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
-    EXPECT_EQ(problems, "constants.json: item_piles.min_bag_size 0.9 is above item_piles.max_bag_size 0.8");
+    EXPECT_EQ(problems,
+              "constants.json: item_piles.bags has a large bag that isn't larger and for heavier items than the medium "
+              "one");
+    json["item_piles"]["bags"]["large"]["size"] = 0.6;
+    json["item_piles"]["bags"]["small"]["min_weight"] = 1;
+    problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
+    EXPECT_EQ(problems, "constants.json: item_piles.bags has a small.min_weight that isn't 0");
+    json["item_piles"]["bags"]["small"]["min_weight"] = 0;
 
     // The bag of a pile made at a wall would be in the wall.
-    json["item_piles"]["min_bag_size"] = 0.25;
     json["item_piles"]["bag_offset"] = 0.5;
     problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
     EXPECT_EQ(problems, "constants.json: item_piles has a bag_offset not below player.radius");

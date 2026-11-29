@@ -1450,11 +1450,13 @@ TEST(GameTest, BagsGrowWithTheWeightOfTheirPiles) {
     game.pile_inventory(*game.drop_pile()).add(kPebble);
     const ItemPileConfig& config = game.item_pile_config();
     const glm::vec3 eyes = game.player().eye_position();
-    EXPECT_FLOAT_EQ(game.bag_views(eyes, 0.0f)[0].size, config.min_bag_size);
-    game.pile_inventory(0).add(kCrown, 100);  // 150 kg.
+    EXPECT_FLOAT_EQ(game.bag_views(eyes, 0.0f)[0].size, config.bags[0].size);
+    game.pile_inventory(0).add(kCrown, 20);  // 30 kg.
+    EXPECT_EQ(game.bag_views(eyes, 0.0f)[0].size_index, 2U);
+    game.pile_inventory(0).add(kCrown, 100);  // 180 kg.
     const BagView bag = game.bag_views(eyes, 0.0f)[0];
-    EXPECT_FLOAT_EQ(bag.size, bag_size(150250, config));
-    EXPECT_GT(bag.size, config.min_bag_size);
+    EXPECT_EQ(bag.size_index, 3U);
+    EXPECT_FLOAT_EQ(bag.size, config.bags[3].size);
     // In front of the player at the center of the pile.
     EXPECT_NEAR(bag.bottom.x, config.bag_offset, 1e-5f);
     EXPECT_NEAR(bag.bottom.y, 0.0f, 1e-5f);
@@ -1480,7 +1482,7 @@ TEST(GameTest, ActivatingTheBagOfAPileReportsThePile) {
 TEST(GameTest, ESeesTheBagOfASmallPileFromAfarAndTheOneUnderThePartyBelowTheView) {
     Game game = make_pile_game();
     game.pile_inventory(*game.drop_pile()).add(kPebble);
-    ASSERT_FLOAT_EQ(game.bag_views(game.player().eye_position(), 0.0f)[0].size, game.item_pile_config().min_bag_size);
+    ASSERT_EQ(game.bag_views(game.player().eye_position(), 0.0f)[0].size_index, 0U);
     // Looking down by the largest pitch, the view meets the floor 2.4 m from the eyes, beyond the reach.
     game.update({.mouse_rotation = {0.0f, -Player::kMaxPitch}}, 0.01f);
     // On the pile, the bag at the feet is below the view, which meets nothing else, so E opens the pile under them.

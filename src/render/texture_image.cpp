@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include <glm/vec3.hpp>
@@ -21,6 +22,25 @@ namespace manifold {
 namespace {
 
 constexpr int kChannels = 4;
+
+/// The linear value of each of the 256 sRGB byte values.
+const std::array<float, 256>& linear_values() {
+    static const std::array<float, 256> table = [] {
+        std::array<float, 256> values{};
+        for (std::size_t i = 0; i < values.size(); ++i) {
+            const float srgb = static_cast<float>(i) / 255.0f;
+            values[i] = srgb <= 0.04045f ? srgb / 12.92f : std::pow((srgb + 0.055f) / 1.055f, 2.4f);
+        }
+        return values;
+    }();
+    return table;
+}
+
+/// The sRGB byte of a linear value in [0, 1].
+std::uint8_t srgb_byte(float linear) {
+    const float srgb = linear <= 0.0031308f ? linear * 12.92f : (1.055f * std::pow(linear, 1.0f / 2.4f)) - 0.055f;
+    return static_cast<std::uint8_t>(std::lround(std::clamp(srgb, 0.0f, 1.0f) * 255.0f));
+}
 
 }  // namespace
 
@@ -56,15 +76,7 @@ std::optional<Image> load_level_texture(const std::filesystem::path& path) {
 }
 
 glm::vec3 mean_linear_color(const Image& image) {
-    // The linear value of each of the 256 sRGB byte values.
-    static const std::array<float, 256> linear = [] {
-        std::array<float, 256> table{};
-        for (std::size_t i = 0; i < table.size(); ++i) {
-            const float srgb = static_cast<float>(i) / 255.0f;
-            table[i] = srgb <= 0.04045f ? srgb / 12.92f : std::pow((srgb + 0.055f) / 1.055f, 2.4f);
-        }
-        return table;
-    }();
+    const std::array<float, 256>& linear = linear_values();
     constexpr auto kStride = static_cast<std::size_t>(kChannels);
     const std::size_t pixel_count = image.pixels.size() / kStride;
     if (pixel_count == 0) {
@@ -79,6 +91,66 @@ glm::vec3 mean_linear_color(const Image& image) {
     }
     const auto count = static_cast<double>(pixel_count);
     return {static_cast<float>(sum[0] / count), static_cast<float>(sum[1] / count), static_cast<float>(sum[2] / count)};
+}
+
+Image downscale(const Image& image, int width, int height) {
+    if (image.width <= 0 || image.height <= 0 || width <= 0 || height <= 0) {
+        return {};
+    }
+    const std::array<float, 256>& linear = linear_values();
+    Image result{.width = width, .height = height, .pixels = {}};
+    result.pixels.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * kChannels);
+    // The pixels of `image` that the pixel `index` of `count` across `size` pixels covers: [first, end).
+    const auto span = [](int index, int count, int size) {
+        const int first = index * size / count;
+        const int end = std::max(first + 1, (((index + 1) * size) + count - 1) / count);
+        return std::pair{first, std::min(end, size)};
+    };
+    for (int y = 0; y < height; ++y) {
+        const auto [top, bottom] = span(y, height, image.height);
+        for (int x = 0; x < width; ++x) {
+            const auto [left, right] = span(x, width, image.width);
+            // Colors are averaged in linear RGB, weighted by their opacity, so that see-through pixels don't darken
+            // the edges.
+            std::array<double, 3> color{};
+            double opacity = 0.0;
+            for (int source_y = top; source_y < bottom; ++source_y) {
+                for (int source_x = left; source_x < right; ++source_x) {
+                    const std::size_t at =
+                        ((static_cast<std::size_t>(source_y) * static_cast<std::size_t>(image.width)) +
+                         static_cast<std::size_t>(source_x)) *
+                        kChannels;
+                    const double alpha = image.pixels[at + 3] / 255.0;
+                    for (std::size_t channel = 0; channel < color.size(); ++channel) {
+                        color.at(channel) += alpha * linear.at(image.pixels[at + channel]);
+                    }
+                    opacity += alpha;
+                }
+            }
+            const std::size_t at =
+                ((static_cast<std::size_t>(y) * static_cast<std::size_t>(width)) + static_cast<std::size_t>(x)) *
+                kChannels;
+            for (std::size_t channel = 0; channel < color.size(); ++channel) {
+                result.pixels[at + channel] =
+                    opacity > 0.0 ? srgb_byte(static_cast<float>(color.at(channel) / opacity)) : 0;
+            }
+            const auto count = static_cast<double>((bottom - top) * (right - left));
+            result.pixels[at + 3] = static_cast<std::uint8_t>(std::lround(opacity / count * 255.0));
+        }
+    }
+    return result;
+}
+
+Image scale_to_texel_density(const Image& image, float extent, float texels_per_metre) {
+    const int longer = std::max(image.width, image.height);
+    const int pixels = std::max(1, static_cast<int>(std::lround(extent * texels_per_metre)));
+    if (longer <= 0 || pixels >= longer) {
+        return image;
+    }
+    const auto scaled = [&](int side) {
+        return std::max(1, static_cast<int>(std::lround(static_cast<double>(side) * pixels / longer)));
+    };
+    return downscale(image, scaled(image.width), scaled(image.height));
 }
 
 Image fallback_texture() { return {.width = 1, .height = 1, .pixels = {128, 128, 128, 255}}; }

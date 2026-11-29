@@ -642,7 +642,7 @@ GLuint create_shadow_framebuffer(GLuint shadow_maps) {
 
 }  // namespace
 
-Renderer::Renderer(const World& world, const Image& texture, const Image& bag)
+Renderer::Renderer(const World& world, const Image& texture, std::span<const Image> bags)
     : program_(link_program(kVertexShader, lit_fragment_shader(kFragmentShaderStart, kFragmentShaderEnd).c_str())),
       texture_(upload_texture(texture)),
       flame_program_(link_program(kFlameVertexShader, kFlameFragmentShader)),
@@ -659,12 +659,14 @@ Renderer::Renderer(const World& world, const Image& texture, const Image& bag)
       door_texture_(upload_texture(make_door_texture(world.door_look()))),
       marker_program_(link_program(kMarkerVertexShader, kMarkerFragmentShader)),
       sprite_program_(link_program(kSpriteVertexShader,
-                                   lit_fragment_shader(kSpriteFragmentShaderStart, kSpriteFragmentShaderEnd).c_str())),
-      bag_texture_(upload_texture(bag)),
-      bag_aspect_(bag.height > 0 ? static_cast<float>(bag.width) / static_cast<float>(bag.height) : 1.0f) {
-    // The bag isn't repeated, so its edges don't take the texels of the opposite edges.
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                                   lit_fragment_shader(kSpriteFragmentShaderStart, kSpriteFragmentShaderEnd).c_str())) {
+    for (const Image& bag : bags) {
+        bag_textures_.push_back(upload_texture(bag));
+        // The bag isn't repeated, so its edges don't take the texels of the opposite edges.
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        bag_aspects_.push_back(bag.height > 0 ? static_cast<float>(bag.width) / static_cast<float>(bag.height) : 1.0f);
+    }
     glGenVertexArrays(1, &vertex_array_);
     glBindVertexArray(vertex_array_);
     glGenBuffers(1, &vertex_buffer_);
@@ -764,7 +766,6 @@ Renderer::Renderer(const World& world, const Image& texture, const Image& bag)
         glUniform1i(glGetUniformLocation(lit, "u_texture"), 0);
         glUniform1i(glGetUniformLocation(lit, "u_shadow_maps"), 1);
     }
-    glUniform1f(glGetUniformLocation(sprite_program_, "u_aspect"), bag_aspect_);
     glUseProgram(flame_program_);
     glUniform2f(glGetUniformLocation(flame_program_, "u_size"), kFlameWidth, kFlameHeight);
 
@@ -775,7 +776,7 @@ Renderer::Renderer(const World& world, const Image& texture, const Image& bag)
 }
 
 Renderer::~Renderer() {
-    glDeleteTextures(1, &bag_texture_);
+    glDeleteTextures(static_cast<GLsizei>(bag_textures_.size()), bag_textures_.data());
     glDeleteBuffers(1, &sprite_buffer_);
     glDeleteVertexArrays(1, &sprite_vertex_array_);
     glDeleteProgram(sprite_program_);
@@ -935,13 +936,8 @@ void Renderer::update_doors(std::span<const DoorState> doors) {
 
 void Renderer::draw_bags(const Camera& camera, const glm::mat4& view_projection, std::span<const BagView> bags,
                          const Lighting& lighting, const DrawOptions& options) const {
-    if (bags.empty()) {
+    if (bags.empty() || bag_textures_.empty()) {
         return;
-    }
-    std::vector<SpriteInstance> instances;
-    instances.reserve(bags.size());
-    for (const BagView& bag : bags) {
-        instances.push_back({.bottom = bag.bottom, .size = bag.size});
     }
     // Parallel to the picture, see kSpriteVertexShader.
     const glm::vec3 right{std::sin(camera.yaw), -std::cos(camera.yaw), 0.0f};
@@ -957,13 +953,26 @@ void Renderer::draw_bags(const Camera& camera, const glm::mat4& view_projection,
     glUniform1i(glGetUniformLocation(sprite_program_, "u_lighting"), options.lighting ? 1 : 0);
     glUniform1f(glGetUniformLocation(sprite_program_, "u_shadow_bias"), options.shadow_bias);
     glUniform1f(glGetUniformLocation(sprite_program_, "u_cut_height"), options.cut_height.value_or(0.0f));
-    glBindTexture(GL_TEXTURE_2D, bag_texture_);
     glBindVertexArray(sprite_vertex_array_);
     glBindBuffer(GL_ARRAY_BUFFER, sprite_buffer_);
-    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(std::span(instances).size_bytes()), instances.data(),
-                 GL_STREAM_DRAW);
     glDisable(GL_CULL_FACE);
-    glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, static_cast<GLsizei>(instances.size()));
+    // The bags of each size have a picture of their own, made for their size, so they are drawn by size.
+    for (std::size_t size = 0; size < bag_textures_.size(); ++size) {
+        std::vector<SpriteInstance> instances;
+        for (const BagView& bag : bags) {
+            if (std::min(bag.size_index, bag_textures_.size() - 1) == size) {
+                instances.push_back({.bottom = bag.bottom, .size = bag.size});
+            }
+        }
+        if (instances.empty()) {
+            continue;
+        }
+        glBindTexture(GL_TEXTURE_2D, bag_textures_[size]);
+        glUniform1f(glGetUniformLocation(sprite_program_, "u_aspect"), bag_aspects_[size]);
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(std::span(instances).size_bytes()), instances.data(),
+                     GL_STREAM_DRAW);
+        glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, static_cast<GLsizei>(instances.size()));
+    }
     glEnable(GL_CULL_FACE);
     glBindTexture(GL_TEXTURE_2D, texture_);
 }

@@ -40,6 +40,18 @@ std::optional<Image> load_level_texture(const std::filesystem::path& path);
 /// \return The mean color, or black for an empty image.
 glm::vec3 mean_linear_color(const Image& image);
 
+/// `image` scaled down to `width` x `height` pixels, each the average of the pixels of `image` that it covers: their
+/// colors in linear RGB weighted by their opacity, and their opacity. For pixel art, e.g. to make a picture as blocky
+/// as the textures of levels.
+///
+/// \return The scaled image, or an empty one if a size is 0 or less.
+Image downscale(const Image& image, int width, int height);
+
+/// `image`, fitted into a square of `extent` metres, scaled down to `texels_per_metre` pixels per metre, keeping its
+/// proportions, see downscale(): its longer side gets `extent * texels_per_metre` pixels, at least 1. An image that has
+/// no more pixels than that is returned as it is.
+Image scale_to_texel_density(const Image& image, float extent, float texels_per_metre);
+
 /// A plain grey 1 x 1 image, used when no texture can be loaded.
 Image fallback_texture();
 

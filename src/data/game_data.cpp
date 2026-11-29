@@ -461,11 +461,24 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     FieldReader piles = file.object("item_piles");
     ItemPileConfig& pile = game.item_piles;
     piles.number("bag_offset", pile.bag_offset, kNonNegative);
-    piles.number("min_bag_size", pile.min_bag_size, kPositive);
-    piles.number("max_bag_size", pile.max_bag_size, kPositive);
-    piles.number("bag_density", pile.bag_density, kPositive);
+    FieldReader bags = piles.object("bags");
+    for (std::size_t i = 0; i < kBagSizeCount; ++i) {
+        FieldReader bag = bags.object(kBagSizeNames.at(i));
+        bag.number("size", pile.bags.at(i).size, kPositive);
+        bag.number("min_weight", pile.bags.at(i).min_weight, kNonNegative);
+        bag.finish();
+    }
+    bags.check(pile.bags[0].min_weight == 0.0f, "has a small.min_weight that isn't 0");
+    for (std::size_t i = 1; i < kBagSizeCount; ++i) {
+        const BagSize& smaller = pile.bags.at(i - 1);
+        const BagSize& larger = pile.bags.at(i);
+        bags.check(smaller.size < larger.size && smaller.min_weight < larger.min_weight,
+                   std::format("has a {} bag that isn't larger and for heavier items than the {} one",
+                               kBagSizeNames.at(i), kBagSizeNames.at(i - 1)));
+    }
+    bags.finish();
+    piles.number("bag_texels_per_metre", pile.bag_texels_per_metre, kPositive);
     piles.number("same_floor_height", pile.same_floor_height, kPositive);
-    piles.order("min_bag_size", pile.min_bag_size, "max_bag_size", pile.max_bag_size);
     piles.check(pile.bag_offset < game.player.radius, "has a bag_offset not below player.radius");
     piles.finish();
 

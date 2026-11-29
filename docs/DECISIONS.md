@@ -1123,9 +1123,11 @@ items. A pile is drawn as a billboard of one picture of a bag, lit like the worl
 bag is drawn 0.4 m from the pile's center, away from the viewer; near the center, the direction turns towards where the
 viewer faces, so a party that stands on the pile sees the bag in front of their feet when looking down, whichever way
 they face. It stands on its bottom edge and leans back as the camera looks down, parallel to the picture, so that it
-isn't flattened when seen from above. Its size is the side of a cube of the items' volume at 0.6 kg per litre, from 0.25
-m to 0.8 m. Activating a bag, which has no collision, shows its items as for a chest; a bag is within reach if the view
-meets it within 2 m of the eyes horizontally, since looking down by 45° meets the floor 2.4 m from the eyes, and E that
+isn't flattened when seen from above. It has one of four sizes by the weight of its items: a pouch of 0.3 m below 5 kg,
+0.45 m from 5 kg, 0.6 m from 20 kg and a sack of 0.8 m from 60 kg. For each size, the one picture is scaled down on the
+CPU, averaging its pixels, to 64 pixels per metre, as many as the textures of levels have, so that bags are as blocky as
+walls. Activating a bag, which has no collision, shows its items as for a chest; a bag is within reach if the view meets
+it within 2 m of the eyes horizontally, since looking down by 45° meets the floor 2.4 m from the eyes, and E that
 activates nothing else, while the party stands in a pile's circle, opens that pile. Looking up and down reaches 45°
 instead of 40°, so that the bag of a pile under the party can be seen. Piles are saved in the progress of a save.
 
@@ -1138,8 +1140,8 @@ Gains:
 - The bag is seen right after a drop, when looking down, without placing its bottom where it might be in a wall: 0.4 m
   is less than the player's radius, so its bottom is never beyond the wall that the player stands at. Looking down by
   45°, the nearest floor that can be seen is about 0.31 m from the player's center.
-- The bag's size tells at a glance how much lies there, and a cube of the volume is about how large a sack of that
-  weight is. One picture scaled on the GPU needs no extra files.
+- The bag's size tells at a glance roughly how much lies there, and four sizes are easy to tell apart. One picture
+  scaled in code needs no extra files, and scaling it to the texel density of the walls makes it fit their look.
 - Lights and shadows fall on the bag as on the world, so it doesn't glow in a dark room.
 - A missing `piles` in a save means none, so older saves still load without a new version.
 
@@ -1147,8 +1149,12 @@ Rejected alternatives:
 
 - **3D models of items** (preferred in the roadmap): each item would need a model, and the game can't load models
   yet; moved to Later.
-- **Three or four pictures of bags of different sizes**: sizes would jump at thresholds of weight, and scaling one
-  picture looks the same.
+- **A size that grows smoothly with the weight**, e.g. the side of a cube of the items' volume (the first version of
+  this change): a 40 kg bag was only 0.4 m, and each size would need its own scaled picture to be as blocky as the
+  walls.
+- **The bag's picture at its own resolution**: 2 to 7 times finer than the walls, it looked too detailed.
+- **Pixelating in the shader**: picking one texel of the picture for each block loses detail, and averaging there
+  would take many samples per pixel; averaging once on the CPU costs nothing per frame.
 - **A bag at a fixed spot of its pile**, e.g. in front of where the party faced when it was made: it doesn't move as the
   viewer walks around, but after turning, or dropping into a pile behind the party, the party doesn't see where the
   items went until it turns back.
@@ -1164,7 +1170,7 @@ Drawbacks:
 - Seen from close by, the bag moves around its pile as the viewer walks, which a real bag doesn't do, and it jumps where
   the pile's center is right behind the viewer, where it is out of sight.
 - Looking straight ahead, the floor within about 2.5 m isn't seen, so a bag at the feet shows only when looking down.
-- Bags of a few gems all have the smallest size, which only real weight can change.
+- Bags of a few gems all have the smallest size, and bags of 5 and 19 kg look the same.
 - The bag of a pile at the edge of a floor can float over the hole next to it, since the pile isn't checked against
   the floor.
 - A pile without items lives until the next update, so the `piles` command lists the one that the Drop items button

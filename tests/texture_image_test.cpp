@@ -1,5 +1,6 @@
 #include "render/texture_image.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -153,6 +154,62 @@ TEST(DoorTextureTest, MetalIsGreyWithALitRibAndDarkSeams) {
     EXPECT_LT(seam[0], plate[0] / 2);
     const std::array<int, 3> rib_top = pixel_at(metal, 10, 40);
     EXPECT_GT(rib_top[0], plate[0]);
+}
+
+/// A `width` x `height` image of one RGBA color.
+Image plain_image(int width, int height, std::array<std::uint8_t, 4> rgba) {
+    Image image{.width = width, .height = height, .pixels = {}};
+    for (int i = 0; i < width * height; ++i) {
+        image.pixels.insert(image.pixels.end(), rgba.begin(), rgba.end());
+    }
+    return image;
+}
+
+TEST(DownscaleTest, DownscalingAveragesTheCoveredPixelsByTheirOpacity) {
+    // 4 x 2: the left half opaque red over transparent black, the right half half-transparent white and opaque white.
+    Image image = plain_image(4, 2, {0, 0, 0, 0});
+    const auto set = [&image](int x, int y, std::array<std::uint8_t, 4> rgba) {
+        const std::ptrdiff_t at = ((static_cast<std::ptrdiff_t>(y) * 4) + x) * 4;
+        std::ranges::copy(rgba, image.pixels.begin() + at);
+    };
+    set(0, 0, {255, 0, 0, 255});
+    set(2, 0, {255, 255, 255, 128});
+    set(3, 0, {255, 255, 255, 255});
+    set(2, 1, {255, 255, 255, 255});
+    set(3, 1, {255, 255, 255, 255});
+    const Image small = downscale(image, 2, 1);
+    ASSERT_EQ(small.width, 2);
+    ASSERT_EQ(small.height, 1);
+    // The red keeps its color, without the black of the transparent pixels, and a quarter of the opacity.
+    EXPECT_EQ(std::vector<std::uint8_t>(small.pixels.begin(), small.pixels.begin() + 4),
+              (std::vector<std::uint8_t>{255, 0, 0, 64}));
+    EXPECT_EQ(std::vector<std::uint8_t>(small.pixels.begin() + 4, small.pixels.end()),
+              (std::vector<std::uint8_t>{255, 255, 255, 223}));
+    EXPECT_EQ(downscale(image, 0, 1).width, 0);
+}
+
+TEST(DownscaleTest, MidGreyIsAveragedInLinearLight) {
+    // Black and white average to half the light, which is 188 in sRGB, not 128.
+    Image image = plain_image(2, 1, {0, 0, 0, 255});
+    std::fill(image.pixels.begin() + 4, image.pixels.begin() + 7, 255);
+    EXPECT_EQ(downscale(image, 1, 1).pixels, (std::vector<std::uint8_t>{188, 188, 188, 255}));
+}
+
+TEST(DownscaleTest, ScalingToATexelDensityFitsTheLongerSideKeepingTheProportions) {
+    const Image image = plain_image(118, 98, {10, 20, 30, 255});
+    // 0.3 m at 64 texels per metre: 19 pixels across.
+    const Image small = scale_to_texel_density(image, 0.3f, 64.0f);
+    EXPECT_EQ(small.width, 19);
+    EXPECT_EQ(small.height, 16);
+    EXPECT_EQ(std::vector<std::uint8_t>(small.pixels.begin(), small.pixels.begin() + 4),
+              (std::vector<std::uint8_t>{10, 20, 30, 255}));
+    const Image tall = scale_to_texel_density(plain_image(10, 40, {0, 0, 0, 255}), 0.25f, 64.0f);
+    EXPECT_EQ(tall.width, 4);
+    EXPECT_EQ(tall.height, 16);
+    // Never scaled up.
+    const Image same = scale_to_texel_density(image, 10.0f, 64.0f);
+    EXPECT_EQ(same.width, 118);
+    EXPECT_EQ(same.pixels, image.pixels);
 }
 
 }  // namespace
