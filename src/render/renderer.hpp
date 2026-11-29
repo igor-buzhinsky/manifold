@@ -66,10 +66,9 @@ public:
     /// \param world   The world to draw. Only its geometry is copied, so it doesn't need to outlive the
     ///                renderer.
     /// \param texture The texture of all surfaces, repeated as the mesh's texture coordinates say.
-    /// \param bags    The picture of a bag of items of each size of ItemPileConfig::bags, see scale_to_texel_density(),
-    /// with
-    ///                a transparent background: their pixels less than half opaque are left out. A bag of a size
-    ///                beyond them has the last.
+    /// \param bags    The picture of a bag of items of each size of ItemPileConfig::bags, see
+    ///                scale_to_texel_density(), with a transparent background: their pixels less than half opaque are
+    ///                left out. A bag of a size beyond them has the last.
     /// \throws std::runtime_error if a shader fails to compile or link.
     Renderer(const World& world, const Image& texture, std::span<const Image> bags);
     ~Renderer();

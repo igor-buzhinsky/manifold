@@ -462,14 +462,18 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     ItemPileConfig& pile = game.item_piles;
     piles.number("bag_offset", pile.bag_offset, kNonNegative);
     FieldReader bags = piles.object("bags");
+    // The sizes are compared only once all were read right, so that a wrong one, which keeps its default, isn't
+    // compared too.
+    bool sizes_right = true;
     for (std::size_t i = 0; i < kBagSizeCount; ++i) {
         FieldReader bag = bags.object(kBagSizeNames.at(i));
         bag.number("size", pile.bags.at(i).size, kPositive);
         bag.number("min_weight", pile.bags.at(i).min_weight, kNonNegative);
+        sizes_right = sizes_right && bag.right();
         bag.finish();
     }
-    bags.check(pile.bags[0].min_weight == 0.0f, "has a small.min_weight that isn't 0");
-    for (std::size_t i = 1; i < kBagSizeCount; ++i) {
+    bags.check(!sizes_right || pile.bags[0].min_weight == 0.0f, "has a small.min_weight that isn't 0");
+    for (std::size_t i = 1; sizes_right && i < kBagSizeCount; ++i) {
         const BagSize& smaller = pile.bags.at(i - 1);
         const BagSize& larger = pile.bags.at(i);
         bags.check(smaller.size < larger.size && smaller.min_weight < larger.min_weight,

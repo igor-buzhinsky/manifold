@@ -52,10 +52,10 @@ std::optional<std::size_t> pile_under(const ItemPiles& piles, const glm::vec3& c
 
 std::size_t bag_size_index(long long weight, const ItemPileConfig& config) {
     constexpr double kGramsPerKilogram = 1000.0;
-    const double kilograms = static_cast<double>(weight) / kGramsPerKilogram;
     std::size_t index = 0;
     for (std::size_t i = 1; i < config.bags.size(); ++i) {
-        if (kilograms >= static_cast<double>(config.bags.at(i).min_weight)) {
+        // In whole grams, as the weights of items are, so that e.g. 0.1 kg, which a float holds only nearly, is 100 g.
+        if (weight >= std::llround(static_cast<double>(config.bags.at(i).min_weight) * kGramsPerKilogram)) {
             index = i;
         }
     }

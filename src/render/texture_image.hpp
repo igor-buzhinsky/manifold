@@ -40,9 +40,11 @@ std::optional<Image> load_level_texture(const std::filesystem::path& path);
 /// \return The mean color, or black for an empty image.
 glm::vec3 mean_linear_color(const Image& image);
 
-/// `image` scaled down to `width` x `height` pixels, each the average of the pixels of `image` that it covers: their
-/// colors in linear RGB weighted by their opacity, and their opacity. For pixel art, e.g. to make a picture as blocky
-/// as the textures of levels.
+/// `image` scaled down to `width` x `height` pixels, each the average of the pixels of `image` that it covers, also
+/// partly: their colors in linear RGB weighted by their opacity, and their opacity. A pixel that covers only fully
+/// transparent ones gets the mean color of the visible pixels of the image, so that mipmaps, which average colors
+/// without their opacity, don't darken the edges. For pixel art, e.g. to make a picture as blocky as the textures of
+/// levels.
 ///
 /// \return The scaled image, or an empty one if a size is 0 or less.
 Image downscale(const Image& image, int width, int height);

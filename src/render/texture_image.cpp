@@ -42,6 +42,35 @@ std::uint8_t srgb_byte(float linear) {
     return static_cast<std::uint8_t>(std::lround(std::clamp(srgb, 0.0f, 1.0f) * 255.0f));
 }
 
+/// A rectangle of pixels: [left, right) x [top, bottom).
+struct PixelRect {
+    int left = 0;
+    int right = 0;
+    int top = 0;
+    int bottom = 0;
+};
+
+/// The sum of the colors of the pixels of `image` in `rect`, in linear RGB, each weighted by its opacity, so that
+/// see-through pixels don't darken the edges, and the sum of their opacities.
+std::pair<std::array<double, 3>, double> sum_pixels(const Image& image, const PixelRect& rect) {
+    const std::array<float, 256>& linear = linear_values();
+    std::array<double, 3> color{};
+    double opacity = 0.0;
+    for (int y = rect.top; y < rect.bottom; ++y) {
+        for (int x = rect.left; x < rect.right; ++x) {
+            const std::size_t at =
+                ((static_cast<std::size_t>(y) * static_cast<std::size_t>(image.width)) + static_cast<std::size_t>(x)) *
+                kChannels;
+            const double alpha = image.pixels[at + 3] / 255.0;
+            for (std::size_t channel = 0; channel < color.size(); ++channel) {
+                color.at(channel) += alpha * linear.at(image.pixels[at + channel]);
+            }
+            opacity += alpha;
+        }
+    }
+    return {color, opacity};
+}
+
 }  // namespace
 
 std::optional<Image> load_image(const std::filesystem::path& path) {
@@ -97,7 +126,6 @@ Image downscale(const Image& image, int width, int height) {
     if (image.width <= 0 || image.height <= 0 || width <= 0 || height <= 0) {
         return {};
     }
-    const std::array<float, 256>& linear = linear_values();
     Image result{.width = width, .height = height, .pixels = {}};
     result.pixels.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * kChannels);
     // The pixels of `image` that the pixel `index` of `count` across `size` pixels covers: [first, end).
@@ -106,36 +134,39 @@ Image downscale(const Image& image, int width, int height) {
         const int end = std::max(first + 1, (((index + 1) * size) + count - 1) / count);
         return std::pair{first, std::min(end, size)};
     };
+    // The mean color of the visible pixels, which fully transparent pixels get, see below.
+    std::array<double, 3> mean{};
+    double total_opacity = 0.0;
+    std::vector<std::size_t> transparent;
     for (int y = 0; y < height; ++y) {
         const auto [top, bottom] = span(y, height, image.height);
         for (int x = 0; x < width; ++x) {
             const auto [left, right] = span(x, width, image.width);
-            // Colors are averaged in linear RGB, weighted by their opacity, so that see-through pixels don't darken
-            // the edges.
-            std::array<double, 3> color{};
-            double opacity = 0.0;
-            for (int source_y = top; source_y < bottom; ++source_y) {
-                for (int source_x = left; source_x < right; ++source_x) {
-                    const std::size_t at =
-                        ((static_cast<std::size_t>(source_y) * static_cast<std::size_t>(image.width)) +
-                         static_cast<std::size_t>(source_x)) *
-                        kChannels;
-                    const double alpha = image.pixels[at + 3] / 255.0;
-                    for (std::size_t channel = 0; channel < color.size(); ++channel) {
-                        color.at(channel) += alpha * linear.at(image.pixels[at + channel]);
-                    }
-                    opacity += alpha;
-                }
-            }
+            const auto [color, opacity] =
+                sum_pixels(image, {.left = left, .right = right, .top = top, .bottom = bottom});
             const std::size_t at =
                 ((static_cast<std::size_t>(y) * static_cast<std::size_t>(width)) + static_cast<std::size_t>(x)) *
                 kChannels;
             for (std::size_t channel = 0; channel < color.size(); ++channel) {
                 result.pixels[at + channel] =
                     opacity > 0.0 ? srgb_byte(static_cast<float>(color.at(channel) / opacity)) : 0;
+                mean.at(channel) += color.at(channel);
+            }
+            total_opacity += opacity;
+            if (opacity == 0.0) {
+                transparent.push_back(at);
             }
             const auto count = static_cast<double>((bottom - top) * (right - left));
             result.pixels[at + 3] = static_cast<std::uint8_t>(std::lround(opacity / count * 255.0));
+        }
+    }
+    // Mipmaps average the colors of transparent pixels with the others, so black ones would darken the edges at a
+    // distance; the mean color of what the image shows darkens them least.
+    if (total_opacity > 0.0) {
+        for (const std::size_t at : transparent) {
+            for (std::size_t channel = 0; channel < mean.size(); ++channel) {
+                result.pixels[at + channel] = srgb_byte(static_cast<float>(mean.at(channel) / total_opacity));
+            }
         }
     }
     return result;
