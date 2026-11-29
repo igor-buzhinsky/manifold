@@ -294,6 +294,20 @@ TEST(LightingTest, SceneLightingPutsThePlayersLightFirst) {
     EXPECT_EQ(lighting.lights[2].shadow_id, 1U);
 }
 
+TEST(LightingTest, TorchesThatAreOutGiveNoLight) {
+    std::vector<Torch> torches;
+    torches.reserve(4);
+    for (int i = 0; i < 4; ++i) {
+        torches.push_back({.mount = {static_cast<float>(i), 0.0f, 1.6f}, .yaw = 0.0f});
+    }
+    const LightSettings settings;
+    const std::vector<std::size_t> out{1, 2};
+    const Lighting lighting = scene_lighting(settings, std::nullopt, torches, std::nullopt, 1.0f, {}, out);
+    ASSERT_EQ(lighting.lights.size(), 2U);
+    EXPECT_EQ(lighting.lights[0].shadow_id, 0U);
+    EXPECT_EQ(lighting.lights[1].shadow_id, 3U);
+}
+
 TEST(LightingTest, SceneLightingWithoutThePlayersLightHasOnlyTheOthers) {
     std::vector<Torch> torches;
     torches.reserve(40);

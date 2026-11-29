@@ -243,6 +243,10 @@ player's eyes at the start, so the party may start in water, but never with the 
 clear, with a blue tint that grows with the depth; under water, everything fades into its blue with the distance, by
 two thirds at 7 m, and the surface above is a rippling blue ceiling.
 
+Torches whose flame is under water go out, unless their fire burns under water in that level: an orange fire does in
+one level of ten, a blue flame in every other level, and a green one in two of five. All torches of a level have the
+same flame, so in a flooded level either all of its torches under water burn or none does.
+
 Walking slows down with the depth of the water, from 2.5 m/s on dry ground to 1.2 m/s, the speed of swimming, where the
 water reaches the shoulders, and running slows down faster, down to walking where the water reaches the waist (half of
 the party's height), and from there on, running is walking. Where the water reaches the shoulders (80% of the height,

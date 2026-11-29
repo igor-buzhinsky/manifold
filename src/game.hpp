@@ -429,6 +429,10 @@ public:
     /// Whether the player climbed out of the water onto a ledge in the last update and isn't up yet, see update(), so
     /// that the next update goes on as swimming.
     bool climbing() const { return climbing_; }
+    /// The indices into World::torches() of the torches that don't burn: those whose flame is under water (its bottom,
+    /// see Torch::flame_bottom(), is below water_level()), unless the torches of their flame burn under water in this
+    /// level, see Level::torches_burn_under_water. In increasing order. They give no light and show no flame.
+    std::vector<std::size_t> torches_out() const;
     /// Whether the player's eyes are under the water surface.
     bool eyes_under_water() const;
     /// The party's breath, see advance_breath(). Full at the start of each level.

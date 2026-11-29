@@ -451,6 +451,12 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     FieldReader water = file.object("water");
     water.number("level_chance", game.level.water.chance, kFraction);
     water.number("min_depth_below_eyes", game.level.water.min_depth_below_eyes, kNonNegative);
+    FieldReader burning = water.object("burning_torch_chances");
+    for (const TorchFlame flame : {TorchFlame::kOrange, TorchFlame::kBlue, TorchFlame::kGreen}) {
+        const std::string name(torch_flame_name(flame));
+        burning.number(name.c_str(), game.level.water.burning_torches.at(static_cast<std::size_t>(flame)), kFraction);
+    }
+    burning.finish();
     water.number("max_run_depth", game.water.max_run_depth, kPositiveFraction);
     water.number("swim_depth", game.water.swim_depth, kPositiveFraction);
     water.number("swim_speed", game.water.swim_speed, kPositive);

@@ -1192,8 +1192,10 @@ void draw_game(manifold::Renderer& renderer, const manifold::OverlayRenderer& ov
     const manifold::Camera camera = manifold::view_camera(view, game.player());
     const std::optional<glm::vec3> party_light =
         game.magic().active(manifold::Spell::kCandlelight) ? std::optional(game.player().eye_position()) : std::nullopt;
-    manifold::Lighting lighting = manifold::scene_lighting(view.lights, party_light, game.world().torches(),
-                                                           game.world().exit(), game.animation_time(), camera.position);
+    const std::vector<std::size_t> torches_out = game.torches_out();
+    manifold::Lighting lighting =
+        manifold::scene_lighting(view.lights, party_light, game.world().torches(), game.world().exit(),
+                                 game.animation_time(), camera.position, torches_out);
     if (!view.shadows) {
         for (manifold::PointLight& light : lighting.lights) {
             light.shadow_id.reset();
@@ -1212,7 +1214,7 @@ void draw_game(manifold::Renderer& renderer, const manifold::OverlayRenderer& ov
         }
     }
     renderer.draw(
-        camera, lighting, viewport, game.animation_time(), game.doors(), bags, game.water_level(),
+        camera, lighting, viewport, game.animation_time(), game.doors(), bags, game.water_level(), torches_out,
         {.lighting = view.lighting, .marker = arrow, .cut_height = view.cutaway, .shadow_bias = view.shadow_bias});
     // The crosshair shows where the player looks, which a camera put in place doesn't.
     if (view.crosshair && !view.camera) {

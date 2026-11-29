@@ -23,6 +23,11 @@
   "water": {
     "level_chance": 0.3,
     "min_depth_below_eyes": 1.0,
+    "burning_torch_chances": {
+      "orange": 0.1,
+      "blue": 0.5,
+      "green": 0.4
+    },
     "max_run_depth": 0.5,
     "swim_depth": 0.8,
     "swim_speed": 1.2,

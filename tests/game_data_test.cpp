@@ -172,6 +172,7 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_FLOAT_EQ(game.fall_damage.full_damage_speed, 18.0f);
     EXPECT_FLOAT_EQ(game.fall_damage.spread, 0.0f);
     EXPECT_DOUBLE_EQ(game.level.water.chance, 0.3);
+    EXPECT_EQ(game.level.water.burning_torches, (std::array<double, 3>{0.1, 0.5, 0.4}));
     EXPECT_FLOAT_EQ(game.water.swim_depth, 0.8f);
     EXPECT_FLOAT_EQ(game.drowning.breath, 60.0f);
     EXPECT_EQ(game.level.object_chances.torch_flames, (std::array<double, 3>{0.0, 1.0, 3.0}));

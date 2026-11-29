@@ -1,6 +1,8 @@
 #include "level/level.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -55,6 +57,23 @@ TEST(LevelTest, WaterHasItsChanceAndStaysAMetreBelowTheEyes) {
     EXPECT_LT(lowest, 0.05f);
     EXPECT_LE(highest, 4.0f);
     EXPECT_GT(highest, 3.95f);
+}
+
+TEST(LevelTest, TorchesBurnUnderWaterWithTheChanceOfTheirFlame) {
+    const LevelWaterConfig config;
+    std::array<int, 3> burning{};
+    for (std::uint64_t seed = 0; seed < 10000; ++seed) {
+        const std::array<bool, 3> burn = choose_torches_burn_under_water(config, seed);
+        EXPECT_EQ(burn, choose_torches_burn_under_water(config, seed));
+        for (std::size_t i = 0; i < burn.size(); ++i) {
+            burning.at(i) += burn.at(i) ? 1 : 0;
+        }
+    }
+    EXPECT_NEAR(burning[0] / 10000.0, 0.1, 0.015);
+    EXPECT_NEAR(burning[1] / 10000.0, 0.5, 0.02);
+    EXPECT_NEAR(burning[2] / 10000.0, 0.4, 0.02);
+    const LevelWaterConfig never{.burning_torches = {0.0, 0.0, 0.0}};
+    EXPECT_EQ(choose_torches_burn_under_water(never, 3), (std::array<bool, 3>{false, false, false}));
 }
 
 TEST(LevelTest, NoWaterWithoutItsChanceOrRoomBelowTheEyes) {
