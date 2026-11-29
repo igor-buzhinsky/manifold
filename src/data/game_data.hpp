@@ -72,10 +72,10 @@ void parse_level_layouts(std::string_view json, std::string_view source, LevelCo
 ///
 /// Besides the type and range of each field, it checks that the walk isn't faster than the run, that the smallest of a
 /// range of the loot isn't above its largest, that each size of bags is larger and for heavier items than the one
-/// before, from a weight of 0, that a drop puts its pile closer to the player than the player's radius, and that not
-/// all torch flames have a weight of 0. A party has at most 6 characters, which the HUD has room for, the ranges of
-/// lights are at least 0.1 m, and the draws of loot at most 1000. A loot whose largest total is below its dearest item
-/// only gets a warning, see check_container_loot().
+/// before, from a weight of 0, that a drop puts its pile closer to the player than the player's radius and may be as
+/// deep as that and the radius together, and that not all torch flames have a weight of 0. A party has at most 6
+/// characters, which the HUD has room for, the ranges of lights are at least 0.1 m, and the draws of loot at most 1000.
+/// A loot whose largest total is below its dearest item only gets a warning, see check_container_loot().
 ///
 /// \throws GameDataError if a field is missing, unknown or wrong. Then `game` and `lights` may be partly changed.
 void parse_constants(std::string_view json, std::string_view source, GameConfig& game, LightSettings& lights);

@@ -252,6 +252,14 @@ TEST(GameDataTest, ChecksTheLimitsOfTheConstants) {
     json["item_piles"]["drop_distance"] = 0.6;
     problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
     EXPECT_EQ(problems, "constants.json: item_piles has a drop_distance not below player.radius");
+
+    // A drop down a ramp of 45 degrees would be refused: the player's radius is 0.5 m here.
+    json["item_piles"]["drop_distance"] = 0.4;
+    json["item_piles"]["max_drop_depth"] = 0.8;
+    problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
+    EXPECT_EQ(problems,
+              "constants.json: item_piles has a max_drop_depth below drop_distance and player.radius together, which a "
+              "drop down a ramp of 45 degrees needs");
 }
 
 TEST(GameDataTest, ChecksTheLimitsOfTheLevelLayouts) {

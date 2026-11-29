@@ -40,9 +40,10 @@ here doesn't break them, except a test that these files load without problems or
     and `huge`, each with its `size` in metres and the `min_weight` of items in kilograms from which a bag has it; each
     larger and for heavier items than the one before, and `small` from 0), how many pixels of the bag's picture make a
     metre of a bag (`bag_texels_per_metre`, 64 as the textures of levels, so bags are as blocky as walls), by how much
-    the floors of two piles may differ to be the same floor, which a drop can join, which is also how much higher than
-    the player's feet the floor of a drop may be (`same_floor_height`, in metres), and how much lower it may be
-    (`max_drop_depth`, in metres: a drop down a ramp of 45° is up to 1 m lower, a drop into a hole far more).
+    the floors of two piles may differ to be the same floor, which a drop can join (`same_floor_height`, in metres),
+    and how much lower than the player's feet the floor of a drop may be (`max_drop_depth`, in metres, at least
+    `drop_distance` and the player's `radius` together: a drop down a ramp of 45° is up to 1 m lower, one over a hole
+    far more).
   - `lighting`: the `candlelight` (`color` as linear RGB, `intensity` at 1 m, `range` in metres), the `intensity` and
     `range` of each `torch` and of the `exit`, the `fade_distance` over which lights fade out before they are left out,
     and the `level_ambient_luminance` of the ambient light of the levels that have it. The debug overlay changes the

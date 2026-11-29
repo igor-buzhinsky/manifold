@@ -14,15 +14,16 @@ namespace manifold {
 
 namespace {
 
-/// The index of the pile in `piles` on the same floor as `center` whose center is nearest to it, closer than
-/// `max_distance` horizontally, and only among those with items if `with_items`.
+/// The index of the pile in `piles` whose center is nearest to `center`, closer than `max_distance` horizontally, among
+/// those less than `below` lower and less than `above` higher than it, and only those with items if `with_items`.
 std::optional<std::size_t> nearest_pile(const ItemPiles& piles, const glm::vec3& center, float max_distance,
-                                        float same_floor_height, bool with_items) {
+                                        float below, float above, bool with_items) {
     std::optional<std::size_t> best;
     float best_distance = max_distance;
     for (std::size_t i = 0; i < piles.size(); ++i) {
         const ItemPile& pile = piles[i];
-        if ((with_items && pile.items.empty()) || std::abs(pile.center.z - center.z) >= same_floor_height) {
+        const float height = pile.center.z - center.z;
+        if ((with_items && pile.items.empty()) || height <= -below || height >= above) {
             continue;
         }
         const float distance = glm::length(glm::vec2(pile.center) - glm::vec2(center));
@@ -40,12 +41,12 @@ std::optional<std::size_t> pile_for_drop(const ItemPiles& piles, const glm::vec3
                                          float same_floor_height) {
     // Two circles of the same radius overlap when their centers are closer than two radii, and more the closer they
     // are.
-    return nearest_pile(piles, center, 2.0f * radius, same_floor_height, false);
+    return nearest_pile(piles, center, 2.0f * radius, same_floor_height, same_floor_height, false);
 }
 
-std::optional<std::size_t> pile_under(const ItemPiles& piles, const glm::vec3& center, float radius,
-                                      float same_floor_height) {
-    return nearest_pile(piles, center, radius, same_floor_height, true);
+std::optional<std::size_t> pile_at_feet(const ItemPiles& piles, const glm::vec3& spot, float radius,
+                                        const ItemPileConfig& config) {
+    return nearest_pile(piles, spot, radius, config.max_drop_depth, config.same_floor_height, true);
 }
 
 std::size_t bag_size_index(long long weight, const ItemPileConfig& config) {

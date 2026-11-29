@@ -81,15 +81,22 @@ TEST(ItemPileTest, BagIsAtTheCenterOfItsPile) {
     EXPECT_FLOAT_EQ(kConfig.pile_radius(0.6f) + kConfig.drop_distance, 0.6f);
 }
 
-TEST(ItemPileTest, PileAtTheFeetIsTheNearestWithItemsWithinThePlayersRadius) {
-    ItemPiles piles{pile_at({0.0f, 0.0f, 0.0f}), pile_at({0.5f, 0.0f, 0.0f}), pile_at({0.2f, 0.0f, 3.0f})};
-    EXPECT_EQ(pile_under(piles, {0.3f, 0.0f, 0.0f}, kRadius, kSameFloor), 1U);
-    EXPECT_EQ(pile_under(piles, {0.2f, 0.0f, 0.0f}, kRadius, kSameFloor), 0U);
-    EXPECT_FALSE(pile_under(piles, {1.2f, 0.0f, 0.0f}, kRadius, kSameFloor).has_value());
-    piles[0].items = Inventory();
-    EXPECT_EQ(pile_under(piles, {0.2f, 0.0f, 0.0f}, kRadius, kSameFloor), 1U);
-    piles[1].items = Inventory();
-    EXPECT_FALSE(pile_under(piles, {0.2f, 0.0f, 0.0f}, kRadius, kSameFloor).has_value());
+TEST(ItemPileTest, PileAtTheFeetIsTheNearestWithItemsAroundTheSpotOfADrop) {
+    // The spot 0.4 m in front of a player at the origin who faces +x, at the height of the feet.
+    const glm::vec3 spot{0.4f, 0.0f, 0.0f};
+    ItemPiles piles{pile_at({0.5f, 0.0f, 0.0f}), pile_at({0.4f, 0.05f, -0.8f}), pile_at({-0.3f, 0.0f, 0.0f}),
+                    pile_at({0.4f, 0.0f, 3.0f})};
+    EXPECT_EQ(pile_at_feet(piles, spot, kRadius, kConfig), 1U);
+    // Down a ramp less than max_drop_depth, but not higher than same_floor_height, nor a layer below.
+    piles[1].center.z = -1.0f;
+    EXPECT_EQ(pile_at_feet(piles, spot, kRadius, kConfig), 0U);
+    piles[0].center.z = 0.5f;
+    EXPECT_FALSE(pile_at_feet(piles, spot, kRadius, kConfig).has_value());
+    // The pile behind the player is 0.7 m from the spot, beyond the player's radius.
+    piles[2].center.x = -0.15f;
+    EXPECT_EQ(pile_at_feet(piles, spot, kRadius, kConfig), 2U);
+    piles[2].items = Inventory();
+    EXPECT_FALSE(pile_at_feet(piles, spot, kRadius, kConfig).has_value());
 }
 
 TEST(ItemPileTest, BoxOfABagFacesTheViewerAndHoldsItsLeaningPicture) {
