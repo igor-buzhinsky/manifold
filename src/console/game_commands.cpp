@@ -146,8 +146,8 @@ std::string describe_water(const Game& game) {
 void add_water_command(Console& console, Game& game) {
     const std::string water_usage = "water [HEIGHT | off]";
     console.add("water", water_usage,
-                "Shows the height of the level's water surface, or fills the level with water up to HEIGHT, or drains "
-                "it, until the level starts again.",
+                "Shows the height of the level's water surface and how many torches are out under it, or fills the "
+                "level with water up to HEIGHT, or drains it, until the level starts again.",
                 [&game, water_usage](std::span<const std::string> arguments) {
                     if (arguments.empty()) {
                         log_info("{}", describe_water(game));

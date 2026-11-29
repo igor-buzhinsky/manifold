@@ -1,3 +1,4 @@
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -349,13 +350,31 @@ TEST(GameWaterTest, TorchesUnderWaterGoOutUnlessTheirFlameBurnsThere) {
     EXPECT_EQ(Game(make_config(), std::move(all_out)).torches_out(), (std::vector<std::size_t>{0, 1}));
 }
 
-TEST(GameWaterTest, GeneratedLevelsChooseWhichTorchesBurnUnderWaterFromTheirSeed) {
-    GameConfig config = make_config();
-    config.level.water.chance = 1.0;
+TEST(GameWaterTest, GeneratedLevelsChooseWhichTorchesBurnUnderWaterFromTheirSeedAlsoWhenLoaded) {
+    const GameConfig config = make_config();
     for (std::uint64_t seed = 1; seed <= 10; ++seed) {
-        const Game game(config, seed, LayoutKind::kDebug);
-        EXPECT_EQ(game.level().torches_burn_under_water, choose_torches_burn_under_water(config.level.water, seed));
+        Game game(config, seed, LayoutKind::kDebug);
+        const std::array<bool, 3> burn = game.level().torches_burn_under_water;
+        EXPECT_EQ(burn, choose_torches_burn_under_water(config.level.water, seed));
+        game.next_level();
+        EXPECT_EQ(game.level().torches_burn_under_water,
+                  choose_torches_burn_under_water(config.level.water, game.seed()));
+        Game loaded(config, seed + 100, LayoutKind::kDebug);
+        loaded.load(Game(config, seed, LayoutKind::kDebug).progress_save());
+        EXPECT_EQ(loaded.level().torches_burn_under_water, burn);
     }
+}
+
+TEST(GameWaterTest, ATorchGoesOutWhenTheBottomOfItsFlameIsUnderWater) {
+    Level level = make_torch_level();
+    level.torches_burn_under_water = {false, false, false};
+    Game game(make_config(), std::move(level));
+    const float bottom = game.world().torches()[0].flame_bottom().z;
+    game.set_water_level(bottom - 0.01f);
+    EXPECT_TRUE(game.torches_out().empty());
+    // Under the rest of the flame and the light, but above its bottom.
+    game.set_water_level(bottom + 0.01f);
+    EXPECT_EQ(game.torches_out(), (std::vector<std::size_t>{0}));
 }
 
 TEST(GameWaterTest, LevitationAndNoclipIgnoreTheWater) {
