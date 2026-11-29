@@ -553,6 +553,11 @@ std::size_t tile_index(int x, int y, int width) {
     return (static_cast<std::size_t>(y) * static_cast<std::size_t>(width)) + static_cast<std::size_t>(x);
 }
 
+/// Number of tiles of a grid `width` by `height` tiles.
+std::size_t tile_count(int width, int height) {
+    return static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+}
+
 /// Adds 1 to the count of each tile of a rectangle, in `counts` of a grid `width` tiles wide.
 void count_tiles(const TileRect& rect, int width, std::vector<int>& counts) {
     for (int y = rect.y; y < rect.y + rect.height; ++y) {
@@ -588,7 +593,7 @@ TEST(RoomLayoutTest, RectanglesCoverEachSelectedTileOnce) {
         const bool pillar = x == kWidth - 1 && y == 2;
         return (ring && !opening) || pillar;
     };
-    std::vector<int> covered(tile_index(0, kHeight, kWidth), 0);
+    std::vector<int> covered(tile_count(kWidth, kHeight), 0);
     const std::vector<TileRect> rects = cover_with_rectangles(kWidth, kHeight, selected);
     for (const TileRect& rect : rects) {
         count_tiles(rect, kWidth, covered);
@@ -598,7 +603,7 @@ TEST(RoomLayoutTest, RectanglesCoverEachSelectedTileOnce) {
             EXPECT_EQ(covered.at(tile_index(x, y, kWidth)), selected(x, y) ? 1 : 0) << x << ", " << y;
         }
     }
-    // The bottom row, the two pieces of the left side, the right side down to the top row, the rest of the top row and
+    // The bottom row, the two pieces of the left side, the right side up to the top row, the rest of the top row and
     // the pillar.
     EXPECT_EQ(rects.size(), 6U);
 }
@@ -628,7 +633,7 @@ struct BlockCover {
 
 /// Counts how many blocks of a room level cover each tile, and checks that the blocks are walls or slabs.
 BlockCover count_block_cover(const Level& level, const RoomLayoutConfig& config, std::size_t layers) {
-    const std::size_t tiles = tile_index(0, config.grid_height, config.grid_width);
+    const std::size_t tiles = tile_count(config.grid_width, config.grid_height);
     BlockCover cover{.walls = std::vector<std::vector<int>>(layers, std::vector<int>(tiles, 0)),
                      .slabs = std::vector<std::vector<int>>(layers - 1, std::vector<int>(tiles, 0))};
     const float layer_step = config.height + config.slab_thickness;

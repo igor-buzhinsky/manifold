@@ -183,7 +183,7 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   `level_info` shows it.
 - **Faster collision**: the world sorts its obstacles, ramps and doors into grids of 2 m cells (`SpatialGrid`), and
   collision tests only those in the cells under the player, instead of all of them (about 12k obstacles and 660
-  doors in room levels; 2k to 3k obstacles since v0.4, see Faster rendering). A move takes about 0.5 µs instead of
+  doors in room levels; 1.7k to 2.9k obstacles since v0.4, see Faster rendering). A move takes about 0.5 µs instead of
   58 µs. Ray casts test only the obstacles and doors in the cells under the box around the ray, which is small for
   short rays such as the reach for activating doors.
 - **Audio: footsteps, entering portals, doors**. Portals: each level picks its exit sound among the OGG files in
@@ -378,9 +378,10 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   Profiling in [DEBUGGING.md](../DEBUGGING.md)). It showed that the GPU set the frame rate of room levels, almost all
   of it in the lighting of each pixel: 14–20 FPS in full screen on a built-in Intel GPU. Each pixel now skips the
   lights out of its range, a depth pre-pass lets only the nearest surface be lit, and the walls and the floors between
-  layers are blocks of many tiles each instead of one per tile (`cover_with_rectangles()`), so room levels have about
-  5 times fewer obstacles and 3 to 4.5 times fewer triangles, which also makes drawing the shadow maps at the start of
-  a level about 3 times faster. The start of seed 7 in full screen went from 19.7 to over 100 FPS on that GPU.
+  layers are blocks of a rectangle of tiles each instead of one per tile (`cover_with_rectangles()`), so room levels
+  have 5 to 7 times fewer obstacles and 3 to 4.5 times fewer triangles, which also makes drawing the shadow maps at
+  the start of a level 3 to 4 times faster. The start of seed 7 in full screen went from 19.7 to over 100 FPS on that
+  GPU.
 
 ## Later (unordered)
 

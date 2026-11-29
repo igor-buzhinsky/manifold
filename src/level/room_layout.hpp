@@ -182,7 +182,7 @@ LayeredPlan plan_layers(const RoomLayoutConfig& config, LevelRng& rng);
 /// around the rooms of all layers are cropped.
 std::string draw_plan(const LayeredPlan& plan);
 
-/// A rectangle of tiles, covering the square from (x, y) to (x + width, y + height) in tile units.
+/// A rectangle of tiles, covering the area from (x, y) to (x + width, y + height) in tile units.
 struct TileRect {
     int x = 0;       ///< First tile along x.
     int y = 0;       ///< First tile along y.
