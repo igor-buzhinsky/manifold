@@ -1385,13 +1385,15 @@ void move_to(Game& game, const glm::vec3& position) {
     EXPECT_TRUE(run_until(game, {}, [&game] { return game.player().on_ground(); }));
 }
 
-TEST(GameTest, DroppingMakesAPileUnderThePlayerThatGoesIfItGetsNoItems) {
+TEST(GameTest, DroppingMakesAPileInFrontOfThePlayerThatGoesIfItGetsNoItems) {
     Game game = make_pile_game();
     ASSERT_TRUE(game.can_drop());
     EXPECT_TRUE(game.item_piles().empty());
     EXPECT_EQ(game.drop_pile(), 0U);
     ASSERT_EQ(game.item_piles().size(), 1U);
-    EXPECT_EQ(game.item_piles()[0].center, game.player().position());
+    // The player faces +x.
+    EXPECT_EQ(game.item_piles()[0].center,
+              game.player().position() + glm::vec3(game.item_pile_config().drop_distance, 0.0f, 0.0f));
     EXPECT_TRUE(game.item_piles()[0].items.empty());
     // The pile without items is the one to drop into, until the game goes on and removes it.
     EXPECT_EQ(game.drop_pile(), 0U);
@@ -1416,22 +1418,67 @@ TEST(GameTest, ItemsCanBeDroppedOnlyOnTheGround) {
     EXPECT_TRUE(game.can_drop());
 }
 
+TEST(GameTest, ItemsCanBeDroppedUpAndDownARampButNotIntoAHole) {
+    GameConfig config = make_config();
+    config.level.items = make_test_items();
+    // make_ramp_level(): a ramp from x = -2 to 2, rising by 2.5 m towards +x (0.625 m per metre), onto a platform
+    // 2.5 m high from x = 2 to 6. The player's feet rest on the highest point of the ramp under them, 0.6 m uphill.
+    Game game(config, make_ramp_level());
+    move_to(game, {0.0f, 0.0f, 2.0f});
+    ASSERT_NEAR(game.player().position().z, 1.625f, 1e-3f);
+    // Up the ramp, the pile lies on the slope there.
+    const std::optional<glm::vec3> up = game.drop_point();
+    ASSERT_TRUE(up.has_value());
+    EXPECT_NEAR(up->x, 0.4f, 1e-3f);
+    EXPECT_NEAR(up->z, 1.5f, 0.01f);
+    // Down the ramp, 0.625 m below the feet.
+    game.teleport(game.player().position(), kPi);
+    EXPECT_TRUE(run_until(game, {}, [&game] { return game.player().on_ground(); }));
+    const std::optional<glm::vec3> down = game.drop_point();
+    ASSERT_TRUE(down.has_value());
+    EXPECT_NEAR(down->z, 1.0f, 0.01f);
+    EXPECT_EQ(game.drop_pile(), 0U);
+    EXPECT_NEAR(game.item_piles()[0].center.z, down->z, 1e-6f);
+    // At the far edge of the platform, the floor ahead is 2.5 m below, so nothing can be dropped there.
+    game.teleport({5.9f, 0.0f, 2.6f}, 0.0f);
+    EXPECT_TRUE(run_until(game, {}, [&game] { return game.player().on_ground(); }));
+    ASSERT_NEAR(game.player().position().z, 2.5f, 1e-3f);
+    EXPECT_FALSE(game.can_drop());
+    EXPECT_FALSE(game.drop_pile().has_value());
+    // Facing back over the platform, it can.
+    game.teleport(game.player().position(), kPi);
+    EXPECT_TRUE(run_until(game, {}, [&game] { return game.player().on_ground(); }));
+    EXPECT_TRUE(game.can_drop());
+}
+
+TEST(GameTest, ItemsCanBeDroppedOnlyWhereTheProbeFallsFreely) {
+    // A block 0.7 m high, more than the probe starts above the feet, with its edge 0.65 m ahead, beyond the drop 0.4 m
+    // ahead. Then the block is moved under the drop, so the probe starts inside it and is pushed out.
+    const GameConfig config = make_config();
+    for (const float edge : {0.65f, 0.3f}) {
+        World world({.x_min = -10.0f, .x_max = 10.0f, .y_min = -10.0f, .y_max = 10.0f, .height = 6.0f});
+        world.add_obstacle({.base_center = {edge + 1.0f, 0.0f, 0.0f}, .half_size = glm::vec2(1.0f), .height = 0.7f});
+        const Game game(config, Level{.layout = LayoutKind::kDebug, .world = std::move(world), .info = ""});
+        EXPECT_EQ(game.can_drop(), edge > 0.4f) << edge;
+    }
+}
+
 TEST(GameTest, DropsJoinThePileTheyOverlapMostAndPilesKeepTheirItems) {
     Game game = make_pile_game();
     move_stack(game.inventory(), game.inventory().add(kPebble), game.pile_inventory(*game.drop_pile()));
-    // Closer than two radii of the player's body, the drop joins the pile.
-    move_to(game, {1.0f, 0.0f, 0.0f});
+    // Piles are 0.4 m in front of the player, with a radius of 0.2 m. Closer than two radii, the drop joins the pile.
+    move_to(game, {0.3f, 0.0f, 0.0f});
     EXPECT_EQ(game.drop_pile(), 0U);
     game.pile_inventory(0).add(kCrown);
     // Farther, it makes a new one, which is the nearest pile for a drop between them.
-    move_to(game, {2.5f, 0.0f, 0.0f});
+    move_to(game, {1.0f, 0.0f, 0.0f});
     EXPECT_EQ(game.drop_pile(), 1U);
     game.pile_inventory(1).add(kGoldBar);
-    move_to(game, {1.5f, 0.0f, 0.0f});
+    move_to(game, {0.65f, 0.0f, 0.0f});
     EXPECT_EQ(game.drop_pile(), 1U);
     game.update({}, 0.01f);
     ASSERT_EQ(game.item_piles().size(), 2U);
-    EXPECT_EQ(game.item_piles()[0].center, glm::vec3(0.0f));
+    EXPECT_EQ(game.item_piles()[0].center, glm::vec3(0.4f, 0.0f, 0.0f));
     EXPECT_EQ(game.item_piles()[0].items, Inventory({kPebble, kCrown}));
     EXPECT_EQ(game.item_piles()[1].items, Inventory({kGoldBar}));
     // A pile that loses its items goes, and the piles after it move down.
@@ -1449,16 +1496,15 @@ TEST(GameTest, BagsGrowWithTheWeightOfTheirPiles) {
     Game game = make_pile_game();
     game.pile_inventory(*game.drop_pile()).add(kPebble);
     const ItemPileConfig& config = game.item_pile_config();
-    const glm::vec3 eyes = game.player().eye_position();
-    EXPECT_FLOAT_EQ(game.bag_views(eyes, 0.0f)[0].size, config.bags[0].size);
+    EXPECT_FLOAT_EQ(game.bag_views()[0].size, config.bags[0].size);
     game.pile_inventory(0).add(kCrown, 20);  // 30 kg.
-    EXPECT_EQ(game.bag_views(eyes, 0.0f)[0].size_index, 2U);
+    EXPECT_EQ(game.bag_views()[0].size_index, 2U);
     game.pile_inventory(0).add(kCrown, 100);  // 180 kg.
-    const BagView bag = game.bag_views(eyes, 0.0f)[0];
+    const BagView bag = game.bag_views()[0];
     EXPECT_EQ(bag.size_index, 3U);
     EXPECT_FLOAT_EQ(bag.size, config.bags[3].size);
-    // In front of the player at the center of the pile.
-    EXPECT_NEAR(bag.bottom.x, config.bag_offset, 1e-5f);
+    // At the center of the pile, in front of the player.
+    EXPECT_NEAR(bag.bottom.x, config.drop_distance, 1e-5f);
     EXPECT_NEAR(bag.bottom.y, 0.0f, 1e-5f);
 }
 
@@ -1466,7 +1512,7 @@ TEST(GameTest, ActivatingTheBagOfAPileReportsThePile) {
     Game game = make_pile_game();
     game.pile_inventory(*game.drop_pile()).add(kPebble);
     const glm::vec3 eyes = game.player().eye_position();
-    const BagView bag = game.bag_views(eyes, game.player().yaw())[0];
+    const BagView bag = game.bag_views()[0];
     const glm::vec3 to_bag = glm::normalize(bag.bottom + glm::vec3(0.0f, 0.0f, bag.size / 2.0f) - eyes);
     EXPECT_EQ(game.activate(to_bag), Activation::kPile);
     game.update({.click = to_bag}, 0.0f);
@@ -1482,15 +1528,15 @@ TEST(GameTest, ActivatingTheBagOfAPileReportsThePile) {
 TEST(GameTest, ESeesTheBagOfASmallPileFromAfarAndTheOneUnderThePartyBelowTheView) {
     Game game = make_pile_game();
     game.pile_inventory(*game.drop_pile()).add(kPebble);
-    ASSERT_EQ(game.bag_views(game.player().eye_position(), 0.0f)[0].size_index, 0U);
+    ASSERT_EQ(game.bag_views()[0].size_index, 0U);
     // Looking down by the largest pitch, the view meets the floor 2.4 m from the eyes, beyond the reach.
     game.update({.mouse_rotation = {0.0f, -Player::kMaxPitch}}, 0.01f);
-    // On the pile, the bag at the feet is below the view, which meets nothing else, so E opens the pile under them.
+    // The bag at the feet is below the view, which meets nothing else, so E opens that pile.
     EXPECT_EQ(game.activate(), Activation::kPile);
     EXPECT_EQ(game.take_pile_activations(), (std::vector<std::size_t>{0}));
     // A click elsewhere doesn't.
     EXPECT_EQ(game.activate(glm::vec3(0.0f, 1.0f, 0.0f)), Activation::kNothing);
-    // Off the pile, the view meets the small bag at its foot, within reach horizontally but not along the view.
+    // Farther back, the view meets the small bag at its foot, within reach horizontally but not along the view.
     bool seen = false;
     for (int step = 0; step <= 30 && !seen; ++step) {
         move_to(game, {-0.6f - (0.05f * static_cast<float>(step)), 0.0f, 0.0f});
@@ -1511,7 +1557,8 @@ TEST(GameTest, ActivationsOfPilesFollowThemWhenEmptyPilesGoAndNewPilesKeepTheIte
     game.pile_inventory(1).add(kCrown);
     // A screen that shows the first pile's items still sees them after the new pile was added.
     EXPECT_EQ(&game.pile_inventory(0), first);
-    // Standing on the second pile, E opens it. Then the first loses its items and goes, which makes the second pile 0.
+    // With the second pile at the feet, E opens it. Then the first loses its items and goes, which makes the second
+    // pile 0.
     EXPECT_EQ(game.activate(), Activation::kPile);
     game.pile_inventory(0).take(0);
     game.update({}, 0.01f);
@@ -1535,7 +1582,7 @@ TEST(GameTest, PilesWithItemsAreSavedAndLoaded) {
     ASSERT_TRUE(save.progress);
     EXPECT_EQ(
         save.progress->piles,
-        (std::vector<SavedItemPile>{{.center = {0.0f, 0.0f, 0.0f}, .items = {{.key = "pebble", .count = 3}}},
+        (std::vector<SavedItemPile>{{.center = {0.4f, 0.0f, 0.0f}, .items = {{.key = "pebble", .count = 3}}},
                                     {.center = game.item_piles()[1].center, .items = {{.key = "crown", .count = 1}}}}));
     EXPECT_FALSE(game.level_start_save().progress.has_value());
 

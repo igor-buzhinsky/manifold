@@ -89,7 +89,7 @@ public:
     /// \param time     Seconds since the start of the game, which animates the flames.
     /// \param doors    How far each door of the world is open, see Game::doors(). Doors without a state are drawn
     ///                 closed.
-    /// \param bags     The bags of the piles of items, as seen from the camera, see Game::bag_views().
+    /// \param bags     The bags of the piles of items, see Game::bag_views().
     /// \param options  Options for inspecting the level.
     void draw(const Camera& camera, const Lighting& lighting, const Viewport& viewport, float time,
               std::span<const DoorState> doors, std::span<const BagView> bags, const DrawOptions& options = {});

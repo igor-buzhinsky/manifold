@@ -46,7 +46,8 @@ struct ItemSelection {
 /// - The Take all button, or T, moves all items of the container to the party's, in their order, without asking.
 /// - Without a container, the Drop items button asks to drop items (UiCommand::kDropItems): the main loop then
 ///   shows the party's items next to those of the pile on the floor, where they are moved as to a chest. It can't
-///   be pressed while the party has no items or can't drop them, e.g. in the air, see Game::can_drop().
+///   be pressed while the party has no items or can't drop them, e.g. in the air or at the edge of a hole, see
+///   Game::drop_point().
 /// - Escape or I closes the screen (UiCommand::kResume).
 ///
 /// The party's grid shows the total weight of its items, see format_weight(); with a container open, the Take all

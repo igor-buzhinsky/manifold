@@ -155,12 +155,12 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["level_objects"]["golden_chest"]["max_total_value"] = 9000;
     json["lighting"]["candlelight"]["color"] = {0.5, 0.25, 2};
     json["lighting"]["torch"]["range"] = 12;
-    json["item_piles"]["bag_offset"] = 0.3;
+    json["item_piles"]["drop_distance"] = 0.3;
     json["item_piles"]["bags"]["huge"]["size"] = 1;
     GameConfig game;
     LightSettings lights;
     parse_constants(json.dump(), "constants.json", game, lights);
-    EXPECT_FLOAT_EQ(game.item_piles.bag_offset, 0.3f);
+    EXPECT_FLOAT_EQ(game.item_piles.drop_distance, 0.3f);
     EXPECT_FLOAT_EQ(game.item_piles.bags[3].size, 1.0f);
     EXPECT_EQ(game.item_piles.bags[1], (BagSize{.size = 0.45f, .min_weight = 5.0f}));
     EXPECT_FLOAT_EQ(game.item_piles.bag_texels_per_metre, 64.0f);
@@ -249,9 +249,9 @@ TEST(GameDataTest, ChecksTheLimitsOfTheConstants) {
     json["item_piles"]["bags"]["medium"]["size"] = 0.45;
 
     // The bag of a pile made at a wall would be in the wall.
-    json["item_piles"]["bag_offset"] = 0.5;
+    json["item_piles"]["drop_distance"] = 0.6;
     problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
-    EXPECT_EQ(problems, "constants.json: item_piles has a bag_offset not below player.radius");
+    EXPECT_EQ(problems, "constants.json: item_piles has a drop_distance not below player.radius");
 }
 
 TEST(GameDataTest, ChecksTheLimitsOfTheLevelLayouts) {
