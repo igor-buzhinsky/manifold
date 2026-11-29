@@ -1470,13 +1470,53 @@ TEST(GameTest, ActivatingTheBagOfAPileReportsThePile) {
     game.update({.click = to_bag}, 0.0f);
     EXPECT_EQ(game.take_pile_activations(), (std::vector<std::size_t>{0, 0}));
     EXPECT_TRUE(game.take_pile_activations().empty());
-    // The view straight ahead misses it, and the bag of a pile without items can't be activated.
-    EXPECT_EQ(game.activate(), Activation::kNothing);
+    // A click beside it misses it, and the bag of a pile without items can't be activated, also not under the party.
+    EXPECT_EQ(game.activate(glm::normalize(to_bag + glm::vec3(0.0f, 0.5f, 0.0f))), Activation::kNothing);
     game.pile_inventory(0).take(0);
     EXPECT_EQ(game.activate(to_bag), Activation::kNothing);
-    // Removing piles drops their activations, since their indices change.
-    game.pile_inventory(0).add(kPebble);
-    game.activate(to_bag);
+    EXPECT_EQ(game.activate(), Activation::kNothing);
+}
+
+TEST(GameTest, ESeesTheBagOfASmallPileFromAfarAndTheOneUnderThePartyBelowTheView) {
+    Game game = make_pile_game();
+    game.pile_inventory(*game.drop_pile()).add(kPebble);
+    ASSERT_FLOAT_EQ(game.bag_views(game.player().eye_position(), 0.0f)[0].size, game.item_pile_config().min_bag_size);
+    // Looking down by the largest pitch, the view meets the floor 2.4 m from the eyes, beyond the reach.
+    game.update({.mouse_rotation = {0.0f, -Player::kMaxPitch}}, 0.01f);
+    // On the pile, the bag at the feet is below the view, which meets nothing else, so E opens the pile under them.
+    EXPECT_EQ(game.activate(), Activation::kPile);
+    EXPECT_EQ(game.take_pile_activations(), (std::vector<std::size_t>{0}));
+    // A click elsewhere doesn't.
+    EXPECT_EQ(game.activate(glm::vec3(0.0f, 1.0f, 0.0f)), Activation::kNothing);
+    // Off the pile, the view meets the small bag at its foot, within reach horizontally but not along the view.
+    bool seen = false;
+    for (int step = 0; step <= 30 && !seen; ++step) {
+        move_to(game, {-0.6f - (0.05f * static_cast<float>(step)), 0.0f, 0.0f});
+        seen = game.activate() == Activation::kPile;
+    }
+    EXPECT_TRUE(seen);
+    // Too far horizontally, nothing.
+    move_to(game, {-3.0f, 0.0f, 0.0f});
+    EXPECT_EQ(game.activate(), Activation::kNothing);
+}
+
+TEST(GameTest, ActivationsOfPilesFollowThemWhenEmptyPilesGoAndNewPilesKeepTheItemsOfOthers) {
+    Game game = make_pile_game();
+    game.pile_inventory(*game.drop_pile()).add(kPebble);
+    const Inventory* first = &game.pile_inventory(0);
+    move_to(game, {3.0f, 0.0f, 0.0f});
+    EXPECT_EQ(game.drop_pile(), 1U);
+    game.pile_inventory(1).add(kCrown);
+    // A screen that shows the first pile's items still sees them after the new pile was added.
+    EXPECT_EQ(&game.pile_inventory(0), first);
+    // Standing on the second pile, E opens it. Then the first loses its items and goes, which makes the second pile 0.
+    EXPECT_EQ(game.activate(), Activation::kPile);
+    game.pile_inventory(0).take(0);
+    game.update({}, 0.01f);
+    ASSERT_EQ(game.item_piles().size(), 1U);
+    EXPECT_EQ(game.take_pile_activations(), (std::vector<std::size_t>{0}));
+    // An activation of a pile that goes is dropped.
+    EXPECT_EQ(game.activate(), Activation::kPile);
     game.pile_inventory(0).take(0);
     game.update({}, 0.01f);
     EXPECT_TRUE(game.take_pile_activations().empty());

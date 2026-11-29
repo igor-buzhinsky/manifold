@@ -675,7 +675,7 @@ void add_pile_commands(Console& console, Game& game) {
                 "bags.",
                 [&game](std::span<const std::string> arguments) {
                     expect_count(arguments, 0, "piles");
-                    const std::span<const ItemPile> piles = game.item_piles();
+                    const ItemPiles& piles = game.item_piles();
                     std::string list;
                     for (std::size_t i = 0; i < piles.size(); ++i) {
                         const ItemPile& pile = piles[i];

@@ -193,8 +193,10 @@ whose circle it overlaps most, so that the floor doesn't fill with bags. A bag t
 is gone. A bag is drawn a little away from the center of its circle, on the far side from the party, so that the party
 sees it in front of their feet when looking down, whichever way they face. It is larger the heavier its items are, from
 a small pouch for a few gems to a large sack, and it doesn't block the way. Activating it, with E or a click, shows what
-it holds next to the party's items, as for a chest. Bags stay where they are while the party is in the level, and are
-saved; a level that starts again from its start has none.
+it holds next to the party's items, as for a chest. E reaches a bag up to 2 m away horizontally, also when looking down
+at it from farther along the view, and while the party stands on a bag's circle, E opens that bag if the view points at
+nothing else, since the bag at the party's feet is below the center of the view. Bags stay where they are while the
+party is in the level, and are saved; a level that starts again from its start has none.
 
 Moving a stack of more than one item to the other grid, in any of the ways below, first asks how many of them to move,
 all by default: Left and Right, the - and + buttons or the mouse wheel change the number by one, Up and Down by ten,

@@ -5,7 +5,6 @@
 #include <cstddef>
 #include <numbers>
 #include <optional>
-#include <span>
 
 #include <glm/geometric.hpp>
 #include <glm/vec2.hpp>
@@ -15,14 +14,17 @@
 
 namespace manifold {
 
-std::optional<std::size_t> pile_for_drop(std::span<const ItemPile> piles, const glm::vec3& center, float radius,
-                                         float same_floor_height) {
-    // Two circles of the same radius overlap more the closer their centers are.
+namespace {
+
+/// The index of the pile in `piles` on the same floor as `center` whose center is nearest to it, closer than
+/// `max_distance` horizontally, and only among those with items if `with_items`.
+std::optional<std::size_t> nearest_pile(const ItemPiles& piles, const glm::vec3& center, float max_distance,
+                                        float same_floor_height, bool with_items) {
     std::optional<std::size_t> best;
-    float best_distance = 2.0f * radius;
+    float best_distance = max_distance;
     for (std::size_t i = 0; i < piles.size(); ++i) {
         const ItemPile& pile = piles[i];
-        if (std::abs(pile.center.z - center.z) >= same_floor_height) {
+        if ((with_items && pile.items.empty()) || std::abs(pile.center.z - center.z) >= same_floor_height) {
             continue;
         }
         const float distance = glm::length(glm::vec2(pile.center) - glm::vec2(center));
@@ -32,6 +34,20 @@ std::optional<std::size_t> pile_for_drop(std::span<const ItemPile> piles, const 
         }
     }
     return best;
+}
+
+}  // namespace
+
+std::optional<std::size_t> pile_for_drop(const ItemPiles& piles, const glm::vec3& center, float radius,
+                                         float same_floor_height) {
+    // Two circles of the same radius overlap when their centers are closer than two radii, and more the closer they
+    // are.
+    return nearest_pile(piles, center, 2.0f * radius, same_floor_height, false);
+}
+
+std::optional<std::size_t> pile_under(const ItemPiles& piles, const glm::vec3& center, float radius,
+                                      float same_floor_height) {
+    return nearest_pile(piles, center, radius, same_floor_height, true);
 }
 
 float bag_size(long long weight, const ItemPileConfig& config) {
@@ -60,8 +76,15 @@ BagView bag_view(const glm::vec3& center, float radius, const glm::vec3& viewer,
 
 Obstacle bag_box(const BagView& bag, const glm::vec3& viewer) {
     const glm::vec2 to_viewer = glm::vec2(viewer) - glm::vec2(bag.bottom);
-    const float yaw = glm::length(to_viewer) > 0.0f ? std::atan2(to_viewer.y, to_viewer.x) : 0.0f;
-    return {.base_center = bag.bottom, .half_size = glm::vec2(bag.size / 2.0f), .height = bag.size, .yaw = yaw};
+    const float length = glm::length(to_viewer);
+    const glm::vec2 towards = length > 0.0f ? to_viewer / length : glm::vec2(1.0f, 0.0f);
+    // From half the size towards the viewer to the size away from it: 0.75 of the size each way around a point a
+    // quarter of the size behind the bottom.
+    const glm::vec3 center = bag.bottom - glm::vec3(towards * (bag.size / 4.0f), 0.0f);
+    return {.base_center = center,
+            .half_size = {0.75f * bag.size, bag.size / 2.0f},
+            .height = bag.size,
+            .yaw = std::atan2(towards.y, towards.x)};
 }
 
 }  // namespace manifold

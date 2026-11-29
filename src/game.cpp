@@ -203,7 +203,7 @@ void Game::load(const SavedGame& save) {
     Inventory start_inventory = items_of_stacks(level_config_.items, save.inventory, "the party");
     Inventory progress_inventory;
     std::vector<Inventory> chest_inventories;
-    std::vector<ItemPile> piles;
+    ItemPiles piles;
     if (save.progress) {
         progress_inventory = items_of_stacks(level_config_.items, save.progress->inventory, "the party");
         for (const std::vector<SavedItemStack>& chest : save.progress->chests) {
@@ -312,8 +312,23 @@ float Game::animation_time() const { return static_cast<float>(std::fmod(time_, 
 
 void Game::update(const PlayerInput& input, float dt) {
     // The screen that showed what a pile holds is closed while the game runs, so piles that it left empty can go.
-    if (std::erase_if(item_piles_, [](const ItemPile& pile) { return pile.items.empty(); }) > 0) {
-        pile_activations_.clear();
+    // The activations of the piles that stay get their new indices.
+    std::vector<std::optional<std::size_t>> new_index(item_piles_.size());
+    std::size_t kept = 0;
+    for (std::size_t i = 0; i < item_piles_.size(); ++i) {
+        if (!item_piles_[i].items.empty()) {
+            new_index[i] = kept++;
+        }
+    }
+    if (kept < item_piles_.size()) {
+        std::erase_if(item_piles_, [](const ItemPile& pile) { return pile.items.empty(); });
+        std::vector<std::size_t> activations;
+        for (const std::size_t pile : pile_activations_) {
+            if (const std::optional<std::size_t> index = new_index.at(pile)) {
+                activations.push_back(*index);
+            }
+        }
+        pile_activations_ = std::move(activations);
     }
     time_ += dt;
     magic_.advance(dt, magic_config_.mana_regeneration);
@@ -366,10 +381,14 @@ std::vector<BagView> Game::bag_views(const glm::vec3& viewer, float viewer_yaw) 
 
 Activation Game::activate(std::optional<glm::vec3> direction) {
     const Ray view{.origin = player_.eye_position(), .direction = direction.value_or(player_.view_direction())};
-    const std::optional<RayHit> hit = cast_ray(level_.world, doors_, view, kActivationReach);
+    // Bags are within reach horizontally, see activate() in game.hpp, so the ray goes as far as that takes, up to
+    // where it meets the floor looking down by the largest pitch, or beyond for a click near the bottom of the view.
+    const float horizontal = glm::length(glm::vec2(view.direction));
+    const float bag_reach = std::min(kActivationReach / std::max(horizontal, 0.1f), kMaxBagReach);
+    const std::optional<RayHit> far_hit = cast_ray(level_.world, doors_, view, bag_reach);
     // The nearest bag in front of what the ray hit. Piles have no collision, so they don't stop the ray otherwise.
     std::optional<std::size_t> pile;
-    float pile_distance = hit ? hit->distance : kActivationReach;
+    float pile_distance = far_hit ? far_hit->distance : bag_reach;
     const std::vector<BagView> bags = bag_views(view.origin, player_.yaw());
     for (std::size_t i = 0; i < bags.size(); ++i) {
         if (item_piles_[i].items.empty()) {
@@ -385,7 +404,16 @@ Activation Game::activate(std::optional<glm::vec3> direction) {
         pile_activations_.push_back(*pile);
         return Activation::kPile;
     }
+    const std::optional<RayHit> hit = far_hit && far_hit->distance <= kActivationReach ? far_hit : std::nullopt;
     if (!hit || hit->target == RayTarget::kWorld) {
+        // The bag under the player's feet is below the center of the view.
+        if (!direction) {
+            if (const std::optional<std::size_t> under = pile_under(item_piles_, player_.position(), player_.radius(),
+                                                                    item_pile_config_.same_floor_height)) {
+                pile_activations_.push_back(*under);
+                return Activation::kPile;
+            }
+        }
         return Activation::kNothing;
     }
     if (hit->target == RayTarget::kChest) {

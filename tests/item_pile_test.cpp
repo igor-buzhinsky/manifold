@@ -25,22 +25,21 @@ constexpr float kSameFloor = 0.5f;
 ItemPile pile_at(const glm::vec3& center) { return {.center = center, .items = Inventory({0})}; }
 
 TEST(ItemPileTest, DropFarFromPilesMakesANewOne) {
-    const std::vector<ItemPile> piles{pile_at({0.0f, 0.0f, 0.0f})};
+    const ItemPiles piles{pile_at({0.0f, 0.0f, 0.0f})};
     // The circles of the two piles would just touch.
     EXPECT_FALSE(pile_for_drop(piles, {1.2f, 0.0f, 0.0f}, kRadius, kSameFloor).has_value());
     EXPECT_FALSE(pile_for_drop({}, {0.0f, 0.0f, 0.0f}, kRadius, kSameFloor).has_value());
 }
 
 TEST(ItemPileTest, DropJoinsThePileItOverlapsMost) {
-    const std::vector<ItemPile> piles{pile_at({0.0f, 0.0f, 0.0f}), pile_at({2.0f, 0.0f, 0.0f}),
-                                      pile_at({1.0f, 1.0f, 0.0f})};
+    const ItemPiles piles{pile_at({0.0f, 0.0f, 0.0f}), pile_at({2.0f, 0.0f, 0.0f}), pile_at({1.0f, 1.0f, 0.0f})};
     EXPECT_EQ(pile_for_drop(piles, {1.1f, 0.0f, 0.0f}, kRadius, kSameFloor), 1U);
     EXPECT_EQ(pile_for_drop(piles, {0.9f, 0.0f, 0.0f}, kRadius, kSameFloor), 0U);
     EXPECT_EQ(pile_for_drop(piles, {1.0f, 0.5f, 0.0f}, kRadius, kSameFloor), 2U);
 }
 
 TEST(ItemPileTest, DropJoinsOnlyPilesOnTheSameFloor) {
-    std::vector<ItemPile> piles{pile_at({0.0f, 0.0f, 3.0f}), pile_at({0.5f, 0.0f, 0.2f})};
+    ItemPiles piles{pile_at({0.0f, 0.0f, 3.0f}), pile_at({0.5f, 0.0f, 0.2f})};
     // The nearest pile is a layer above, but a little higher floor, e.g. up a ramp, is the same.
     EXPECT_EQ(pile_for_drop(piles, {0.0f, 0.0f, 0.0f}, kRadius, kSameFloor), 1U);
     piles[1].center.z = 0.5f;
@@ -97,12 +96,27 @@ TEST(ItemPileTest, BagMovesSmoothlyAsTheViewerWalksOverThePile) {
     EXPECT_NEAR(previous.x, -0.4f, 1e-5f);
 }
 
-TEST(ItemPileTest, BoxOfABagFacesTheViewerAndCoversItsSquare) {
+TEST(ItemPileTest, PlayerStandsOnThePileWhoseCircleHoldsThemAndHasItems) {
+    ItemPiles piles{pile_at({0.0f, 0.0f, 0.0f}), pile_at({0.5f, 0.0f, 0.0f}), pile_at({0.2f, 0.0f, 3.0f})};
+    EXPECT_EQ(pile_under(piles, {0.3f, 0.0f, 0.0f}, kRadius, kSameFloor), 1U);
+    EXPECT_EQ(pile_under(piles, {0.2f, 0.0f, 0.0f}, kRadius, kSameFloor), 0U);
+    EXPECT_FALSE(pile_under(piles, {1.2f, 0.0f, 0.0f}, kRadius, kSameFloor).has_value());
+    piles[0].items = Inventory();
+    EXPECT_EQ(pile_under(piles, {0.2f, 0.0f, 0.0f}, kRadius, kSameFloor), 1U);
+    piles[1].items = Inventory();
+    EXPECT_FALSE(pile_under(piles, {0.2f, 0.0f, 0.0f}, kRadius, kSameFloor).has_value());
+}
+
+TEST(ItemPileTest, BoxOfABagFacesTheViewerAndHoldsItsLeaningPicture) {
     const BagView bag{.bottom = {1.0f, 0.0f, 0.0f}, .size = 0.4f};
     const glm::vec3 viewer{0.0f, 0.0f, 1.7f};
     const Obstacle box = bag_box(bag, viewer);
-    EXPECT_EQ(box.base_center, bag.bottom);
-    EXPECT_EQ(box.half_size, glm::vec2(0.2f));
+    // From 0.2 m in front of the bottom to 0.4 m behind it.
+    EXPECT_NEAR(box.base_center.x, 1.1f, 1e-6f);
+    EXPECT_NEAR(box.base_center.y, 0.0f, 1e-6f);
+    EXPECT_FLOAT_EQ(box.base_center.z, 0.0f);
+    EXPECT_NEAR(box.half_size.x, 0.3f, 1e-6f);
+    EXPECT_FLOAT_EQ(box.half_size.y, 0.2f);
     EXPECT_FLOAT_EQ(box.height, 0.4f);
     EXPECT_NEAR(std::remainder(box.yaw - kPi, 2.0f * kPi), 0.0f, 1e-5f);
     // A ray from the viewer down to the middle of the bag enters it through its top, at 0.4 m, which it reaches after
