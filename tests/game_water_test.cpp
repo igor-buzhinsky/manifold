@@ -13,6 +13,7 @@
 #include "level/level.hpp"
 #include "party/drowning.hpp"
 #include "party/party.hpp"
+#include "party/spells.hpp"
 #include "save/saved_game.hpp"
 #include "world/player.hpp"
 #include "world/world.hpp"
@@ -195,13 +196,14 @@ TEST(GameWaterTest, SwimmingIntoARampWalksUpItOutOfTheWater) {
     EXPECT_NEAR(game.player().position().z, 2.5f, 1e-3f);
 }
 
-/// A level flooded up to 2 m, with the player swimming at x = 0 and a block from x = 2 to 6 whose top is at `top`.
-Game make_ledge_game(float top) {
+/// A level flooded up to `water` (2 m by default), with the player swimming at x = 0 and a block from x = 2 to 6 whose
+/// top is at `top`.
+Game make_ledge_game(float top, float water = 2.0f) {
     World world({.x_min = -10.0f, .x_max = 10.0f, .y_min = -10.0f, .y_max = 10.0f, .height = 6.0f});
     world.add_obstacle({.base_center = {4.0f, 0.0f, 0.0f}, .half_size = glm::vec2(2.0f), .height = top, .yaw = 0.0f});
     Level level{
         .layout = LayoutKind::kDebug, .world = std::move(world), .player_start = {0.0f, 0.0f, 0.0f}, .info = ""};
-    level.water_level = 2.0f;
+    level.water_level = water;
     return {make_config(), std::move(level)};
 }
 
@@ -246,6 +248,76 @@ TEST(GameWaterTest, LettingGoOfAClimbFallsBackIntoTheWater) {
     EXPECT_FALSE(game.climbing());
     EXPECT_TRUE(game.swimming());
     EXPECT_LT(game.player().position().x, 2.0f);
+}
+
+/// Climbs onto the ledge of make_ledge_game(`top`) with `input` in frames of `dt`, and checks that the climb never
+/// falls back once at the top, and that the player stays on the ledge afterwards, without a hop.
+void expect_clean_climb(float top, const PlayerInput& input, float dt) {
+    Game game = make_ledge_game(top);
+    bool at_top = false;
+    int frame = 0;
+    const auto up = [&game, top] { return game.player().on_ground() && game.player().position().z > top - 1e-3f; };
+    for (; frame < static_cast<int>(20.0f / dt) && !up(); ++frame) {
+        game.update(input, dt);
+        if (at_top) {
+            ASSERT_GT(game.player().position().z, top - 1e-3f) << top << " " << dt << " frame " << frame;
+        }
+        at_top = at_top || game.player().position().z > top - 1e-3f;
+    }
+    ASSERT_TRUE(game.player().on_ground()) << top << " " << dt;
+    EXPECT_NEAR(game.player().position().z, top, 1e-3f) << top << " " << dt;
+    for (int after = 0; after < static_cast<int>(0.5f / dt); ++after) {
+        game.update({.forward = 1.0f}, dt);
+        ASSERT_NEAR(game.player().position().z, top, 1e-3f) << top << " " << dt << " frame " << after;
+        ASSERT_TRUE(game.player().on_ground()) << top << " " << dt << " frame " << after;
+    }
+}
+
+TEST(GameWaterTest, AClimbEndsOnTheLedgeWithoutAHopOrFallingBack) {
+    for (const float dt : {0.001f, 1.0f / 144.0f, 1.0f / 60.0f, 1.0f / 25.0f}) {
+        for (const float top : {0.7f, 1.0f, 1.7f, 2.05f, 2.4f}) {
+            expect_clean_climb(top, {.forward = 1.0f, .rise = 1.0f}, dt);
+        }
+        // Slowly, the swimmer waits at the top until over the ledge.
+        expect_clean_climb(2.4f, {.forward = 0.2f, .rise = 1.0f}, dt);
+    }
+}
+
+TEST(GameWaterTest, AClimbStartsAtTheLedge) {
+    Game game = make_ledge_game(2.4f);
+    // Swimming towards it, the player keeps floating until touching it at x = 1.4.
+    EXPECT_TRUE(run_until(game, {.forward = 1.0f, .rise = 1.0f}, [&game] { return game.climbing(); }));
+    EXPECT_GT(game.player().position().x, 1.35f);
+}
+
+TEST(GameWaterTest, NoClimbOntoABlockUnderTheFloatingFeet) {
+    // In water of 4 m, the top at 2 m is below the feet of a swimmer afloat, at 2.56 m: swum onto, not climbed, also
+    // when swimming up along its side.
+    Game game = make_ledge_game(2.0f, 4.0f);
+    for (int frame = 0; frame < 500; ++frame) {
+        game.update({.forward = 1.0f, .rise = 1.0f}, 0.01f);
+        ASSERT_FALSE(game.climbing()) << frame;
+    }
+    EXPECT_GT(game.player().position().x, 3.0f);
+    EXPECT_TRUE(game.swimming());
+}
+
+TEST(GameWaterTest, NoclipAndLevitateEndAClimb) {
+    for (const bool noclip : {true, false}) {
+        Game game = make_ledge_game(2.4f);
+        EXPECT_TRUE(run_until(game, {.forward = 1.0f, .rise = 1.0f}, [&game] { return game.climbing(); }));
+        if (noclip) {
+            game.set_noclip(true);
+        } else {
+            ASSERT_TRUE(game.cast(Spell::kLevitate));
+        }
+        game.update({.forward = 1.0f, .rise = 1.0f}, 0.01f);
+        EXPECT_FALSE(game.climbing()) << noclip;
+        // Flying up at the walking speed of 2 m/s, not climbing at 1.2 m/s.
+        const float z = game.player().position().z;
+        game.update({.rise = 1.0f}, 0.1f);
+        EXPECT_NEAR(game.player().position().z - z, 0.2f, 1e-3f) << noclip;
+    }
 }
 
 TEST(GameWaterTest, LevitationAndNoclipIgnoreTheWater) {

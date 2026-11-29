@@ -192,10 +192,10 @@ public:
     /// While the player's eyes are under water, without noclip, the party holds its breath, and when it runs out, each
     /// living character drowns, see advance_breath() and GameConfig::drowning. Above water, the breath comes back.
     ///
-    /// A swimmer who swims up and towards a ledge, whose top is at most WaterMovementConfig::max_climb_above_water
-    /// above the surface and which they can stand on a radius ahead, climbs: rises above floating, at the speed of
-    /// swimming, until the feet are at its top, where the keys move them onto it, see climbing(). Letting go of the
-    /// keys before falls back into the water.
+    /// A swimmer who swims up and towards a ledge right in front (kLedgeReach), whose top is above floating, at most
+    /// WaterMovementConfig::max_climb_above_water above the surface, and which they can stand on, climbs: rises above
+    /// floating, at the speed of swimming, until the feet are at its top, and stays there until the keys move them onto
+    /// it, see climbing(). Letting go of the keys before falls back into the water. Noclip and Levitate end a climb.
     ///
     /// First of all, the party's magic advances, see PartyMagic::advance(), and then the spells of `input.casts` are
     /// cast, see cast(). So a spell cast in this frame lasts its whole duration from the end of the frame, and a
@@ -475,6 +475,8 @@ public:
     /// In a very short frame, gravity pulls a standing player down by less than a float can add to their height (at 6.6
     /// m, a frame under about 0.15 ms), so the fall doesn't reach the floor; looking this far finds it.
     static constexpr float kMinSnapDistance = 1e-3f;
+    /// How close a swimmer must be to a ledge, in metres, to climb onto it, see update(): about touching it.
+    static constexpr float kLedgeReach = 0.05f;
     /// How far from the eyes the player can activate things, in metres. For bags, horizontally, see activate().
     static constexpr float kActivationReach = 2.0f;
     /// The radius and the height of the probe that finds the floor where items are dropped, see drop_point(), in
@@ -510,6 +512,9 @@ private:
     /// stand on a radius ahead in the direction of `walk`, higher than the feet (by more than kStandingDistance) and at
     /// most at `max_top`, with room for the body above it, or nothing.
     std::optional<float> ledge_top(const glm::vec3& walk, float max_top, std::span<const Obstacle> blockers) const;
+
+    /// Whether something stops the player within kLedgeReach in the direction of `walk`, such as a ledge to climb.
+    bool touches_ahead(const glm::vec3& walk, std::span<const Obstacle> blockers) const;
 
     /// Moves a player who flies with noclip or Levitate by `displacement`, see update().
     void fly(const glm::vec3& displacement, std::span<const Obstacle> blockers);
