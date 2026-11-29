@@ -236,7 +236,11 @@ public:
     /// set_door_open(). Aiming at a chest adds it to take_chest_activations(), each time, so that the main loop shows
     /// what it holds, and aiming at the bag of a pile of items, see bag_views() from the eyes, adds the pile to
     /// take_pile_activations(). Walls, slabs and doors in front stop the view; piles have no collision, so a bag in
-    /// front of a chest or a door is activated rather than them.
+    /// front of a chest or a door is activated rather than them. A bag lies on the floor, which a view down by
+    /// Player::kMaxPitch meets farther than kActivationReach, so a bag is within reach if the point where the view
+    /// meets it is within kActivationReach of the eyes horizontally. If the center of the view activates nothing, while
+    /// the player stands in the circle of a pile with items (see pile_under()), it activates that pile, whose bag is
+    /// at the player's feet, below the view.
     ///
     /// \param direction Unit vector from the eyes, e.g. through the point of the view that the player clicked, or none
     ///                  for the center of the view, see Player::view_direction(). The reach is the same either way.
@@ -285,7 +289,8 @@ public:
 
     /// The indices into item_piles() of the piles that were activated since the last call, in order, as
     /// take_chest_activations() lists chests. Clears the list. The activations of a level are dropped when the next
-    /// level starts, and the list is cleared when update() removes piles without items, which changes the indices.
+    /// level starts, and when update() removes piles without items, the indices are changed to those of the piles that
+    /// stay.
     std::vector<std::size_t> take_pile_activations() { return std::exchange(pile_activations_, {}); }
 
     /// The spells that were cast since the last call, by update() or cast(), in the order they were cast, e.g. to play
@@ -337,9 +342,9 @@ public:
     /// party can take items out and put items in, see pile_inventory(). A pile without items is removed at the start of
     /// the next update(), which moves the piles after it down by one, so the screen that shows what a pile holds, which
     /// pauses the game, must close first. Saved by progress_save(); a level that starts again from its start has none.
-    std::span<const ItemPile> item_piles() const { return item_piles_; }
-    /// What pile `index` of item_piles() holds. The reference stays valid until the next update(), drop_pile() or start
-    /// of a level.
+    const ItemPiles& item_piles() const { return item_piles_; }
+    /// What pile `index` of item_piles() holds. The reference stays valid until the next update() or start of a level,
+    /// also when drop_pile() adds a pile.
     ///
     /// \throws std::out_of_range if there is no such pile.
     Inventory& pile_inventory(std::size_t index) { return item_piles_.at(index).items; }
@@ -392,8 +397,11 @@ public:
     static constexpr float kFirstStepFraction = 0.25f;
     /// Moving less than this in a frame, in metres, counts as standing still for footsteps, e.g. pushing into a wall.
     static constexpr float kStandingDistance = 1e-4f;
-    /// How far from the eyes the player can activate things, in metres.
+    /// How far from the eyes the player can activate things, in metres. For bags, horizontally, see activate().
     static constexpr float kActivationReach = 2.0f;
+    /// How far along the view a bag can be activated at most, in metres, see activate(). A view down by
+    /// Player::kMaxPitch meets the floor 2.4 m from the eyes; a click near the bottom of the view goes steeper.
+    static constexpr float kMaxBagReach = 5.0f;
 
 private:
     /// Turns and moves the player, see update().
@@ -459,7 +467,7 @@ private:
     Inventory inventory_;                         ///< See inventory().
     Inventory level_start_inventory_;             ///< The party's items when the level started, see level_start_save().
     std::vector<Inventory> chest_inventories_;    ///< See chest_inventories().
-    std::vector<ItemPile> item_piles_;            ///< See item_piles().
+    ItemPiles item_piles_;                        ///< See item_piles().
     std::vector<DoorState> doors_;                ///< The state of each door of the level.
     std::vector<DoorMove> door_moves_;            ///< See take_door_moves().
     std::vector<std::size_t> chest_activations_;  ///< See take_chest_activations().

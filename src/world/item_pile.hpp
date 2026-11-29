@@ -1,8 +1,8 @@
 #pragma once
 
 #include <cstddef>
+#include <deque>
 #include <optional>
-#include <span>
 
 #include <glm/vec3.hpp>
 
@@ -16,7 +16,8 @@ struct ItemPileConfig {
     /// How far from the center of its pile a bag is drawn, on the far side from the viewer, in metres. A pile is under
     /// the party, so a bag at its center couldn't be seen: looking down by Player::kMaxPitch, the nearest floor that
     /// can be seen is about 0.31 m from the player's center. It is less than the radius of a pile, the player's, so
-    /// that the bag of a pile that the party made at a wall isn't in the wall.
+    /// that the bottom of the bag of a pile that the party made at a wall isn't in the wall (its sides and its top may
+    /// still reach into it).
     float bag_offset = 0.4f;
     /// The size of the bag of the lightest pile, in metres, see bag_size(). A bag of a few gems would be a few
     /// centimetres across, too small to be seen.
@@ -41,14 +42,25 @@ struct ItemPile {
     Inventory items;         ///< What lies there. A pile without items is removed, see Game::item_piles().
 };
 
+/// The piles of a level, in the order they were made. A deque, so that adding a pile keeps the references to the items
+/// of the others, which a screen may show, valid.
+using ItemPiles = std::deque<ItemPile>;
+
 /// Which pile a drop at `center` joins: of the piles on the same floor (see ItemPileConfig::same_floor_height) whose
 /// circles of `radius` overlap the circle of the drop, the one that overlaps it most, i.e. whose center is nearest.
 /// Piles without items count too: such a pile was just made for a drop, see Game::drop_pile(), so the next drop at the
 /// same place should join it rather than make another.
 ///
 /// \return The index into `piles`, or nothing if the drop makes a new pile.
-std::optional<std::size_t> pile_for_drop(std::span<const ItemPile> piles, const glm::vec3& center, float radius,
+std::optional<std::size_t> pile_for_drop(const ItemPiles& piles, const glm::vec3& center, float radius,
                                          float same_floor_height);
+
+/// The pile that a player who stands at `center` stands on: of the piles with items on the same floor whose circles of
+/// `radius` contain `center`, the one whose center is nearest.
+///
+/// \return The index into `piles`, or nothing if the player stands on none.
+std::optional<std::size_t> pile_under(const ItemPiles& piles, const glm::vec3& center, float radius,
+                                      float same_floor_height);
 
 /// The size of the bag of a pile whose items weigh `weight` grams: the side of a cube of the volume of the items at
 /// ItemPileConfig::bag_density, within [min_bag_size, max_bag_size]. The bag's picture is fitted into a square of this
@@ -81,8 +93,9 @@ struct BagView {
 BagView bag_view(const glm::vec3& center, float radius, const glm::vec3& viewer, float viewer_yaw, float size,
                  float offset);
 
-/// A box around a bag, e.g. for the ray of activation: a cube of the bag's size standing on the floor at its bottom,
-/// turned to face `viewer`.
+/// A box around a bag, e.g. for the ray of activation, turned to face `viewer`: as wide and as high as the bag's size,
+/// standing on the floor, from half its size in front of its bottom to its size behind it, so that it holds the bag's
+/// picture also when it leans back as the camera looks down (by up to 0.71 of its size at Player::kMaxPitch).
 Obstacle bag_box(const BagView& bag, const glm::vec3& viewer);
 
 }  // namespace manifold

@@ -1115,17 +1115,19 @@ Drawbacks:
 Status: **ACCEPTED**. Done in v0.4.
 
 Decision: the Drop items button of the party's inventory shows the party's items next to those of a pile on the floor,
-where they are moved as into a chest, only while the player stands on the ground. A pile (`ItemPile`) is a circle of
-the player's radius, centered under the player when it was made. A drop joins the pile on the same floor (heights within
-0.5 m) whose circle overlaps the player's most, which for circles of one radius is the one with the nearest center, and
+where they are moved as into a chest, only while the player stands on the ground. A pile (`ItemPile`) is a circle of the
+player's radius, centered under the player when it was made. A drop joins the pile on the same floor (heights within 0.5
+m) whose circle overlaps the player's most, which for circles of one radius is the one with the nearest center, and
 otherwise makes a new pile, which is removed at the next update if it gets no items, as is any pile that loses all its
 items. A pile is drawn as a billboard of one picture of a bag, lit like the world, with shadows, but casting none. The
 bag is drawn 0.4 m from the pile's center, away from the viewer; near the center, the direction turns towards where the
 viewer faces, so a party that stands on the pile sees the bag in front of their feet when looking down, whichever way
 they face. It stands on its bottom edge and leans back as the camera looks down, parallel to the picture, so that it
-isn't flattened when seen from above. Its size is the side of a cube of the items' volume at 0.6 kg per litre, from
-0.25 m to 0.8 m. Activating a bag, which has no collision, shows its items as for a chest. Looking up and down reaches
-45° instead of 40°, so that the bag of a pile under the party can be seen. Piles are saved in the progress of a save.
+isn't flattened when seen from above. Its size is the side of a cube of the items' volume at 0.6 kg per litre, from 0.25
+m to 0.8 m. Activating a bag, which has no collision, shows its items as for a chest; a bag is within reach if the view
+meets it within 2 m of the eyes horizontally, since looking down by 45° meets the floor 2.4 m from the eyes, and E that
+activates nothing else, while the party stands in a pile's circle, opens that pile. Looking up and down reaches 45°
+instead of 40°, so that the bag of a pile under the party can be seen. Piles are saved in the progress of a save.
 
 Gains:
 
@@ -1133,9 +1135,9 @@ Gains:
   that chests already have.
 - Joining the pile that a drop overlaps most keeps the floor from filling with bags of one item each, also when the
   party drops items one by one while moving a little.
-- The bag is seen right after a drop, when looking down, without placing it where it might be in a wall: 0.4 m is less
-  than the player's radius, so it is never beyond the wall that the player stands at. Looking down by 45°, the nearest
-  floor that can be seen is about 0.31 m from the player's center.
+- The bag is seen right after a drop, when looking down, without placing its bottom where it might be in a wall: 0.4 m
+  is less than the player's radius, so its bottom is never beyond the wall that the player stands at. Looking down by
+  45°, the nearest floor that can be seen is about 0.31 m from the player's center.
 - The bag's size tells at a glance how much lies there, and a cube of the volume is about how large a sack of that
   weight is. One picture scaled on the GPU needs no extra files.
 - Lights and shadows fall on the bag as on the world, so it doesn't glow in a dark room.
@@ -1168,3 +1170,5 @@ Drawbacks:
 - A pile without items lives until the next update, so the `piles` command lists the one that the Drop items button
   made while the screen is open.
 - Bags cast no shadows.
+- The sides and the top of a large bag next to a wall can reach into it, where the wall hides them.
+- Bags are within reach of E farther along the view than doors and chests, which are reached within 2 m of the eyes.

@@ -1461,7 +1461,7 @@ void apply_ui_command(manifold::UiCommand command, manifold::ScreenStack& screen
             state.quit = true;
             break;
         case manifold::UiCommand::kDropItems:
-            // Opened after the commands, as the `open drop` command opens it, and instead of the party's inventory.
+            // Opened at the end of apply_requests(), as the `open drop` command asks, instead of the party's inventory.
             state.inventory = manifold::InventoryRequest{.drop = true};
             break;
     }
