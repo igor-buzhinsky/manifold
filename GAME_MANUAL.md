@@ -250,8 +250,10 @@ the party's height), and from there on, running is walking. Where the water reac
 as with Levitate, and it floats with the head above water, no higher. Swimming has no momentum sideways: a running jump
 into deep water stops there at once and swims on at the keys' speed. A fall or a jump into deep water slows down within
 about a second, so deep water saves the party from a fall that would hurt, unless it is too shallow to stop it before
-the floor. A swimmer who reaches a floor or a ramp where the water is shallower walks out of the water. Swimming makes
-no footsteps. Noclip and Levitate fly as without water.
+the floor. A swimmer who reaches a floor or a ramp where the water is shallower walks out of the water. To climb onto a
+ledge, such as a block or the edge of a floor, whose top is at most 0.5 m above the water, swim towards it while holding
+Page Up: the party rises along it, at the speed of swimming, until it is up there and steps onto it; letting go before
+drops it back into the water. Swimming makes no footsteps. Noclip and Levitate fly as without water.
 
 While the eyes are under water, the party holds its breath for 60 seconds. Then it drowns: each character loses hit
 points ever faster, so that an ordinary person of 100 hit points is dead 2 minutes later, after 3 minutes under water in

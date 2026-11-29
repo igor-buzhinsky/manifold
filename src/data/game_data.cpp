@@ -454,6 +454,7 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     water.number("max_run_depth", game.water.max_run_depth, kPositiveFraction);
     water.number("swim_depth", game.water.swim_depth, kPositiveFraction);
     water.number("swim_speed", game.water.swim_speed, kPositive);
+    water.number("max_climb_above_water", game.water.max_climb_above_water, kNonNegative);
     water.number("stop_time", game.water.stop_time, kPositive);
     water.order("max_run_depth", game.water.max_run_depth, "swim_depth", game.water.swim_depth);
     water.check(game.water.swim_speed <= game.walk_speed, "has a swim_speed above player.walk_speed");

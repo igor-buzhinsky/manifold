@@ -34,7 +34,8 @@ here doesn't break them, except a test that these files load without problems or
     up to there), and how the player moves in water (`WaterMovementConfig` in `src/game.hpp`): the depth at the feet,
     as a part of the player's height, from which running is walking (`max_run_depth`) and from which the player swims
     (`swim_depth`, at least `max_run_depth`), the `swim_speed` in metres per second (at most `player.walk_speed`), to
-    which walking slows down with the depth, and the `stop_time` in seconds over which water slows down a fall into it.
+    which walking slows down with the depth, how high above the surface the top of a ledge may be for a swimmer to
+    climb onto it (`max_climb_above_water`, in metres), and the `stop_time` in seconds over which water slows down a fall into it.
   - `drowning`: how long the party holds its `breath` under water, in seconds, how long after that drowning takes 100
     hit points (`full_damage_time`, in seconds; the damage grows with the square of the time without air), and how many
     seconds of breath come back per second above water (`recovery`), see `DrowningConfig` in

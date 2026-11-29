@@ -1188,16 +1188,17 @@ Drawbacks:
 
 Status: **ACCEPTED**. Done in v0.4.
 
-Decision: a level has at most one water surface, a height below which the whole level is water (`Level::water_level`).
-A level gets it with a chance of 30%, at a height drawn uniformly from the bottom of the level to 1 m below the eyes at
+Decision: a level has at most one water surface, a height below which the whole level is water (`Level::water_level`). A
+level gets it with a chance of 30%, at a height drawn uniformly from the bottom of the level to 1 m below the eyes at
 the start. Everything seen through water is tinted blue and faded into the water's color by the length of the line of
 sight under water, computed in each fragment shader of the world, and the color of the water is lit by the lights around
-the camera. The surface is one see-through rectangle over the level's bounds. In water, walking slows down in
-proportion to the depth at the feet, to the swimming speed at shoulder depth (80% of the height), and running to
-walking at waist depth (50%); from shoulder depth, the player swims as with Levitate, at 1.2 m/s, no higher than
-floating with the head above water, and a fall into the water slows down to the speed of the keys. With the eyes under
-water, the party shares one breath of 60 s; then each character loses 100 (t / 120)² hit points after t seconds without
-air, with no spread.
+the camera. The surface is one see-through rectangle over the level's bounds. In water, walking slows down in proportion
+to the depth at the feet, to the swimming speed at shoulder depth (80% of the height), and running to walking at waist
+depth (50%); from shoulder depth, the player swims as with Levitate, at 1.2 m/s, no higher than floating with the head
+above water, and a fall into the water slows down to the speed of the keys. Swimming up and towards a ledge whose top is
+at most 0.5 m above the water rises above floating, at the speed of swimming, until the feet are at its top, and steps
+onto it. With the eyes under water, the party shares one breath of 60 s; then each character loses 100 (t / 120)² hit
+points after t seconds without air, with no spread.
 
 Gains:
 
@@ -1209,7 +1210,9 @@ Gains:
 - The speeds join without jumps: walking reaches the swimming speed where swimming starts, and running reaches walking
   where it stops.
 - Floating with the head above water lets the party swim across a flooded room without drowning, and swimming into a
-  ramp walks up it out of the water.
+  ramp walks up it out of the water. Climbing onto ledges, as one pulls oneself out of a pool, keeps blocks and floors
+  just under or above the surface reachable. It rises at the swimming speed rather than jumping to the top, so the
+  movement stays as fast as swimming.
 - Drowning by the square of the time without air starts slowly and quickens, as losing consciousness does; with 100 hit
   points as an ordinary person, death after 3 minutes under water is close to real drowning, and characters with more
   hit points last longer. Since all characters breathe the same, they share one breath and the same damage.
@@ -1223,6 +1226,8 @@ Rejected alternatives:
   see-through surface and the exit, which write no depth, would be fogged by what is behind them.
 - **A fog of a fixed color**: it glows in dark levels; the screenshot of Daggerfall is of a lit corridor.
 - **Swimming at the walking speed**: 2.5 m/s is a racing swimmer's speed.
+- **A jump from floating** to get onto ledges: a swimmer can't push off water, and the floating feet are 1.44 m below
+  the surface, so a jump of 0.5 m wouldn't reach a ledge at the surface anyway.
 - **2 HP per second after 60 s** (the first idea of the request): a constant rate kills an ordinary person in 50 s
   more, with no time for a struggle that gets worse.
 - **Drowning with a spread for each character**, as falls have: every character runs out of air at the same time.
