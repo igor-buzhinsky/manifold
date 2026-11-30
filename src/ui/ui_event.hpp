@@ -20,6 +20,7 @@ enum class NavKey : std::uint8_t {
     kCancel,     ///< Leaves the screen, if it can be left (Escape).
     kInventory,  ///< The key that opens the party's inventory (I), which also closes it.
     kTakeAll,    ///< Takes all items of a container (T).
+    kSpellbook,  ///< The key that opens the party's spellbook (C), which also closes it.
 };
 
 /// What the pointer (the mouse) did.

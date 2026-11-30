@@ -153,6 +153,7 @@ SplitAction ItemSplitDialog::handle_key(NavKey key) {
             return SplitAction::kCancel;
         case NavKey::kInventory:
         case NavKey::kTakeAll:
+        case NavKey::kSpellbook:
             break;
     }
     return SplitAction::kNone;

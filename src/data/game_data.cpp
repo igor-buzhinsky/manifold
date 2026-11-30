@@ -380,6 +380,7 @@ void parse_spells(std::string_view json, std::string_view source, MagicConfig& m
         SpellType& type = magic.spell(spell);
         FieldReader reader = file.object(spell_key(spell));
         reader.text("name", type.name);
+        reader.text("description", type.description);
         reader.number("cost", type.cost, kNonNegative);
         reader.number("duration", type.duration, kPositive);
         reader.finish();

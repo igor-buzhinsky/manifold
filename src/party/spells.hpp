@@ -27,9 +27,10 @@ std::optional<Spell> parse_spell_key(std::string_view key);
 
 /// What a spell costs and how long it lasts, and its name, read from the spell file, see load_game_data().
 struct SpellType {
-    std::string name;       ///< What the screen shows, e.g. "Candlelight".
-    float cost = 0.0f;      ///< How much mana casting it costs, 0 or more.
-    float duration = 0.0f;  ///< How long it lasts after it is cast, in seconds of game time, positive.
+    std::string name;         ///< What the screen shows, e.g. "Candlelight".
+    std::string description;  ///< What the spell does, in a sentence or two, as the spellbook shows it.
+    float cost = 0.0f;        ///< How much mana casting it costs, 0 or more.
+    float duration = 0.0f;    ///< How long it lasts after it is cast, in seconds of game time, positive.
 
     bool operator==(const SpellType&) const = default;
 };
@@ -45,8 +46,15 @@ struct MagicConfig {
     float mana_regeneration = 1.0f;
     /// Each spell, in the order of kAllSpells.
     std::array<SpellType, kAllSpells.size()> spells{{
-        {.name = "Candlelight", .cost = 5.0f, .duration = 60.0f},
-        {.name = "Levitate", .cost = 10.0f, .duration = 60.0f},
+        {.name = "Candlelight",
+         .description = "A warm light shines from the party's eyes and shows the way where no torch burns.",
+         .cost = 5.0f,
+         .duration = 60.0f},
+        {.name = "Levitate",
+         .description = "The party floats free of gravity and can fly up and down. When the spell ends in the air, the "
+                        "party falls.",
+         .cost = 10.0f,
+         .duration = 60.0f},
     }};
 
     /// The settings of `spell`.
