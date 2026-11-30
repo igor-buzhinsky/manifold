@@ -424,10 +424,11 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   drowns: each living character loses at least 1 hit point per second, and faster once 100 (t / 120 s)² after t seconds
   without air grows faster, after 72 s, with the damage rounded up to whole hit points, so an ordinary person is dead
   after about 2.6 minutes under water (`advance_breath()`, `src/party/drowning.hpp`), and the picture turns 12% to 35%
-  red. Above water, the breath comes back at 10 s per second. The numbers are in the `water` and `drowning` groups of
-  `data/constants.json`. The breath is saved (format version 6, also since levels change with water). The `water`
-  console command shows, sets or drains the water, `level_info` and `player_info` tell about it, and the movement
-  simulation floods half of its first levels up to 2.5 m above the start, so the player swims.
+  red by the damage, reddest when it kills an ordinary person. Above water, the breath comes back at 10 s per second.
+  The numbers are in the `water` and `drowning` groups of `data/constants.json`. The breath is saved (format version 6,
+  also since levels change with water). The `water` console command shows, sets or drains the water, `level_info` and
+  `player_info` tell about it, and the movement simulation floods half of its first levels up to 2.5 m above the start,
+  so the player swims.
 
 ## Later (unordered)
 

@@ -14,9 +14,9 @@ namespace manifold {
 /// `min_damage_per_second` and 2 * kFullDrowningDamage * t / full_damage_time^2, so it starts steadily, as the struggle
 /// for air, and quickens, as consciousness fades. kFullDrowningDamage are the hit points of an ordinary person, so the
 /// damage doesn't depend on Character::max_hp: by default, the quadratic damage takes over after 72 s without air, and
-/// an ordinary person, who holds the breath for a minute, drowns 96 s after that, about 2.6 minutes under water in all;
-/// a sturdier character lasts longer. Above water, the breath comes back at `recovery` seconds per second, and the
-/// damage stops at once.
+/// an ordinary person, who holds the breath for a minute, drowns about 96 s after that, about 2.6 minutes under water
+/// in all; a sturdier character lasts longer. Above water, the breath comes back at `recovery` seconds per second, and
+/// the damage stops at once.
 struct DrowningConfig {
     /// How long the characters hold their breath under water, in seconds.
     float breath = 60.0f;

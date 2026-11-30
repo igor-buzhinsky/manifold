@@ -43,6 +43,7 @@
 #include "level/layout_factory.hpp"
 #include "level/level.hpp"
 #include "level/texture_kind.hpp"
+#include "party/drowning.hpp"
 #include "party/party.hpp"
 #include "party/spells.hpp"
 #include "platform/audio.hpp"
@@ -1223,7 +1224,8 @@ void draw_game(manifold::Renderer& renderer, const manifold::OverlayRenderer& ov
         overlay_renderer.draw(crosshair, viewport);
     }
     // The red of drowning, under that of a landing.
-    float opacity = manifold::drowning_opacity(game.breath().drowning_time, game.drowning_config().full_damage_time);
+    float opacity =
+        manifold::drowning_opacity(manifold::drowning_damage(game.drowning_config(), game.breath().drowning_time));
     if (const std::optional<manifold::FallImpact>& impact = game.last_fall_impact()) {
         const float flash =
             manifold::damage_flash_opacity(static_cast<float>(game.time() - impact->time), impact->damage);
