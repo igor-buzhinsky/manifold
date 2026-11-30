@@ -255,8 +255,6 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
 - TODO
   - Monsters as billboard sprites, with Recast/Detour navigation.
   - **Water sounds**: splashes when falling into water, swimming, walking in water, and the muffled sound under water.
-  - **Buoyancy** for floating objects.
-  - **Breath on the screen**: a bar of the breath left while the eyes are under water, as Daggerfall shows it.
   - **Static 3D props** loaded from glTF, with simple collision shapes (boxes, cylinders, hulls): furniture and
     decoration such as tables, crates, pillars and statues, and models for braziers, crystals and items, made in
     Blender or taken from free packs. Props don't move, so they can join the level mesh and cast shadows like walls.
@@ -496,3 +494,5 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   the player has no body to cast shadows from other lights. Once there is a body (or a party), it could
   cast shadows from torches, which needs shadow maps that are drawn again whenever it moves.
 - **Different textures** for walls, floor and ceiling.
+- **Buoyancy** for floating objects.
+- **Breath on the screen**: a bar of the breath left while the eyes are under water, as Daggerfall shows it.
