@@ -38,10 +38,11 @@ here doesn't break them, except a test that these files load without problems or
     metres per second (at most `player.walk_speed`), to which walking slows down with the depth, how high above the
     surface the top of a ledge may be for a swimmer to climb onto it (`max_climb_above_water`, in metres), and the
     `stop_time` in seconds over which water slows down a fall into it.
-  - `drowning`: how long the party holds its `breath` under water, in seconds, how long after that drowning takes 100
-    hit points (`full_damage_time`, in seconds; the damage grows with the square of the time without air), and how many
-    seconds of breath come back per second above water (`recovery`), see `DrowningConfig` in
-    `src/party/drowning.hpp`.
+  - `drowning`: how long the party holds its `breath` under water, in seconds, the least damage per second after that
+    (`min_damage_per_second`, in hit points), how long it takes the damage that grows with the square of the time
+    without air to reach 100 hit points (`full_damage_time`, in seconds; the damage per second follows it once it grows
+    faster than the least one), and how many seconds of breath come back per second above water (`recovery`), see
+    `DrowningConfig` in `src/party/drowning.hpp`.
   - `level_objects`: the weights of the flames of torches (`torch_flames`: `orange`, `blue`, `green`, which needn't add
     up to 1), the `golden_chest_chance`, and how a `wooden_chest` and a `golden_chest` are filled: how many items are
     drawn (`min_draws` to `max_draws`), which values the items may have (`min_item_value` to `max_item_value`), and the

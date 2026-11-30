@@ -12,8 +12,15 @@ float drowning_damage(const DrowningConfig& config, float drowning_time) {
     if (drowning_time <= 0.0f) {
         return 0.0f;
     }
-    const float part = drowning_time / config.full_damage_time;
-    return kFullDrowningDamage * part * part;
+    // The quadratic damage grows by 2 * kFullDrowningDamage * t / full_damage_time^2 per second, as fast as the least
+    // damage at `turn`.
+    const float squared_time = config.full_damage_time * config.full_damage_time;
+    const float turn = config.min_damage_per_second * squared_time / (2.0f * kFullDrowningDamage);
+    if (drowning_time <= turn) {
+        return config.min_damage_per_second * drowning_time;
+    }
+    return (config.min_damage_per_second * turn) +
+           (kFullDrowningDamage * ((drowning_time * drowning_time) - (turn * turn)) / squared_time);
 }
 
 int advance_breath(Breath& breath, const DrowningConfig& config, bool underwater, float dt) {
@@ -30,7 +37,7 @@ int advance_breath(Breath& breath, const DrowningConfig& config, bool underwater
     breath.air -= air_used;
     breath.drowning_time += dt - air_used;
     const float after = drowning_damage(config, breath.drowning_time);
-    return static_cast<int>(std::floor(after) - std::floor(before));
+    return static_cast<int>(std::ceil(after) - std::ceil(before));
 }
 
 void apply_drowning_damage(std::span<Character> party, int damage) {

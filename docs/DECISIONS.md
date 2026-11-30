@@ -1199,7 +1199,8 @@ above water, and a fall into the water slows down to the speed of the keys. Swim
 at most 0.5 m above the water rises above floating, at the speed of swimming, until the feet are at its top, and steps
 onto it. Torches whose flame is under water go out, unless each level's draw for their flame, orange with a chance of
 10%, blue 50% and green 40%, lets them burn there. With the eyes under water, the party shares one breath of 60 s; then
-each character loses 100 (t / 120)² hit points after t seconds without air, with no spread.
+each character loses at least 1 hit point per second, and as fast as 100 (t / 120)² hit points after t seconds without
+air grows once that is faster (after 72 s), rounded up to whole hit points, with no spread.
 
 Gains:
 
@@ -1217,12 +1218,11 @@ Gains:
 - Ordinary fire goes out under water, while the colder flames, which feel magical, may burn on, and a choice per level
   keeps all torches of one flame alike, so the player learns it once per level. The choice has its own random numbers,
   so levels are otherwise the same.
-- Drowning by the square of the time without air starts slowly and quickens, as losing consciousness does; with 100 hit
-  points as an ordinary person, death after 3 minutes under water is close to real drowning, and characters with more
-  hit points last longer. Since all characters breathe the same, they share one breath and the same damage.
-
-Rejected alternatives:
-
+- Drowning hurts from the first second, as the struggle for air does, and quickens with the square of the time without
+  air, as losing consciousness does; with 100 hit points as an ordinary person, death after about 2.6 minutes under
+  water is close to real drowning, and characters with more hit points last longer. The damage per second has no jump
+  where the quadratic damage takes over. Since all characters breathe the same, they share one breath and the same
+  damage. Rejected alternatives:
 - **Water volumes** (boxes of water in some rooms, as the roadmap first said): pools with walls of their own and
   surfaces at several heights need placement rules in the layouts and tests against each volume; one height per level
   does what was asked.
@@ -1240,6 +1240,11 @@ Rejected alternatives:
   still burn.
 - **2 HP per second after 60 s** (the first idea of the request): a constant rate kills an ordinary person in 50 s
   more, with no time for a struggle that gets worse.
+- **Only the square of the time** (the first version): the first hit point went only after 12 s without air, so
+  running out of air seemed harmless at first.
+- **The larger of the two totals**, 1 hit point per second or the quadratic damage, instead of the larger rate: the
+  quadratic total passes the linear one only after 144 s, when an ordinary person is long dead, so it would be a
+  constant rate.
 - **Drowning with a spread for each character**, as falls have: every character runs out of air at the same time.
 
 Drawbacks:

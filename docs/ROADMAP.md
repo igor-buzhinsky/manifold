@@ -414,20 +414,20 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   dark in the dark. The surface is a rectangle over the level, drawn after the opaque things with blocky ripples that
   drift, lit as the world, see-through from above (more at a steep view) and nearly opaque from below. Walking slows
   down with the depth at the feet, from the walking speed to the swimming speed of 1.2 m/s at 80% of the player's
-  height, and running slows down to walking at 50%. From 80%, the player swims (`Game::swimming()`): no gravity, Page
-  Up and Page Down swim up and down as with Levitate, at 1.2 m/s, no higher than floating with the feet at that depth,
-  and a fall into the water slows down to the speed of the keys with a time constant of 0.3 s. Swimming up and
-  towards a ledge whose top is at most 0.5 m above the water climbs onto it (`Game::climbing()`). Torches whose
-  flame is under water go out (`Game::torches_out()`: no light, no flame), unless the torches of their flame burn under
-  water in that level, which each level chooses from its seed with the chances of `water.burning_torch_chances`:
-  orange 10%, blue 50%, green 40% (`choose_torches_burn_under_water()`). With the eyes under
-  water, the party holds its breath for 60 s, then drowns: each living character loses 100 (t / 120 s)² hit points
-  after t seconds without air, so an ordinary person is dead after 3 minutes under water (`advance_breath()`,
-  `src/party/drowning.hpp`), and the picture turns 12% to 35% red. Above water, the breath comes back at 10 s per
-  second. The numbers are in the `water` and `drowning` groups of `data/constants.json`. The breath is saved (format
-  version 6, also since levels change with water). The `water` console command shows, sets or drains the water,
-  `level_info` and `player_info` tell about it, and the movement simulation floods half of its first levels up to
-  2.5 m above the start, so the player swims.
+  height, and running slows down to walking at 50%. From 80%, the player swims (`Game::swimming()`): no gravity, Page Up
+  and Page Down swim up and down as with Levitate, at 1.2 m/s, no higher than floating with the feet at that depth, and
+  a fall into the water slows down to the speed of the keys with a time constant of 0.3 s. Swimming up and towards a
+  ledge whose top is at most 0.5 m above the water climbs onto it (`Game::climbing()`). Torches whose flame is under
+  water go out (`Game::torches_out()`: no light, no flame), unless the torches of their flame burn under water in that
+  level, which each level chooses from its seed with the chances of `water.burning_torch_chances`: orange 10%, blue 50%,
+  green 40% (`choose_torches_burn_under_water()`). With the eyes under water, the party holds its breath for 60 s, then
+  drowns: each living character loses at least 1 hit point per second, and faster once 100 (t / 120 s)² after t seconds
+  without air grows faster, after 72 s, with the damage rounded up to whole hit points, so an ordinary person is dead
+  after about 2.6 minutes under water (`advance_breath()`, `src/party/drowning.hpp`), and the picture turns 12% to 35%
+  red. Above water, the breath comes back at 10 s per second. The numbers are in the `water` and `drowning` groups of
+  `data/constants.json`. The breath is saved (format version 6, also since levels change with water). The `water`
+  console command shows, sets or drains the water, `level_info` and `player_info` tell about it, and the movement
+  simulation floods half of its first levels up to 2.5 m above the start, so the player swims.
 
 ## Later (unordered)
 
