@@ -468,6 +468,7 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
 
     FieldReader drowning = file.object("drowning");
     drowning.number("breath", game.drowning.breath, kNonNegative);
+    drowning.number("min_damage_per_second", game.drowning.min_damage_per_second, kNonNegative);
     drowning.number("full_damage_time", game.drowning.full_damage_time, kPositive);
     drowning.number("recovery", game.drowning.recovery, kPositive);
     drowning.finish();

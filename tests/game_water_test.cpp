@@ -390,13 +390,15 @@ TEST(GameWaterTest, TheBreathLastsAMinuteUnderWaterThenTheCharactersDrown) {
     run(game, {}, 59.0f);
     EXPECT_NEAR(game.breath().air, 1.0f, 0.02f);
     EXPECT_EQ(hps_of(game), (std::vector<int>{100, 100, 100}));
-    // Half of the time it takes to drown takes a quarter of the hit points of an ordinary person.
+    // A hit point per second for the first 72 s without air, then faster: an ordinary person is dead after about 96 s.
     run(game, {}, 61.0f);
     EXPECT_NEAR(game.breath().drowning_time, 60.0f, 0.02f);
-    EXPECT_NEAR(game.party()[0].hp, 75, 1);
+    EXPECT_NEAR(game.party()[0].hp, 40, 1);
     EXPECT_EQ(hps_of(game)[0], hps_of(game)[1]);
     EXPECT_FALSE(game.defeated());
-    EXPECT_TRUE(run_until(game, {}, [&game] { return game.defeated(); }, 61.0f));
+    // Rounded up, the 100th hit point goes once the damage passes 99, after about 95.3 s.
+    EXPECT_FALSE(run_until(game, {}, [&game] { return game.defeated(); }, 34.9f));
+    EXPECT_TRUE(run_until(game, {}, [&game] { return game.defeated(); }, 1.5f));
 }
 
 TEST(GameWaterTest, AirStopsDrowningAndBringsTheBreathBack) {

@@ -259,11 +259,11 @@ ledge, such as a block or the edge of a floor, whose top is at most 0.5 m above 
 Page Up: the party rises along it, at the speed of swimming, until it is up there and steps onto it; letting go before
 drops it back into the water. Swimming makes no footsteps. Noclip and Levitate fly as without water.
 
-While the eyes are under water, the party holds its breath for 60 seconds. Then it drowns: each character loses hit
-points ever faster, so that an ordinary person of 100 hit points is dead 2 minutes later, after 3 minutes under water in
-all, and a character with more hit points lasts longer. The screen turns slightly red while the party drowns, redder as
-it goes on. Back above water, drowning stops at once, and the breath comes back within 6 seconds. Each level starts with
-a full breath. Noclip needs no air.
+While the eyes are under water, the party holds its breath for 60 seconds. Then it drowns: each character loses a hit
+point every second, and after 72 seconds ever faster, so that an ordinary person of 100 hit points is dead about 96
+seconds later, after about 2.6 minutes under water in all, and a character with more hit points lasts longer. The screen
+turns slightly red while the party drowns, redder as it goes on. Back above water, drowning stops at once, and the
+breath comes back within 6 seconds. Each level starts with a full breath. Noclip needs no air.
 
 ### Chests
 

@@ -36,6 +36,7 @@
   },
   "drowning": {
     "breath": 60,
+    "min_damage_per_second": 1,
     "full_damage_time": 120,
     "recovery": 10
   },
