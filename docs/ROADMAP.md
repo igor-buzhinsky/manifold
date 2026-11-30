@@ -495,4 +495,4 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   cast shadows from torches, which needs shadow maps that are drawn again whenever it moves.
 - **Different textures** for walls, floor and ceiling.
 - **Buoyancy** for floating objects.
-- **Breath on the screen**: a bar of the breath left while the eyes are under water, as Daggerfall shows it.
+- **Breath on the screen**: a bar of the breath left while the eyes are under water.
