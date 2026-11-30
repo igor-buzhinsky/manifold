@@ -1156,10 +1156,10 @@ TEST(GameTest, PartyStartsWithFullManaAndNoSpells) {
     EXPECT_FALSE(game.levitating());
 }
 
-TEST(GameTest, SpellsOfTheInputAreCastAfterTheMagicAdvances) {
+TEST(GameTest, CastSpellsLastAsTheMagicAdvances) {
     Game game(make_config(), 1, LayoutKind::kDebug);
-    game.update({.casts = {Spell::kCandlelight, Spell::kLevitate}}, 0.5f);
-    // The mana was full, so it regained nothing before the casts.
+    ASSERT_TRUE(game.cast(Spell::kCandlelight));
+    ASSERT_TRUE(game.cast(Spell::kLevitate));
     EXPECT_FLOAT_EQ(game.magic().mana, 85.0f);
     ASSERT_EQ(game.magic().spells.size(), 2U);
     EXPECT_FLOAT_EQ(game.magic().spells[0].remaining, 60.0f);
@@ -1173,16 +1173,17 @@ TEST(GameTest, SpellsOfTheInputAreCastAfterTheMagicAdvances) {
     EXPECT_FLOAT_EQ(game.magic().mana, 100.0f);
 }
 
-TEST(GameTest, CastsOfTheInputAndOfCastAreTakenInOrderButFailedOnesAreNot) {
+TEST(GameTest, CastsAreTakenInOrderButFailedOnesAreNot) {
     Game game(make_config(), 1, LayoutKind::kDebug);
     EXPECT_TRUE(game.take_casts().empty());
-    game.update({.casts = {Spell::kLevitate, Spell::kCandlelight}}, 0.01f);
+    ASSERT_TRUE(game.cast(Spell::kLevitate));
+    ASSERT_TRUE(game.cast(Spell::kCandlelight));
+    game.update({}, 0.01f);
     ASSERT_TRUE(game.cast(Spell::kLevitate));
     EXPECT_EQ(game.take_casts(), (std::vector<Spell>{Spell::kLevitate, Spell::kCandlelight, Spell::kLevitate}));
     EXPECT_TRUE(game.take_casts().empty());
     game.set_mana(3.0f);
     EXPECT_FALSE(game.cast(Spell::kCandlelight));
-    game.update({.casts = {Spell::kLevitate}}, 0.01f);
     EXPECT_TRUE(game.take_casts().empty());
 }
 

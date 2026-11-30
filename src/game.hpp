@@ -111,9 +111,6 @@ struct PlayerInput {
     /// Whether the player clicked at the center of the view in this frame, as with mouse look, which activates as a new
     /// press of `activate` does: along the view after this frame's turn and movement. Like `click`, each activates.
     bool center_click = false;
-    /// The spells the player cast in this frame, in order, see Game::cast(). Like a click, each is a single event.
-    // Without the initializer, GCC warns about inputs that leave it out, such as `{.forward = 1.0f}`.
-    std::vector<Spell> casts = {};  // NOLINT(readability-redundant-member-init)
 };
 
 /// What Game::activate() did.
@@ -197,9 +194,8 @@ public:
     /// floating, at the speed of swimming, until the feet are at its top, and stays there until the keys move them onto
     /// it, see climbing(). Letting go of the keys before falls back into the water. Noclip and Levitate end a climb.
     ///
-    /// First of all, the party's magic advances, see PartyMagic::advance(), and then the spells of `input.casts` are
-    /// cast, see cast(). So a spell cast in this frame lasts its whole duration from the end of the frame, and a
-    /// Levitate cast in it already lets the player fly.
+    /// First of all, the party's magic advances, see PartyMagic::advance(). Spells are cast with cast(), between
+    /// updates.
     ///
     /// Then the doors move. Doors that are not passable, see DoorState::passable(), block the player like obstacles.
     /// When `input.activate` becomes true, the player activates what they look at, and then, if `input.click` is set,
@@ -335,7 +331,7 @@ public:
     /// stay.
     std::vector<std::size_t> take_pile_activations() { return std::exchange(pile_activations_, {}); }
 
-    /// The spells that were cast since the last call, by update() or cast(), in the order they were cast, e.g. to play
+    /// The spells that were cast since the last call by cast(), in the order they were cast, e.g. to play
     /// their sounds. Casts that failed for want of mana are not among them. Clears the list.
     std::vector<Spell> take_casts() { return std::exchange(casts_, {}); }
 
