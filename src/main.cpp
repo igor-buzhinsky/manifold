@@ -73,6 +73,7 @@
 #include "ui/screen.hpp"
 #include "ui/screen_stack.hpp"
 #include "ui/spell_hud.hpp"
+#include "ui/spellbook_screen.hpp"
 #include "ui/text_field.hpp"
 #include "ui/ui_event.hpp"
 #include "util/asset_files.hpp"
@@ -791,23 +792,12 @@ constexpr SDL_Scancode kInventoryKey = SDL_SCANCODE_I;
 constexpr SDL_Scancode kTakeAllKey = SDL_SCANCODE_T;
 /// The key that loads the saved game as it was at the last autosave or exit, see manifold::SaveKind::kProgress.
 constexpr SDL_Keycode kLoadKey = SDLK_F9;
-/// The keys that cast spells. Like the movement keys, they are the keys at the places of C and L on US keyboards.
-constexpr SDL_Scancode kCandlelightKey = SDL_SCANCODE_C;
-constexpr SDL_Scancode kLevitateKey = SDL_SCANCODE_L;
+/// The key that opens and closes the party's spellbook. Like the movement keys, it is the key at the place of C on US
+/// keyboards.
+constexpr SDL_Scancode kSpellbookKey = SDL_SCANCODE_C;
 /// The key that turns mouse look on and off, at the place of M on US keyboards.
 constexpr SDL_Scancode kMouseLookKey = SDL_SCANCODE_M;
 
-/// The spell that `key` casts, if any.
-std::optional<manifold::Spell> spell_key(SDL_Scancode key) {
-    switch (key) {
-        case kCandlelightKey:
-            return manifold::Spell::kCandlelight;
-        case kLevitateKey:
-            return manifold::Spell::kLevitate;
-        default:
-            return std::nullopt;
-    }
-}
 /// With Ctrl, the key that quits the game at once. It is the key labelled Q, wherever it is, as is usual for shortcuts.
 constexpr SDL_Keycode kQuitKey = SDLK_Q;
 
@@ -841,8 +831,6 @@ struct Ui {
     float mouse_sensitivity = manifold::Settings{}.mouse_sensitivity;
     /// The motion of the mouse in this frame while mouse look was active, x right and y down.
     glm::vec2 mouse_motion{0.0f};
-    /// The spells whose keys were pressed in this frame while no screen was open, in order.
-    std::vector<manifold::Spell> casts;
     /// manifold::Game::level_starts() of the level whose things the screens may show, see close_old_level_screens().
     int level_starts = 0;
 
@@ -861,6 +849,9 @@ std::optional<manifold::NavKey> nav_key(const SDL_KeyboardEvent& key) {
     }
     if (key.scancode == kTakeAllKey) {
         return manifold::NavKey::kTakeAll;
+    }
+    if (key.scancode == kSpellbookKey) {
+        return manifold::NavKey::kSpellbook;
     }
     switch (key.key) {
         case SDLK_UP:
@@ -940,8 +931,8 @@ void handle_console_key(const SDL_KeyboardEvent& key, manifold::ConsoleWindow& c
 /// Handles a key press: the console key; Escape, which closes the console, leaves the screen on top, or asks `state`
 /// for the game menu; the keys of the console window while it is open; those of the screen on top while one is open;
 /// and otherwise the load key, which asks `state` to load the game, the inventory key, which asks `state` to show the
-/// party's inventory, the mouse look key, which turns `ui.mouse_look` on or off, and the keys of spells, which are kept
-/// in `ui.casts`.
+/// party's inventory, the spellbook key, which asks `state` to show the party's spellbook, and the mouse look key,
+/// which turns `ui.mouse_look` on or off.
 void handle_key_down(const SDL_KeyboardEvent& key, manifold::Window& window, manifold::ConsoleWindow& console_window,
                      manifold::CommandQueue& commands, manifold::ConsoleState& state, Ui& ui) {
     if (key.scancode == kConsoleKey) {
@@ -979,8 +970,8 @@ void handle_key_down(const SDL_KeyboardEvent& key, manifold::Window& window, man
     } else if (key.scancode == kMouseLookKey) {
         ui.mouse_look = !ui.mouse_look;
         manifold::log_info("Mouse look {}", ui.mouse_look ? "on" : "off");
-    } else if (const std::optional<manifold::Spell> spell = spell_key(key.scancode)) {
-        ui.casts.push_back(*spell);
+    } else if (key.scancode == kSpellbookKey) {
+        state.spellbook = true;
     }
 }
 
@@ -1171,7 +1162,6 @@ manifold::PlayerInput read_input(const Ui& ui, const manifold::ViewSettings& vie
         .activate = keys[SDL_SCANCODE_E],
         .click = click,
         .center_click = ui.center_click && !view.camera && !manifold::is_focus_click(*ui.center_click, ui.focus_time),
-        .casts = ui.casts,
     };
 }
 
@@ -1488,9 +1478,9 @@ void apply_ui_command(manifold::UiCommand command, manifold::ScreenStack& screen
 }
 
 /// Does what was asked for since the last frame, at the start of a frame: what a screen of the interface asked for,
-/// the menu that Escape or the `menu` command asked for, loading, and the inventory that I or the `open` command asked
-/// for. Saves the new game that the start menu offered
-/// once no screen is open, and then opens the Game over menu if the whole party is dead and no screen is open.
+/// the menu that Escape or the `menu` command asked for, loading, and the inventory or the spellbook that I, C or the
+/// `open` command asked for. Saves the new game that the start menu offered once no screen is open, and then opens the
+/// Game over menu if the whole party is dead and no screen is open.
 ///
 /// \param layout The layout of the first level of a new game, if given on the command line.
 /// \throws std::runtime_error if the `load` command asked to load and to stop on error, and loading fails.
@@ -1522,6 +1512,11 @@ void apply_requests(Ui& ui, manifold::ConsoleState& state, LevelSession& level, 
     // The inventory opens over the menus that are open, and in the loaded level.
     if (const std::optional<manifold::InventoryRequest> inventory = std::exchange(state.inventory, std::nullopt)) {
         open_inventory(*inventory, ui, game);
+    }
+    // So does the spellbook. Casting closes it, and the spell takes effect while the game is paused.
+    if (std::exchange(state.spellbook, false)) {
+        ui.screens.push(std::make_unique<manifold::SpellbookScreen>(
+            game.magic_config(), game.magic(), [&game](manifold::Spell spell) { return game.cast(spell); }));
     }
 }
 
@@ -1623,7 +1618,6 @@ void run(const Options& options) {
         ui.game_click.reset();
         ui.center_click.reset();
         ui.mouse_motion = glm::vec2(0.0f);
-        ui.casts.clear();
         // The player reached the exit, or a console command started the next level as if they had.
         level.follow(game, state.view, audio);
         level.autosave(game);

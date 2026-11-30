@@ -16,8 +16,17 @@ TEST(SpellsTest, KeysRoundTrip) {
 
 TEST(SpellsTest, DefaultNamesCostsAndDurations) {
     const MagicConfig config;
-    EXPECT_EQ(config.spell(Spell::kCandlelight), (SpellType{.name = "Candlelight", .cost = 5.0f, .duration = 60.0f}));
-    EXPECT_EQ(config.spell(Spell::kLevitate), (SpellType{.name = "Levitate", .cost = 10.0f, .duration = 60.0f}));
+    const SpellType& candlelight = config.spell(Spell::kCandlelight);
+    EXPECT_EQ(candlelight.name, "Candlelight");
+    EXPECT_FLOAT_EQ(candlelight.cost, 5.0f);
+    EXPECT_FLOAT_EQ(candlelight.duration, 60.0f);
+    const SpellType& levitate = config.spell(Spell::kLevitate);
+    EXPECT_EQ(levitate.name, "Levitate");
+    EXPECT_FLOAT_EQ(levitate.cost, 10.0f);
+    EXPECT_FLOAT_EQ(levitate.duration, 60.0f);
+    for (const SpellType& spell : config.spells) {
+        EXPECT_FALSE(spell.description.empty()) << spell.name;
+    }
     EXPECT_FLOAT_EQ(config.max_mana, 100.0f);
     EXPECT_FLOAT_EQ(config.mana_regeneration, 1.0f);
 }
@@ -25,7 +34,7 @@ TEST(SpellsTest, DefaultNamesCostsAndDurations) {
 TEST(SpellsTest, CastingAndRegainingFollowTheConfig) {
     MagicConfig config;
     config.max_mana = 20.0f;
-    config.spell(Spell::kLevitate) = {.name = "Float", .cost = 15.0f, .duration = 4.0f};
+    config.spell(Spell::kLevitate) = {.name = "Float", .description = "", .cost = 15.0f, .duration = 4.0f};
     PartyMagic magic = PartyMagic::fresh(config);
     EXPECT_EQ(magic, (PartyMagic{.mana = 20.0f, .max_mana = 20.0f, .spells = {}}));
     EXPECT_TRUE(magic.cast(Spell::kLevitate, config));

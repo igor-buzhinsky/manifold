@@ -16,8 +16,7 @@
 | Left mouse button | Activate what the clicked point of the view shows, as E does when aiming at it: from the eyes, up to 2 m away. The point can be anywhere in the view, also beyond the 45° that the view can be turned up or down. Each click activates once. Clicks on the portraits of the party, or between them, on the spells in effect or between them, and on the bar of mana do nothing, nor do clicks while the console is open, while the debug overlay has the keyboard, and while `camera` shows the view from elsewhere. With mouse look on, a click activates what the center of the view points at, as E does |
 | I | Open or close the party's inventory, see Inventory below |
 | M | Turn mouse look on or off, see Mouse look below |
-| C | Cast Candlelight, see Spells below |
-| L | Cast Levitate, see Spells below |
+| C | Open or close the party's spellbook, to cast spells, see Spells below |
 | F9 | Load the saved game as it was at the last autosave or exit (`save.json`), see Saving below |
 | `/~ (left of 1) | Open or close the console, see [DEBUGGING.md](DEBUGGING.md#console) |
 | F3 | Show or hide the debug overlay, see [DEBUGGING.md](DEBUGGING.md#debug-overlay) |
@@ -160,10 +159,20 @@ seconds of game time. Casting a spell that is in effect starts its 60 seconds ag
 added. Casting a spell plays its sound. If the party has less mana than a spell costs, nothing happens, without a
 sound.
 
-| Spell | Key | Cost | Effect |
-|---|---|---|---|
-| Candlelight | C | 5 | A warm light at the party's eyes. Without it the party has no light of its own, and sees only by the torches, the portal and the level's ambient light, if any |
-| Levitate | L | 10 | No gravity: Page Up and Page Down fly up and down, and the party floats where it is. Walls, floors, ceilings and closed doors still stop it, unlike noclip. It makes no footsteps. When the spell ends in the air, the party falls |
+C opens the spellbook over the darkened game, which is paused while it is open. On the left it lists the spells,
+greyed out where the party has less mana than they cost; the list scrolls with the mouse wheel when it has more spells
+than fit. On the right it tells what the selected spell does, its cost and duration, and how long it is still in effect,
+if it is; text that doesn't fit scrolls with the mouse wheel. Below are the party's mana and the Cast and Exit buttons.
+
+- A click on a spell, or Up and Down, selects it.
+- A double click on a spell, Enter or Space, or the Cast button casts the selected spell and closes the spellbook. The
+  Cast button is greyed out, and nothing is cast, while the party has less mana than the spell costs.
+- Escape, C or the Exit button closes the spellbook without casting.
+
+| Spell | Cost | Effect |
+|---|---|---|
+| Candlelight | 5 | A warm light at the party's eyes. Without it the party has no light of its own, and sees only by the torches, the portal and the level's ambient light, if any |
+| Levitate | 10 | No gravity: Page Up and Page Down fly up and down, and the party floats where it is. Walls, floors, ceilings and closed doors still stop it, unlike noclip. It makes no footsteps. When the spell ends in the air, the party falls |
 
 A new game starts without Candlelight. So that the party can see where it is, the first level always has a torch on
 one of the walls nearest to where the party starts, also if the room has other torches, unless every wall of the room

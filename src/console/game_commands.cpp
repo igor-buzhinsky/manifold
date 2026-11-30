@@ -369,7 +369,7 @@ void add_party_commands(Console& console, Game& game) {
                 });
 
     const std::string cast_usage = "cast " + spell_names();
-    console.add("cast", cast_usage, "Casts a spell, as its key does, if the party has enough mana for it.",
+    console.add("cast", cast_usage, "Casts a spell, as the spellbook does, if the party has enough mana for it.",
                 [&game, cast_usage](std::span<const std::string> arguments) {
                     expect_count(arguments, 1, cast_usage);
                     const std::optional<Spell> spell = parse_spell_key(arguments[0]);
@@ -586,6 +586,26 @@ std::size_t parse_pile(const std::string& text, const Game& game) {
     return static_cast<std::size_t>(index);
 }
 
+/// Asks `state` for what the `open` command's `arguments` name: an inventory, or the spellbook.
+///
+/// \throws CommandError if they name nothing, with `usage`, or a chest or pile that the level doesn't have.
+void request_open(std::span<const std::string> arguments, const Game& game, ConsoleState& state,
+                  const std::string& usage) {
+    if (arguments.size() == 1 && arguments[0] == "inventory") {
+        state.inventory = InventoryRequest{};
+    } else if (arguments.size() == 1 && arguments[0] == "spellbook") {
+        state.spellbook = true;
+    } else if (arguments.size() == 1 && arguments[0] == "drop") {
+        state.inventory = InventoryRequest{.drop = true};
+    } else if (arguments.size() == 2 && arguments[0] == "chest") {
+        state.inventory = InventoryRequest{.chest = parse_chest(arguments[1], game)};
+    } else if (arguments.size() == 2 && arguments[0] == "pile") {
+        state.inventory = InventoryRequest{.pile = parse_pile(arguments[1], game)};
+    } else {
+        throw CommandError("usage: " + usage);
+    }
+}
+
 /// The most items that one `give` gives, which keeps stacks far from the most that an int counts.
 constexpr int kMaxGiveCount = 1000000;
 
@@ -657,22 +677,13 @@ void add_item_commands(Console& console, CommandQueue& queue, Game& game, Consol
                     log_info("{} chests{}", chests.size(), list);
                 });
 
-    const std::string open_usage = "open inventory|chest N|pile N|drop";
+    const std::string open_usage = "open inventory|chest N|pile N|drop|spellbook";
     console.add("open", open_usage,
                 "Shows the party's items, as I does, or those of chest N or pile N next to them, as activating it "
-                "does, or those of the pile that the party drops items into, as the Drop items button does.",
+                "does, or those of the pile that the party drops items into, as the Drop items button does, or the "
+                "party's spellbook, as C does.",
                 [&game, &queue, &state, open_usage](std::span<const std::string> arguments) {
-                    if (arguments.size() == 1 && arguments[0] == "inventory") {
-                        state.inventory = InventoryRequest{};
-                    } else if (arguments.size() == 1 && arguments[0] == "drop") {
-                        state.inventory = InventoryRequest{.drop = true};
-                    } else if (arguments.size() == 2 && arguments[0] == "chest") {
-                        state.inventory = InventoryRequest{.chest = parse_chest(arguments[1], game)};
-                    } else if (arguments.size() == 2 && arguments[0] == "pile") {
-                        state.inventory = InventoryRequest{.pile = parse_pile(arguments[1], game)};
-                    } else {
-                        throw CommandError("usage: " + open_usage);
-                    }
+                    request_open(arguments, game, state, open_usage);
                     // As with `menu`, the main loop opens it at the start of the next frame.
                     queue.wait(1);
                 });

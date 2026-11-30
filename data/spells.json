@@ -1,11 +1,13 @@
 {
   "candlelight": {
     "name": "Candlelight",
+    "description": "A warm light shines from the party's eyes and shows the way where no torch burns.",
     "cost": 5,
     "duration": 60
   },
   "levitate": {
     "name": "Levitate",
+    "description": "The party floats free of gravity and can fly up and down. When the spell ends in the air, the party falls.",
     "cost": 10,
     "duration": 60
   }

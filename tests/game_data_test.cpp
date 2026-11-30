@@ -59,15 +59,17 @@ TEST(GameDataTest, TheGameLoadsItsDataFilesWithoutWarnings) {
     EXPECT_FALSE(data.game.level.items.items().empty());
     for (const SpellType& spell : data.game.magic.spells) {
         EXPECT_FALSE(spell.name.empty());
+        EXPECT_FALSE(spell.description.empty());
     }
 }
 
 TEST(GameDataTest, ReadsTheSpells) {
     Json json = shipped(kSpellsFileName);
-    json["levitate"] = {{"name", "Float"}, {"cost", 2.5}, {"duration", 30}};
+    json["levitate"] = {{"name", "Float"}, {"description", "Up."}, {"cost", 2.5}, {"duration", 30}};
     MagicConfig magic;
     parse_spells(json.dump(), "spells.json", magic);
-    EXPECT_EQ(magic.spell(Spell::kLevitate), (SpellType{.name = "Float", .cost = 2.5f, .duration = 30.0f}));
+    EXPECT_EQ(magic.spell(Spell::kLevitate),
+              (SpellType{.name = "Float", .description = "Up.", .cost = 2.5f, .duration = 30.0f}));
 }
 
 TEST(GameDataTest, ListsEveryProblemOfTheSpells) {
@@ -75,6 +77,7 @@ TEST(GameDataTest, ListsEveryProblemOfTheSpells) {
     json.erase("levitate");
     json["candlelight"]["cost"] = -1;
     json["candlelight"]["name"] = "";
+    json["candlelight"].erase("description");
     json["candlelight"].erase("duration");
     json["candlelight"]["colour"] = "white";
     json["fireball"] = Json::object();
@@ -82,6 +85,7 @@ TEST(GameDataTest, ListsEveryProblemOfTheSpells) {
     const std::string problems = problems_of([&] { parse_spells(json.dump(), "spells.json", magic); });
     EXPECT_TRUE(contains(problems, "spells.json: levitate is missing"));
     EXPECT_TRUE(contains(problems, "spells.json: candlelight.name is \"\", not a string that isn't empty"));
+    EXPECT_TRUE(contains(problems, "spells.json: candlelight.description is missing"));
     EXPECT_TRUE(contains(problems, "spells.json: candlelight.cost is -1, not a number of 0 or more"));
     EXPECT_TRUE(contains(problems, "spells.json: candlelight.duration is missing"));
     EXPECT_TRUE(contains(problems, "spells.json: candlelight.colour is unknown"));

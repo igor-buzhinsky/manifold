@@ -100,6 +100,9 @@ struct ConsoleState {
     /// The inventory to show over the open screens, as the `open` command asks, or nothing. The main loop does it at
     /// the start of the next frame and resets this.
     std::optional<InventoryRequest> inventory;
+    /// Whether to show the party's spellbook over the open screens, as the spellbook key (C) and `open spellbook` ask.
+    /// The main loop does it at the start of the next frame and resets this.
+    bool spellbook = false;
 };
 
 /// Largest width and height of a screenshot, in pixels.

@@ -235,8 +235,8 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   ends in the air, the party falls from rest. Loading moved from L to F9. The spells in effect are listed in white
   boxes in the top-right corner, and a blue bar in the bottom-right corner shows the mana (`spell_hud.hpp`). The save
   holds the mana and the spells in effect at the start of the level, with the time left of each, so the save format
-  version is 4. The `cast` command casts a spell as its key does, the `mana` cheat sets the mana, and `party` shows
-  both.
+  version is 4. The `cast` command casts a spell as its key did, the `mana` cheat sets the mana, and `party` shows
+  both. Later, C opened a spellbook instead, and L no longer casts Levitate.
 - **A torch at the start**: the first level of a game gets an extra torch on the wall nearest to where the player
   starts, also when the start room has torches or the level has ambient light, so the party isn't in the dark before
   casting Candlelight. The room layout keeps the wall sides of the start room that got no torch

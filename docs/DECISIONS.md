@@ -533,7 +533,8 @@ Drawbacks:
 
 ## 2026-11-19: Spells as timed effects that cost shared mana, starting with Candlelight and Levitate
 
-Status: **ACCEPTED**. Done in v0.3.
+Status: **ACCEPTED**. Done in v0.3. The keys of the spells (C and L) later gave way to a spellbook that C opens, which
+also shows how long a spell has left.
 
 Decision: the party has one pool of mana (100 of 100 at the start), which regains 1 per second of game time. A spell is
 an effect that lasts 60 seconds of game time after it is cast and costs mana when it is cast. Casting a spell that is in
@@ -1262,3 +1263,37 @@ Drawbacks:
 - A torch goes out as soon as the bottom of its flame is under water, also with most of the flame above it, and it goes
   out without smoke or sound. A torch lights again at once when the `water` command lowers the water.
 - There is no sound of water and no bar of breath yet: only the red of drowning tells that the breath ran out.
+
+## 2026-11-30: A spellbook on C instead of a key for each spell
+
+Status: **ACCEPTED**.
+
+Decision: C opens a spellbook, a screen over the paused game, and the keys of the spells (C for Candlelight and L for
+Levitate) are gone. It lists all spells in short rows on the left, which scroll when there are more than fit, and shows
+the selected spell's name, description, cost, duration and the time it has left on the right, as text that scrolls if
+it is too long, with the party's mana and the Cast and Exit buttons below. Unlike in a menu, a click only selects a
+spell; a double click, as in the inventory, Enter or Cast casts it and closes the book, and only if the party has enough
+mana. The descriptions are in `data/spells.json`, next to the names. The book lists the same spells for the whole party,
+since mana is shared.
+
+Gains:
+
+- Scales to many spells, where a key per spell runs out of keys and of what players can remember.
+- Tells the player what each spell does and costs, and whether the party can afford it, before casting.
+- Shows how long a spell has left, which the HUD only hints at by blinking in the last seconds.
+- Descriptions can be reworded without building the game, as the names can.
+
+Rejected alternatives:
+
+- **Keeping the keys next to the book**: two ways to cast while there are two spells; keys for chosen spells fit better
+  into a later quick bar.
+- **A menu of spells (MenuScreen)**: a click would cast at once, its rows are tall, and it has no room for descriptions.
+- **Casting with a single click**: easy to cast the wrong spell while reading about the others.
+- **Descriptions in code**: they are text to tune, like the names in the data file.
+
+Drawbacks:
+
+- Casting takes more keys or clicks: C, maybe a selection, then Enter, instead of one key.
+- The spell takes effect while the game is paused, so the book can't be used to time a cast to the frame, which doesn't
+  matter for spells that last a minute.
+- The list doesn't remember the last spell cast; it opens with the first spell selected.
