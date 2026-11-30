@@ -355,9 +355,6 @@ void Game::update(const PlayerInput& input, float dt) {
     }
     time_ += dt;
     magic_.advance(dt, magic_config_.mana_regeneration);
-    for (const Spell spell : input.casts) {
-        cast(spell);
-    }
     for (DoorState& door : doors_) {
         door.advance(dt);
     }
