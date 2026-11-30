@@ -1222,7 +1222,10 @@ Gains:
   air, as losing consciousness does; with 100 hit points as an ordinary person, death after about 2.6 minutes under
   water is close to real drowning, and characters with more hit points last longer. The damage per second has no jump
   where the quadratic damage takes over. Since all characters breathe the same, they share one breath and the same
-  damage. Rejected alternatives:
+  damage.
+
+Rejected alternatives:
+
 - **Water volumes** (boxes of water in some rooms, as the roadmap first said): pools with walls of their own and
   surfaces at several heights need placement rules in the layouts and tests against each volume; one height per level
   does what was asked.

@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 
+#include "party/drowning.hpp"
 #include "ui/overlay_mesh.hpp"
 
 namespace manifold {
@@ -34,13 +35,20 @@ TEST(DamageFlashTest, CoversThePictureOnlyWhileVisible) {
     }
 }
 
-TEST(DamageFlashTest, DrowningIsRedderTheLongerItLasts) {
-    EXPECT_FLOAT_EQ(drowning_opacity(0.0f, 120.0f), 0.0f);
-    EXPECT_FLOAT_EQ(drowning_opacity(1e-3f, 120.0f),
-                    kDrowningMinOpacity + ((kDrowningMaxOpacity - kDrowningMinOpacity) * 1e-3f / 120.0f));
-    EXPECT_FLOAT_EQ(drowning_opacity(60.0f, 120.0f), (kDrowningMinOpacity + kDrowningMaxOpacity) / 2.0f);
-    EXPECT_FLOAT_EQ(drowning_opacity(120.0f, 120.0f), kDrowningMaxOpacity);
-    EXPECT_FLOAT_EQ(drowning_opacity(500.0f, 120.0f), kDrowningMaxOpacity);
+TEST(DamageFlashTest, DrowningIsRedderTheMoreItHurt) {
+    EXPECT_FLOAT_EQ(drowning_opacity(0.0f), 0.0f);
+    EXPECT_FLOAT_EQ(drowning_opacity(1e-3f),
+                    kDrowningMinOpacity + ((kDrowningMaxOpacity - kDrowningMinOpacity) * 1e-3f / 100.0f));
+    EXPECT_FLOAT_EQ(drowning_opacity(50.0f), (kDrowningMinOpacity + kDrowningMaxOpacity) / 2.0f);
+    EXPECT_FLOAT_EQ(drowning_opacity(100.0f), kDrowningMaxOpacity);
+    EXPECT_FLOAT_EQ(drowning_opacity(500.0f), kDrowningMaxOpacity);
+}
+
+TEST(DamageFlashTest, DrowningIsReddestWhenAnOrdinaryPersonDies) {
+    // With the default drowning, the damage passes 99 after about 95.3 s, and 100 at 96 s.
+    const DrowningConfig config;
+    EXPECT_GT(drowning_opacity(drowning_damage(config, 95.3f)), kDrowningMaxOpacity - 0.01f);
+    EXPECT_FLOAT_EQ(drowning_opacity(drowning_damage(config, 97.0f)), kDrowningMaxOpacity);
 }
 
 }  // namespace

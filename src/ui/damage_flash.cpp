@@ -6,6 +6,7 @@
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 
+#include "party/drowning.hpp"
 #include "render/viewport.hpp"
 #include "ui/overlay_mesh.hpp"
 
@@ -27,11 +28,11 @@ float damage_flash_opacity(float elapsed, int damage) {
     return peak * (1.0f - (elapsed / kDamageFlashDuration));
 }
 
-float drowning_opacity(float drowning_time, float full_damage_time) {
-    if (drowning_time <= 0.0f) {
+float drowning_opacity(float damage) {
+    if (damage <= 0.0f) {
         return 0.0f;
     }
-    const float part = full_damage_time > 0.0f ? std::min(drowning_time / full_damage_time, 1.0f) : 1.0f;
+    const float part = std::min(damage / kFullDrowningDamage, 1.0f);
     return kDrowningMinOpacity + ((kDrowningMaxOpacity - kDrowningMinOpacity) * part);
 }
 
