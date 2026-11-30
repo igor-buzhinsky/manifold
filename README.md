@@ -24,7 +24,7 @@ Done so far (v0.1 to v0.3):
 - **Movement and collision** in full 3D: walking, running, jumping, ramps, and doors that block movement and light.
 - **A party** of three characters with hit points, shared mana and portraits from public-domain artworks in
   museum collections.
-- **Spells**: Candlelight (a light around the party) and Levitate, as timed effects.
+- **Spells**: Candlelight (a light around the party) and Levitate, as timed effects, cast from a spellbook.
 - **Sound**: footsteps that depend on the level's texture (grass, wood, metal or stone), doors and portals.
 - **Tools**: an in-game console with commands for inspecting levels, taking screenshots and cheats, which can also
   be scripted from the command line, and a Dear ImGui debug overlay.
@@ -34,7 +34,7 @@ Planned (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 - Monsters with navigation meshes, items and an inventory, damage from falling.
 - Water with swimming and diving.
 - Static 3D props (furniture, statues) loaded from glTF.
-- Attack spells and spell effects, a spell book, more level layouts, secrets.
+- Attack spells and spell effects, more level layouts, secrets.
 - In-game settings, Windows and macOS support.
 - Story and lore, eventually.
 

@@ -1132,13 +1132,13 @@ bool handle_events(manifold::Window& window, manifold::ConsoleWindow& console_wi
 /// Frames longer than this, e.g. after the window was dragged, count as this long to avoid jumps.
 constexpr float kMaxFrameTime = 0.1f;
 
-/// Reads the keys that are held down, and the click, the mouse look and the spells cast in this frame over the game.
+/// Reads the keys that are held down, and the click and the mouse look of this frame over the game.
 ///
 /// These are the key bindings, with those of handle_events(). Keep GAME_MANUAL.md up to date when changing
 /// them.
 ///
 /// \param ui     Where the left button was pressed over the game, see Ui::game_click, the motion of mouse look, see
-///               Ui::mouse_motion, and the spells cast, see Ui::casts.
+///               Ui::mouse_motion.
 /// \param view   How the game is shown. While a camera put in place shows the picture, clicks are ignored, since they
 ///               activate what the player's eyes see at that point of the picture, or at its center.
 /// \param player The player whose eyes the click activates from.
@@ -1513,8 +1513,10 @@ void apply_requests(Ui& ui, manifold::ConsoleState& state, LevelSession& level, 
     if (const std::optional<manifold::InventoryRequest> inventory = std::exchange(state.inventory, std::nullopt)) {
         open_inventory(*inventory, ui, game);
     }
-    // So does the spellbook. Casting closes it, and the spell takes effect while the game is paused.
-    if (std::exchange(state.spellbook, false)) {
+    // So does the spellbook, unless it is already on top. Casting closes it, and the spell takes effect while the game
+    // is paused.
+    if (std::exchange(state.spellbook, false) &&
+        dynamic_cast<const manifold::SpellbookScreen*>(ui.screens.top()) == nullptr) {
         ui.screens.push(std::make_unique<manifold::SpellbookScreen>(
             game.magic_config(), game.magic(), [&game](manifold::Spell spell) { return game.cast(spell); }));
     }

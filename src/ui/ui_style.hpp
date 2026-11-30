@@ -1,8 +1,13 @@
 #pragma once
 
+#include <cstddef>
+
 #include <glm/vec4.hpp>
 
 #include "render/viewport.hpp"
+#include "ui/overlay_mesh.hpp"
+#include "ui/rect.hpp"
+#include "ui/ui_event.hpp"
 
 namespace manifold {
 
@@ -35,5 +40,19 @@ inline constexpr glm::vec4 kUiBlackColor{0.0f, 0.0f, 0.0f, 1.0f};
 /// font and thin lines look a little uneven. Below 300 pixels, an interface pixel is less than a pixel of the picture,
 /// so thin lines and strokes of the font may vanish: the game isn't meant for such small pictures.
 float ui_scale(const PixelSize& picture);
+
+/// Width of a vertical scroll bar, and the space between it and what it scrolls, in interface pixels.
+inline constexpr float kUiScrollWidth = 3.0f;
+inline constexpr float kUiScrollGap = 2.0f;
+
+/// How many rows a turn of the mouse wheel scrolls, down if positive: a row per step, rounded, and at least one for
+/// the small steps of touchpads. Away from the user scrolls up.
+int wheel_rows(const ScrollEvent& scroll);
+
+/// Adds a vertical scroll bar to `mesh`: a dark track over `track`, and in it a lighter part that shows which `visible`
+/// of `total` rows are shown from row `first`, in whole interface pixels of `scale`. With no more rows than are shown,
+/// the lighter part fills the track.
+void add_scroll_bar(OverlayMesh& mesh, const Rect& track, float scale, std::size_t first, std::size_t visible,
+                    std::size_t total);
 
 }  // namespace manifold

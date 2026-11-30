@@ -239,6 +239,15 @@ TEST(SpellbookScreenTest, DrawsWithoutSpells) {
     EXPECT_FALSE(mesh.vertices().empty());
 }
 
+TEST(SpellbookScreenTest, ManaIsRoundedDownToAWholeNumber) {
+    Spellbook book;
+    EXPECT_EQ(book.screen->mana_text(), "Mana: 100 / 100");
+    book.magic.set_mana(2.79f);
+    EXPECT_EQ(book.screen->mana_text(), "Mana: 2 / 100");
+    book.magic.set_mana(4.999f);
+    EXPECT_EQ(book.screen->mana_text(), "Mana: 4 / 100");
+}
+
 TEST(SpellbookScreenTest, FormatsAmounts) {
     EXPECT_EQ(format_spell_amount(5.0f), "5");
     EXPECT_EQ(format_spell_amount(60.0f), "60");

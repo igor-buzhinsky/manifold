@@ -13,6 +13,7 @@
 #include "ui/overlay_mesh.hpp"
 #include "ui/rect.hpp"
 #include "ui/screen.hpp"
+#include "ui/ui_style.hpp"
 
 namespace manifold {
 
@@ -27,10 +28,10 @@ class ItemGrid {
 public:
     /// Sizes at scale 1, in interface pixels, see Placement::scale.
     static constexpr float kCellSize = 20.0f;
-    static constexpr float kCellGap = 1.0f;      ///< Between two cells.
-    static constexpr float kIconInset = 1.0f;    ///< Between the edge of a cell and its icon.
-    static constexpr float kScrollGap = 2.0f;    ///< Between the cells and the scroll bar.
-    static constexpr float kScrollWidth = 3.0f;  ///< Of the scroll bar.
+    static constexpr float kCellGap = 1.0f;                ///< Between two cells.
+    static constexpr float kIconInset = 1.0f;              ///< Between the edge of a cell and its icon.
+    static constexpr float kScrollGap = kUiScrollGap;      ///< Between the cells and the scroll bar.
+    static constexpr float kScrollWidth = kUiScrollWidth;  ///< Of the scroll bar.
 
     /// \param columns      Cells in a row, at least 1.
     /// \param visible_rows Rows shown at a time, at least 1.
