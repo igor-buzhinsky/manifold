@@ -316,11 +316,7 @@ std::optional<UiCommand> InventoryScreen::handle_key(NavKey key) {
 }
 
 void InventoryScreen::handle_scroll(const ScrollEvent& scroll, const PixelSize& picture) {
-    // Away from the user scrolls up. Small steps of touchpads scroll by a row each.
-    int rows = static_cast<int>(std::lround(-scroll.steps));
-    if (rows == 0 && scroll.steps != 0.0f) {
-        rows = scroll.steps > 0.0f ? -1 : 1;
-    }
+    const int rows = wheel_rows(scroll);
     for (std::size_t side = 0; side < sides_.size(); ++side) {
         if (sides_[side].grid.contains(scroll.position, grid_placement(side, picture))) {
             sides_[side].grid.scroll(rows, sides_[side].inventory->size());

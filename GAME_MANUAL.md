@@ -85,7 +85,7 @@ below), and M doesn't change the setting, so the next start is as the setting sa
 `--screenshot` (see the Console section of [DEBUGGING.md](DEBUGGING.md#console)) start with mouse look off, so they
 don't take the mouse; M still turns it on.
 
-While a menu, the inventory, the console or the debug overlay (F3) is open, mouse look pauses: the pointer comes back, to be used
+While a menu, the inventory, the spellbook, the console or the debug overlay (F3) is open, mouse look pauses: the pointer comes back, to be used
 with them, and the mouse doesn't turn the view. Mouse look goes on again once they are closed. It also lets the
 pointer go while the game's window doesn't have the focus.
 
@@ -162,7 +162,8 @@ sound.
 C opens the spellbook over the darkened game, which is paused while it is open. On the left it lists the spells,
 greyed out where the party has less mana than they cost; the list scrolls with the mouse wheel when it has more spells
 than fit. On the right it tells what the selected spell does, its cost and duration, and how long it is still in effect,
-if it is; text that doesn't fit scrolls with the mouse wheel. Below are the party's mana and the Cast and Exit buttons.
+if it is; text that doesn't fit scrolls with the mouse wheel. Below are the party's mana, rounded down to whole points,
+and the Cast and Exit buttons.
 
 - A click on a spell, or Up and Down, selects it.
 - A double click on a spell, Enter or Space, or the Cast button casts the selected spell and closes the spellbook. The

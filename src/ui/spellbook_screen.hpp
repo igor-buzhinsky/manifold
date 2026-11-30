@@ -14,6 +14,7 @@
 #include "ui/rect.hpp"
 #include "ui/screen.hpp"
 #include "ui/ui_event.hpp"
+#include "ui/ui_style.hpp"
 
 namespace manifold {
 
@@ -41,14 +42,14 @@ using CastSpell = std::function<bool(Spell)>;
 class SpellbookScreen : public Screen {
 public:
     /// Sizes at scale 1, in interface pixels, see Placement::scale.
-    static constexpr float kPadding = 10.0f;     ///< Between the edge of the panel and what is in it.
-    static constexpr float kGap = 4.0f;          ///< Between the rows of the panel: title, list and buttons.
-    static constexpr float kRowHeight = 14.0f;   ///< Of a spell in the list.
-    static constexpr float kRowGap = 1.0f;       ///< Between two spells in the list.
-    static constexpr float kListWidth = 110.0f;  ///< Of the list, with its scroll bar.
-    static constexpr float kScrollGap = 2.0f;    ///< Between the rows and the scroll bar.
-    static constexpr float kScrollWidth = 3.0f;  ///< Of the scroll bar.
-    static constexpr float kDetailsGap = 12.0f;  ///< Between the list and the text of the selected spell.
+    static constexpr float kPadding = 10.0f;               ///< Between the edge of the panel and what is in it.
+    static constexpr float kGap = 4.0f;                    ///< Between the rows of the panel: title, list and buttons.
+    static constexpr float kRowHeight = 14.0f;             ///< Of a spell in the list.
+    static constexpr float kRowGap = 1.0f;                 ///< Between two spells in the list.
+    static constexpr float kListWidth = 110.0f;            ///< Of the list, with its scroll bar.
+    static constexpr float kScrollGap = kUiScrollGap;      ///< Between the rows and the scroll bar.
+    static constexpr float kScrollWidth = kUiScrollWidth;  ///< Of the scroll bar.
+    static constexpr float kDetailsGap = 12.0f;            ///< Between the list and the text of the selected spell.
     static constexpr float kDetailsWidth = 200.0f;
     static constexpr float kLabelPadding = 4.0f;  ///< Left of the name of a spell in its row.
     static constexpr float kButtonHeight = 14.0f;
@@ -63,7 +64,7 @@ public:
 
     /// Shows `spells`, the first one selected.
     ///
-    /// \param config The names, costs and durations of the spells. It must outlive the screen.
+    /// \param config The names, descriptions, costs and durations of the spells. It must outlive the screen.
     /// \param magic  The party's mana and the spells in effect, which `cast` changes. It must outlive the screen.
     /// \param cast   Casts the selected spell, when the player asks.
     /// \param spells The spells of the list, top to bottom: all spells by default.
@@ -80,6 +81,9 @@ public:
     std::optional<Spell> selected_spell() const;
     /// Whether the party has enough mana for the selected spell, so that the Cast button can be pressed.
     bool can_cast() const;
+    /// The party's mana and its maximum as the screen shows them, e.g. "Mana: 87 / 100": always rounded down to whole
+    /// numbers, so that the mana is never shown enough for a spell that it isn't.
+    std::string mana_text() const;
     /// The index of the spell at the top of the list.
     std::size_t first_row() const { return first_row_; }
 

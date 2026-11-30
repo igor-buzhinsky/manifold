@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -47,6 +48,7 @@ TEST(ScreenStackTest, EmptyStackHandlesNothing) {
     EXPECT_FALSE(stack.hides_game());
     EXPECT_EQ(stack.handle(NavKey::kConfirm, kPicture), std::nullopt);
     EXPECT_TRUE(stack.build_layers(kPicture).empty());
+    EXPECT_EQ(stack.top(), nullptr);
     stack.pop();  // Does nothing.
     EXPECT_TRUE(stack.empty());
 }
@@ -54,7 +56,10 @@ TEST(ScreenStackTest, EmptyStackHandlesNothing) {
 TEST(ScreenStackTest, TopScreenGetsEventsAndAllAreDrawnBottomFirst) {
     ScreenStack stack;
     stack.push(std::make_unique<FakeScreen>(UiCommand::kLoad, true));
-    stack.push(std::make_unique<FakeScreen>(UiCommand::kExit, false));
+    auto top = std::make_unique<FakeScreen>(UiCommand::kExit, false);
+    const Screen* top_screen = top.get();
+    stack.push(std::move(top));
+    EXPECT_EQ(stack.top(), top_screen);
     EXPECT_EQ(stack.size(), 2U);
     EXPECT_TRUE(stack.hides_game());
     EXPECT_EQ(stack.handle(NavKey::kConfirm, kPicture), UiCommand::kExit);

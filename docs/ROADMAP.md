@@ -236,7 +236,7 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   boxes in the top-right corner, and a blue bar in the bottom-right corner shows the mana (`spell_hud.hpp`). The save
   holds the mana and the spells in effect at the start of the level, with the time left of each, so the save format
   version is 4. The `cast` command casts a spell as its key did, the `mana` cheat sets the mana, and `party` shows
-  both. Later, C opened a spellbook instead, and L no longer casts Levitate.
+  both. In v0.4, C opened a spellbook instead, and L no longer casts Levitate, see Spellbook there.
 - **A torch at the start**: the first level of a game gets an extra torch on the wall nearest to where the player
   starts, also when the start room has torches or the level has ambient light, so the party isn't in the dark before
   casting Candlelight. The room layout keeps the wall sides of the start room that got no torch
@@ -341,7 +341,7 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   or a layout that can't generate a level, stops the game with a list of all problems. The movement simulation reads
   them too; the tests use the defaults in code.
 - **Casting sounds**: `SPELL_SOUNDS` of the asset mapping gives each spell, by its key (`candlelight`, `levitate`),
-  the sound that plays when it is cast (`Game::take_casts()`, `SpellSounds`), with C or L or with the `cast` command;
+  the sound that plays when it is cast (`Game::take_casts()`, `SpellSounds`), from the spellbook or with the `cast` command;
   a cast that fails for want of mana is silent. For now both spells play "Shimmer glitter magic" (CC-BY 3.0) from
   `assets/sounds/spells/`.
 - **Saving in the middle of a level** (see [DECISIONS.md](DECISIONS.md)): there are two saves. `save.json` holds the
@@ -429,6 +429,12 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   also since levels change with water). The `water` console command shows, sets or drains the water, `level_info` and
   `player_info` tell about it, and the movement simulation floods half of its first levels up to 2.5 m above the start,
   so the player swims.
+- **Spellbook** (see [DECISIONS.md](DECISIONS.md)): C opens a spellbook over the paused game instead of casting
+  Candlelight, and L no longer casts Levitate (`SpellbookScreen`). It lists the spells in short rows that scroll when
+  there are more than fit, and shows the selected spell's name, description (`description` in `data/spells.json`),
+  cost, duration and time left, as text that scrolls if it doesn't fit, with the party's mana and the Cast and Exit
+  buttons. A click only selects a spell; a double click, Enter or Cast casts it and closes the book, if the party has
+  enough mana. `open spellbook` opens it from the console.
 
 ## Later (unordered)
 
@@ -447,7 +453,7 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   party can pick up.
 - **In-game settings**: a screen in the game menu to change the settings of `settings.json`, such as full-screen
   mode, which writes them to the player's `settings.json`.
-- Spells chosen from a spell book or a quick bar instead of a key each, and a sign when a cast fails.
+- A quick bar of chosen spells, each cast with a key, and a sign when a cast fails.
 - Attack spells, spell effects, projectiles that emit light (?).
 - Audio: ambient sound, a casting sound of its own for each spell.
 - Visibility culling (rooms and portals) if levels get large.

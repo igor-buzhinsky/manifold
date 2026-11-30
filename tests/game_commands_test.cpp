@@ -2,6 +2,7 @@
 
 #include <format>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -530,6 +531,17 @@ TEST(GameCommandsTest, OpenAsksForAnInventoryInTheNextFrame) {
                                   "open pile 1", "open drop 0"}) {
         fixture.expect_error(command);
     }
+}
+
+TEST(GameCommandsTest, OpenSpellbookAsksForTheSpellbookInTheNextFrame) {
+    Fixture fixture(make_game_with_items());
+    EXPECT_FALSE(fixture.state.spellbook);
+    fixture.run("open spellbook");
+    EXPECT_TRUE(fixture.state.spellbook);
+    EXPECT_EQ(fixture.state.inventory, std::nullopt);
+    fixture.state.spellbook = false;
+    fixture.expect_error("open spellbook 1");
+    EXPECT_FALSE(fixture.state.spellbook);
 }
 
 TEST(GameCommandsTest, DropPutsItemsIntoThePileUnderTheParty) {

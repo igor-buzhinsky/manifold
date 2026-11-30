@@ -1,7 +1,6 @@
 #include "ui/item_grid.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -26,9 +25,6 @@ namespace {
 constexpr glm::vec4 kCellColor{0.1f, 0.1f, 0.11f, 1.0f};
 /// Border of the selected cell.
 constexpr glm::vec4 kSelectedBorderColor = kUiTitleColor;
-/// The track of the scroll bar, and the part of it that shows which rows are shown.
-constexpr glm::vec4 kScrollTrackColor{0.1f, 0.1f, 0.11f, 1.0f};
-constexpr glm::vec4 kScrollThumbColor = kUiBorderColor;
 /// The number of items of a stack, and its shadow.
 constexpr glm::vec4 kCountColor{1.0f, 0.6f, 0.15f, 1.0f};
 constexpr glm::vec4 kCountShadowColor{0.0f, 0.0f, 0.0f, 0.85f};
@@ -138,15 +134,10 @@ void ItemGrid::add_to(OverlayMesh& mesh, const Placement& placement, std::size_t
 
     // The track as high as the grid, and in it the part of the rows that is shown, in whole interface pixels.
     const glm::vec2 grid_size = size(scale);
-    const glm::vec2 track_top_left = placement.area.top_left + glm::vec2(grid_size.x - (kScrollWidth * scale), 0.0f);
-    const glm::vec2 track_size{kScrollWidth * scale, grid_size.y};
-    mesh.add_rectangle(track_top_left, track_size, kScrollTrackColor);
-    const auto all_rows = static_cast<float>(rows(count));
-    const float track_pixels = grid_size.y / scale;
-    const float thumb_top = std::round(track_pixels * static_cast<float>(first_row(count)) / all_rows);
-    const float thumb_height = std::max(1.0f, std::round(track_pixels * static_cast<float>(visible_rows_) / all_rows));
-    mesh.add_rectangle(track_top_left + glm::vec2(0.0f, thumb_top * scale),
-                       {track_size.x, std::min(thumb_height, track_pixels - thumb_top) * scale}, kScrollThumbColor);
+    add_scroll_bar(mesh,
+                   {.top_left = placement.area.top_left + glm::vec2(grid_size.x - (kScrollWidth * scale), 0.0f),
+                    .size = {kScrollWidth * scale, grid_size.y}},
+                   scale, first_row(count), visible_rows_, rows(count));
 }
 
 void ItemGrid::add_icons(std::vector<IconPlacement>& icons, const Placement& placement,

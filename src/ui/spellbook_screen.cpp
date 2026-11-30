@@ -29,9 +29,6 @@ namespace {
 constexpr glm::vec4 kRowColor{0.1f, 0.1f, 0.11f, 1.0f};
 /// Border of the selected row.
 constexpr glm::vec4 kSelectedBorderColor = kUiTitleColor;
-/// The track of the scroll bar, and the part of it that shows which rows are shown, as in ItemGrid.
-constexpr glm::vec4 kScrollTrackColor{0.1f, 0.1f, 0.11f, 1.0f};
-constexpr glm::vec4 kScrollThumbColor = kUiBorderColor;
 
 /// Rounds `pixels` down to whole interface pixels of `scale`, so that the blocky font is drawn evenly.
 float floor_to_scale(float pixels, float scale) { return std::floor(pixels / scale) * scale; }
@@ -60,30 +57,6 @@ std::vector<DetailLine> make_detail_lines(Spell spell, const SpellType& type, co
                          .color = kUiTextColor});
     }
     return lines;
-}
-
-/// Adds a vertical scroll bar at `top_left`, `height` pixels high: a dark track, and in it a lighter part that shows
-/// which `visible` of `total` rows are shown from row `first`, in whole interface pixels, as in ItemGrid.
-void add_scroll_bar(OverlayMesh& mesh, const glm::vec2& top_left, float height, float scale, std::size_t first,
-                    std::size_t visible, std::size_t total) {
-    const glm::vec2 track_size{SpellbookScreen::kScrollWidth * scale, height};
-    mesh.add_rectangle(top_left, track_size, kScrollTrackColor);
-    const auto all_rows = static_cast<float>(std::max(total, visible));
-    const float track_pixels = height / scale;
-    const float thumb_top = std::round(track_pixels * static_cast<float>(first) / all_rows);
-    const float thumb_height = std::max(1.0f, std::round(track_pixels * static_cast<float>(visible) / all_rows));
-    mesh.add_rectangle(top_left + glm::vec2(0.0f, thumb_top * scale),
-                       {track_size.x, std::min(thumb_height, track_pixels - thumb_top) * scale}, kScrollThumbColor);
-}
-
-/// The rows that a turn of the mouse wheel scrolls, down if positive. Away from the user scrolls up. Small steps of
-/// touchpads scroll by a row each.
-int scroll_rows(const ScrollEvent& scroll) {
-    int rows = static_cast<int>(std::lround(-scroll.steps));
-    if (rows == 0 && scroll.steps != 0.0f) {
-        rows = scroll.steps > 0.0f ? -1 : 1;
-    }
-    return rows;
 }
 
 /// `first` moved by `rows`, from 0 to `last`.
@@ -176,6 +149,11 @@ Rect SpellbookScreen::cast_button(const PixelSize& picture) {
     const Rect exit = exit_button(picture);
     const float scale = ui_scale(picture);
     return {.top_left = exit.top_left - glm::vec2((kButtonWidth + kButtonGap) * scale, 0.0f), .size = exit.size};
+}
+
+std::string SpellbookScreen::mana_text() const {
+    return "Mana: " + format_spell_amount(std::floor(magic_->mana)) + " / " +
+           format_spell_amount(std::floor(magic_->max_mana));
 }
 
 std::vector<std::string> SpellbookScreen::details_lines() const {
@@ -299,12 +277,12 @@ std::optional<UiCommand> SpellbookScreen::handle(const UiEvent& event, const Pix
     }
     if (const auto* scroll_event = std::get_if<ScrollEvent>(&event)) {
         if (list_placement(picture).area.contains(scroll_event->position)) {
-            scroll(scroll_rows(*scroll_event));
+            scroll(wheel_rows(*scroll_event));
         } else if (details_area(picture).contains(scroll_event->position)) {
             const std::size_t count = details_lines().size();
             const std::size_t visible = visible_details_lines();
             details_first_line_ =
-                scrolled(details_first_line(), scroll_rows(*scroll_event), count > visible ? count - visible : 0);
+                scrolled(details_first_line(), wheel_rows(*scroll_event), count > visible ? count - visible : 0);
         }
         return std::nullopt;
     }
@@ -330,7 +308,9 @@ void SpellbookScreen::add_details(OverlayMesh& mesh, const PixelSize& picture) c
     }
     // Only text that needs more lines than are shown has a scroll bar.
     if (lines.size() > visible) {
-        add_scroll_bar(mesh, area.top_left + glm::vec2((kDetailsWidth - kScrollWidth) * scale, 0.0f), area.size.y,
+        add_scroll_bar(mesh,
+                       {.top_left = area.top_left + glm::vec2((kDetailsWidth - kScrollWidth) * scale, 0.0f),
+                        .size = {kScrollWidth * scale, area.size.y}},
                        scale, first, visible, lines.size());
     }
 }
@@ -368,17 +348,17 @@ void SpellbookScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
     }
 
     // The scroll bar of the list, as high as the list, also when all spells fit, as in ItemGrid.
-    add_scroll_bar(mesh, list.area.top_left + glm::vec2((kListWidth - kScrollWidth) * scale, 0.0f), list.area.size.y,
+    add_scroll_bar(mesh,
+                   {.top_left = list.area.top_left + glm::vec2((kListWidth - kScrollWidth) * scale, 0.0f),
+                    .size = {kScrollWidth * scale, list.area.size.y}},
                    scale, first_row_, kVisibleRows, spells_.size());
 
     add_details(mesh, picture);
 
-    // The party's mana at the left of the buttons' row, as a whole number rounded down, so that it is never shown
-    // enough for a spell that it isn't.
+    // The party's mana at the left of the buttons' row.
     const Rect cast = cast_button(picture);
     const Rect exit = exit_button(picture);
-    const std::string mana =
-        "Mana: " + format_spell_amount(std::floor(magic_->mana)) + " / " + format_spell_amount(magic_->max_mana);
+    const std::string mana = mana_text();
     const float text_y = cast.top_left.y + floor_to_scale((cast.size.y - (kTextLetterHeight * scale)) / 2.0f, scale);
     mesh.add_text({list.area.top_left.x, text_y}, mana, scale, kUiTextColor);
 
