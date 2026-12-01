@@ -35,8 +35,8 @@ scripts/lint_changed.py > "$SCRATCH/lint.txt" 2>&1; echo "exit $?"
 ```
 
 The status printed by `echo` is the one to read, also when the command runs in the background, whose own exit code is
-then `echo`'s. A status of 0 isn't always enough: the build must also print no `warning:`, since only CI makes
-warnings errors, and the movement simulation must print `OK`.
+then `echo`'s. A status of 0 isn't always enough: the build must also print no `warning:`, since the local Linux build
+doesn't make warnings errors, and the movement simulation must print `OK`.
 
 `scripts/lint_changed.py` runs the checks of the `lint` target only on the sources changed since the last
 commit, and on the .cpp files that include a changed header. It lints everything if `.clang-tidy`,
@@ -73,7 +73,7 @@ cmake --build build-windows > "$SCRATCH/windows-build.txt" 2>&1; echo "exit $?"
 ctest --test-dir build-windows --output-on-failure > "$SCRATCH/windows-tests.txt" 2>&1; echo "exit $?"
 ```
 
-CI runs the same build and tests for every change, so other changes can leave Windows to it.
+CI runs the same build and tests for every change to code, so other changes can leave Windows to it.
 
 - Python scripts in `scripts/` follow [docs/CODING_STYLE.md](docs/CODING_STYLE.md#python-scripts). After
   changing one, run the Python checks, which must pass:
