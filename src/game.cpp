@@ -145,8 +145,10 @@ void Game::teleport(const glm::vec3& position, std::optional<float> yaw) {
     climbing_ = false;
     footsteps_ = 0;
     surfacings_ = 0;
+    splashes_ = 0;
     time_under_water_ = 0.0f;
     step_progress_ = 1.0f - kFirstStepFraction;
+    stroke_progress_ = 1.0f - kFirstStepFraction;
     if (yaw) {
         player_.rotate(*yaw - player_.yaw(), 0.0f);
     }
@@ -319,8 +321,10 @@ void Game::start_level(Level level, std::uint64_t seed, int level_number, std::o
     chest_activations_.clear();
     footsteps_ = 0;
     surfacings_ = 0;
+    splashes_ = 0;
     time_under_water_ = 0.0f;
     step_progress_ = 1.0f - kFirstStepFraction;
+    stroke_progress_ = 1.0f - kFirstStepFraction;
     fall_random_.seed(seed ^ kFallSeedSalt);
     last_fall_impact_.reset();
     breath_ = Breath::full(drowning_config_);
@@ -706,6 +710,7 @@ bool Game::swim(const PlayerInput& input, const glm::vec3& walk, float dt, std::
     // Touching the floor below is standing on it, so that walking goes on from there once the water is shallower.
     player_.set_on_ground(result.correction.z > 0.0f);
     land(landed && !was_on_ground ? -vertical_speed : 0.0f);
+    count_strokes(glm::length(glm::vec2(result.position - start)));
     return true;
 }
 
@@ -779,8 +784,9 @@ void Game::land(float impact_speed) {
 }
 
 void Game::count_footsteps(float walked, float landing_speed, float step_length) {
+    int& steps = submersion() >= kSplashDepth ? splashes_ : footsteps_;
     if (landing_speed > kLandingSpeed) {
-        ++footsteps_;
+        ++steps;
         step_progress_ = 0.0f;
     }
     if (!player_.on_ground()) {
@@ -793,8 +799,24 @@ void Game::count_footsteps(float walked, float landing_speed, float step_length)
     }
     step_progress_ += walked / step_length;
     while (step_progress_ >= 1.0f) {
-        ++footsteps_;
+        ++steps;
         step_progress_ -= 1.0f;
+    }
+}
+
+void Game::count_strokes(float swum) {
+    if (eyes_under_water()) {
+        return;
+    }
+    if (swum < kStandingDistance) {
+        // Floating still: the next stroke comes soon after starting to swim again.
+        stroke_progress_ = std::max(stroke_progress_, 1.0f - kFirstStepFraction);
+        return;
+    }
+    stroke_progress_ += swum / kSwimStrokeLength;
+    while (stroke_progress_ >= 1.0f) {
+        ++splashes_;
+        stroke_progress_ -= 1.0f;
     }
 }
 

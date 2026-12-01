@@ -238,6 +238,8 @@ with its source, license, the files taken and how they were processed. A pack wh
   Freesound, CC0 1.0, cut to 15 s and made to loop.
 - Sound of surfacing: [Coming up from underwater](https://freesound.org/people/adviseme333/sounds/679410/) by
   adviseme333, from Freesound, CC0 1.0, cut to 2.55 s.
+- Splashes: [Water Splash in Lake 05](https://freesound.org/people/vero.marengere/sounds/524524/) by vero.marengere,
+  from Freesound, CC0 1.0, cut into 5 splashes.
 - Portraits: paintings, prints and photographs from the
   [Metropolitan Museum of Art](https://www.metmuseum.org/hubs/open-access) (Open Access, CC0 1.0) and the
   [Rijksmuseum](https://www.rijksmuseum.nl/) (public domain), cropped. The artist and title of each are in the

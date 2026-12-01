@@ -254,9 +254,9 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
 
 - TODO
   - Monsters as billboard sprites, with Recast/Detour navigation.
-  - **Water sounds**: splashes when falling into water, swimming and walking in water, and muffling the other sounds
-    under water. (The sounds of being under water and of surfacing are done, see Sound under water and Sound of
-    surfacing below.)
+  - **Water sounds**: a splash when falling into water, and muffling the other sounds under water. (The sounds of
+    being under water, of surfacing, and of wading and swimming are done, see Sound under water, Sound of surfacing
+    and Splashes below.)
   - **Static 3D props** loaded from glTF, with simple collision shapes (boxes, cylinders, hulls): furniture and
     decoration such as tables, crates, pillars and statues, and models for braziers, crystals and items, made in
     Blender or taken from free packs. Props don't move, so they can join the level mesh and cast shadows like walls.
@@ -480,10 +480,16 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   when it runs short, so the loop has no gap. The sound is "Underwater [Loop] AMB" (CC0 1.0) from
   `assets/sounds/underwater/`, 15 s of it with the first second crossfaded so that the end joins the start.
 - **Sound of surfacing**: when the player's eyes come up out of the water by their own move, after at least 0.5 s
-  under it (`Game::kMinTimeUnderWaterToSurface`), so that dipping briefly under the surface doesn't repeat it, a sound of
-  `SURFACING_SOUNDS` of the asset mapping plays at 0.7 of its level (`Game::take_surfacings()`, `WaterSounds` in
+  under it (`Game::kMinTimeUnderWaterToSurface`), so that dipping briefly under the surface doesn't repeat it, a sound
+  of `SURFACING_SOUNDS` of the asset mapping plays at 0.7 of its level (`Game::take_surfacings()`, `WaterSounds` in
   `main.cpp`). The water draining, a teleport or another level doesn't surface. The sound is 2.55 s of "Coming up from
   underwater" (CC0 1.0) from `assets/sounds/surfacing/`: the splash of rising out of the water.
+- **Splashes**: a footstep in water at least 5% of the player's height deep (`Game::kSplashDepth`, about the ankles)
+  is a splash instead, and a swimmer with the eyes above water splashes every 1.2 m swum horizontally
+  (`Game::kSwimStrokeLength`), about a stroke a second; floating, swimming up or down and swimming under water are
+  silent (`Game::take_splashes()`). A random sound of `SPLASH_SOUNDS` of the asset mapping plays for each, at the gain
+  of the footsteps (`WaterSounds` in `main.cpp`). The sounds are the 5 splashes of "Water Splash in Lake 05" (CC0 1.0)
+  in `assets/sounds/splashes/`, cut by `scripts/cut_sounds.py`.
 
 ## Later (unordered)
 

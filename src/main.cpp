@@ -319,27 +319,39 @@ constexpr float kUnderwaterGain = 0.3f;
 constexpr float kUnderwaterFadeTime = 0.3f;
 /// How loud the sound of surfacing is played, relative to its file, which is scaled to the same peak as the footsteps.
 constexpr float kSurfacingGain = 0.7f;
+/// How loud splashes of wading and swimming are played, relative to their files: as the footsteps, which they replace
+/// in water.
+constexpr float kSplashGain = 0.5f;
 
 /// The sounds of water. The sound of being under water fades in and out, and plays over and over while the player's
 /// eyes are under the water surface, see manifold::Game::eyes_under_water(), also while a screen pauses the game, but
 /// not once the party is defeated, e.g. drowned, see manifold::Game::defeated(). The sound of surfacing plays once for
-/// each surfacing, see manifold::Game::take_surfacings().
+/// each surfacing, see manifold::Game::take_surfacings(), and a splash for each splash of wading or swimming, see
+/// manifold::Game::take_splashes().
 class WaterSounds {
 public:
     explicit WaterSounds(const manifold::AssetMapping& assets)
         : underwater_(assets, manifold::AssetKey::kUnderwaterSounds),
           surfacing_(assets, manifold::AssetKey::kSurfacingSounds),
+          splashes_(assets, manifold::AssetKey::kSplashSounds),
           random_(random_seed()) {}
 
     /// Starts, goes on with, fades or pauses the sound of being under water for a frame of `dt` seconds, and plays the
-    /// sounds of surfacing since the last call. Two surfacings in a row sound different, if there is more than one
-    /// sound.
+    /// sounds of surfacing and the splashes since the last call. Two surfacings or splashes in a row sound different,
+    /// if there is more than one sound.
     void play(manifold::Game& game, float dt, manifold::AudioOutput& audio) {
         const int surfacings = game.take_surfacings();
         for (int i = 0; i < surfacings; ++i) {
             previous_surfacing_ = surfacing_.pick_other(previous_surfacing_, random_());
             if (const manifold::Sound* sound = surfacing_.get(previous_surfacing_)) {
                 audio.play(*sound, kSurfacingGain);
+            }
+        }
+        const int splashes = game.take_splashes();
+        for (int i = 0; i < splashes; ++i) {
+            previous_splash_ = splashes_.pick_other(previous_splash_, random_());
+            if (const manifold::Sound* sound = splashes_.get(previous_splash_)) {
+                audio.play(*sound, kSplashGain);
             }
         }
         const bool on = game.eyes_under_water() && !game.defeated();
@@ -352,7 +364,9 @@ private:
     float level_ = 0.0f;             ///< How far it faded in, see manifold::fade_level().
     manifold::SoundSet surfacing_;
     manifold::AssetIndex previous_surfacing_ = 0;  ///< The index of the sound of surfacing played last.
-    manifold::Rng random_;                         ///< Picks the sounds of surfacing. It doesn't depend on the seed.
+    manifold::SoundSet splashes_;
+    manifold::AssetIndex previous_splash_ = 0;  ///< The index of the splash played last.
+    manifold::Rng random_;  ///< Picks the sounds of surfacing and the splashes. It doesn't depend on the seed.
 };
 
 /// How loud footsteps are played, relative to the files: they are scaled to the same peak as the other sounds, but

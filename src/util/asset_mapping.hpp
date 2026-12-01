@@ -36,6 +36,7 @@ enum class AssetKey : std::uint8_t {
     kItemMoveSounds,       ///< Items move between the party and a container or a pile, see InventoryScreen.
     kUnderwaterSounds,     ///< Played over and over while the player's eyes are under water. The first is used.
     kSurfacingSounds,      ///< The player's eyes come up out of the water, see Game::take_surfacings().
+    kSplashSounds,         ///< Wading or swimming at the surface, see Game::take_splashes().
     kGrassFootstepSounds,  ///< Footsteps in levels of TextureKind::kGrass.
     kWoodFootstepSounds,   ///< Footsteps in levels of TextureKind::kWood.
     kMetalFootstepSounds,  ///< Footsteps in levels of TextureKind::kMetal.
@@ -51,14 +52,14 @@ enum class AssetKey : std::uint8_t {
 };
 
 /// All keys of the asset mapping, in the order of AssetKey.
-inline constexpr std::array<AssetKey, 20> kAssetKeys{
-    AssetKey::kDoorOpenSounds,     AssetKey::kDoorCloseSounds,     AssetKey::kChestOpenSounds,
-    AssetKey::kPileOpenSounds,     AssetKey::kExitSounds,          AssetKey::kItemMoveSounds,
-    AssetKey::kUnderwaterSounds,   AssetKey::kSurfacingSounds,     AssetKey::kGrassFootstepSounds,
-    AssetKey::kWoodFootstepSounds, AssetKey::kMetalFootstepSounds, AssetKey::kStoneFootstepSounds,
-    AssetKey::kGrassLevelTextures, AssetKey::kWoodLevelTextures,   AssetKey::kMetalLevelTextures,
-    AssetKey::kStoneLevelTextures, AssetKey::kMalePortraits,       AssetKey::kFemalePortraits,
-    AssetKey::kAnyPortraits,       AssetKey::kItemPileSprites,
+inline constexpr std::array<AssetKey, 21> kAssetKeys{
+    AssetKey::kDoorOpenSounds,      AssetKey::kDoorCloseSounds,    AssetKey::kChestOpenSounds,
+    AssetKey::kPileOpenSounds,      AssetKey::kExitSounds,         AssetKey::kItemMoveSounds,
+    AssetKey::kUnderwaterSounds,    AssetKey::kSurfacingSounds,    AssetKey::kSplashSounds,
+    AssetKey::kGrassFootstepSounds, AssetKey::kWoodFootstepSounds, AssetKey::kMetalFootstepSounds,
+    AssetKey::kStoneFootstepSounds, AssetKey::kGrassLevelTextures, AssetKey::kWoodLevelTextures,
+    AssetKey::kMetalLevelTextures,  AssetKey::kStoneLevelTextures, AssetKey::kMalePortraits,
+    AssetKey::kFemalePortraits,     AssetKey::kAnyPortraits,       AssetKey::kItemPileSprites,
 };
 
 /// The name of a key in the asset mapping file, e.g. `DOOR_OPEN_SOUNDS`, `FOOTSTEP_SOUNDS_GRASS`,
