@@ -178,9 +178,9 @@ movement after every frame, see [AGENTS.md](AGENTS.md); it isn't run in CI, sinc
 Pass `-DMANIFOLD_BUILD_TESTS=OFF` to the first `cmake` command to skip building the tests, or
 `-DMANIFOLD_WARNINGS_AS_ERRORS=ON` to fail on compiler warnings in Manifold's own code.
 
-[CI](.github/workflows/ci.yml) builds with GCC and with Clang, with warnings as errors, runs the tests, and runs the
-`lint` target and the Python checks on each push to `main` and on each pull request that changes more than Markdown
-files.
+[CI](.github/workflows/ci.yml) builds with GCC and with Clang, with warnings as errors, runs the tests, cross-builds
+for Windows with warnings as errors and runs the tests under Wine, and runs the `lint` target and the Python checks on
+each push to `main` and on each pull request that changes more than Markdown files.
 
 To make a release, raise the version in `project()` in [CMakeLists.txt](CMakeLists.txt), merge that into `main`,
 and push a tag of the same version, such as `v0.3.0`, on that commit:
