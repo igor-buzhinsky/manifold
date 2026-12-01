@@ -76,16 +76,17 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
-  # Cross-builds for Windows x86_64 with cmake/mingw-w64.cmake, which makes Wine run the tests. Wine sets up its
-  # directory at its first start, while CMake lists the tests, without asking anything: there is no display, and Mono
-  # and Gecko, which it would offer to install, are turned off.
+  # Cross-builds for Windows x86_64 with cmake/mingw-w64.cmake, which makes Wine run the tests: CMake lists them right
+  # after linking them, in the Build step, and runs them in the Test step. Wine sets up its directory in a step of its
+  # own before, so that the listing doesn't wait for it, without asking anything: there is no display, and Mono and
+  # Gecko, which it would offer to install, are turned off.
   windows:
     name: Build for Windows (MinGW-w64) and test under Wine
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
       WINEDEBUG: -all  # Wine's own messages would bury the output of the tests.
-      WINEDLLOVERRIDES: mscoree,mshtml=
+      WINEDLLOVERRIDES: mscoree,mshtml=  # Turns off Mono and Gecko, which Wine would offer to install.
     steps:
       - uses: actions/checkout@v7
         with:
@@ -95,6 +96,8 @@ jobs:
         with:
           packages: ${{ env.WINDOWS_APT_PACKAGES }}
           cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DMANIFOLD_WARNINGS_AS_ERRORS=ON
+      - name: Set up Wine
+        run: wineboot --init
       - name: Build
         run: cmake --build build
       - name: Test

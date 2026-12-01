@@ -458,9 +458,9 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   the terminal. On every platform, the log also goes to `manifold.log` in the game's data directory, and the log of the
   previous run is kept as `manifold.old.log` (`set_log_file()`).
 - **Windows in CI**: a CI job cross-builds the game for Windows with MinGW-w64, with warnings as errors, and runs the
-  unit tests under Wine, on every pull request and push to `main`; releases wait for it too. Agents also build for
-  Windows locally after changes to platform code, file and path handling, system headers or CMake (see
-  [AGENTS.md](../AGENTS.md)).
+  unit tests under Wine, on each push to `main` and each pull request that changes more than Markdown files; releases
+  wait for it too. Agents also build for Windows locally after changes to platform code, file and path handling,
+  system headers or CMake (see [AGENTS.md](../AGENTS.md)).
 
 ## Later (unordered)
 
