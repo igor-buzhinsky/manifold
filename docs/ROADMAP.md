@@ -38,7 +38,7 @@ rogue-like, procedurally generated 3D levels. There is no story or lore yet.
 | Debug UI | **Dear ImGui** | In use | The debug overlay (F3): live tuning of lights, frame times, player state. |
 | Game UI | Own code | In use | Menus, later the party screen: own controls drawn with the console's blocky font, see [DECISIONS.md](DECISIONS.md). |
 | Navigation | **Recast/Detour** | Later | Navmeshes for monsters, including multi-layer levels. |
-| Sound decoding | **stb_vorbis** | In use | OGG Vorbis, decoded when the game or a level starts. SDL3 mixes up to 4 sounds at a time. |
+| Sound decoding | **stb_vorbis** | In use | OGG Vorbis, decoded when the game or a level starts. SDL3 mixes up to 4 sounds at a time, and a loop besides them. |
 | Save files | **nlohmann/json** | In use | Saves are plain JSON, see [DECISIONS.md](DECISIONS.md). |
 
 Rejected alternatives:
@@ -254,7 +254,8 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
 
 - TODO
   - Monsters as billboard sprites, with Recast/Detour navigation.
-  - **Water sounds**: splashes when falling into water, swimming, walking in water, and the muffled sound under water.
+  - **Water sounds**: splashes when falling into water, swimming and walking in water, and muffling the other sounds
+    under water. (The sound of being under water is done, see Sound under water below.)
   - **Static 3D props** loaded from glTF, with simple collision shapes (boxes, cylinders, hulls): furniture and
     decoration such as tables, crates, pillars and statues, and models for braziers, crystals and items, made in
     Blender or taken from free packs. Props don't move, so they can join the level mesh and cast shadows like walls.
@@ -469,6 +470,13 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   (`Screen::take_sounds()`), which `ScreenStack` collects after each event, so it isn't lost when the screen closes,
   and the main loop plays it. Activating a bag plays a sound of `PILE_OPEN_SOUNDS`, for now the same file, picked at
   random each time (`ObjectSounds`) rather than when the level is generated, since bags come and go during a level.
+- **Sound under water**: while the player's eyes are under water (`Game::eyes_under_water()`), a sound of
+  `UNDERWATER_SOUNDS` of the asset mapping plays over and over, at 0.3 of its level, since the party may stay under
+  water for minutes, and fades in and out in 0.3 s (`fade_level()`, `UnderwaterSound` in `main.cpp`). It also plays
+  while a screen pauses the game, and pauses where it is when the eyes come out, to go on from there.
+  `AudioOutput::set_loop()` plays it on an audio stream of its own besides the 4 voices, which SDL asks for more data
+  when it runs short, so the loop has no gap. The sound is "Underwater [Loop] AMB" (CC0 1.0) from
+  `assets/sounds/underwater/`, 15 s of it with the first second crossfaded so that the end joins the start.
 
 ## Later (unordered)
 

@@ -35,6 +35,7 @@
 #include <SDL3/SDL_messagebox.h>
 #endif
 
+#include "audio/fade.hpp"
 #include "audio/sound.hpp"
 #include "audio/sound_set.hpp"
 #include "audio/spell_sounds.hpp"
@@ -309,6 +310,30 @@ private:
     manifold::SoundSet item_move_;
     manifold::AssetIndex previous_item_move_ = 0;  ///< The index of the item move sound played last.
     manifold::Rng random_;                         ///< Picks the sounds. It doesn't depend on the seed.
+};
+
+/// How loud the sound of being under water is played, relative to its file: much more quietly than other sounds,
+/// since the party may stay under water for minutes.
+constexpr float kUnderwaterGain = 0.3f;
+/// How long the sound of being under water takes to fade in or out, in seconds.
+constexpr float kUnderwaterFadeTime = 0.3f;
+
+/// The sound of being under water, played over and over while the player's eyes are under the water surface, see
+/// manifold::Game::eyes_under_water(), also while a screen pauses the game. It fades in and out.
+class UnderwaterSound {
+public:
+    explicit UnderwaterSound(const manifold::AssetMapping& assets)
+        : sounds_(assets, manifold::AssetKey::kUnderwaterSounds) {}
+
+    /// Starts, goes on with, fades or pauses the sound for a frame of `dt` seconds.
+    void play(const manifold::Game& game, float dt, manifold::AudioOutput& audio) {
+        level_ = manifold::fade_level(level_, game.eyes_under_water(), dt, kUnderwaterFadeTime);
+        audio.set_loop(sounds_.get(0), level_ * kUnderwaterGain);
+    }
+
+private:
+    manifold::SoundSet sounds_;  ///< The first is played.
+    float level_ = 0.0f;         ///< How far it faded in, see manifold::fade_level().
 };
 
 /// How loud footsteps are played, relative to the files: they are scaled to the same peak as the other sounds, but
@@ -1625,6 +1650,7 @@ void run(const Options& options) {
     const manifold::SpellSounds spell_sounds(assets);
     FootstepSounds footsteps(assets);
     UiSounds ui_sounds(assets);
+    UnderwaterSound underwater_sound(assets);
     const manifold::OverlayRenderer overlay_renderer;
     PartyPortraits portraits(assets);
     const ItemIcons icons(assets, game.items());
@@ -1696,6 +1722,7 @@ void run(const Options& options) {
         play_spell_sounds(game, spell_sounds, audio);
         footsteps.play(game, audio);
         ui_sounds.play(ui.screens, audio);
+        underwater_sound.play(game, frame_time, audio);
         // A new game or a loaded one has another party.
         portraits.follow(game.party());
 

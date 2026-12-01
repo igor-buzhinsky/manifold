@@ -70,6 +70,7 @@ endif()
 # Game logic and everything else that doesn't need a window or OpenGL lives in a library,
 # so that tests can link against it.
 add_library(manifold_core STATIC
+    src/audio/fade.cpp
     src/audio/sound.cpp
     src/audio/sound_set.cpp
     src/audio/spell_sounds.cpp
@@ -225,6 +226,7 @@ if(MANIFOLD_BUILD_TESTS)
         tests/damage_flash_test.cpp
         tests/door_test.cpp
         tests/drowning_test.cpp
+        tests/fade_test.cpp
         tests/fall_damage_test.cpp
         tests/game_commands_test.cpp
         tests/game_test.cpp
