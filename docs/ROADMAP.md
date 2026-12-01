@@ -465,7 +465,8 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   to start the game, which Windows may warn about since it isn't signed, and where its log is.
 - **Sound of moving items**: each move of items between the party's inventory and a chest or a bag on the floor plays
   a sound of `ITEM_MOVE_SOUNDS` of the asset mapping, "grab-item" (CC0 1.0) from `assets/sounds/item_move/`, and Take
-  all plays one for all items; moves within one grid are silent. `InventoryScreen` asks for it with a `UiSound`
+  all plays one for all items; moves within one grid are silent. Activating a bag plays a sound of `PILE_OPEN_SOUNDS`,
+  for now the same file, picked at random each time (`ObjectSounds`), since bags come and go during a level. `InventoryScreen` asks for it with a `UiSound`
   (`Screen::take_sounds()`), which `ScreenStack` collects after each event, so it isn't lost when the screen closes,
   and the main loop plays it.
 

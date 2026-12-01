@@ -2,7 +2,7 @@
 
 The sound [grab-item](https://freesound.org/people/1bob/sounds/651515/) by 1bob, from
 [Freesound](https://freesound.org/), played when items move between the party's inventory and a chest or a bag on the
-floor.
+floor (`ITEM_MOVE_SOUNDS`), and when a bag on the floor is opened (`PILE_OPEN_SOUNDS`).
 
 - **License**: CC0 1.0 Universal ([public domain](https://creativecommons.org/publicdomain/zero/1.0/)), as stated on the
   sound's page. Credit is not required. Freesound gives no license file with the download.

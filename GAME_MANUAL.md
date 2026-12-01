@@ -209,7 +209,7 @@ small circle of 0.2 m: if that circle overlaps the circle of a bag already there
 overlaps most, so that the floor doesn't fill with bags. A bag that gets no items, or loses all of them, is gone. It has
 one of four sizes by the weight of its items: a pouch of 0.3 m below 5 kg, 0.45 m from 5 kg, 0.6 m from 20 kg and a sack
 of 0.8 m from 60 kg. It is drawn as blocky as the walls, and it doesn't block the way. Activating it, with E or a click,
-shows what it holds next to the party's items, as for a chest. E reaches a bag up to 2 m away horizontally, also when
+makes a sound and shows what it holds next to the party's items, as for a chest. E reaches a bag up to 2 m away horizontally, also when
 looking down at it from farther along the view, and when a bag lies in front of the party's feet, where a drop would put
 it, E opens it if the view points at nothing else, since it is below the center of the view. Bags stay where they are
 while the party is in the level, and are saved; a level that starts again from its start has none.

@@ -13,6 +13,9 @@
     "sounds/door_open/kenney-rpg-audio/doorOpen_1.ogg",
     "sounds/door_open/kenney-rpg-audio/doorOpen_2.ogg"
   ],
+  "PILE_OPEN_SOUNDS": [
+    "sounds/item_move/freesound-org/651515-grab-item.ogg"
+  ],
   "EXIT_SOUNDS": [
     "sounds/portal/kenney-digital-audio/spaceTrash1.ogg",
     "sounds/portal/kenney-digital-audio/spaceTrash2.ogg",
