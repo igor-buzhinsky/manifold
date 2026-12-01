@@ -1468,6 +1468,27 @@ TEST(GameTest, ItemsCanBeDroppedWhileLevitatingOnlyOnTheFloor) {
     EXPECT_FALSE(game.can_drop());
 }
 
+TEST(GameTest, ItemsCanBeDroppedWhileLevitatingOnARampOnlyWhereTheFeetRestOnIt) {
+    GameConfig config = make_config();
+    config.level.items = make_test_items();
+    // make_ramp_level(): a ramp from x = -2 to 2, rising by 2.5 m towards +x, see the test below.
+    Game game(config, make_ramp_level());
+    move_to(game, {0.0f, 0.0f, 2.0f});
+    ASSERT_TRUE(game.cast(Spell::kLevitate));
+    game.update({}, 0.01f);
+    EXPECT_FALSE(game.player().on_ground());
+    EXPECT_TRUE(game.can_drop());
+    // Flying up the ramp, it lifts the feet onto its highest point under them.
+    EXPECT_TRUE(run_until(game, {.forward = 1.0f}, [&game] { return game.player().position().x > 1.0f; }));
+    EXPECT_TRUE(game.touches_floor());
+    EXPECT_TRUE(game.can_drop());
+    // Flying down the ramp leaves the party hovering above it.
+    game.teleport(game.player().position(), kPi);
+    EXPECT_TRUE(run_until(game, {.forward = 1.0f}, [&game] { return game.player().position().x < 0.0f; }));
+    EXPECT_FALSE(game.touches_floor());
+    EXPECT_FALSE(game.can_drop());
+}
+
 TEST(GameTest, ItemsCanBeDroppedUpAndDownARampButNotIntoAHole) {
     GameConfig config = make_config();
     config.level.items = make_test_items();

@@ -391,14 +391,14 @@ public:
     /// Where a pile that the party drops items into now is made, if it can drop items: on the floor below drop_spot(),
     /// ItemPileConfig::drop_distance in front of the player, in the direction they face.
     ///
-    /// Only while the player's feet touch a floor, see touches_floor(), so never with noclip or in the air, also while
-    /// levitating, and only where that floor is less than ItemPileConfig::max_drop_depth below the player's feet, so
-    /// that items can be dropped up or down a ramp, but not over a hole or a ledge down to a floor far below. A thin
-    /// upright probe
-    /// falls there from ItemPileConfig::same_floor_height above the feet to that depth below them: if it finds no
-    /// floor, or is pushed sideways by an edge below the feet, such as the side of a ramp, there is no such point. The
-    /// spot is within the player's circle, which nothing enters above the feet, so it is never in a wall, a block or a
-    /// door, and on a ramp up, it is still below the feet, which rest on the highest point of the ramp under them.
+    /// Only while the player's feet touch a floor, see touches_floor(), so also while levitating with the feet on a
+    /// floor, but never with noclip or in the air, and only where that floor is less than
+    /// ItemPileConfig::max_drop_depth below the player's feet, so that items can be dropped up or down a ramp, but not
+    /// over a hole or a ledge down to a floor far below. A thin upright probe falls there from
+    /// ItemPileConfig::same_floor_height above the feet to that depth below them: if it finds no floor, or is pushed
+    /// sideways by an edge below the feet, such as the side of a ramp, there is no such point. The spot is within the
+    /// player's circle, which nothing enters above the feet, so it is never in a wall, a block or a door, and on a ramp
+    /// up, it is still below the feet, which rest on the highest point of the ramp under them.
     std::optional<glm::vec3> drop_point() const;
     /// Whether the player's feet touch a floor: on the ground (see Player::on_ground()), or, while Levitate is in
     /// effect without noclip, less than kMinSnapDistance (1 mm) above a floor, e.g. after flying down onto it.
@@ -477,7 +477,8 @@ public:
     static constexpr float kStandingDistance = 1e-4f;
     /// How far down a player on the ground looks for the ground after moving, at least, in metres, see move_player().
     /// In a very short frame, gravity pulls a standing player down by less than a float can add to their height (at 6.6
-    /// m, a frame under about 0.15 ms), so the fall doesn't reach the floor; looking this far finds it.
+    /// m, a frame under about 0.15 ms), so the fall doesn't reach the floor; looking this far finds it. Also how close
+    /// below the feet a floor touches them, see touches_floor(), and a ledge holds a swimmer, see swim().
     static constexpr float kMinSnapDistance = 1e-3f;
     /// How close a swimmer must be to a ledge, in metres, to climb onto it, see update(): about touching it.
     static constexpr float kLedgeReach = 0.05f;
