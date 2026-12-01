@@ -34,6 +34,8 @@ std::string_view asset_key_name(AssetKey key) {
             return "CHEST_OPEN_SOUNDS";
         case AssetKey::kExitSounds:
             return "EXIT_SOUNDS";
+        case AssetKey::kItemMoveSounds:
+            return "ITEM_MOVE_SOUNDS";
         case AssetKey::kGrassFootstepSounds:
             return "FOOTSTEP_SOUNDS_GRASS";
         case AssetKey::kWoodFootstepSounds:
@@ -77,6 +79,7 @@ AssetType asset_key_type(AssetKey key) {
         case AssetKey::kDoorCloseSounds:
         case AssetKey::kChestOpenSounds:
         case AssetKey::kExitSounds:
+        case AssetKey::kItemMoveSounds:
         case AssetKey::kGrassFootstepSounds:
         case AssetKey::kWoodFootstepSounds:
         case AssetKey::kMetalFootstepSounds:

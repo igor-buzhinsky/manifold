@@ -268,6 +268,33 @@ void play_spell_sounds(manifold::Game& game, const manifold::SpellSounds& sounds
     }
 }
 
+/// The sounds that the screens of the interface ask for, see manifold::UiSound, loaded once.
+class UiSounds {
+public:
+    explicit UiSounds(const manifold::AssetMapping& assets)
+        : item_move_(assets, manifold::AssetKey::kItemMoveSounds), random_(random_seed()) {}
+
+    /// Plays the sounds that the screens asked for since the last call, see manifold::ScreenStack::take_sounds(). Two
+    /// in a row sound different, if there is more than one sound of the kind.
+    void play(manifold::ScreenStack& screens, manifold::AudioOutput& audio) {
+        for (const manifold::UiSound kind : screens.take_sounds()) {
+            switch (kind) {
+                case manifold::UiSound::kItemMove:
+                    previous_item_move_ = item_move_.pick_other(previous_item_move_, random_());
+                    if (const manifold::Sound* sound = item_move_.get(previous_item_move_)) {
+                        audio.play(*sound);
+                    }
+                    break;
+            }
+        }
+    }
+
+private:
+    manifold::SoundSet item_move_;
+    manifold::AssetIndex previous_item_move_ = 0;  ///< The index of the item move sound played last.
+    manifold::Rng random_;                         ///< Picks the sounds. It doesn't depend on the seed.
+};
+
 /// How loud footsteps are played, relative to the files: they are scaled to the same peak as the other sounds, but
 /// come often and from close by.
 constexpr float kFootstepGain = 0.5f;
@@ -1581,6 +1608,7 @@ void run(const Options& options) {
     const ObjectSounds object_sounds(assets);
     const manifold::SpellSounds spell_sounds(assets);
     FootstepSounds footsteps(assets);
+    UiSounds ui_sounds(assets);
     const manifold::OverlayRenderer overlay_renderer;
     PartyPortraits portraits(assets);
     const ItemIcons icons(assets, game.items());
@@ -1651,6 +1679,7 @@ void run(const Options& options) {
         follow_objects(game, ui, object_sounds, audio);
         play_spell_sounds(game, spell_sounds, audio);
         footsteps.play(game, audio);
+        ui_sounds.play(ui.screens, audio);
         // A new game or a loaded one has another party.
         portraits.follow(game.party());
 

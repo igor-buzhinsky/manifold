@@ -25,8 +25,15 @@ std::optional<UiCommand> ScreenStack::handle(const UiEvent& event, const PixelSi
     if (screens_.empty()) {
         return std::nullopt;
     }
-    return screens_.back()->handle(event, picture);
+    Screen& top = *screens_.back();
+    const std::optional<UiCommand> command = top.handle(event, picture);
+    // Taken at once, so that they aren't lost when the screen closes.
+    const std::vector<UiSound> sounds = top.take_sounds();
+    sounds_.insert(sounds_.end(), sounds.begin(), sounds.end());
+    return command;
 }
+
+std::vector<UiSound> ScreenStack::take_sounds() { return std::exchange(sounds_, {}); }
 
 std::vector<ScreenLayer> ScreenStack::build_layers(const PixelSize& picture) const {
     std::vector<ScreenLayer> layers(screens_.size());

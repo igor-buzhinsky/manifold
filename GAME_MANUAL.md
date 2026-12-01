@@ -197,7 +197,8 @@ Activating a chest opens its items in a grid on the left, with the party's on th
 holds is chosen when the level is generated: a wooden chest holds at most three items, usually one or two, and a golden
 one at most five, usually two to four, and more valuable ones. Items can be moved between the two grids, and they stay
 where they were put while the party is in the level. A level that starts again, e.g. after loading, has its chests full
-again. Items moved to the other grid join the stack of their kind there, or start a new stack at its end.
+again. Items moved to the other grid join the stack of their kind there, or start a new stack at its end. Each move to
+the other grid makes a sound, and Take all makes one for all items.
 
 The Drop items button, at the bottom right of the party's inventory, drops items on the floor: it shows the party's
 items next to those of a bag on the floor, titled "Items on the floor", and items are moved into the bag as into a

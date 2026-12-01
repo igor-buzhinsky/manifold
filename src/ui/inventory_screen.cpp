@@ -211,6 +211,9 @@ void InventoryScreen::move(ItemSelection from, std::size_t side, int count, bool
                     count);
         return;
     }
+    if (side != from.side) {
+        sounds_.push_back(UiSound::kItemMove);
+    }
     if (select_moved) {
         select({.side = side, .index = index});
     } else if (!whole) {
@@ -256,19 +259,26 @@ void InventoryScreen::take_all() {
     }
     Inventory& container = *sides_[0].inventory;
     Inventory& party = *sides_[party_side()].inventory;
+    bool moved = false;
     while (!container.empty()) {
         try {
             move_stack(container, 0, party);
+            moved = true;
         } catch (const std::overflow_error&) {
             log_warning("The stack of {} can't take {} more items", catalog_->at(container.stacks()[0].item).name,
                         container.stacks()[0].count);
             break;
         }
     }
+    if (moved) {
+        sounds_.push_back(UiSound::kItemMove);
+    }
     if (selection_ && selection_->side == 0) {
         selection_.reset();
     }
 }
+
+std::vector<UiSound> InventoryScreen::take_sounds() { return std::exchange(sounds_, {}); }
 
 std::optional<UiCommand> InventoryScreen::handle_split(const UiEvent& event, const PixelSize& picture) {
     if (const NavKey* key = std::get_if<NavKey>(&event); key != nullptr && *key == NavKey::kInventory) {
