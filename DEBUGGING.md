@@ -77,8 +77,8 @@ Console commands inspect the game, e.g. to test a level. There are three ways to
 - In the console window, which the `/~ key opens over the top half of the picture. It shows the log and
   an input line. While it is open, the keys type into it and the player stands still.
 - In the terminal the game was started from (not on Windows, where the game has no console window): type them one per
-  line. They can also be piped into a normal run, which,
-  unlike `--exec`, uses the settings (e.g. full screen) and saves, e.g. with a scratch directory for the save:
+  line. They can also be piped into a normal run, which, unlike `--exec`, uses the settings (e.g. full screen) and
+  saves, e.g. with a scratch directory for the save:
 
   ```sh
   (sleep 2; echo "menu close"; echo "screenshot full.png"; sleep 1; echo quit) | XDG_DATA_HOME=/tmp/m ./build/manifold 42

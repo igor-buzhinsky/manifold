@@ -193,6 +193,18 @@ install(FILES ${stb_SOURCE_DIR}/LICENSE DESTINATION licenses RENAME stb.txt)
 install(FILES ${imgui_SOURCE_DIR}/LICENSE.txt DESTINATION licenses RENAME imgui.txt)
 install(FILES ${nlohmann_json_SOURCE_DIR}/LICENSE.MIT DESTINATION licenses RENAME nlohmann_json.txt)
 install(FILES external/glad/LICENSE DESTINATION licenses RENAME glad.txt)
+# A MinGW build has the MinGW-w64 runtime, with winpthreads, linked in, whose license asks for its notice in copies.
+# Ubuntu's package of it has the notices of all its parts in one file. (GCC's own runtime libraries need none.)
+if(MINGW)
+    set(MANIFOLD_MINGW_LICENSE /usr/share/doc/mingw-w64-x86-64-dev/copyright CACHE FILEPATH
+        "The license of the MinGW-w64 runtime, which `cmake --install` copies")
+    if(EXISTS ${MANIFOLD_MINGW_LICENSE})
+        install(FILES ${MANIFOLD_MINGW_LICENSE} DESTINATION licenses RENAME mingw-w64.txt)
+    else()
+        message(WARNING "${MANIFOLD_MINGW_LICENSE} doesn't exist, so a copy of the game would lack the license of "
+                        "the MinGW-w64 runtime: install mingw-w64-x86-64-dev or set MANIFOLD_MINGW_LICENSE")
+    endif()
+endif()
 
 if(MANIFOLD_BUILD_TESTS)
     enable_testing()

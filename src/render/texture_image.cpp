@@ -93,8 +93,8 @@ int stb_size(const std::string& bytes) {
 std::optional<std::string> read_image_file(const std::filesystem::path& path) {
     try {
         return read_text_file(path);
-    } catch (const std::runtime_error& error) {
-        log_warning("Can't load {}: {}", path_to_utf8(path), error.what());
+    } catch (const std::runtime_error&) {  // Its message would repeat the path.
+        log_warning("Can't load {}: the file can't be read", path_to_utf8(path));
         return std::nullopt;
     }
 }

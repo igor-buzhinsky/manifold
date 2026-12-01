@@ -200,7 +200,7 @@ manifold::Image load_texture_of_level(const manifold::Game& game, const manifold
                               texture.index);
         return manifold::fallback_texture();
     }
-    manifold::log_info("Texture: {} ({}x{}), kind {}", path->string(), image->width, image->height,
+    manifold::log_info("Texture: {} ({}x{}), kind {}", manifold::path_to_utf8(*path), image->width, image->height,
                        manifold::texture_kind_name(texture.kind));
     return std::move(*image);
 }
@@ -529,10 +529,10 @@ bool load_game(manifold::Game& game, const std::optional<std::filesystem::path>&
             throw std::runtime_error("there is no directory for saves");
         }
         if (!std::filesystem::exists(*path)) {
-            throw std::runtime_error("there is no saved game in " + path->string());
+            throw std::runtime_error("there is no saved game in " + manifold::path_to_utf8(*path));
         }
         game.load(manifold::read_save_file(*path));
-        manifold::log_info("Loaded the game from {}", path->string());
+        manifold::log_info("Loaded the game from {}", manifold::path_to_utf8(*path));
         return true;
     } catch (const std::runtime_error& error) {
         if (stop_on_error) {

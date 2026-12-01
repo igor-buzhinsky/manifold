@@ -242,4 +242,5 @@ with its source, license, the files taken and how they were processed. A pack wh
 The source code of Manifold is licensed under the [Mozilla Public License 2.0](LICENSE). Third-party files keep
 their own licenses: the assets in `assets/` (see Credits above), the generated OpenGL loader in `external/glad/`
 (see its [LICENSE](external/glad/LICENSE)), and the libraries that CMake downloads (glm, SDL3, stb, Dear ImGui,
-nlohmann/json and googletest).
+nlohmann/json and googletest). The Windows build also has the MinGW-w64 runtime linked in, whose license
+`cmake --install` copies into `licenses/` with the others.
