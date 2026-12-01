@@ -99,8 +99,9 @@ any, so neither can file names. Angles are in degrees. Screenshots don't show th
 the crosshair, the portraits of the party, the spells in effect, the bar of mana and an open menu.
 
 The log, which the console window shows, also goes to stderr and to `manifold.log` in the game's data directory, next
-to the saves (`~/.local/share/manifold/` on Linux, `%APPDATA%\manifold\` on Windows). The file is emptied when the
-game starts, also for runs with `--exec`, and holds everything up to a crash.
+to the saves (`~/.local/share/manifold/` on Linux, `%APPDATA%\manifold\` on Windows). The file is written through after
+every message, so it holds everything up to a crash. When the game starts, also for runs with `--exec`, the log of the
+previous run is kept as `manifold.old.log`, so that the log of a crash survives one more start.
 
 Keys of the console window:
 

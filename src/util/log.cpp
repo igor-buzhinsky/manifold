@@ -5,6 +5,7 @@
 #include <ios>
 #include <iostream>
 #include <string_view>
+#include <system_error>
 #include <utility>
 
 #include "util/utf8_path.hpp"
@@ -50,12 +51,20 @@ void log_message(LogLevel level, std::string_view message) {
     }
 }
 
-bool set_log_file(const std::filesystem::path& path) {
+bool set_log_file(const std::filesystem::path& path, const std::filesystem::path& previous) {
     std::ofstream& file = log_file();
     file.close();
     file.clear();
     if (path.empty()) {
         return true;
+    }
+    std::error_code error;
+    if (!previous.empty() && std::filesystem::exists(path, error)) {
+        std::filesystem::rename(path, previous, error);
+        if (error) {
+            log_warning("Can't keep the previous log {} as {}: {}", path_to_utf8(path), path_to_utf8(previous),
+                        error.message());
+        }
     }
     file.open(path, std::ios::binary | std::ios::trunc);
     if (!file) {

@@ -33,9 +33,11 @@ void set_log_listener(LogListener listener);
 /// The game writes its log to a file because on Windows it has no console window, so stderr is lost. The file is
 /// written through after every message, so it holds everything up to a crash.
 ///
-/// \param path The file, which is emptied first, or an empty path to close the file that is set.
+/// \param path     The file, which is emptied first, or an empty path to close the file that is set.
+/// \param previous Where the log of the previous run, which `path` holds, is kept, replacing the one before, so that
+///                 the log of a crash survives the next start; or an empty path to drop it.
 /// \return Whether the file could be opened. If it couldn't, a warning is logged and messages go only to stderr.
-bool set_log_file(const std::filesystem::path& path);
+bool set_log_file(const std::filesystem::path& path, const std::filesystem::path& previous = {});
 
 /// Writes an info message, formatted like std::format().
 template <typename... Args>

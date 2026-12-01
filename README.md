@@ -159,8 +159,9 @@ cmake --install build-windows --prefix manifold-windows  # a copy of the game to
 
 The executables are linked statically, so they need only the DLLs of Windows itself. Under Wine,
 `wine build-windows/manifold.exe 42` runs the game, with the OpenGL driver of Linux. On Windows, the game has no console
-window: it writes its log to `manifold.log` in `%APPDATA%\manifold\`, where its saves are, and shows an error that
-stops it in a message box. Console commands can't be typed into its terminal or piped into it, but `--exec` works.
+window: it writes its log to `manifold.log` in `%APPDATA%\manifold\`, where its saves are (the log of the previous run
+is `manifold.old.log` there), and shows an error that stops it in a message box. Console commands can't be typed into
+its terminal or piped into it, but `--exec` works.
 
 ## Tests
 

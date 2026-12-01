@@ -1385,8 +1385,9 @@ Decision: support Windows x86_64 from v0.4, with these parts:
   same way. A real Windows computer is the last check of each release archive before it is published.
 - **No console window**: the game is a windowed program (`WIN32_EXECUTABLE`), with the `WinMain()` of SDL_main.h,
   which also gives `main()` its arguments in UTF-8. Since stderr is lost there, the log also goes to `manifold.log` in
-  the game's data directory (`%APPDATA%\manifold\` on Windows), emptied at each start and written through after each
-  message; this is done on Linux too, so that bug reports work alike. An error that stops the game is also shown in a
+  the game's data directory (`%APPDATA%\manifold\` on Windows), written through after each message. At each start, the
+  log of the previous run is kept as `manifold.old.log`, so that the log of a crash survives one more start, also a
+  start with `--exec`. This is done on Linux too, so that bug reports work alike. An error that stops the game is also shown in a
   message box on Windows. Console commands can't come from the terminal on Windows; `--exec` and the console window
   work.
 - **Paths in UTF-8**: all text in the game is UTF-8, so paths are converted with `path_to_utf8()` and `utf8_to_path()`
@@ -1413,6 +1414,10 @@ Rejected alternatives:
 - **A console program**: simpler, since logs and terminal commands would work unchanged, but every start would open a
   console window next to the game.
 - **A log file only on Windows**: less to write on Linux, but bug reports would differ between platforms.
+- **Only one log file, emptied at each start**: simpler, but the next start, such as a run with `--exec` for a
+  screenshot, would erase the log of a crash before it is sent.
+- **No log file for runs with `--exec`**, as they leave the saves alone: a crash's log would survive such runs, but not
+  a normal start, and scripted runs on Windows would have no log at all.
 - **stb's own UTF-8 options (`STBI_WINDOWS_UTF8`)**: they cover stb_image and stb_image_write but not stb_vorbis, so
   reading the files with the game's streams is needed anyway.
 
