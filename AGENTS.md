@@ -68,6 +68,7 @@ and run the tests under Wine, as in "Building for Windows" of [README.md](README
 `g++-mingw-w64-x86-64-posix` and Wine; the first build takes a few minutes. The build must print no `warning:`:
 
 ```sh
+/usr/lib/x86_64-linux-gnu/wine/wineserver -p > /dev/null 2>&1; wineboot --init > /dev/null 2>&1   # see README.md
 cmake -S . -B build-windows -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DMANIFOLD_WARNINGS_AS_ERRORS=ON
 cmake --build build-windows > "$SCRATCH/windows-build.txt" 2>&1; echo "exit $?"
 ctest --test-dir build-windows --output-on-failure > "$SCRATCH/windows-tests.txt" 2>&1; echo "exit $?"
