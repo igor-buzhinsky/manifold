@@ -165,6 +165,9 @@ PartyMagic parse_magic(const nlohmann::json& object) {
             }
             throw_invalid("spell", name, names.c_str());
         }
+        if (!spell_fields(*spell).duration) {
+            throw_invalid("spell", name, "a spell that lasts");
+        }
         if (magic.active(*spell)) {
             throw_invalid("spell", name, "each spell at most once");
         }

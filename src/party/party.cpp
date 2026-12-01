@@ -63,6 +63,15 @@ bool party_defeated(std::span<const Character> party) {
     return !party.empty() && std::ranges::all_of(party, [](const Character& character) { return character.dead(); });
 }
 
+void heal_party(std::span<Character> party, int hp) {
+    for (Character& character : party) {
+        if (!character.dead()) {
+            // Compared before it is added, so that a huge `hp` can't overflow.
+            character.hp = hp >= character.max_hp - character.hp ? character.max_hp : character.hp + hp;
+        }
+    }
+}
+
 bool is_portrait_key(AssetKey key) {
     return key == AssetKey::kMalePortraits || key == AssetKey::kFemalePortraits || key == AssetKey::kAnyPortraits;
 }

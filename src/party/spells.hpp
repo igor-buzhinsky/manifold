@@ -9,32 +9,69 @@
 
 namespace manifold {
 
-/// A spell that the party can cast. Each spell is an effect that lasts for a while, see PartyMagic.
+/// A spell that the party can cast. A spell either is an effect that lasts for a while, see PartyMagic, or takes effect
+/// at once when it is cast, see SpellFields::duration.
 enum class Spell : std::uint8_t {
     kCandlelight,     ///< A light at the player's eyes, see scene_lighting().
     kLevitate,        ///< No gravity: the player flies up and down, but still collides, see Game::update().
     kWaterbreathing,  ///< The party breathes under water and doesn't drown, see advance_breath().
+    kMassHeal,        ///< At once, heals each living character of the party, see Game::cast() and heal_party().
 };
 
 /// All spells, in the order of the enum.
-inline constexpr std::array<Spell, 3> kAllSpells{Spell::kCandlelight, Spell::kLevitate, Spell::kWaterbreathing};
+inline constexpr std::array<Spell, 4> kAllSpells{Spell::kCandlelight, Spell::kLevitate, Spell::kWaterbreathing,
+                                                 Spell::kMassHeal};
 
 /// The key of a spell, as saves store it, console commands take it and the spell file names it: `candlelight`,
-/// `levitate` or `waterbreathing`.
+/// `levitate`, `waterbreathing` or `mass_heal`.
 const char* spell_key(Spell spell);
+
+/// Which numbers of SpellType a spell has, besides its cost, and so which fields it has in the spell file. What a
+/// spell does decides it, so it is in code rather than in the file.
+struct SpellFields {
+    /// Whether the spell lasts for SpellType::duration. Otherwise it takes effect at once when it is cast, is never in
+    /// effect, see PartyMagic::spells, and its duration is 0.
+    bool duration = false;
+    /// Whether the spell has a SpellType::effect_strength, a whole number, such as the hit points that it heals.
+    /// Otherwise its strength is 0.
+    bool effect_strength = false;
+};
+
+/// The numbers that `spell` has, see SpellFields.
+SpellFields spell_fields(Spell spell);
+
+/// The placeholder of SpellType::description that spell_description() replaces with SpellType::effect_strength.
+inline constexpr std::string_view kEffectStrengthPlaceholder = "{effect_strength}";
 
 /// The spell with the key spell_key(), or nothing if `key` is none.
 std::optional<Spell> parse_spell_key(std::string_view key);
 
-/// What a spell costs and how long it lasts, and its name, read from the spell file, see load_game_data().
+/// What a spell costs, how long it lasts and how strong it is, and its name, read from the spell file, see
+/// load_game_data().
 struct SpellType {
-    std::string name;         ///< What the screen shows, e.g. "Candlelight".
-    std::string description;  ///< What the spell does, in a sentence or two, as the spellbook shows it.
-    float cost = 0.0f;        ///< How much mana casting it costs, 0 or more.
-    float duration = 0.0f;    ///< How long it lasts after it is cast, in seconds of game time, positive.
+    std::string name;  ///< What the screen shows, e.g. "Candlelight".
+    /// What the spell does, in a sentence or two, as the spellbook shows it with spell_description(). A spell with an
+    /// effect strength tells it with kEffectStrengthPlaceholder, e.g. "Heals {effect_strength} HP.", since the
+    /// spellbook doesn't show it otherwise.
+    std::string description;
+    float cost = 0.0f;  ///< How much mana casting it costs, 0 or more.
+    /// How long it lasts after it is cast, in seconds of game time: positive for a spell with SpellFields::duration,
+    /// and 0 for one that takes effect at once.
+    float duration = 0.0f;
+    /// How strong its effect is, e.g. the hit points that Mass Heal heals: a positive whole number for a spell with
+    /// SpellFields::effect_strength, and 0 for others.
+    int effect_strength = 0;
 
     bool operator==(const SpellType&) const = default;
 };
+
+/// The SpellType::description of `type` as the spellbook shows it: with each kEffectStrengthPlaceholder replaced by
+/// the effect strength.
+std::string spell_description(const SpellType& type);
+
+/// An amount of mana or seconds as the spellbook shows it: a whole number if it is one, and otherwise with one decimal,
+/// e.g. "5" or "2.5".
+std::string format_spell_amount(float amount);
 
 /// Mana of a new party by default, which is also its maximum, see MagicConfig::max_mana.
 inline constexpr float kStartMana = 100.0f;
@@ -61,6 +98,10 @@ struct MagicConfig {
                         "drowning starts at once.",
          .cost = 10.0f,
          .duration = 120.0f},
+        {.name = "Mass Heal",
+         .description = "Instantly heals {effect_strength} HP for all living party members.",
+         .cost = 20.0f,
+         .effect_strength = 5},
     }};
 
     /// The settings of `spell`.
@@ -70,7 +111,7 @@ struct MagicConfig {
     bool operator==(const MagicConfig&) const = default;
 };
 
-/// A spell that is in effect.
+/// A spell that is in effect, one with SpellFields::duration.
 struct ActiveSpell {
     Spell spell = Spell::kCandlelight;
     float remaining = 0.0f;  ///< Seconds of game time until it ends, positive.
@@ -82,15 +123,17 @@ struct ActiveSpell {
 struct PartyMagic {
     float mana = kStartMana;      ///< From 0 to `max_mana`.
     float max_mana = kStartMana;  ///< Positive.
-    /// The spells in effect, in the order they were first cast, each at most once.
+    /// The spells in effect, in the order they were first cast, each at most once. A spell without
+    /// SpellFields::duration is never among them.
     std::vector<ActiveSpell> spells;
 
     /// A party of a new game, with all mana of `config` and no spells in effect.
     static PartyMagic fresh(const MagicConfig& config);
 
     /// Casts a spell, if there is enough mana: takes its SpellType::cost, and lets it last for its
-    /// SpellType::duration. A spell that is already in effect keeps its place in `spells`, and lasts for the duration
-    /// from now: what was left of it is not added.
+    /// SpellType::duration if it has SpellFields::duration. A spell that is already in effect keeps its place in
+    /// `spells`, and lasts for the duration from now: what was left of it is not added. A spell that takes effect at
+    /// once only costs mana here: Game::cast() gives its effect.
     ///
     /// \param spell  The spell.
     /// \param config Costs and durations of the spells.

@@ -11,6 +11,7 @@ TEST(SpellsTest, KeysRoundTrip) {
     }
     EXPECT_STREQ(spell_key(Spell::kCandlelight), "candlelight");
     EXPECT_STREQ(spell_key(Spell::kWaterbreathing), "waterbreathing");
+    EXPECT_STREQ(spell_key(Spell::kMassHeal), "mass_heal");
     EXPECT_FALSE(parse_spell_key("Levitate").has_value());
     EXPECT_FALSE(parse_spell_key("").has_value());
 }
@@ -29,8 +30,18 @@ TEST(SpellsTest, DefaultNamesCostsAndDurations) {
     EXPECT_EQ(waterbreathing.name, "Waterbreathing");
     EXPECT_FLOAT_EQ(waterbreathing.cost, 10.0f);
     EXPECT_FLOAT_EQ(waterbreathing.duration, 120.0f);
-    for (const SpellType& spell : config.spells) {
-        EXPECT_FALSE(spell.description.empty()) << spell.name;
+    const SpellType& mass_heal = config.spell(Spell::kMassHeal);
+    EXPECT_EQ(mass_heal.name, "Mass Heal");
+    EXPECT_FLOAT_EQ(mass_heal.cost, 20.0f);
+    EXPECT_EQ(mass_heal.effect_strength, 5);
+    EXPECT_EQ(spell_description(mass_heal), "Instantly heals 5 HP for all living party members.");
+    // Each spell has the numbers of its fields, and no others.
+    for (const Spell spell : kAllSpells) {
+        const SpellType& type = config.spell(spell);
+        const SpellFields fields = spell_fields(spell);
+        EXPECT_FALSE(type.description.empty()) << spell_key(spell);
+        EXPECT_EQ(type.duration > 0.0f, fields.duration) << spell_key(spell);
+        EXPECT_EQ(type.effect_strength > 0, fields.effect_strength) << spell_key(spell);
     }
     EXPECT_FLOAT_EQ(config.max_mana, 100.0f);
     EXPECT_FLOAT_EQ(config.mana_regeneration, 1.0f);
@@ -50,6 +61,36 @@ TEST(SpellsTest, CastingAndRegainingFollowTheConfig) {
     EXPECT_TRUE(magic.active(Spell::kLevitate));
     magic.advance(1.0f, 2.0f);
     EXPECT_FALSE(magic.active(Spell::kLevitate));
+}
+
+TEST(SpellsTest, OnlySpellsThatLastAreInEffect) {
+    EXPECT_TRUE(spell_fields(Spell::kLevitate).duration);
+    EXPECT_FALSE(spell_fields(Spell::kLevitate).effect_strength);
+    EXPECT_FALSE(spell_fields(Spell::kMassHeal).duration);
+    EXPECT_TRUE(spell_fields(Spell::kMassHeal).effect_strength);
+    PartyMagic magic;
+    EXPECT_TRUE(magic.cast(Spell::kMassHeal));
+    EXPECT_FLOAT_EQ(magic.mana, 80.0f);
+    EXPECT_FALSE(magic.active(Spell::kMassHeal));
+    EXPECT_TRUE(magic.spells.empty());
+    magic.set_mana(19.0f);
+    EXPECT_FALSE(magic.cast(Spell::kMassHeal));
+    EXPECT_FLOAT_EQ(magic.mana, 19.0f);
+}
+
+TEST(SpellsTest, DescriptionTellsTheEffectStrength) {
+    SpellType type{.name = "Heal", .description = "Heals {effect_strength} HP, {effect_strength} each.", .cost = 1.0f};
+    type.effect_strength = 12;
+    EXPECT_EQ(spell_description(type), "Heals 12 HP, 12 each.");
+    type.description = "No number.";
+    EXPECT_EQ(spell_description(type), "No number.");
+}
+
+TEST(SpellsTest, FormatsAmounts) {
+    EXPECT_EQ(format_spell_amount(5.0f), "5");
+    EXPECT_EQ(format_spell_amount(60.0f), "60");
+    EXPECT_EQ(format_spell_amount(2.5f), "2.5");
+    EXPECT_EQ(format_spell_amount(0.0f), "0");
 }
 
 TEST(SpellsTest, CastingTakesManaAndFailsWithoutEnough) {

@@ -327,6 +327,9 @@ bool Game::cast(Spell spell) {
     if (!magic_.cast(spell, magic_config_)) {
         return false;
     }
+    if (spell == Spell::kMassHeal) {
+        heal_party(party_, magic_config_.spell(spell).effect_strength);
+    }
     casts_.push_back(spell);
     return true;
 }

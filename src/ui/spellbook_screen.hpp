@@ -26,11 +26,11 @@ using CastSpell = std::function<bool(Spell)>;
 ///
 /// On the left is a list of the spells, one short row each, which scrolls when it has more spells than fit: the mouse
 /// wheel scrolls it, and the keys scroll to the selected spell. A spell that costs more mana than the party has is
-/// greyed out, but can still be selected. On the right are the selected spell's name, its SpellType::description, its
-/// cost and duration, and how long it is still in effect, if it is, as lines of text that are as high as the list. If
-/// they need more lines, the mouse wheel scrolls them by a line per step, with a scroll bar on their right, and they
-/// scroll back to the top when another spell is selected. Below them are the party's mana, and the Cast and Exit
-/// buttons.
+/// greyed out, but can still be selected. On the right are the selected spell's name, its spell_description(), its
+/// cost and duration (none for a spell that takes effect at once, see SpellFields::duration), and how long it is still
+/// in effect, if it is, as lines of text that are as high as the list. If they need more lines, the mouse wheel
+/// scrolls them by a line per step, with a scroll bar on their right, and they scroll back to the top when another
+/// spell is selected. Below them are the party's mana, and the Cast and Exit buttons.
 ///
 /// - A click on a spell selects it, unlike a click on a menu item, which chooses it.
 /// - A double click on a spell, Enter, or the Cast button casts the selected spell and closes the screen. The Cast
@@ -143,9 +143,5 @@ private:
     /// The spell of the last press of the main button, if it selected it, which a double click needs.
     std::optional<std::size_t> last_selecting_press_;
 };
-
-/// An amount of mana or seconds as the spellbook shows it: a whole number if it is one, and otherwise with one decimal,
-/// e.g. "5" or "2.5".
-std::string format_spell_amount(float amount);
 
 }  // namespace manifold

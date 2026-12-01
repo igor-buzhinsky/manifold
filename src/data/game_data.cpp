@@ -370,6 +370,19 @@ void read_light(FieldReader reader, Params& params) {
     reader.finish();
 }
 
+/// Whether every brace of a spell's `description` is in kEffectStrengthPlaceholder, and only if `strength`, so that the
+/// spellbook shows no placeholder that isn't replaced, see spell_description().
+bool placeholders_known(std::string_view description, bool strength) {
+    for (std::size_t at = description.find_first_of("{}"); at != std::string_view::npos;
+         at = description.find_first_of("{}", at)) {
+        if (!strength || !description.substr(at).starts_with(kEffectStrengthPlaceholder)) {
+            return false;
+        }
+        at += kEffectStrengthPlaceholder.size();
+    }
+    return true;
+}
+
 }  // namespace
 
 void parse_spells(std::string_view json, std::string_view source, MagicConfig& magic) {
@@ -382,7 +395,23 @@ void parse_spells(std::string_view json, std::string_view source, MagicConfig& m
         reader.text("name", type.name);
         reader.text("description", type.description);
         reader.number("cost", type.cost, kNonNegative);
-        reader.number("duration", type.duration, kPositive);
+        const SpellFields fields = spell_fields(spell);
+        if (fields.duration) {
+            reader.number("duration", type.duration, kPositive);
+        } else {
+            type.duration = 0.0f;
+        }
+        if (fields.effect_strength) {
+            reader.number("effect_strength", type.effect_strength, kCount);
+        } else {
+            type.effect_strength = 0;
+        }
+        reader.check(placeholders_known(type.description, fields.effect_strength),
+                     fields.effect_strength
+                         ? std::format("description has a placeholder other than {}", kEffectStrengthPlaceholder)
+                         : "description has a placeholder, but the spell has no effect strength");
+        reader.check(!fields.effect_strength || type.description.find(kEffectStrengthPlaceholder) != std::string::npos,
+                     std::format("description doesn't tell the effect strength with {}", kEffectStrengthPlaceholder));
         reader.finish();
     }
     file.finish();

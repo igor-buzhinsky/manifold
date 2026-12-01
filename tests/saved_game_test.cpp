@@ -36,7 +36,7 @@ std::vector<Character> make_party() {
             {.portrait = std::nullopt, .gender = Gender::kMale, .hp = 100, .max_hp = 100}};
 }
 
-/// Magic with some mana spent, and both spells in effect, Levitate cast first.
+/// Magic with some mana spent, and two spells in effect, Levitate cast first.
 PartyMagic make_magic() {
     return {.mana = 42.5f,
             .max_mana = 120.0f,
@@ -246,6 +246,8 @@ TEST(SavedGameTest, ParsingRejectsInvalidMagic) {
         R"("mana": 1, "max_mana": 10, "spells": [{"spell": "levitate", "remaining": "1"}])",
         R"("mana": 1, "max_mana": 10, "spells": [{"spell": "levitate", "remaining": 1}, )"
         R"({"spell": "levitate", "remaining": 2}])",
+        // Mass Heal takes effect at once, so it is never in effect.
+        R"("mana": 1, "max_mana": 10, "spells": [{"spell": "mass_heal", "remaining": 1}])",
     };
     for (const char* magic : invalid_magic) {
         EXPECT_THROW(parse_saved_game(fields + ", " + magic + "}"), std::runtime_error) << magic;
