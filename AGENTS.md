@@ -25,6 +25,12 @@ ctest --test-dir build --output-on-failure
 scripts/lint_changed.py                   # must pass
 ```
 
+Judge each check by its own exit status. In `CHECK | tail` (or `| grep`, `| head`), the shell's status is that of
+the last command, so a failed check looks like a pass, and a `grep` for `error` misses failures worded otherwise.
+Redirect the output to a file and print the status, e.g. `scripts/lint_changed.py > lint.txt 2>&1; echo "exit $?"`,
+then read the file as needed; or start the command with `set -o pipefail;`. A check run in the background is judged
+by the exit code of its notification only if nothing follows it in a pipe.
+
 `scripts/lint_changed.py` runs the checks of the `lint` target only on the sources changed since the last
 commit, and on the .cpp files that include a changed header. It lints everything if `.clang-tidy`,
 `.clang-format`, `CMakeLists.txt`, `cmake/` or `external/` changed. To check a change that is already committed, pass
