@@ -158,6 +158,35 @@ TEST(GameWaterTest, SwimmingUpStopsAfloatWithTheHeadAboveWater) {
     EXPECT_FLOAT_EQ(game.player().vertical_speed(), 0.0f);
 }
 
+TEST(GameWaterTest, SwimmingUpOutOfTheWaterSurfacesOnce) {
+    Game game = make_game(3.0f);
+    run(game, {}, 1.0f);
+    EXPECT_EQ(game.take_surfacings(), 0);
+    ASSERT_TRUE(run_until(game, {.rise = 1.0f}, [&game] { return !game.eyes_under_water(); }));
+    EXPECT_EQ(game.take_surfacings(), 1);
+    EXPECT_EQ(game.take_surfacings(), 0);
+    // Floating at the surface doesn't surface again.
+    run(game, {}, 2.0f);
+    EXPECT_EQ(game.take_surfacings(), 0);
+}
+
+TEST(GameWaterTest, ABriefDipOrTheWaterDrainingIsNoSurfacing) {
+    // Under water for less than kMinTimeUnderWaterToSurface.
+    Game game = make_game(3.0f);
+    ASSERT_TRUE(run_until(game, {.rise = 1.0f}, [&game] { return !game.eyes_under_water(); }));
+    game.take_surfacings();
+    ASSERT_TRUE(run_until(game, {.rise = -1.0f}, [&game] { return game.eyes_under_water(); }));
+    run(game, {.rise = -1.0f}, Game::kMinTimeUnderWaterToSurface / 4.0f);
+    ASSERT_TRUE(run_until(game, {.rise = 1.0f}, [&game] { return !game.eyes_under_water(); }));
+    EXPECT_EQ(game.take_surfacings(), 0);
+    // The water drains while the eyes are under it.
+    Game drained = make_game(10.0f);
+    run(drained, {}, 2.0f);
+    drained.set_water_level(std::nullopt);
+    run(drained, {}, 1.0f);
+    EXPECT_EQ(drained.take_surfacings(), 0);
+}
+
 TEST(GameWaterTest, SwimmingDownReachesTheFloor) {
     Game game = make_game(5.0f);
     game.teleport({0.0f, 0.0f, 3.0f});

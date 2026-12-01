@@ -144,6 +144,8 @@ void Game::teleport(const glm::vec3& position, std::optional<float> yaw) {
     player_.set_on_ground(false);
     climbing_ = false;
     footsteps_ = 0;
+    surfacings_ = 0;
+    time_under_water_ = 0.0f;
     step_progress_ = 1.0f - kFirstStepFraction;
     if (yaw) {
         player_.rotate(*yaw - player_.yaw(), 0.0f);
@@ -316,6 +318,8 @@ void Game::start_level(Level level, std::uint64_t seed, int level_number, std::o
     door_moves_.clear();
     chest_activations_.clear();
     footsteps_ = 0;
+    surfacings_ = 0;
+    time_under_water_ = 0.0f;
     step_progress_ = 1.0f - kFirstStepFraction;
     fall_random_.seed(seed ^ kFallSeedSalt);
     last_fall_impact_.reset();
@@ -368,7 +372,18 @@ void Game::update(const PlayerInput& input, float dt) {
     for (DoorState& door : doors_) {
         door.advance(dt);
     }
+    // Whether the eyes were under water before the move, after changes between updates such as the water draining,
+    // so that only the move can surface.
+    const bool was_under_water = eyes_under_water();
     move_player(input, dt, door_blockers());
+    if (eyes_under_water()) {
+        time_under_water_ += dt;
+    } else {
+        if (was_under_water && time_under_water_ >= kMinTimeUnderWaterToSurface) {
+            ++surfacings_;
+        }
+        time_under_water_ = 0.0f;
+    }
     apply_drowning_damage(party_, advance_breath(breath_, drowning_config_, eyes_under_water() && !noclip_, dt,
                                                  magic_.active(Spell::kWaterbreathing)));
     const bool activate_pressed = input.activate && !activate_held_;
