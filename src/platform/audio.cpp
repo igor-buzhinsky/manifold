@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 
 #include <SDL3/SDL_audio.h>
 #include <SDL3/SDL_error.h>
@@ -119,26 +120,38 @@ void AudioOutput::set_loop(const Sound* sound, float gain) {
         const SDL_AudioSpec spec = sound_spec(*sound);
         // Locked so that feed_loop() doesn't read the samples while they change.
         if (!SDL_LockAudioStream(loop_)) {
-            log_warning("Can't change the loop: {}", SDL_GetError());
+            warn_loop("Can't change the loop");
             return;
         }
         loop_samples_ = sound->samples;
         const bool changed = SDL_ClearAudioStream(loop_) && SDL_SetAudioStreamFormat(loop_, &spec, nullptr);
+        if (!changed) {
+            // Nothing is played in a format that may be wrong, and the next call tries again.
+            loop_samples_.clear();
+        }
         SDL_UnlockAudioStream(loop_);
         if (!changed) {
-            log_warning("Can't change the loop: {}", SDL_GetError());
+            warn_loop("Can't change the loop");
+            return;
         }
         loop_sound_ = sound;
     }
     if (!SDL_SetAudioStreamGain(loop_, gain)) {
-        log_warning("Can't set the gain of the loop: {}", SDL_GetError());
+        warn_loop("Can't set the gain of the loop");
     }
     if (!loop_bound_) {
         if (SDL_BindAudioStream(device_, loop_)) {
             loop_bound_ = true;
         } else {
-            log_warning("Can't play the loop: {}", SDL_GetError());
+            warn_loop("Can't play the loop");
         }
+    }
+}
+
+void AudioOutput::warn_loop(std::string_view what) {
+    if (!loop_warned_) {
+        log_warning("{}: {} (later problems of the loop are not logged)", what, SDL_GetError());
+        loop_warned_ = true;
     }
 }
 

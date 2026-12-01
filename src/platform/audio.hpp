@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string_view>
 #include <vector>
 
 #include <SDL3/SDL_audio.h>
@@ -14,7 +15,7 @@ namespace manifold {
 /// over and over, see set_loop().
 ///
 /// Initializes the SDL audio subsystem on creation and shuts it down on destruction. If there is no audio output,
-/// a warning is logged and play() does nothing, so the game runs without sound.
+/// a warning is logged and play() and set_loop() do nothing, so the game runs without sound.
 class AudioOutput {
 public:
     /// How many sounds can play at the same time.
@@ -43,6 +44,9 @@ public:
     void set_loop(const Sound* sound, float gain);
 
 private:
+    /// Logs a warning about a problem of the loop, with SDL's error, but only the first one, since set_loop() is
+    /// called in every frame.
+    void warn_loop(std::string_view what);
     /// Called by SDL when the loop's stream needs more data: puts all of the loop's samples once more.
     static void feed_loop(void* userdata, SDL_AudioStream* stream, int additional_amount, int total_amount);
 
@@ -54,6 +58,7 @@ private:
     /// The stream of set_loop(), bound to the device only while the loop plays. Null without audio output.
     SDL_AudioStream* loop_ = nullptr;
     bool loop_bound_ = false;
+    bool loop_warned_ = false;  ///< See warn_loop().
     /// The sound of the loop, to see whether it changes. It may no longer exist, so it is only compared.
     const Sound* loop_sound_ = nullptr;
     /// The samples of the loop, which feed_loop() reads on SDL's audio thread while the stream is locked.
