@@ -261,8 +261,6 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
     This needs several textures per level, placement rules that keep doorways, ramps, the start and the exit free,
     and new collision shapes (or Jolt). A first version can use a few box-shaped props with box collision.
   - Monsters and other containers that hold items, filled by value as chests are.
-  - **Windows support**, the rest (see [DECISIONS.md](DECISIONS.md)): a Windows archive in each release, tried on a
-    real Windows computer before the release is published.
 
 - **Small chests** (`Chest`): boxes with a lid of another color, at a small gap from a wall, without collision.
   In room levels, each room at least 2 x 2 tiles, except the start room, gets one with a chance of 20%, at a random
@@ -461,6 +459,10 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   unit tests under Wine, on each push to `main` and each pull request that changes more than Markdown files; releases
   wait for it too. Agents also build for Windows locally after changes to platform code, file and path handling,
   system headers or CMake (see [AGENTS.md](../AGENTS.md)).
+- **Windows releases**: each release also has a Windows archive, `manifold-VERSION-windows-x86_64.zip`, of a Release
+  build cross-compiled like the CI job and made by `cmake --install`, which a job of its own builds in parallel with the
+  Linux one. The draft release is tried on a real Windows computer before it is published. The release notes tell how
+  to start the game, which Windows may warn about since it isn't signed, and where its log is.
 
 ## Later (unordered)
 

@@ -79,8 +79,9 @@ between platforms.
 ## Download
 
 [Releases](https://github.com/igor-buzhinsky/manifold/releases) have a build for Linux x86_64, made on Ubuntu 26.04
-(it needs glibc 2.43 and the libstdc++ of GCC 15 or newer, and a GPU with OpenGL 4.1). Unpack the archive and run
-`manifold` in its directory.
+(it needs glibc 2.43 and the libstdc++ of GCC 15 or newer), and, from v0.4 on, one for Windows x86_64. Both need a GPU
+with OpenGL 4.1. Unpack the archive and run `manifold` (`manifold.exe` on Windows) in its directory. The Windows build
+isn't signed, so Windows may warn about an unknown publisher: choose "More info", then "Run anyway".
 
 ## Building (Linux)
 
@@ -192,10 +193,11 @@ and push a tag of the same version, such as `v0.3.0`, on that commit:
 git fetch origin && git tag v0.3.0 origin/main && git push origin v0.3.0
 ```
 
-CI then runs its checks on the tag and, if they pass, makes a draft release with an archive of a Release build of
-the game, as `cmake --install` makes it. It fails if the tag doesn't match the version. Check the draft on GitHub and
-publish it. To run the release job again for the same tag, delete its draft first, since the job fails if a release of
-that tag exists.
+CI then runs its checks on the tag and, if they pass, makes a draft release with two archives of a Release build of
+the game, as `cmake --install` makes it: a `.tar.gz` for Linux and a `.zip` for Windows. It fails if the tag doesn't
+match the version. Check the draft on GitHub, try the Windows archive on a Windows computer, and publish it. To run the
+release jobs again for the same tag, delete its draft first, since the release job fails if a release of that tag
+exists.
 
 ## Code style
 
