@@ -784,6 +784,8 @@ void Game::land(float impact_speed) {
 }
 
 void Game::count_footsteps(float walked, float landing_speed, float step_length) {
+    // Walking, not swimming: the first stroke comes a quarter of a stroke after swimming starts.
+    stroke_progress_ = 1.0f - kFirstStepFraction;
     int& steps = submersion() >= kSplashDepth ? splashes_ : footsteps_;
     if (landing_speed > kLandingSpeed) {
         ++steps;
@@ -805,7 +807,11 @@ void Game::count_footsteps(float walked, float landing_speed, float step_length)
 }
 
 void Game::count_strokes(float swum) {
+    // Swimming, not walking: the first step comes a quarter of a step after walking starts.
+    step_progress_ = 1.0f - kFirstStepFraction;
     if (eyes_under_water()) {
+        // The first stroke comes a quarter of a stroke after swimming at the surface starts.
+        stroke_progress_ = 1.0f - kFirstStepFraction;
         return;
     }
     if (swum < kStandingDistance) {

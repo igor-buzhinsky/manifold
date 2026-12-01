@@ -211,8 +211,8 @@ TEST(GameWaterTest, TheTimeUnderWaterStartsAgainAfterATeleportOrALoad) {
 }
 
 TEST(GameWaterTest, StepsInWaterAboveTheAnklesAreSplashes) {
-    // Below kSplashDepth, steps are footsteps.
-    Game dry = make_game(0.05f);
+    // Below kSplashDepth of the height (0.09 m), steps are footsteps.
+    Game dry = make_game(0.08f);
     run(dry, {.forward = 1.0f}, 3.0f);
     EXPECT_GT(dry.take_footsteps(), 0);
     EXPECT_EQ(dry.take_splashes(), 0);
@@ -221,6 +221,21 @@ TEST(GameWaterTest, StepsInWaterAboveTheAnklesAreSplashes) {
     run(wading, {.forward = 1.0f}, 3.0f);
     EXPECT_EQ(wading.take_footsteps(), 0);
     EXPECT_GT(wading.take_splashes(), 0);
+    // So does landing from a fall.
+    wading.teleport({0.0f, 0.0f, 1.5f});
+    ASSERT_TRUE(run_until(wading, {}, [&wading] { return wading.player().on_ground(); }));
+    EXPECT_EQ(wading.take_splashes(), 1);
+    EXPECT_EQ(wading.take_footsteps(), 0);
+}
+
+TEST(GameWaterTest, SplashesStartAgainAfterATeleportOrALoad) {
+    Game game = make_game(0.5f);
+    run(game, {.forward = 1.0f}, 3.0f);
+    game.teleport({0.0f, 0.0f, 0.0f});
+    EXPECT_EQ(game.take_splashes(), 0);
+    run(game, {.forward = 1.0f}, 3.0f);
+    game.load(game.progress_save());
+    EXPECT_EQ(game.take_splashes(), 0);
 }
 
 TEST(GameWaterTest, SwimmingAtTheSurfaceSplashesAStrokeASecond) {
@@ -240,6 +255,21 @@ TEST(GameWaterTest, SwimmingAtTheSurfaceSplashesAStrokeASecond) {
     game.take_splashes();
     run(game, {.forward = 1.0f}, 3.0f);
     EXPECT_EQ(game.take_splashes(), 0);
+}
+
+TEST(GameWaterTest, TheFirstStrokeAfterComingUpComesAQuarterOfAStrokeLater) {
+    Game game = make_game(3.0f);
+    ASSERT_TRUE(run_until(game, {.rise = 1.0f}, [&game] { return !game.eyes_under_water(); }));
+    // Almost a stroke, just before the first splash.
+    run(game, {.forward = 1.0f}, 0.24f);
+    ASSERT_EQ(game.take_splashes(), 0);
+    // Down under the surface and up again, then swimming on.
+    ASSERT_TRUE(run_until(game, {.rise = -1.0f}, [&game] { return game.eyes_under_water(); }));
+    ASSERT_TRUE(run_until(game, {.rise = 1.0f}, [&game] { return !game.eyes_under_water(); }));
+    run(game, {.forward = 1.0f}, 0.1f);
+    EXPECT_EQ(game.take_splashes(), 0);
+    run(game, {.forward = 1.0f}, 0.2f);
+    EXPECT_EQ(game.take_splashes(), 1);
 }
 
 TEST(GameWaterTest, SwimmingDownReachesTheFloor) {

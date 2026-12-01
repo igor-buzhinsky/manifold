@@ -183,9 +183,9 @@ public:
     /// WaterMovementConfig::swim_speed, but rises no higher than to float with the feet that deep, and a fall or a jump
     /// into the water, faster than swimming, slows down to the speed of the keys over WaterMovementConfig::stop_time,
     /// while the horizontal velocity of a jump becomes that of the keys at once. A
-    /// swimmer is on the ground only while touching a floor below, and makes no footsteps but splashes, see
-    /// take_splashes(). Hitting the floor while still sinking fast hurts as a landing does. Noclip and Levitate ignore
-    /// the water, except for the breath.
+    /// swimmer is on the ground only while touching a floor below, and makes no footsteps; swimming at the
+    /// surface splashes, see take_splashes(). Hitting the floor while still sinking fast hurts as a landing does.
+    /// Noclip and Levitate ignore the water, except for the breath.
     ///
     /// While the player's eyes are under water, without noclip, the party holds its breath, and when it runs out, each
     /// living character drowns, see advance_breath() and GameConfig::drowning. Above water, the breath comes back.
@@ -250,7 +250,7 @@ public:
     /// With progress, level_start_save() still gives the save's start of the level, and the game time, the party, its
     /// magic and items, the player, the doors, what the chests hold and the piles of items become those of the
     /// progress. Piles whose items are all unknown are left out. The player moves on as they moved then, e.g. falling,
-    /// but footsteps start again as at the start of a level.
+    /// but footsteps, splashes and surfacings start again as at the start of a level.
     ///
     /// \throws std::runtime_error if the level can't be generated, if the progress has another number of doors or
     ///         chests than the level, e.g. since level generation changed, or if the saved stacks of a kind of item
@@ -332,7 +332,8 @@ public:
     ///
     /// A footstep (see take_footsteps()) in water at least kSplashDepth deep at the feet is a splash instead. A swimmer
     /// whose eyes are above water splashes every kSwimStrokeLength swum horizontally, the first one a quarter of a
-    /// stroke after starting to move; swimming up or down, or under water, doesn't splash. The count starts again from
+    /// stroke after starting to move, to swim at the surface or to swim rather than walk; swimming up or down, or under
+    /// water, doesn't splash. The count starts again from
     /// 0 in each level and after teleport().
     int take_splashes() { return std::exchange(splashes_, 0); }
 
