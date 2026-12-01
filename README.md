@@ -24,8 +24,7 @@ Done so far (v0.1 to v0.3):
 - **Movement and collision** in full 3D: walking, running, jumping, ramps, and doors that block movement and light.
 - **A party** of three characters with hit points, shared mana and portraits from public-domain artworks in
   museum collections.
-- **Spells**: Candlelight (a light around the party), Levitate and Waterbreathing, as timed effects, and Mass Heal,
-  which heals the party at once, cast from a spellbook.
+- **Spells**: Candlelight (a light around the party) and Levitate.
 - **Sound**: footsteps that depend on the level's texture (grass, wood, metal or stone), doors and portals.
 - **Tools**: an in-game console with commands for inspecting levels, taking screenshots and cheats, which can also
   be scripted from the command line, and a Dear ImGui debug overlay.
