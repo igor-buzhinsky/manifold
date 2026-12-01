@@ -1,6 +1,7 @@
 #include "party/party.hpp"
 
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <set>
 #include <string>
@@ -43,6 +44,14 @@ TEST(PartyTest, PartyIsDefeatedOnceAllCharactersAreDead) {
     EXPECT_FALSE(party_defeated(std::vector{with_hp(0), with_hp(1), with_hp(0)}));
     EXPECT_TRUE(party_defeated(std::vector{with_hp(0), with_hp(0)}));
     EXPECT_FALSE(party_defeated(std::vector<Character>{}));
+}
+
+TEST(PartyTest, HealingHealsTheLivingUpToTheirMaximum) {
+    std::vector party{with_hp(50), with_hp(98), with_hp(0), with_hp(100)};
+    heal_party(party, 5);
+    EXPECT_EQ(party, (std::vector{with_hp(55), with_hp(100), with_hp(0), with_hp(100)}));
+    heal_party(party, std::numeric_limits<int>::max());
+    EXPECT_EQ(party, (std::vector{with_hp(100), with_hp(100), with_hp(0), with_hp(100)}));
 }
 
 /// Portraits of each group: two of men, one of women and one of anyone.

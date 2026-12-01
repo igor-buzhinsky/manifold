@@ -188,6 +188,21 @@ TEST(SpellbookScreenTest, DetailsShowNameDescriptionCostAndDuration) {
     }
 }
 
+TEST(SpellbookScreenTest, DetailsOfASpellThatTakesEffectAtOnceTellTheStrengthAndNoDuration) {
+    Spellbook book({Spell::kMassHeal});
+    const std::vector<std::string> lines = book.screen->details_lines();
+    ASSERT_GE(lines.size(), 4u);
+    EXPECT_EQ(lines.front(), "Mass Heal");
+    EXPECT_EQ(lines.back(), "Cost: 20 mana");
+    std::string text;
+    for (const std::string& line : lines) {
+        text += line + " ";
+        EXPECT_FALSE(line.starts_with("Duration")) << line;
+    }
+    EXPECT_NE(text.find("heals 5 HP"), std::string::npos) << text;
+    EXPECT_EQ(text.find('{'), std::string::npos) << text;
+}
+
 TEST(SpellbookScreenTest, WheelScrollsLongDetails) {
     Spellbook book;
     book.config.spell(Spell::kCandlelight).description = std::string(2000, 'x');
@@ -247,13 +262,6 @@ TEST(SpellbookScreenTest, ManaIsRoundedDownToAWholeNumber) {
     EXPECT_EQ(book.screen->mana_text(), "Mana: 2 / 100");
     book.magic.set_mana(4.999f);
     EXPECT_EQ(book.screen->mana_text(), "Mana: 4 / 100");
-}
-
-TEST(SpellbookScreenTest, FormatsAmounts) {
-    EXPECT_EQ(format_spell_amount(5.0f), "5");
-    EXPECT_EQ(format_spell_amount(60.0f), "60");
-    EXPECT_EQ(format_spell_amount(2.5f), "2.5");
-    EXPECT_EQ(format_spell_amount(0.0f), "0");
 }
 
 }  // namespace

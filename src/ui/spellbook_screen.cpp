@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <format>
 #include <optional>
 #include <string>
 #include <utility>
@@ -44,13 +43,15 @@ std::vector<DetailLine> make_detail_lines(Spell spell, const SpellType& type, co
     std::vector<DetailLine> lines;
     lines.push_back({.text = type.name, .color = kUiTitleColor});
     lines.push_back({.text = "", .color = kUiTextColor});
-    for (std::string& text : wrap_text(type.description, width, 1.0f)) {
+    for (std::string& text : wrap_text(spell_description(type), width, 1.0f)) {
         lines.push_back({.text = std::move(text), .color = kUiTextColor});
     }
     lines.push_back({.text = "", .color = kUiTextColor});
     lines.push_back({.text = "Cost: " + format_spell_amount(type.cost) + " mana",
                      .color = magic.mana >= type.cost ? kUiTextColor : kUiDisabledTextColor});
-    lines.push_back({.text = "Duration: " + format_spell_amount(type.duration) + " s", .color = kUiTextColor});
+    if (spell_fields(spell).duration) {
+        lines.push_back({.text = "Duration: " + format_spell_amount(type.duration) + " s", .color = kUiTextColor});
+    }
     const auto active = std::ranges::find(magic.spells, spell, &ActiveSpell::spell);
     if (active != magic.spells.end()) {
         lines.push_back({.text = "In effect: " + format_spell_amount(std::ceil(active->remaining)) + " s left",
@@ -70,14 +71,6 @@ constexpr float kDetailsTextWidth =
     SpellbookScreen::kDetailsWidth - SpellbookScreen::kScrollGap - SpellbookScreen::kScrollWidth;
 
 }  // namespace
-
-std::string format_spell_amount(float amount) {
-    const float whole = std::round(amount);
-    if (std::abs(amount - whole) < 0.05f) {
-        return std::format("{}", static_cast<long long>(whole));
-    }
-    return std::format("{:.1f}", amount);
-}
 
 SpellbookScreen::SpellbookScreen(const MagicConfig& config, const PartyMagic& magic, CastSpell cast,
                                  std::vector<Spell> spells)

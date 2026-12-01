@@ -334,7 +334,7 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   `inventory`, `give`, `chests` and `open`. (Since Stacking of items below, a cell holds a stack of items of a kind,
   and saves store the number of each stack.)
 - **Game settings in data files** (see [DECISIONS.md](DECISIONS.md)): besides the items, `data/` holds `spells.json`
-  (the names, costs and durations of the spells), `level_layouts.json` (the settings of the room and debug layouts,
+  (the names, costs and durations of the spells, and since Mass Heal below, their effect strengths), `level_layouts.json` (the settings of the room and debug layouts,
   such as the number of layers, and their probabilities) and `constants.json` (the player's size and speeds, the
   party's size, hit points and mana, the flames of torches, golden chests and the loot of chests, and the lights), so
   they can be tuned by restarting the game. `load_game_data()` reads them strictly: a missing, unknown or wrong field,
@@ -439,6 +439,13 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   while it is in effect, the party doesn't drown, and drowning that had started stops, but it has no breath either:
   `advance_breath()` sets the air and the drowning time to 0, so when the spell ends under water, drowning starts at
   once. Above water, the breath comes back as without it.
+- **Mass Heal** (see [DECISIONS.md](DECISIONS.md)): the first spell that takes effect at once instead of lasting. It
+  costs 20 mana and heals 5 hit points of each living character, up to its maximum (`heal_party()`); dead characters
+  stay dead. `spell_fields()` tells which numbers each spell has: a `duration` for one that lasts, an
+  `effect_strength` (a positive integer) for one with a strength, or both, for spells to come. `data/spells.json` has
+  only those fields of each spell, and the description tells the strength with the placeholder `{effect_strength}`,
+  since the spellbook shows the duration but not the strength. A spell without a duration is never in effect, and a
+  save with one in effect is refused.
 
 ## Later (unordered)
 

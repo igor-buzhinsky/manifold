@@ -33,8 +33,12 @@ public:
 };
 
 /// Reads the spells from the text of kSpellsFileName into `magic`: an object with a field for each spell, named by
-/// spell_key(), whose value is an object with `name` (a string that isn't empty), `cost` (mana, 0 or more) and
-/// `duration` (seconds, positive), e.g. `{"candlelight": {"name": "Candlelight", "cost": 5, "duration": 60}, ...}`.
+/// spell_key(), whose value is an object with `name` and `description` (strings that aren't empty), `cost` (mana, 0 or
+/// more), and the numbers of spell_fields(): `duration` (seconds, positive) for a spell that lasts, and
+/// `effect_strength` (a positive integer) for one with an effect strength, e.g.
+/// `{"candlelight": {"name": "Candlelight", "description": "...", "cost": 5, "duration": 60}, ...}`. A spell has
+/// neither field if spell_fields() doesn't name it. The description of a spell with an effect strength must tell it
+/// with kEffectStrengthPlaceholder, and descriptions have no other braces.
 ///
 /// \param source Where the text comes from, e.g. the file's path, for the messages.
 /// \throws GameDataError if a spell or a field is missing, unknown or wrong. Then `magic` may be partly changed.

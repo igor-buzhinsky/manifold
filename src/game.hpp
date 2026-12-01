@@ -302,7 +302,8 @@ public:
     void set_hp(std::size_t index, int hp);
 
     /// Casts a spell for the party, if it has enough mana, see PartyMagic::cast(). A spell that is cast is added to
-    /// take_casts().
+    /// take_casts(). A spell that takes effect at once (without SpellFields::duration) does it here: Mass Heal heals
+    /// each living character by its SpellType::effect_strength, see heal_party().
     ///
     /// \return False, with nothing changed, if the party has less mana than the spell costs.
     bool cast(Spell spell);

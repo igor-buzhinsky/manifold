@@ -1173,6 +1173,24 @@ TEST(GameTest, CastSpellsLastAsTheMagicAdvances) {
     EXPECT_FLOAT_EQ(game.magic().mana, 100.0f);
 }
 
+TEST(GameTest, MassHealHealsTheLivingCharactersAtOnce) {
+    Game game(make_config(), 1, LayoutKind::kDebug);
+    ASSERT_EQ(game.party().size(), 3U);
+    game.set_hp(0, 50);
+    game.set_hp(1, 0);
+    game.set_hp(2, 97);
+    ASSERT_TRUE(game.cast(Spell::kMassHeal));
+    EXPECT_EQ(game.party()[0].hp, 55);
+    EXPECT_EQ(game.party()[1].hp, 0);
+    EXPECT_EQ(game.party()[2].hp, 100);
+    EXPECT_FLOAT_EQ(game.magic().mana, 80.0f);
+    EXPECT_TRUE(game.magic().spells.empty());
+    EXPECT_EQ(game.take_casts(), std::vector<Spell>{Spell::kMassHeal});
+    game.set_mana(19.0f);
+    EXPECT_FALSE(game.cast(Spell::kMassHeal));
+    EXPECT_EQ(game.party()[0].hp, 55);
+}
+
 TEST(GameTest, CastsAreTakenInOrderButFailedOnesAreNot) {
     Game game(make_config(), 1, LayoutKind::kDebug);
     EXPECT_TRUE(game.take_casts().empty());

@@ -154,15 +154,16 @@ The numbers of this section and of the chests below are those of the game's data
 [data/README.md](data/README.md).
 
 The party shares its mana: 100 at the start of a game, which is also the most it can have. It regains 1 mana per second,
-also while spells are in effect, but not while the game is paused. Each spell costs mana when it is cast and lasts for a
-while of game time: 2 minutes for Waterbreathing, 1 minute for the others. Casting a spell that is in effect starts
-that time again; the time that was left is not added. Casting a spell plays its sound. If the party has less mana than
+also while spells are in effect, but not while the game is paused. Each spell costs mana when it is cast. Most spells
+then last for a while of game time: 2 minutes for Waterbreathing, 1 minute for the others. Casting a spell that is in
+effect starts that time again; the time that was left is not added. Mass Heal instead takes effect at once, and is never
+in effect. Casting a spell plays its sound. If the party has less mana than
 a spell costs, nothing happens, without a sound.
 
 C opens the spellbook over the darkened game, which is paused while it is open. On the left it lists the spells,
 greyed out where the party has less mana than they cost; the list scrolls with the mouse wheel when it has more spells
-than fit. On the right it tells what the selected spell does, its cost and duration, and how long it is still in effect,
-if it is; text that doesn't fit scrolls with the mouse wheel. Below are the party's mana, rounded down to whole points,
+than fit. On the right it tells what the selected spell does, its cost and duration (none for Mass Heal), and how long
+it is still in effect, if it is; text that doesn't fit scrolls with the mouse wheel. Below are the party's mana, rounded down to whole points,
 and the Cast and Exit buttons.
 
 - A click on a spell, or Up and Down, selects it.
@@ -175,6 +176,7 @@ and the Cast and Exit buttons.
 | Candlelight | 5 | A warm light at the party's eyes. Without it the party has no light of its own, and sees only by the torches, the portal and the level's ambient light, if any |
 | Levitate | 10 | No gravity: Page Up and Page Down fly up and down, and the party floats where it is. Walls, floors, ceilings and closed doors still stop it, unlike noclip. It makes no footsteps. Items can be dropped only with the feet on the floor: fly down onto it first. When the spell ends in the air, the party falls |
 | Waterbreathing | 10 | The party breathes under water and doesn't drown. It holds no breath there either, so when the spell ends under water, drowning starts at once. Above water, the breath comes back as usual |
+| Mass Heal | 20 | At once, each living character of the party gets 5 hit points back, up to its maximum. Dead characters stay dead. It can be cast also when no one is hurt, which only spends the mana |
 
 A new game starts without Candlelight. So that the party can see where it is, the first level always has a torch on
 one of the walls nearest to where the party starts, also if the room has other torches, unless every wall of the room

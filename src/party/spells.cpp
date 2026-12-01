@@ -1,7 +1,11 @@
 #include "party/spells.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <format>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -15,8 +19,40 @@ const char* spell_key(Spell spell) {
             return "levitate";
         case Spell::kWaterbreathing:
             return "waterbreathing";
+        case Spell::kMassHeal:
+            return "mass_heal";
     }
     return "unknown";
+}
+
+SpellFields spell_fields(Spell spell) {
+    switch (spell) {
+        case Spell::kCandlelight:
+        case Spell::kLevitate:
+        case Spell::kWaterbreathing:
+            return {.duration = true, .effect_strength = false};
+        case Spell::kMassHeal:
+            return {.duration = false, .effect_strength = true};
+    }
+    return {};
+}
+
+std::string spell_description(const SpellType& type) {
+    std::string text = type.description;
+    const std::string strength = std::to_string(type.effect_strength);
+    for (std::size_t at = text.find(kEffectStrengthPlaceholder); at != std::string::npos;
+         at = text.find(kEffectStrengthPlaceholder, at + strength.size())) {
+        text.replace(at, kEffectStrengthPlaceholder.size(), strength);
+    }
+    return text;
+}
+
+std::string format_spell_amount(float amount) {
+    const float whole = std::round(amount);
+    if (std::abs(amount - whole) < 0.05f) {
+        return std::format("{}", static_cast<long long>(whole));
+    }
+    return std::format("{:.1f}", amount);
 }
 
 std::optional<Spell> parse_spell_key(std::string_view key) {
@@ -39,6 +75,9 @@ bool PartyMagic::cast(Spell spell, const MagicConfig& config) {
         return false;
     }
     mana -= cost;
+    if (!spell_fields(spell).duration) {
+        return true;
+    }
     const float duration = type.duration;
     const auto found = std::ranges::find(spells, spell, &ActiveSpell::spell);
     if (found != spells.end()) {

@@ -59,6 +59,12 @@ struct Character {
 /// characters isn't.
 bool party_defeated(std::span<const Character> party);
 
+/// Heals each living character of `party` by `hp` hit points, up to its Character::max_hp. Dead characters stay dead.
+///
+/// \param party The characters.
+/// \param hp    How many hit points, 0 or more.
+void heal_party(std::span<Character> party, int hp);
+
 /// Settings for a new party.
 struct PartyConfig {
     std::size_t size = 3;  ///< How many characters it has.

@@ -16,5 +16,11 @@
     "description": "The party breathes under water. It holds no breath there, so when the spell ends under water, drowning starts at once.",
     "cost": 10,
     "duration": 120
+  },
+  "mass_heal": {
+    "name": "Mass Heal",
+    "description": "Instantly heals {effect_strength} HP for all living party members.",
+    "cost": 20,
+    "effect_strength": 5
   }
 }

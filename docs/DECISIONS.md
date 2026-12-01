@@ -535,7 +535,7 @@ Drawbacks:
 
 Status: **ACCEPTED**. Done in v0.3. The keys of the spells (C and L) later gave way to a spellbook that C opens, which
 also shows how long a spell has left. Each spell's duration is now in `data/spells.json`, and
-Waterbreathing, added later, lasts 120 seconds.
+Waterbreathing, added later, lasts 120 seconds. Mass Heal, added later still, takes effect at once instead of lasting.
 
 Decision: the party has one pool of mana (100 of 100 at the start), which regains 1 per second of game time. A spell is
 an effect that lasts 60 seconds of game time after it is cast and costs mana when it is cast. Casting a spell that is in
@@ -891,7 +891,8 @@ Drawbacks:
 Status: **ACCEPTED**. Done in v0.4.
 
 Decision: the settings that are worth tuning move from code into three files of `data/`, next to `items.json`:
-`spells.json` (the name, cost and duration of each spell, by its key), `level_layouts.json` (all fields of
+`spells.json` (the name, cost and duration of each spell, by its key; since Mass Heal, a spell that takes effect at
+once has no duration, and a spell may have an effect strength), `level_layouts.json` (all fields of
 `RoomLayoutConfig` and `DebugLayoutConfig` and the probability of each layout) and `constants.json` (the player's
 radius, height, speeds and jump height, the party's size, hit points, mana and regeneration, the weights of the flames
 of torches, the chance of golden chests, the loot limits of both kinds of chests, and the lights of `LightSettings` with
@@ -1330,3 +1331,43 @@ Drawbacks:
 - Casting it with a full breath right before diving wastes that breath, which may surprise players; the description
   in the spellbook says so.
 - There is no bar of breath yet, so only the spell in the HUD tells that the party has no air.
+
+## 2026-12-01: Mass Heal, a spell that takes effect at once, with an effect strength in `spells.json`
+
+Status: **ACCEPTED**.
+
+Decision: a fourth spell, **Mass Heal** (cost 20), heals 5 hit points of each living character at once, up to its
+maximum. Dead characters stay dead, and the spell can be cast also when no one is hurt. Unlike the other spells, it
+doesn't last: it is never in effect, so the HUD, the `party` command and saves never list it. How strong it is goes into
+`data/spells.json` as `effect_strength`, a positive integer, separate from `duration`, since later spells may have both.
+Which of the two each spell has is in code (`spell_fields()`), as what a spell does is, and the file must have exactly
+those fields: Mass Heal has no `duration`, and the other spells have no `effect_strength`. The spellbook shows the
+duration but not the strength, which the description tells instead, with the placeholder `{effect_strength}`:
+"Instantly heals {effect_strength} HP for all living party members." A description with any other brace, or a spell
+with a strength whose description doesn't tell it, is an error of the file.
+
+Gains:
+
+- A way to recover hit points, which falls and drowning take, without waiting for anything else.
+- The strength can be tuned in the data file like the cost and the duration, and the description always tells the
+  number that the spell uses.
+- The strict file keeps catching mistakes: a duration given to Mass Heal, or a strength to a spell that has none, is an
+  unknown field instead of a number that silently does nothing.
+
+Rejected alternatives:
+
+- **Merging the duration and the strength into one number**: simpler now, but a spell that both lasts and has a
+  strength would need two.
+- **A line "Effect strength: 5" in the spellbook**: cryptic without saying what the number means for the spell.
+- **Optional `duration` and `effect_strength` for every spell, an instant spell being one without a duration**: the file
+  would decide what kind of spell it is, although what the spell does is in code, and a missing field would change the
+  spell instead of being reported.
+- **Reviving dead characters**: makes death cheap; bringing them back could be a costlier spell later.
+- **Refusing the cast when no one can be healed**: one more rule to explain, and the spellbook would grey out the spell
+  for a reason other than mana.
+
+Drawbacks:
+
+- The strength is a whole number, as hit points are. A later spell with a fractional strength would need a float.
+- A placeholder in a description is a small template language of its own; only `{effect_strength}` is known.
+- Casting it with the party unhurt wastes 20 mana.

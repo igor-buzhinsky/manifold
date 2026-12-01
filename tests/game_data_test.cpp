@@ -3,6 +3,7 @@
 #include <array>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <numbers>
 #include <string>
 #include <string_view>
@@ -70,6 +71,44 @@ TEST(GameDataTest, ReadsTheSpells) {
     parse_spells(json.dump(), "spells.json", magic);
     EXPECT_EQ(magic.spell(Spell::kLevitate),
               (SpellType{.name = "Float", .description = "Up.", .cost = 2.5f, .duration = 30.0f}));
+}
+
+TEST(GameDataTest, ReadsTheEffectStrengthOfASpellThatTakesEffectAtOnce) {
+    Json json = shipped(kSpellsFileName);
+    json["mass_heal"] = {
+        {"name", "Heal"}, {"description", "Heals {effect_strength}."}, {"cost", 3}, {"effect_strength", 7}};
+    MagicConfig magic;
+    parse_spells(json.dump(), "spells.json", magic);
+    EXPECT_EQ(
+        magic.spell(Spell::kMassHeal),
+        (SpellType{.name = "Heal", .description = "Heals {effect_strength}.", .cost = 3.0f, .effect_strength = 7}));
+}
+
+TEST(GameDataTest, SpellsHaveOnlyTheirFieldsAndTellTheirStrength) {
+    const auto problems = [](const std::function<void(Json&)>& change) {
+        Json json = shipped(kSpellsFileName);
+        change(json);
+        MagicConfig magic;
+        return problems_of([&] { parse_spells(json.dump(), "spells.json", magic); });
+    };
+    EXPECT_TRUE(contains(problems([](Json& json) { json["mass_heal"]["duration"] = 10; }),
+                         "spells.json: mass_heal.duration is unknown"));
+    EXPECT_TRUE(contains(problems([](Json& json) { json["levitate"]["effect_strength"] = 10; }),
+                         "spells.json: levitate.effect_strength is unknown"));
+    EXPECT_TRUE(contains(problems([](Json& json) { json["mass_heal"].erase("effect_strength"); }),
+                         "spells.json: mass_heal.effect_strength is missing"));
+    EXPECT_TRUE(contains(problems([](Json& json) { json["mass_heal"]["effect_strength"] = 2.5; }),
+                         "spells.json: mass_heal.effect_strength is 2.5, not an integer of 1 or more"));
+    EXPECT_TRUE(contains(problems([](Json& json) { json["mass_heal"]["effect_strength"] = 0; }),
+                         "spells.json: mass_heal.effect_strength is 0, not an integer of 1 or more"));
+    EXPECT_TRUE(contains(problems([](Json& json) { json["mass_heal"]["description"] = "Heals 5 HP."; }),
+                         "spells.json: mass_heal description doesn't tell the effect strength with {effect_strength}"));
+    EXPECT_TRUE(contains(problems([](Json& json) { json["mass_heal"]["description"] = "Heals {strength} HP."; }),
+                         "spells.json: mass_heal description has a placeholder other than {effect_strength}"));
+    EXPECT_TRUE(contains(problems([](Json& json) { json["mass_heal"]["description"] = "Heals {effect_strength HP."; }),
+                         "spells.json: mass_heal description has a placeholder other than {effect_strength}"));
+    EXPECT_TRUE(contains(problems([](Json& json) { json["levitate"]["description"] = "Up {effect_strength} m."; }),
+                         "spells.json: levitate description has a placeholder, but the spell has no effect strength"));
 }
 
 TEST(GameDataTest, ListsEveryProblemOfTheSpells) {

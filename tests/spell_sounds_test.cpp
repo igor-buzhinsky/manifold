@@ -25,7 +25,8 @@ TEST(SpellSoundsTest, LoadsTheSoundOfEachSpell) {
     const SpellSounds sounds = load(R"({"SPELL_SOUNDS": {
         "candlelight": "sounds/door_open/kenney-rpg-audio/doorOpen_1.ogg",
         "levitate": "sounds/door_open/kenney-rpg-audio/doorOpen_2.ogg",
-        "waterbreathing": "sounds/door_open/kenney-rpg-audio/doorOpen_1.ogg"
+        "waterbreathing": "sounds/door_open/kenney-rpg-audio/doorOpen_1.ogg",
+        "mass_heal": "sounds/door_open/kenney-rpg-audio/doorOpen_2.ogg"
     }})",
                                     log);
     const Sound* candlelight = sounds.get(Spell::kCandlelight);
@@ -34,7 +35,8 @@ TEST(SpellSoundsTest, LoadsTheSoundOfEachSpell) {
     ASSERT_NE(levitate, nullptr);
     EXPECT_NE(candlelight->samples, levitate->samples);
     ASSERT_NE(sounds.get(Spell::kWaterbreathing), nullptr);
-    EXPECT_NE(log.find("[info] 3 of 3 SPELL_SOUNDS loaded"), std::string::npos) << log;
+    ASSERT_NE(sounds.get(Spell::kMassHeal), nullptr);
+    EXPECT_NE(log.find("[info] 4 of 4 SPELL_SOUNDS loaded"), std::string::npos) << log;
     EXPECT_EQ(log.find("Spell"), std::string::npos) << log;
 }
 
@@ -50,7 +52,7 @@ TEST(SpellSoundsTest, SpellWithoutAUsableSoundHasNoneAfterAWarning) {
     EXPECT_NE(log.find("[warning] Spell candlelight has no sound in SPELL_SOUNDS"), std::string::npos) << log;
     EXPECT_NE(log.find("missing.ogg"), std::string::npos) << log;
     EXPECT_NE(log.find("[warning] SPELL_SOUNDS has a sound for fireball, which is no spell"), std::string::npos) << log;
-    EXPECT_NE(log.find("[info] 0 of 3 SPELL_SOUNDS loaded"), std::string::npos) << log;
+    EXPECT_NE(log.find("[info] 0 of 4 SPELL_SOUNDS loaded"), std::string::npos) << log;
 }
 
 TEST(GameSpellSoundsTest, EverySpellOfTheGameHasASound) {
