@@ -323,7 +323,7 @@ std::string describe_magic(const PartyMagic& magic, const MagicConfig& config) {
     return text;
 }
 
-/// The names of all spells, for messages: `candlelight|levitate`.
+/// The names of all spells, for messages: `candlelight|levitate|waterbreathing`.
 std::string spell_names() {
     std::string names;
     for (const Spell spell : kAllSpells) {
