@@ -26,6 +26,9 @@
   "ITEM_MOVE_SOUNDS": [
     "sounds/item_move/freesound-org/651515-grab-item.ogg"
   ],
+  "UNDERWATER_SOUNDS": [
+    "sounds/underwater/freesound-org/366159-underwater-loop.ogg"
+  ],
   "FOOTSTEP_SOUNDS_GRASS": [
     "sounds/footsteps/grass/freesound-org/673305-step-01.ogg",
     "sounds/footsteps/grass/freesound-org/673305-step-02.ogg",

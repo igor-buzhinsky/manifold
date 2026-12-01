@@ -45,6 +45,8 @@ TEST(AssetMappingTest, EachTextureKindHasItsFootstepsAndTextures) {
     EXPECT_EQ(asset_key_type(AssetKey::kChestOpenSounds), AssetType::kSound);
     EXPECT_EQ(asset_key_type(AssetKey::kItemMoveSounds), AssetType::kSound);
     EXPECT_EQ(asset_key_name(AssetKey::kItemMoveSounds), "ITEM_MOVE_SOUNDS");
+    EXPECT_EQ(asset_key_type(AssetKey::kUnderwaterSounds), AssetType::kSound);
+    EXPECT_EQ(asset_key_name(AssetKey::kUnderwaterSounds), "UNDERWATER_SOUNDS");
     EXPECT_EQ(asset_key_type(AssetKey::kPileOpenSounds), AssetType::kSound);
     EXPECT_EQ(asset_key_name(AssetKey::kPileOpenSounds), "PILE_OPEN_SOUNDS");
     EXPECT_EQ(asset_key_type(AssetKey::kAnyPortraits), AssetType::kPortrait);

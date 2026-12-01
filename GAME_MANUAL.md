@@ -256,7 +256,8 @@ has its own two sounds, picked when the level is generated.
 A level is flooded with a chance of 30%: the water surface is somewhere from the bottom of the level up to 1 m below the
 player's eyes at the start, so the party may start in water, but never with the head under it. From above, the water is
 clear, with a blue tint that grows with the depth; under water, everything fades into its blue with the distance, by
-two thirds at 7 m, and the surface above is a rippling blue ceiling.
+two thirds at 7 m, and the surface above is a rippling blue ceiling. While the eyes are under water, a quiet sound of
+bubbles plays, also while the inventory or a menu is open.
 
 Torches whose flame is under water go out, unless their fire burns under water in that level: an orange fire does in one
 level of ten, a blue flame in half of the levels, and a green one in two of five. All torches of a level have the same

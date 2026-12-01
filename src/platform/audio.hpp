@@ -1,6 +1,8 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
+#include <vector>
 
 #include <SDL3/SDL_audio.h>
 
@@ -8,7 +10,8 @@
 
 namespace manifold {
 
-/// Plays sounds on the default audio output device, up to kVoices at a time, mixed together.
+/// Plays sounds on the default audio output device, up to kVoices at a time, mixed together, and besides them one sound
+/// over and over, see set_loop().
 ///
 /// Initializes the SDL audio subsystem on creation and shuts it down on destruction. If there is no audio output,
 /// a warning is logged and play() does nothing, so the game runs without sound.
@@ -32,12 +35,29 @@ public:
     /// \param gain How loud to play it: 1 as it is, 0.5 at half the amplitude.
     void play(const Sound& sound, float gain = 1.0f);
 
+    /// Plays `sound` over and over without a gap, at `gain`, besides the sounds of play(), or pauses it.
+    ///
+    /// It is meant to be called in every frame. The samples are copied when `sound` is another object than at the
+    /// last call that played one, and the loop then starts from its start; otherwise only the gain changes. With a
+    /// null `sound` or a gain of 0 or less, the loop pauses where it is, and goes on from there when it plays again.
+    void set_loop(const Sound* sound, float gain);
+
 private:
+    /// Called by SDL when the loop's stream needs more data: puts all of the loop's samples once more.
+    static void feed_loop(void* userdata, SDL_AudioStream* stream, int additional_amount, int total_amount);
+
     /// The opened device, or 0 without audio output.
     SDL_AudioDeviceID device_ = 0;
     /// One stream for each sound that can play at once, bound to the device, which mixes them. Each converts the
     /// format of its sound to the device's. All null without audio output.
     std::array<SDL_AudioStream*, kVoices> voices_{};
+    /// The stream of set_loop(), bound to the device only while the loop plays. Null without audio output.
+    SDL_AudioStream* loop_ = nullptr;
+    bool loop_bound_ = false;
+    /// The sound of the loop, to see whether it changes. It may no longer exist, so it is only compared.
+    const Sound* loop_sound_ = nullptr;
+    /// The samples of the loop, which feed_loop() reads on SDL's audio thread while the stream is locked.
+    std::vector<std::int16_t> loop_samples_;
 };
 
 }  // namespace manifold

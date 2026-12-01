@@ -56,6 +56,12 @@ AudioOutput::AudioOutput() {
             voice = nullptr;
         }
     }
+    loop_ = SDL_CreateAudioStream(&spec, nullptr);
+    if (loop_ == nullptr || !SDL_SetAudioStreamGetCallback(loop_, feed_loop, this)) {
+        log_warning("Can't make the audio stream of loops: {}", SDL_GetError());
+        SDL_DestroyAudioStream(loop_);
+        loop_ = nullptr;
+    }
     const char* name = SDL_GetAudioDeviceName(device_);
     log_info("Audio: {} ({} driver)", name != nullptr ? name : "unknown device", SDL_GetCurrentAudioDriver());
 }
@@ -67,6 +73,7 @@ AudioOutput::~AudioOutput() {
     for (SDL_AudioStream* voice : voices_) {
         SDL_DestroyAudioStream(voice);  // Unbinds it. Null is allowed.
     }
+    SDL_DestroyAudioStream(loop_);
     SDL_CloseAudioDevice(device_);
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
 }
@@ -94,6 +101,52 @@ void AudioOutput::play(const Sound& sound, float gain) {
         !SDL_SetAudioStreamGain(voice, gain) ||
         !SDL_PutAudioStreamData(voice, sound.samples.data(), static_cast<int>(bytes))) {
         log_warning("Can't play a sound: {}", SDL_GetError());
+    }
+}
+
+void AudioOutput::set_loop(const Sound* sound, float gain) {
+    if (loop_ == nullptr) {
+        return;
+    }
+    if (sound == nullptr || sound->samples.empty() || gain <= 0.0f) {
+        if (loop_bound_) {
+            SDL_UnbindAudioStream(loop_);
+            loop_bound_ = false;
+        }
+        return;
+    }
+    if (sound != loop_sound_) {
+        const SDL_AudioSpec spec = sound_spec(*sound);
+        // Locked so that feed_loop() doesn't read the samples while they change.
+        if (!SDL_LockAudioStream(loop_)) {
+            log_warning("Can't change the loop: {}", SDL_GetError());
+            return;
+        }
+        loop_samples_ = sound->samples;
+        const bool changed = SDL_ClearAudioStream(loop_) && SDL_SetAudioStreamFormat(loop_, &spec, nullptr);
+        SDL_UnlockAudioStream(loop_);
+        if (!changed) {
+            log_warning("Can't change the loop: {}", SDL_GetError());
+        }
+        loop_sound_ = sound;
+    }
+    if (!SDL_SetAudioStreamGain(loop_, gain)) {
+        log_warning("Can't set the gain of the loop: {}", SDL_GetError());
+    }
+    if (!loop_bound_) {
+        if (SDL_BindAudioStream(device_, loop_)) {
+            loop_bound_ = true;
+        } else {
+            log_warning("Can't play the loop: {}", SDL_GetError());
+        }
+    }
+}
+
+void AudioOutput::feed_loop(void* userdata, SDL_AudioStream* stream, int additional_amount, int /*total_amount*/) {
+    const auto& samples = static_cast<const AudioOutput*>(userdata)->loop_samples_;
+    // Each time the stream runs short, the whole loop is put after what is queued, so the end joins the start.
+    if (additional_amount > 0 && !samples.empty()) {
+        SDL_PutAudioStreamData(stream, samples.data(), static_cast<int>(samples.size() * sizeof(std::int16_t)));
     }
 }
 
