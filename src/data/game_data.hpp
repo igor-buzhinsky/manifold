@@ -17,7 +17,8 @@ namespace manifold {
 // can't leave a value unchanged unnoticed. The structs keep defaults in code, which tests use; the game and the
 // movement simulation use the files.
 
-/// Name of the file of the spells: their names, costs and durations, see parse_spells().
+/// Name of the file of the spells: their names, descriptions, costs, durations and effect strengths, see
+/// parse_spells().
 inline constexpr std::string_view kSpellsFileName = "spells.json";
 /// Name of the file of the settings of the level layouts, see parse_level_layouts().
 inline constexpr std::string_view kLevelLayoutsFileName = "level_layouts.json";

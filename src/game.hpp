@@ -362,7 +362,8 @@ public:
     const std::optional<FallImpact>& last_fall_impact() const { return last_fall_impact_; }
     /// The party's shared mana, and the spells in effect.
     const PartyMagic& magic() const { return magic_; }
-    /// The settings of the magic, such as the names, costs and durations of the spells, see GameConfig::magic.
+    /// The settings of the magic, such as the names, costs, durations and effect strengths of the spells, see
+    /// GameConfig::magic.
     const MagicConfig& magic_config() const { return magic_config_; }
     /// All kinds of items, which the inventories refer to, see LevelConfig::items.
     const ItemCatalog& items() const { return level_config_.items; }

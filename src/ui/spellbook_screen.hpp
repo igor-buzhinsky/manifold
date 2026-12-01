@@ -64,7 +64,8 @@ public:
 
     /// Shows `spells`, the first one selected.
     ///
-    /// \param config The names, descriptions, costs and durations of the spells. It must outlive the screen.
+    /// \param config The names, descriptions, costs, durations and effect strengths of the spells. It must outlive the
+    /// screen.
     /// \param magic  The party's mana and the spells in effect, which `cast` changes. It must outlive the screen.
     /// \param cast   Casts the selected spell, when the player asks.
     /// \param spells The spells of the list, top to bottom: all spells by default.
