@@ -4,7 +4,7 @@
 # compilers and the clang-format and clang-tidy versions match a local setup. CMake is the runner's own, which is
 # newer than Ubuntu's. A pull request that changes only Markdown files doesn't run it, since nothing it checks can
 # change; pushes to main always run it. Pushing a tag vX.Y.Z also runs it, and once all checks pass, the release job
-# makes a draft GitHub release of that version with a Linux build of the game. The jobs that build install the
+# makes a draft GitHub release of that version with a Linux and a Windows build of the game. The jobs that build install the
 # packages and configure with .github/actions/prepare, which caches the downloaded packages and libraries.
 name: CI
 
@@ -159,10 +159,48 @@ jobs:
       - name: pyrefly
         run: poetry run pyrefly check
 
-  release:
-    name: Release (Linux x86_64)
+  # The Windows archive of a release, made like the Linux one in the release job, which attaches it to the release. The
+  # release job checks the version.
+  release-windows:
+    name: Release archive (Windows x86_64)
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [build-and-test, windows, lint, python]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false  # No step pushes.
+      # The packages of the Windows job, whose cache they share; Wine isn't used, since no tests are built.
+      - name: Install packages and configure
+        uses: ./.github/actions/prepare
+        with:
+          packages: ${{ env.WINDOWS_APT_PACKAGES }}
+          cmake-args: >-
+            -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Release -DMANIFOLD_BUILD_TESTS=OFF
+      - name: Build
+        run: cmake --build build
+      # The archive holds a directory of the game made by `cmake --install`, as the Linux one does, with the license of
+      # the MinGW-w64 runtime too. The executable is linked statically, so it needs only the DLLs of Windows itself.
+      - name: Package
+        id: package
+        run: |
+          version=$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' build/CMakeCache.txt)
+          name="manifold-$version-windows-x86_64"
+          cmake --install build --prefix "$name"
+          cmake -E tar cf "$name.zip" --format=zip "$name"
+          echo "archive=$name.zip" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-archive
+          path: ${{ steps.package.outputs.archive }}
+          if-no-files-found: error
+          retention-days: 7  # The release keeps its own copy.
+
+  release:
+    name: Release (Linux x86_64, with the Windows archive)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-and-test, windows, lint, python, release-windows]
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -202,17 +240,26 @@ jobs:
           cmake --install build --prefix "$NAME"
           tar -czf "$NAME.tar.gz" "$NAME"
           echo "archive=$NAME.tar.gz" >> "$GITHUB_OUTPUT"
-      # A draft, so that the notes can be edited and the archive tried before the release is published by hand. The
-      # notes start with how to run the game, followed by the pull requests merged since the previous release.
+      - name: Download the Windows archive
+        uses: actions/download-artifact@v8
+        with:
+          name: windows-archive
+          path: windows
+      # A draft, so that the notes can be edited and the archives tried, the Windows one on a real Windows computer,
+      # before the release is published by hand. The notes start with how to run the game, followed by the pull requests
+      # merged since the previous release.
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           VERSION: ${{ steps.version.outputs.version }}
           ARCHIVE: ${{ steps.package.outputs.archive }}
-          NOTES: >-
-            A build for Linux x86_64, made on Ubuntu 26.04: it needs glibc 2.43 and the libstdc++ of GCC 15 or newer,
-            and a GPU with OpenGL 4.1. Unpack it and run `manifold` in its directory. The controls are in GAME_MANUAL.md.
+          WINDOWS_ARCHIVE: windows/manifold-${{ steps.version.outputs.version }}-windows-x86_64.zip
+          NOTES: |-
+            Builds of the game, each an archive of its directory, with the controls in GAME_MANUAL.md. Both need a GPU with OpenGL 4.1.
+
+            - **Linux x86_64** (`.tar.gz`), made on Ubuntu 26.04: it needs glibc 2.43 and the libstdc++ of GCC 15 or newer. Run `manifold` in its directory.
+            - **Windows x86_64** (`.zip`): run `manifold.exe` in its directory. It isn't signed, so Windows may warn about an unknown publisher: choose "More info", then "Run anyway". The game writes its log to `%APPDATA%\manifold\manifold.log`, next to its saves.
         run: |
-          gh release create "$TAG" "$ARCHIVE" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+          gh release create "$TAG" "$ARCHIVE" "$WINDOWS_ARCHIVE" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
             --title "Manifold $VERSION" --notes "$NOTES" --generate-notes

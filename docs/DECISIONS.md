@@ -1374,7 +1374,7 @@ Drawbacks:
 
 ## 2026-12-01: Windows support by cross-compiling with MinGW-w64 on Linux, as a windowed program with a log file
 
-Status: **ACCEPTED**. The portability part and the CI job are done in v0.4; the Windows release archive is planned.
+Status: **ACCEPTED**. Done in v0.4: the portability part, the CI job and the Windows release archive.
 
 Decision: support Windows x86_64 from v0.4, with these parts:
 
