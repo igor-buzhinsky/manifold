@@ -31,6 +31,7 @@ enum class AssetKey : std::uint8_t {
     kDoorOpenSounds,       ///< A door starts to open.
     kDoorCloseSounds,      ///< A door starts to close.
     kChestOpenSounds,      ///< A chest is activated.
+    kPileOpenSounds,       ///< A pile of items on the floor is activated, see ItemPile.
     kExitSounds,           ///< The player enters the exit portal of a level.
     kItemMoveSounds,       ///< Items move between the party and a container or a pile, see InventoryScreen.
     kGrassFootstepSounds,  ///< Footsteps in levels of TextureKind::kGrass.
@@ -48,13 +49,13 @@ enum class AssetKey : std::uint8_t {
 };
 
 /// All keys of the asset mapping, in the order of AssetKey.
-inline constexpr std::array<AssetKey, 17> kAssetKeys{
-    AssetKey::kDoorOpenSounds,     AssetKey::kDoorCloseSounds,     AssetKey::kChestOpenSounds,
-    AssetKey::kExitSounds,         AssetKey::kItemMoveSounds,      AssetKey::kGrassFootstepSounds,
-    AssetKey::kWoodFootstepSounds, AssetKey::kMetalFootstepSounds, AssetKey::kStoneFootstepSounds,
-    AssetKey::kGrassLevelTextures, AssetKey::kWoodLevelTextures,   AssetKey::kMetalLevelTextures,
-    AssetKey::kStoneLevelTextures, AssetKey::kMalePortraits,       AssetKey::kFemalePortraits,
-    AssetKey::kAnyPortraits,       AssetKey::kItemPileSprites,
+inline constexpr std::array<AssetKey, 18> kAssetKeys{
+    AssetKey::kDoorOpenSounds,      AssetKey::kDoorCloseSounds,    AssetKey::kChestOpenSounds,
+    AssetKey::kPileOpenSounds,      AssetKey::kExitSounds,         AssetKey::kItemMoveSounds,
+    AssetKey::kGrassFootstepSounds, AssetKey::kWoodFootstepSounds, AssetKey::kMetalFootstepSounds,
+    AssetKey::kStoneFootstepSounds, AssetKey::kGrassLevelTextures, AssetKey::kWoodLevelTextures,
+    AssetKey::kMetalLevelTextures,  AssetKey::kStoneLevelTextures, AssetKey::kMalePortraits,
+    AssetKey::kFemalePortraits,     AssetKey::kAnyPortraits,       AssetKey::kItemPileSprites,
 };
 
 /// The name of a key in the asset mapping file, e.g. `DOOR_OPEN_SOUNDS`, `FOOTSTEP_SOUNDS_GRASS`,

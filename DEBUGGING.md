@@ -14,6 +14,7 @@ one file can be listed under several keys:
 |-----|-------|
 | `DOOR_OPEN_SOUNDS`, `DOOR_CLOSE_SOUNDS` | OGG sounds of a door that starts to open or to close |
 | `CHEST_OPEN_SOUNDS` | OGG sounds of a chest that is activated |
+| `PILE_OPEN_SOUNDS` | OGG sounds of a bag of items on the floor that is activated; a random one plays each time, another than the one before if there are several |
 | `EXIT_SOUNDS` | OGG sounds of entering the exit of a level |
 | `ITEM_MOVE_SOUNDS` | OGG sounds of items that move between the party's inventory and a chest or a bag on the floor; a random one plays each time, another than the one before if there are several |
 | `FOOTSTEP_SOUNDS_GRASS`, `_WOOD`, `_METAL`, `_STONE` | OGG footsteps in levels of each texture kind |

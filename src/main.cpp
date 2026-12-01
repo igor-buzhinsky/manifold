@@ -226,38 +226,54 @@ std::vector<manifold::Image> load_bag_sprites(const manifold::AssetMapping& asse
     return sprites;
 }
 
-/// The sounds of doors and chests, loaded once for all levels.
-struct ObjectSounds {
+/// The sounds of doors, chests and piles of items, loaded once for all levels.
+class ObjectSounds {
+public:
     explicit ObjectSounds(const manifold::AssetMapping& assets)
-        : door_open(assets, manifold::AssetKey::kDoorOpenSounds),
-          door_close(assets, manifold::AssetKey::kDoorCloseSounds),
-          chest_open(assets, manifold::AssetKey::kChestOpenSounds) {}
+        : door_open_(assets, manifold::AssetKey::kDoorOpenSounds),
+          door_close_(assets, manifold::AssetKey::kDoorCloseSounds),
+          chest_open_(assets, manifold::AssetKey::kChestOpenSounds),
+          pile_open_(assets, manifold::AssetKey::kPileOpenSounds),
+          random_(random_seed()) {}
 
-    manifold::SoundSet door_open;
-    manifold::SoundSet door_close;
-    manifold::SoundSet chest_open;
+    /// Plays the sounds of the doors that started to move since the last call, see manifold::Game::take_door_moves(),
+    /// of the chests that were activated, see manifold::Game::take_chest_activations(), and of the piles of items that
+    /// were activated. Each door and chest has its own sounds, see manifold::DoorSounds and
+    /// manifold::Chest::open_sound. Piles, which come and go while the party is in the level, get a random sound each
+    /// time, another than the one before if there are several.
+    ///
+    /// \param chests The indices of the chests that were activated, into manifold::World::chests().
+    /// \param piles  How many piles of items were activated.
+    void play(manifold::Game& game, std::span<const std::size_t> chests, std::size_t piles,
+              manifold::AudioOutput& audio) {
+        for (const manifold::DoorMove& move : game.take_door_moves()) {
+            const manifold::DoorSounds& door = game.world().doors()[move.door].sounds;
+            const manifold::Sound* sound = move.open ? door_open_.get(door.open) : door_close_.get(door.close);
+            if (sound != nullptr) {
+                audio.play(*sound);
+            }
+        }
+        for (const std::size_t chest : chests) {
+            if (const manifold::Sound* sound = chest_open_.get(game.world().chests()[chest].open_sound)) {
+                audio.play(*sound);
+            }
+        }
+        for (std::size_t pile = 0; pile < piles; ++pile) {
+            previous_pile_open_ = pile_open_.pick_other(previous_pile_open_, random_());
+            if (const manifold::Sound* sound = pile_open_.get(previous_pile_open_)) {
+                audio.play(*sound);
+            }
+        }
+    }
+
+private:
+    manifold::SoundSet door_open_;
+    manifold::SoundSet door_close_;
+    manifold::SoundSet chest_open_;
+    manifold::SoundSet pile_open_;
+    manifold::AssetIndex previous_pile_open_ = 0;  ///< The index of the pile sound played last.
+    manifold::Rng random_;                         ///< Picks the sounds of piles. It doesn't depend on the seed.
 };
-
-/// Plays the sounds of the doors that started to move since the last call, see manifold::Game::take_door_moves(), and
-/// of the chests that were activated, see manifold::Game::take_chest_activations(). Each door and chest has its own
-/// sounds, see manifold::DoorSounds and manifold::Chest::open_sound.
-///
-/// \param chests The indices of the chests that were activated, into manifold::World::chests().
-void play_object_sounds(manifold::Game& game, std::span<const std::size_t> chests, const ObjectSounds& sounds,
-                        manifold::AudioOutput& audio) {
-    for (const manifold::DoorMove& move : game.take_door_moves()) {
-        const manifold::DoorSounds& door = game.world().doors()[move.door].sounds;
-        const manifold::Sound* sound = move.open ? sounds.door_open.get(door.open) : sounds.door_close.get(door.close);
-        if (sound != nullptr) {
-            audio.play(*sound);
-        }
-    }
-    for (const std::size_t chest : chests) {
-        if (const manifold::Sound* sound = sounds.chest_open.get(game.world().chests()[chest].open_sound)) {
-            audio.play(*sound);
-        }
-    }
-}
 
 /// Plays the sounds of the spells that were cast since the last call, see manifold::Game::take_casts().
 void play_spell_sounds(manifold::Game& game, const manifold::SpellSounds& sounds, manifold::AudioOutput& audio) {
@@ -1478,12 +1494,12 @@ void open_inventory(const manifold::InventoryRequest& request, Ui& ui, manifold:
                                                                 std::string(manifold::chest_title(chest.look))));
 }
 
-/// Plays the sounds of the doors and chests of this frame, see play_object_sounds(), and shows what the chest or the
-/// pile of items that was activated holds, the last one if there were several. Piles make no sound.
-void follow_objects(manifold::Game& game, Ui& ui, const ObjectSounds& sounds, manifold::AudioOutput& audio) {
+/// Plays the sounds of the doors, chests and piles of items of this frame, see ObjectSounds::play(), and shows what the
+/// chest or the pile that was activated holds, the last one if there were several.
+void follow_objects(manifold::Game& game, Ui& ui, ObjectSounds& sounds, manifold::AudioOutput& audio) {
     const std::vector<std::size_t> chests = game.take_chest_activations();
     const std::vector<std::size_t> piles = game.take_pile_activations();
-    play_object_sounds(game, chests, sounds, audio);
+    sounds.play(game, chests, piles.size(), audio);
     // Each activation activates one thing; if a frame has two, one of a chest and one of a pile, the pile's is shown.
     if (!piles.empty()) {
         open_inventory({.pile = piles.back()}, ui, game);
@@ -1605,7 +1621,7 @@ void run(const Options& options) {
     state.view.lights = game_assets.data.lights;
     state.view.data_lights = game_assets.data.lights;
     manifold::AudioOutput audio;
-    const ObjectSounds object_sounds(assets);
+    ObjectSounds object_sounds(assets);
     const manifold::SpellSounds spell_sounds(assets);
     FootstepSounds footsteps(assets);
     UiSounds ui_sounds(assets);
