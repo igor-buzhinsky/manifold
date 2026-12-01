@@ -7,7 +7,10 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <limits>
 #include <optional>
+#include <stdexcept>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -15,6 +18,8 @@
 #include <stb_image.h>
 
 #include "util/log.hpp"
+#include "util/text_file.hpp"
+#include "util/utf8_path.hpp"
 #include "world/door.hpp"
 
 namespace manifold {
@@ -71,15 +76,40 @@ std::pair<std::array<double, 3>, double> sum_pixels(const Image& image, const Pi
     return {color, opacity};
 }
 
-}  // namespace
+/// The bytes of `bytes` as stb_image takes them.
+const stbi_uc* stb_bytes(const std::string& bytes) {
+    return reinterpret_cast<const stbi_uc*>(bytes.data());  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+}
 
-std::optional<Image> load_image(const std::filesystem::path& path) {
+/// The size of `bytes` as stb_image takes it, at most INT_MAX, which is far more than any image of the game.
+int stb_size(const std::string& bytes) {
+    return static_cast<int>(std::min<std::size_t>(bytes.size(), std::numeric_limits<int>::max()));
+}
+
+/// Reads the image file at `path`. The file is read by the game, not by stb_image, whose fopen() can't open paths
+/// with characters outside the system's code page on Windows.
+///
+/// \return The bytes of the file, or nothing (after logging a warning) if it can't be read.
+std::optional<std::string> read_image_file(const std::filesystem::path& path) {
+    try {
+        return read_text_file(path);
+    } catch (const std::runtime_error& error) {
+        log_warning("Can't load {}: {}", path_to_utf8(path), error.what());
+        return std::nullopt;
+    }
+}
+
+/// Decodes the PNG image in `bytes`, read from `path`, and converts it to RGBA.
+///
+/// \return The image, or nothing (after logging a warning) if it can't be decoded.
+std::optional<Image> decode_image(const std::string& bytes, const std::filesystem::path& path) {
     int width = 0;
     int height = 0;
     int file_channels = 0;
-    stbi_uc* data = stbi_load(path.string().c_str(), &width, &height, &file_channels, kChannels);
+    stbi_uc* data =
+        stbi_load_from_memory(stb_bytes(bytes), stb_size(bytes), &width, &height, &file_channels, kChannels);
     if (data == nullptr) {
-        log_warning("Can't load {}: {}", path.string(), stbi_failure_reason());
+        log_warning("Can't load {}: {}", path_to_utf8(path), stbi_failure_reason());
         return std::nullopt;
     }
     Image image{.width = width, .height = height, .pixels = {}};
@@ -89,19 +119,30 @@ std::optional<Image> load_image(const std::filesystem::path& path) {
     return image;
 }
 
+}  // namespace
+
+std::optional<Image> load_image(const std::filesystem::path& path) {
+    const std::optional<std::string> bytes = read_image_file(path);
+    return bytes ? decode_image(*bytes, path) : std::nullopt;
+}
+
 std::optional<Image> load_level_texture(const std::filesystem::path& path) {
+    const std::optional<std::string> bytes = read_image_file(path);
+    if (!bytes) {
+        return std::nullopt;
+    }
     // Reading only the header first avoids decoding a large image just to refuse it. Files whose header can't be read
-    // are left to load_image(), which logs why.
+    // are left to decode_image(), which logs why.
     int width = 0;
     int height = 0;
     int channels = 0;
-    if (stbi_info(path.string().c_str(), &width, &height, &channels) != 0 &&
+    if (stbi_info_from_memory(stb_bytes(*bytes), stb_size(*bytes), &width, &height, &channels) != 0 &&
         (width > kMaxTextureSize || height > kMaxTextureSize)) {
-        log_warning("Texture {} is {}x{}, larger than {}x{}", path.string(), width, height, kMaxTextureSize,
+        log_warning("Texture {} is {}x{}, larger than {}x{}", path_to_utf8(path), width, height, kMaxTextureSize,
                     kMaxTextureSize);
         return std::nullopt;
     }
-    return load_image(path);
+    return decode_image(*bytes, path);
 }
 
 glm::vec3 mean_linear_color(const Image& image) {

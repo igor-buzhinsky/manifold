@@ -21,6 +21,7 @@
 
 #include "util/log.hpp"
 #include "util/text_file.hpp"
+#include "util/utf8_path.hpp"
 
 namespace manifold {
 
@@ -136,8 +137,8 @@ ItemCatalog ItemCatalog::load(const std::filesystem::path& data_dir) {
         log_warning("Can't read the items, so there are none: {}", error.what());
         return {};
     }
-    ItemCatalog catalog = parse(json, file.string());
-    log_info("Items {}: {} items", file.string(), catalog.items().size());
+    ItemCatalog catalog = parse(json, path_to_utf8(file));
+    log_info("Items {}: {} items", path_to_utf8(file), catalog.items().size());
     return catalog;
 }
 

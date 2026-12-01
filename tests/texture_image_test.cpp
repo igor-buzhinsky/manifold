@@ -14,6 +14,7 @@
 #include <gtest/gtest.h>
 #include <stb_image_write.h>
 
+#include "util/utf8_path.hpp"
 #include "world/door.hpp"
 
 namespace manifold {
@@ -55,6 +56,18 @@ protected:
 private:
     std::filesystem::path dir_;
 };
+
+TEST_F(TextureImageTest, LoadsFileWithNonAsciiPath) {
+    // E.g. a copy of the game in a folder named in Cyrillic, which Windows can't open by a path in its code page.
+    const std::filesystem::path copy = dir() / utf8_to_path("Ψ_Ж") / utf8_to_path("kuva_ä.png");
+    std::filesystem::create_directories(copy.parent_path());
+    std::filesystem::copy_file(write_png("a.png", 3, 2), copy);
+    const std::optional<Image> image = load_image(copy);
+    ASSERT_TRUE(image.has_value());
+    EXPECT_EQ(image->width, 3);
+    EXPECT_EQ(image->height, 2);
+    EXPECT_TRUE(load_level_texture(copy).has_value());
+}
 
 TEST_F(TextureImageTest, LoadsSizeAndRgbaPixels) {
     const std::optional<Image> image = load_image(write_png("a.png", 3, 2));

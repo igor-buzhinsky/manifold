@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <format>
 #include <functional>
 #include <string_view>
@@ -18,13 +19,23 @@ enum class LogLevel : std::uint8_t {
 /// Receives every log message, e.g. to show it in the console window.
 using LogListener = std::function<void(LogLevel level, std::string_view message)>;
 
-/// Writes a message to stderr, prefixed with its level, e.g. "[warning] ...", and passes it to the listener.
+/// Writes a message to stderr and to the log file, if one is set, each prefixed with its level, e.g. "[warning] ...",
+/// and passes it to the listener.
 void log_message(LogLevel level, std::string_view message);
 
 /// Sets the one listener that receives every log message after it is written to stderr, or removes it.
 ///
 /// \param listener The listener, or an empty function to remove it. It must not log itself.
 void set_log_listener(LogListener listener);
+
+/// Sets the file that every log message is also written to from now on, see log_message(), or closes it.
+///
+/// The game writes its log to a file because on Windows it has no console window, so stderr is lost. The file is
+/// written through after every message, so it holds everything up to a crash.
+///
+/// \param path The file, which is emptied first, or an empty path to close the file that is set.
+/// \return Whether the file could be opened. If it couldn't, a warning is logged and messages go only to stderr.
+bool set_log_file(const std::filesystem::path& path);
 
 /// Writes an info message, formatted like std::format().
 template <typename... Args>

@@ -1,15 +1,21 @@
 #include "audio/sound.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdlib>
 #include <filesystem>
+#include <limits>
 #include <optional>
+#include <stdexcept>
+#include <string>
 
 // Only the declarations: the implementation is built from stb_vorbis.c as a C library, see CMakeLists.txt.
 #define STB_VORBIS_HEADER_ONLY
 #include <stb_vorbis.c>  // NOLINT(bugprone-suspicious-include)
 
 #include "util/log.hpp"
+#include "util/text_file.hpp"
+#include "util/utf8_path.hpp"
 
 namespace manifold {
 
@@ -21,13 +27,25 @@ float Sound::duration() const {
 }
 
 std::optional<Sound> load_sound(const std::filesystem::path& path) {
+    // The file is read by the game, not by stb_vorbis, whose fopen() can't open paths with characters outside the
+    // system's code page on Windows.
+    std::string bytes;
+    try {
+        bytes = read_text_file(path);
+    } catch (const std::runtime_error& error) {
+        log_warning("Can't load {}: {}", path_to_utf8(path), error.what());
+        return std::nullopt;
+    }
     int channels = 0;
     int sample_rate = 0;
     short* data = nullptr;
-    // The number of samples per channel, or a negative number if the file can't be read or decoded.
-    const int frames = stb_vorbis_decode_filename(path.string().c_str(), &channels, &sample_rate, &data);
+    // The number of samples per channel, or a negative number if the file can't be decoded.
+    const int frames = stb_vorbis_decode_memory(
+        reinterpret_cast<const unsigned char*>(bytes.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+        static_cast<int>(std::min<std::size_t>(bytes.size(), std::numeric_limits<int>::max())), &channels, &sample_rate,
+        &data);
     if (frames <= 0 || channels <= 0 || sample_rate <= 0 || data == nullptr) {
-        log_warning("Can't load {}: not a readable OGG Vorbis file with sound in it", path.string());
+        log_warning("Can't load {}: not an OGG Vorbis file with sound in it", path_to_utf8(path));
         // stb_vorbis allocates the samples with malloc().
         std::free(data);  // NOLINT(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory)
         return std::nullopt;

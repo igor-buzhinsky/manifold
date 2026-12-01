@@ -20,6 +20,7 @@
 #include "util/log.hpp"
 #include "util/random.hpp"
 #include "util/text_file.hpp"
+#include "util/utf8_path.hpp"
 
 namespace manifold {
 
@@ -153,7 +154,7 @@ void parse_named_files(const nlohmann::json& value, std::string_view field, cons
     }
     for (const auto& [owner, path] : value.items()) {
         if (path.is_string()) {
-            files.emplace(owner, assets_dir / path.get<std::string>());
+            files.emplace(owner, assets_dir / utf8_to_path(path.get<std::string>()));
         } else {
             log_warning("Asset mapping {}: {} has {} {} for {} that is not a path, so it has none", source, field,
                         words.file, path.dump(), owner);
@@ -205,11 +206,11 @@ AssetMapping AssetMapping::parse(std::string_view json, const std::filesystem::p
         }
         std::vector<std::filesystem::path>& paths = mapping.paths_.at(static_cast<std::size_t>(*key));
         if (value.is_string()) {
-            paths.push_back(assets_dir / value.get<std::string>());
+            paths.push_back(assets_dir / utf8_to_path(value.get<std::string>()));
         } else if (value.is_array()) {
             for (const nlohmann::json& entry : value) {
                 if (entry.is_string()) {
-                    paths.push_back(assets_dir / entry.get<std::string>());
+                    paths.push_back(assets_dir / utf8_to_path(entry.get<std::string>()));
                 } else {
                     log_warning("Asset mapping {}: {} has an entry {} that is not a path, so asset {} has no file",
                                 source, name, entry.dump(), paths.size());
@@ -238,12 +239,12 @@ AssetMapping AssetMapping::load(const std::filesystem::path& assets_dir) {
         log_warning("Can't read the asset mapping, so no assets are used: {}", error.what());
         return {};
     }
-    AssetMapping mapping = parse(json, assets_dir, file.string());
+    AssetMapping mapping = parse(json, assets_dir, path_to_utf8(file));
     std::size_t count = 0;
     for (const std::vector<std::filesystem::path>& paths : mapping.paths_) {
         count += paths.size();
     }
-    log_info("Asset mapping {}: {} files for {} keys, {} item icons and {} spell sounds", file.string(), count,
+    log_info("Asset mapping {}: {} files for {} keys, {} item icons and {} spell sounds", path_to_utf8(file), count,
              kAssetKeys.size(), mapping.item_icons_.size(), mapping.spell_sounds_.size());
     return mapping;
 }

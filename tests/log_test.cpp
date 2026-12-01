@@ -1,11 +1,16 @@
 #include "util/log.hpp"
 
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
+
+#include "util/text_file.hpp"
+#include "util/utf8_path.hpp"
 
 namespace manifold {
 namespace {
@@ -30,6 +35,38 @@ TEST(LogTest, ListenerReceivesMessagesUntilRemoved) {
     ASSERT_EQ(received.size(), 1U);
     EXPECT_EQ(received[0].first, LogLevel::kWarning);
     EXPECT_EQ(received[0].second, "slow 1");
+}
+
+TEST(LogTest, LogFileGetsMessagesUntilClosed) {
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / utf8_to_path("manifold_LogTest_Ж");
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const std::filesystem::path file = dir / "manifold.log";
+    std::ofstream(file) << "an older log\n";
+    testing::internal::CaptureStderr();
+    ASSERT_TRUE(set_log_file(file));
+    log_info("first");
+    log_error("second {}", 2);
+    // Written through, so it is there before the file is closed.
+    EXPECT_EQ(read_text_file(file), "[info] first\n[error] second 2\n");
+    EXPECT_TRUE(set_log_file({}));
+    log_info("not in the file");
+    testing::internal::GetCapturedStderr();
+    EXPECT_EQ(read_text_file(file), "[info] first\n[error] second 2\n");
+    std::filesystem::remove_all(dir);
+}
+
+TEST(LogTest, LogFileThatCantBeOpenedGivesWarning) {
+    const std::filesystem::path file =
+        std::filesystem::temp_directory_path() / "manifold_LogTest_missing_dir" / "manifold.log";
+    std::filesystem::remove_all(file.parent_path());
+    testing::internal::CaptureStderr();
+    EXPECT_FALSE(set_log_file(file));
+    log_info("only to stderr");
+    const std::string log = testing::internal::GetCapturedStderr();
+    EXPECT_NE(log.find("[warning] Can't write the log to " + path_to_utf8(file)), std::string::npos) << log;
+    EXPECT_NE(log.find("[info] only to stderr"), std::string::npos) << log;
+    EXPECT_FALSE(std::filesystem::exists(file));
 }
 
 }  // namespace

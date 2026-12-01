@@ -2,6 +2,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <fstream>
+#include <ios>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -10,6 +12,7 @@
 #include <stb_image_write.h>
 
 #include "render/viewport.hpp"
+#include "util/utf8_path.hpp"
 
 namespace manifold {
 
@@ -22,7 +25,20 @@ void save_screenshot(const std::string& path, int width, int height) {
 
     // OpenGL rows go bottom to top, PNG rows top to bottom.
     stbi_flip_vertically_on_write(1);
-    if (stbi_write_png(path.c_str(), width, height, kChannels, pixels.data(), static_cast<int>(row_size)) == 0) {
+    // The PNG is made in memory and written by the game, not by stb_image_write, whose fopen() can't open paths with
+    // characters outside the system's code page on Windows.
+    std::string png;
+    const auto append = [](void* context, void* data, int size) {
+        static_cast<std::string*>(context)->append(static_cast<const char*>(data), static_cast<std::size_t>(size));
+    };
+    if (stbi_write_png_to_func(append, &png, width, height, kChannels, pixels.data(), static_cast<int>(row_size)) ==
+        0) {
+        throw std::runtime_error("failed to encode screenshot: " + path);
+    }
+    std::ofstream file(utf8_to_path(path), std::ios::binary | std::ios::trunc);
+    file << png;
+    file.close();
+    if (!file) {
         throw std::runtime_error("failed to write screenshot: " + path);
     }
 }

@@ -54,6 +54,12 @@ target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
 add_library(glad STATIC external/glad/src/gl.c)
 target_include_directories(glad SYSTEM PUBLIC external/glad/include)
 
+# Windows builds are made with MinGW-w64, usually cross-compiled on Linux with cmake/mingw-w64.cmake. Linking the C and
+# C++ runtimes and winpthreads statically makes executables that need only the DLLs of Windows itself.
+if(MINGW)
+    add_link_options(-static)
+endif()
+
 set(MANIFOLD_WARNINGS $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>)
 # CI turns this on. Unlike CMAKE_COMPILE_WARNING_AS_ERROR, it leaves the third-party libraries alone.
 option(MANIFOLD_WARNINGS_AS_ERRORS "Treat compiler warnings in Manifold's own code as errors" OFF)
@@ -122,6 +128,7 @@ add_library(manifold_core STATIC
     src/util/log.cpp
     src/util/random.cpp
     src/util/text_file.cpp
+    src/util/utf8_path.cpp
     src/world/chest.cpp
     src/world/door.cpp
     src/world/geometry.cpp
@@ -150,6 +157,9 @@ add_executable(manifold
     src/ui/debug_overlay.cpp
 )
 target_link_libraries(manifold PRIVATE manifold_core SDL3::SDL3 glad imgui)
+# On Windows, the game is a windowed program without a console window: SDL_main.h gives it the WinMain() that this
+# needs, and the log goes to a file, see manifold::set_log_file().
+set_target_properties(manifold PROPERTIES WIN32_EXECUTABLE ON)
 target_compile_options(manifold PRIVATE ${MANIFOLD_WARNINGS})
 # Plays levels with random input and checks invariants of the player's movement, see src/sim/movement_sim.hpp. It needs
 # no window, and isn't part of a copy of the game.
@@ -246,6 +256,7 @@ if(MANIFOLD_BUILD_TESTS)
         tests/sound_test.cpp
         tests/spatial_grid_test.cpp
         tests/text_file_test.cpp
+        tests/utf8_path_test.cpp
         tests/texture_image_test.cpp
         tests/torch_test.cpp
         tests/viewport_test.cpp
@@ -263,7 +274,15 @@ if(MANIFOLD_BUILD_TESTS)
     # A test that runs longer than this fails, so that one that hangs, e.g. in a loop waiting for the player to land,
     # is named at once instead of stopping the whole run.
     set(MANIFOLD_TEST_TIMEOUT 60)
-    gtest_discover_tests(manifold_tests PROPERTIES TIMEOUT ${MANIFOLD_TEST_TIMEOUT})
+    # The tests are listed by running the test executable. A build for another platform runs it with
+    # CMAKE_CROSSCOMPILING_EMULATOR, e.g. Wine for Windows, which cmake/mingw-w64.cmake sets if Wine is installed.
+    # Without one, the tests are listed only when ctest runs, which then fails, but the build still works. Wine takes
+    # longer than the default 5 s to start the first time, while it sets up its directory.
+    if(CMAKE_CROSSCOMPILING AND NOT CMAKE_CROSSCOMPILING_EMULATOR)
+        set(MANIFOLD_TEST_DISCOVERY DISCOVERY_MODE PRE_TEST)
+    endif()
+    set(MANIFOLD_TEST_DISCOVERY ${MANIFOLD_TEST_DISCOVERY} DISCOVERY_TIMEOUT ${MANIFOLD_TEST_TIMEOUT})
+    gtest_discover_tests(manifold_tests PROPERTIES TIMEOUT ${MANIFOLD_TEST_TIMEOUT} ${MANIFOLD_TEST_DISCOVERY})
     # Random choices must be the same on every platform, see cmake/check_random.cmake.
     add_test(NAME PortableRandomChoices COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_SOURCE_DIR}
              -P ${CMAKE_SOURCE_DIR}/cmake/check_random.cmake)

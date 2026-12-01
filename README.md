@@ -35,7 +35,7 @@ Planned (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 - Water with swimming and diving.
 - Static 3D props (furniture, statues) loaded from glTF.
 - Attack spells and spell effects, more level layouts, secrets.
-- In-game settings, Windows and macOS support.
+- Windows support (in progress, for v0.4), in-game settings, macOS support.
 - Story and lore, eventually.
 
 ## Technologies
@@ -136,6 +136,31 @@ If a level's texture can't be used, its surfaces are plain grey. Without an audi
 
 Controls are described in [GAME_MANUAL.md](GAME_MANUAL.md), and console commands in [DEBUGGING.md](DEBUGGING.md).
 Escape opens the game menu, from which the game can be left. Ctrl+Q or closing the window quits at once.
+
+## Building for Windows
+
+The Windows build is cross-compiled on Linux with MinGW-w64 (GCC 13 on Ubuntu 26.04), see
+[DECISIONS.md](docs/DECISIONS.md). Besides CMake, Ninja and git from the packages above, it needs the compiler, and Wine
+to run the tests:
+
+```sh
+sudo apt install g++-mingw-w64-x86-64-posix
+sudo apt install --no-install-recommends wine wine64
+```
+
+Then build in a directory of its own, with the toolchain file [cmake/mingw-w64.cmake](cmake/mingw-w64.cmake):
+
+```sh
+cmake -S . -B build-windows -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake
+cmake --build build-windows
+ctest --test-dir build-windows --output-on-failure      # runs the tests with Wine
+cmake --install build-windows --prefix manifold-windows  # a copy of the game to take to Windows
+```
+
+The executables are linked statically, so they need only the DLLs of Windows itself. Under Wine,
+`wine build-windows/manifold.exe 42` runs the game, with the OpenGL driver of Linux. On Windows, the game has no console
+window: it writes its log to `manifold.log` in `%APPDATA%\manifold\`, where its saves are, and shows an error that
+stops it in a message box. Console commands can't be typed into its terminal or piped into it, but `--exec` works.
 
 ## Tests
 
