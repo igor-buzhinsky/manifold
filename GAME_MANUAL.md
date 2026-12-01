@@ -240,7 +240,8 @@ the next level, with the sound of the portal. Each level's portal has its own so
 
 Walking on the ground makes a footstep about every metre, and running about every 1.5 metres. Landing from a fall of
 more than about 0.2 m, such as a jump onto the same floor, makes a footstep too. The steps sound like what
-the level's texture shows: grass, wood, metal or stone (also bricks, tiles, plaster and dirt).
+the level's texture shows: grass, wood, metal or stone (also bricks, tiles, plaster and dirt). In water above the
+ankles, they splash instead, see Water below.
 
 In room levels, some openings between rooms (10% to 100% of them, random for each level) have doors: two
 halves between two dark frames. All doors of a level are wooden or all are metal, each with a chance of 50%.
@@ -259,7 +260,7 @@ clear, with a blue tint that grows with the depth; under water, everything fades
 two thirds at 7 m, and the surface above is a rippling blue ceiling. While the eyes are under water, a quiet sound of
 bubbles plays, also while the inventory or a menu is open, until the party is defeated. Coming up out of the water
 after at least half a second under it makes a splash. Steps in water above the ankles splash instead of sounding like
-the floor, and swimming with the head above water splashes about once a second.
+the floor, and swimming with the head above water splashes every 1.2 m, about once a second.
 
 Torches whose flame is under water go out, unless their fire burns under water in that level: an orange fire does in one
 level of ten, a blue flame in half of the levels, and a green one in two of five. All torches of a level have the same
