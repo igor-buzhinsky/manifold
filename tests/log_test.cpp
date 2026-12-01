@@ -56,6 +56,28 @@ TEST(LogTest, LogFileGetsMessagesUntilClosed) {
     std::filesystem::remove_all(dir);
 }
 
+TEST(LogTest, LogOfThePreviousRunIsKept) {
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "manifold_LogTest_previous";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const std::filesystem::path file = dir / "manifold.log";
+    const std::filesystem::path previous = dir / "manifold.old.log";
+    testing::internal::CaptureStderr();
+    // Without a log yet, there is nothing to keep.
+    ASSERT_TRUE(set_log_file(file, previous));
+    log_info("run 1");
+    EXPECT_FALSE(std::filesystem::exists(previous));
+    ASSERT_TRUE(set_log_file(file, previous));
+    log_info("run 2");
+    ASSERT_TRUE(set_log_file(file, previous));
+    log_info("run 3");
+    set_log_file({});
+    testing::internal::GetCapturedStderr();
+    EXPECT_EQ(read_text_file(file), "[info] run 3\n");
+    EXPECT_EQ(read_text_file(previous), "[info] run 2\n");
+    std::filesystem::remove_all(dir);
+}
+
 TEST(LogTest, LogFileThatCantBeOpenedGivesWarning) {
     const std::filesystem::path file =
         std::filesystem::temp_directory_path() / "manifold_LogTest_missing_dir" / "manifold.log";

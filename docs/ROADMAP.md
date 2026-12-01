@@ -456,8 +456,8 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   folders named outside the system's code page work on Windows, and textures, sounds and screenshots are read and
   written by the game's own file streams instead of stb's `fopen()`. On Windows, the game is a windowed program without
   a console: SDL_main.h gives it `WinMain()`, an error that stops it is shown in a message box, and nothing is read from
-  the terminal. On every platform, the log also goes to `manifold.log` in the game's data directory, emptied at each
-  start (`set_log_file()`).
+  the terminal. On every platform, the log also goes to `manifold.log` in the game's data directory, and the log of the
+  previous run is kept as `manifold.old.log` (`set_log_file()`).
 
 ## Later (unordered)
 

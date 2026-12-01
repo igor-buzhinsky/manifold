@@ -429,6 +429,8 @@ void log_game(const manifold::Game& game) {
 
 /// The file of the game's log in the game's directory for user data, see user_data_dir() and manifold::set_log_file().
 constexpr std::string_view kLogFileName = "manifold.log";
+/// The log of the previous run, next to kLogFileName.
+constexpr std::string_view kPreviousLogFileName = "manifold.old.log";
 
 /// The game's directory for user data, of the saves, the player's settings and the log, which SDL_GetPrefPath() gives
 /// and creates: on Linux `$XDG_DATA_HOME/manifold/`, by default `~/.local/share/manifold/`, and on Windows
@@ -444,6 +446,17 @@ std::optional<std::filesystem::path> user_data_dir() {
     std::filesystem::path path = manifold::utf8_to_path(dir);
     SDL_free(dir);
     return path;
+}
+
+/// Writes the log also to kLogFileName in `data_dir`, since on Windows the game has no console window, and keeps the
+/// log of the previous run, e.g. of a crash, as kPreviousLogFileName. The file stays open after run(), for the error
+/// that may end the game.
+///
+/// \param data_dir See user_data_dir(). Without it, the log goes only to stderr.
+void open_log_file(const std::optional<std::filesystem::path>& data_dir) {
+    if (data_dir) {
+        manifold::set_log_file(*data_dir / kLogFileName, *data_dir / kPreviousLogFileName);
+    }
 }
 
 /// Where the two saves are, see manifold::SaveKind: in the game's directory for user data, see user_data_dir().
@@ -1544,12 +1557,8 @@ void run(const Options& options) {
         console_window.add_output(level, message);
     });
     const LogListenerReset reset_log_listener;
-    // The log also goes to a file, since on Windows the game has no console window. It stays open after run(), for
-    // the error that may end the game.
     const std::optional<std::filesystem::path> data_dir = user_data_dir();
-    if (data_dir) {
-        manifold::set_log_file(*data_dir / kLogFileName);
-    }
+    open_log_file(data_dir);
 
     const GameAssets game_assets = load_assets();
     const manifold::AssetMapping& assets = game_assets.mapping;

@@ -5,3 +5,8 @@ __pycache__/
 .ruff_cache/
 .venv/
 /*.png
+# E.g. the game's log, if XDG_DATA_HOME points into the repo.
+*.log
+# The Windows build and its copy, as README.md makes them.
+/build-windows/
+/manifold-windows/
