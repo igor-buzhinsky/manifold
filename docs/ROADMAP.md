@@ -227,10 +227,10 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   standard tools, and `random_test.cpp` pins the results for a seed. Levels of a seed are not those of before, so the
   save format version is 3, which also refuses saves of version 2, the first with a party.
 - **Spells and mana** (see [DECISIONS.md](DECISIONS.md)): the party has shared mana (`PartyMagic`), 100 of 100 at the
-  start, which regains 1 per second of game time. Spells are effects that last 60 seconds: casting one costs mana and
-  starts its duration, also again while it is in effect, without adding what was left. Without enough mana, a cast does
-  nothing. **Candlelight** (C, cost 5) is the party's light at the eyes, which was always on before, so a new game
-  starts darker; without it the torches get its place among the lights drawn. **Levitate** (L, cost 10) turns off
+  start, which regains 1 per second of game time. Spells are effects that last 60 seconds (Waterbreathing, added in v0.4,
+  lasts 120): casting one costs mana and starts its duration, also again while it is in effect, without adding what was
+  left. Without enough mana, a cast does nothing. **Candlelight** (C, cost 5) is the party's light at the eyes, which
+  was always on before, so a new game starts darker; without it the torches get its place among the lights drawn. **Levitate** (L, cost 10) turns off
   gravity: Page Up / Page Down fly as with noclip, but with collision, without footsteps and sticking to ramps; when it
   ends in the air, the party falls from rest. Loading moved from L to F9. The spells in effect are listed in white
   boxes in the top-right corner, and a blue bar in the bottom-right corner shows the mana (`spell_hud.hpp`). The save

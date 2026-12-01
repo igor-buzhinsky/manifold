@@ -1297,7 +1297,7 @@ Drawbacks:
 
 - Casting takes more keys or clicks: C, maybe a selection, then Enter, instead of one key.
 - The spell takes effect while the game is paused, so the book can't be used to time a cast to the frame, which doesn't
-  matter for spells that last a minute.
+  matter for spells that last a minute or more.
 - The list doesn't remember the last spell cast; it opens with the first spell selected.
 
 ## 2026-12-01: Waterbreathing, a spell that replaces the breath instead of adding to it
