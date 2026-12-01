@@ -4,8 +4,8 @@
 # compilers and the clang-format and clang-tidy versions match a local setup. CMake is the runner's own, which is
 # newer than Ubuntu's. A pull request that changes only Markdown files doesn't run it, since nothing it checks can
 # change; pushes to main always run it. Pushing a tag vX.Y.Z also runs it, and once all checks pass, the release job
-# makes a draft GitHub release of that version with a Linux and a Windows build of the game. The jobs that build install the
-# packages and configure with .github/actions/prepare, which caches the downloaded packages and libraries.
+# makes a draft GitHub release of that version with a Linux and a Windows build of the game. The jobs that build install
+# the packages and configure with .github/actions/prepare, which caches the downloaded packages and libraries.
 name: CI
 
 on:
@@ -160,7 +160,8 @@ jobs:
         run: poetry run pyrefly check
 
   # The Windows archive of a release, made like the Linux one in the release job, which attaches it to the release. The
-  # release job checks the version.
+  # release job checks the version, and starts once this job is done, so the two archives are built one after the
+  # other.
   release-windows:
     name: Release archive (Windows x86_64)
     if: startsWith(github.ref, 'refs/tags/v')
@@ -195,7 +196,9 @@ jobs:
           name: windows-archive
           path: ${{ steps.package.outputs.archive }}
           if-no-files-found: error
-          retention-days: 7  # The release keeps its own copy.
+          # The release keeps its own copy, but a re-run of only the release job needs this one; GitHub allows
+          # re-runs for 30 days.
+          retention-days: 30
 
   release:
     name: Release (Linux x86_64, with the Windows archive)
@@ -254,12 +257,25 @@ jobs:
           TAG: ${{ github.ref_name }}
           VERSION: ${{ steps.version.outputs.version }}
           ARCHIVE: ${{ steps.package.outputs.archive }}
-          WINDOWS_ARCHIVE: windows/manifold-${{ steps.version.outputs.version }}-windows-x86_64.zip
-          NOTES: |-
-            Builds of the game, each an archive of its directory, with the controls in GAME_MANUAL.md. Both need a GPU with OpenGL 4.1.
+          # Folded into one line per paragraph and list item, which are separated by blank lines.
+          NOTES: >-
+            Builds of the game, each an archive of its directory, with the controls in GAME_MANUAL.md. Both need a GPU
+            with OpenGL 4.1.
 
-            - **Linux x86_64** (`.tar.gz`), made on Ubuntu 26.04: it needs glibc 2.43 and the libstdc++ of GCC 15 or newer. Run `manifold` in its directory.
-            - **Windows x86_64** (`.zip`): run `manifold.exe` in its directory. It isn't signed, so Windows may warn about an unknown publisher: choose "More info", then "Run anyway". The game writes its log to `%APPDATA%\manifold\manifold.log`, next to its saves.
+
+            - **Linux x86_64** (`.tar.gz`), made on Ubuntu 26.04: it needs glibc 2.43 and the libstdc++ of GCC 15 or
+            newer. Run `manifold` in its directory.
+
+
+            - **Windows x86_64** (`.zip`): run `manifold.exe` in its directory. It isn't signed, so Windows may warn
+            about an unknown publisher: choose "More info", then "Run anyway". The game writes its log to
+            `%APPDATA%\manifold\manifold.log`, next to its saves.
+        # The Windows archive is the one file that release-windows passed on, whatever its name.
         run: |
-          gh release create "$TAG" "$ARCHIVE" "$WINDOWS_ARCHIVE" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
-            --title "Manifold $VERSION" --notes "$NOTES" --generate-notes
+          windows_archives=(windows/*.zip)
+          if [ "${#windows_archives[@]}" -ne 1 ] || [ ! -f "${windows_archives[0]}" ]; then
+            echo "::error::Expected one Windows archive, found: ${windows_archives[*]}"
+            exit 1
+          fi
+          gh release create "$TAG" "$ARCHIVE" "${windows_archives[0]}" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --draft --title "Manifold $VERSION" --notes "$NOTES" --generate-notes

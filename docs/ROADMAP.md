@@ -460,8 +460,8 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   wait for it too. Agents also build for Windows locally after changes to platform code, file and path handling,
   system headers or CMake (see [AGENTS.md](../AGENTS.md)).
 - **Windows releases**: each release also has a Windows archive, `manifold-VERSION-windows-x86_64.zip`, of a Release
-  build cross-compiled like the CI job and made by `cmake --install`, which a job of its own builds in parallel with the
-  Linux one. The draft release is tried on a real Windows computer before it is published. The release notes tell how
+  build cross-compiled like the CI job and made by `cmake --install`, which a job of its own builds before the release
+  job builds the Linux one and makes the draft. The draft release is tried on a real Windows computer before it is published. The release notes tell how
   to start the game, which Windows may warn about since it isn't signed, and where its log is.
 
 ## Later (unordered)
