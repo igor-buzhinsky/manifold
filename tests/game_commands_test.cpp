@@ -437,6 +437,14 @@ TEST(GameCommandsTest, CastCostsManaAndManaSetsIt) {
          {"cast", "cast fireball", "cast levitate now", "mana", "mana -1", "mana 101", "mana x"}) {
         fixture.expect_error(command);
     }
+    fixture.run("mana 50; hp 0 40; hp 1 0");
+    testing::internal::CaptureStderr();
+    fixture.run("cast mass_heal");
+    const std::string log = testing::internal::GetCapturedStderr();
+    EXPECT_NE(log.find("Cast Mass Heal: mana 30.0/100, spells: Candlelight 60.0 s, Levitate 60.0 s, hit points: "
+                       "45/100, 0/100, 100/100"),
+              std::string::npos)
+        << log;
     fixture.run("mana 0");
     EXPECT_FLOAT_EQ(fixture.game.magic().mana, 0.0f);
 }

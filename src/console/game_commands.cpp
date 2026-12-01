@@ -381,8 +381,13 @@ void add_party_commands(Console& console, Game& game) {
                         throw CommandError(std::format("not enough mana for {}: it costs {:g}, the party has {:.1f}",
                                                        type.name, type.cost, game.magic().mana));
                     }
-                    log_info("Cast {}: {}", game.magic_config().spell(*spell).name,
-                             describe_magic(game.magic(), game.magic_config()));
+                    std::string hit_points;
+                    for (const Character& character : game.party()) {
+                        hit_points +=
+                            std::format("{}{}/{}", hit_points.empty() ? "" : ", ", character.hp, character.max_hp);
+                    }
+                    log_info("Cast {}: {}, hit points: {}", game.magic_config().spell(*spell).name,
+                             describe_magic(game.magic(), game.magic_config()), hit_points);
                 });
 
     const std::string mana_usage = "mana VALUE";

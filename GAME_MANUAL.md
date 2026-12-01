@@ -135,7 +135,7 @@ portrait, or between them, does nothing yet, and doesn't activate what is behind
 than characters, the last characters have an empty dark place instead.
 
 A character has 100 hit points, those of an ordinary person, and only falls and drowning (see Water below) take them
-away so far. Landing at more
+away so far. The spell Mass Heal gives some back to the living characters, see [Spells](#spells). Landing at more
 than 8.5 m/s, after a fall of more than about 3.7 m, hurts, so dropping from one layer of rooms to the next (3.3 m)
 doesn't: the faster the landing, the more, in proportion to its energy beyond that speed. A fall of 6.6 m takes about
 23 hit points, one of 10 m about 50, and one of 16.5 m about 100. Each character gets its own share, up to 30% more or less
@@ -145,7 +145,7 @@ fall gentler. Flying down with Levitate doesn't hurt,
 but a fall after it ends in the air does. The screen turns red for a moment when a landing hurts, the more the worse
 the damage, counted in full also when it is more than the hit points left.
 
-A character without hit points left is dead, and its portrait turns gray. Once all characters are dead, the game is
+A character without hit points left is dead, and its portrait turns gray. Nothing brings it back to life yet. Once all characters are dead, the game is
 over, see the Game over menu above.
 
 ## Spells
@@ -156,15 +156,15 @@ The numbers of this section and of the chests below are those of the game's data
 The party shares its mana: 100 at the start of a game, which is also the most it can have. It regains 1 mana per second,
 also while spells are in effect, but not while the game is paused. Each spell costs mana when it is cast. Most spells
 then last for a while of game time: 2 minutes for Waterbreathing, 1 minute for the others. Casting a spell that is in
-effect starts that time again; the time that was left is not added. Mass Heal instead takes effect at once, and is never
-in effect. Casting a spell plays its sound. If the party has less mana than
-a spell costs, nothing happens, without a sound.
+effect starts that time again; the time that was left is not added. Mass Heal instead takes effect at once, and is
+never in effect. Casting a spell plays its sound. If the party has less mana than a spell costs, nothing happens,
+without a sound.
 
 C opens the spellbook over the darkened game, which is paused while it is open. On the left it lists the spells,
 greyed out where the party has less mana than they cost; the list scrolls with the mouse wheel when it has more spells
 than fit. On the right it tells what the selected spell does, its cost and duration (none for Mass Heal), and how long
-it is still in effect, if it is; text that doesn't fit scrolls with the mouse wheel. Below are the party's mana, rounded down to whole points,
-and the Cast and Exit buttons.
+it is still in effect, if it is; text that doesn't fit scrolls with the mouse wheel. Below are the party's mana,
+rounded down to whole points, and the Cast and Exit buttons.
 
 - A click on a spell, or Up and Down, selects it.
 - A double click on a spell, Enter or Space, or the Cast button casts the selected spell and closes the spellbook. The

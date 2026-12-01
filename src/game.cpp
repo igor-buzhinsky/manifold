@@ -327,8 +327,15 @@ bool Game::cast(Spell spell) {
     if (!magic_.cast(spell, magic_config_)) {
         return false;
     }
-    if (spell == Spell::kMassHeal) {
-        heal_party(party_, magic_config_.spell(spell).effect_strength);
+    // The effects of spells that take effect at once. Those of spells that last are where they matter.
+    switch (spell) {
+        case Spell::kCandlelight:
+        case Spell::kLevitate:
+        case Spell::kWaterbreathing:
+            break;
+        case Spell::kMassHeal:
+            heal_party(party_, magic_config_.spell(spell).effect_strength);
+            break;
     }
     casts_.push_back(spell);
     return true;

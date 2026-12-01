@@ -136,16 +136,16 @@ std::string save_to_json(const SavedGame& save);
 ///         such as a negative level number or an unknown layout. A party must have at least one character, and each
 ///         a positive `max_hp`, an `hp` from 0 to it, and a portrait that is null or of a portrait key with a
 ///         non-negative index, which may be beyond the files of the key, see AssetMapping::path(). `max_mana`
-///         must be positive and `mana` from 0 to it. Each spell must be known, appear at most once, and have a
-///         positive `remaining` time, which Game::load() cuts to the spell's duration. `inventory` must be an array of
-///         stacks, each with a string `item` and a positive `count`, or a string, the key of one item, as saves
-///         made before stacking have; a save without it, made before the party had items, has none. `progress` is
-///         optional, but if it is there, it must have all its fields, with the same checks, a `time` not before the
-///         level's, finite numbers for the player, a `pitch` within the limits of Player::pitch() and a `yaw` within
-///         [0, 2 pi), doors with an `openness` from 0 to 1 and a `target` of 0 or 1, piles with at least one stack, and
-///         a `breath` with a non-negative `air` and `drowning_time`, which Game::load() cuts to DrowningConfig::breath.
-///         `piles` may be missing, in saves made before items could be dropped, which have none. Unknown fields are
-///         ignored.
+///         must be positive and `mana` from 0 to it. Each spell must be known, last (see SpellFields::duration),
+///         appear at most once, and have a positive `remaining` time, which Game::load() cuts to the spell's duration.
+///         `inventory` must be an array of stacks, each with a string `item` and a positive `count`, or a string, the
+///         key of one item, as saves made before stacking have; a save without it, made before the party had items, has
+///         none. `progress` is optional, but if it is there, it must have all its fields, with the same checks, a
+///         `time` not before the level's, finite numbers for the player, a `pitch` within the limits of Player::pitch()
+///         and a `yaw` within [0, 2 pi), doors with an `openness` from 0 to 1 and a `target` of 0 or 1, piles with at
+///         least one stack, and a `breath` with a non-negative `air` and `drowning_time`, which Game::load() cuts to
+///         DrowningConfig::breath. `piles` may be missing, in saves made before items could be dropped, which have
+///         none. Unknown fields are ignored.
 SavedGame parse_saved_game(std::string_view json);
 
 /// Writes a save file, replacing the old one.
