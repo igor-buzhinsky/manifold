@@ -478,7 +478,8 @@ public:
     /// How far down a player on the ground looks for the ground after moving, at least, in metres, see move_player().
     /// In a very short frame, gravity pulls a standing player down by less than a float can add to their height (at 6.6
     /// m, a frame under about 0.15 ms), so the fall doesn't reach the floor; looking this far finds it. Also how close
-    /// below the feet a floor touches them, see touches_floor(), and a ledge holds a swimmer, see swim().
+    /// below the feet a floor touches them, see touches_floor(), and how far down a swimmer at the top of a ledge looks
+    /// for it, see swim().
     static constexpr float kMinSnapDistance = 1e-3f;
     /// How close a swimmer must be to a ledge, in metres, to climb onto it, see update(): about touching it.
     static constexpr float kLedgeReach = 0.05f;

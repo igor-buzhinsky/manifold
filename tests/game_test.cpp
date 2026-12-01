@@ -1471,7 +1471,8 @@ TEST(GameTest, ItemsCanBeDroppedWhileLevitatingOnlyOnTheFloor) {
 TEST(GameTest, ItemsCanBeDroppedWhileLevitatingOnARampOnlyWhereTheFeetRestOnIt) {
     GameConfig config = make_config();
     config.level.items = make_test_items();
-    // make_ramp_level(): a ramp from x = -2 to 2, rising by 2.5 m towards +x, see the test below.
+    // make_ramp_level(): a ramp from x = -2 to 2, rising by 2.5 m towards +x, see
+    // ItemsCanBeDroppedUpAndDownARampButNotIntoAHole.
     Game game(config, make_ramp_level());
     move_to(game, {0.0f, 0.0f, 2.0f});
     ASSERT_TRUE(game.cast(Spell::kLevitate));

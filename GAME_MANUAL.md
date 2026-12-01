@@ -173,7 +173,7 @@ and the Cast and Exit buttons.
 | Spell | Cost | Effect |
 |---|---|---|
 | Candlelight | 5 | A warm light at the party's eyes. Without it the party has no light of its own, and sees only by the torches, the portal and the level's ambient light, if any |
-| Levitate | 10 | No gravity: Page Up and Page Down fly up and down, and the party floats where it is. Walls, floors, ceilings and closed doors still stop it, unlike noclip. It makes no footsteps. When the spell ends in the air, the party falls |
+| Levitate | 10 | No gravity: Page Up and Page Down fly up and down, and the party floats where it is. Walls, floors, ceilings and closed doors still stop it, unlike noclip. It makes no footsteps. Items can be dropped only with the feet on the floor: fly down onto it first. When the spell ends in the air, the party falls |
 
 A new game starts without Candlelight. So that the party can see where it is, the first level always has a torch on
 one of the walls nearest to where the party starts, also if the room has other torches, unless every wall of the room
