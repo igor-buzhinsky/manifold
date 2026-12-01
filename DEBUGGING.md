@@ -20,7 +20,7 @@ one file can be listed under several keys:
 | `PORTRAITS_MALE`, `PORTRAITS_FEMALE`, `PORTRAITS_ANY` | PNG portraits of men, women and anyone (e.g. a skeleton), whose gender is then random |
 | `ITEM_PILE_SPRITES` | PNG pictures of the bag that shows items on the floor, with a transparent background, cropped so that the bottom of the bag is the bottom edge; the first is used. If it can't be used, bags are grey squares, after a warning in the log |
 | `ITEM_ICONS` | Not a list but an object from the key of each item (see [Items](#items)) to its icon: a PNG file with a transparent background, e.g. `"small_ruby": "inventory/gems/.../ruby-small.png"`. An item without one is drawn without an icon, after a warning in the log |
-| `SPELL_SOUNDS` | Not a list but an object from the key of each spell (`candlelight`, `levitate`) to the OGG sound played when it is cast, e.g. `"levitate": "sounds/spells/.../shimmer_1.ogg"`. A spell without one is cast without a sound, after a warning in the log |
+| `SPELL_SOUNDS` | Not a list but an object from the key of each spell (`candlelight`, `levitate`, `waterbreathing`) to the OGG sound played when it is cast, e.g. `"levitate": "sounds/spells/.../shimmer_1.ogg"`. A spell without one is cast without a sound, after a warning in the log |
 
 Doors, chests, exits, levels and characters keep the position of their file in the list of its key, which the level
 or the new game chooses at random. A file that is missing or can't be used, e.g. a texture that is too large, gives
@@ -129,7 +129,7 @@ it types can't be typed.
 | `load [level_start]` | Load the saved game as it was at the last autosave or exit (`save.json`), as F9 does, or with `level_start`, from the start of its level (`save_level_start.json`), as Restart last level does, which leaves `save.json` until the next autosave or the exit. The commands after it run in the next frame, in the loaded level. Fails if there is no such save or it can't be read. As with `next_level`, a camera put in place with `camera` stays where it is, and a `walk` or `run` goes on in the loaded level |
 | `party` | Show the party's mana and the spells in effect with the seconds left of each, and list the characters of the party, from the left: their gender, hit points and portrait (its key in the asset mapping and its index there) |
 | `hp N VALUE` | Set the hit points of character N (from 0, see `party`) to VALUE, from 0 to their maximum. A cheat, e.g. to see the red bar below the portrait shrink. 0 kills the character, whose portrait turns gray, and once all are dead, the Game over menu opens in the next frame. A dead character comes back to life with more, but a Game over menu that is open stays until an item is chosen or `menu close` |
-| `cast candlelight\|levitate` | Cast a spell, as the spellbook does (see Spells in [GAME_MANUAL.md](GAME_MANUAL.md#spells)), with its sound. Fails if the party has less mana than it costs |
+| `cast candlelight\|levitate\|waterbreathing` | Cast a spell, as the spellbook does (see Spells in [GAME_MANUAL.md](GAME_MANUAL.md#spells)), with its sound. Fails if the party has less mana than it costs |
 | `mana VALUE` | Set the party's mana to VALUE, from 0 to its maximum. A cheat, e.g. to cast spells again |
 | `items` | List all kinds of items: their keys, names, weights, values and chances, see [Items](#items) |
 | `inventory` | List the party's stacks of items, each with its index, number of items, key, name, and the weight and value of one item, and the numbers of items and stacks and their total weight and value |

@@ -10,6 +10,7 @@ TEST(SpellsTest, KeysRoundTrip) {
         EXPECT_EQ(parse_spell_key(spell_key(spell)), spell);
     }
     EXPECT_STREQ(spell_key(Spell::kCandlelight), "candlelight");
+    EXPECT_STREQ(spell_key(Spell::kWaterbreathing), "waterbreathing");
     EXPECT_FALSE(parse_spell_key("Levitate").has_value());
     EXPECT_FALSE(parse_spell_key("").has_value());
 }
@@ -24,6 +25,10 @@ TEST(SpellsTest, DefaultNamesCostsAndDurations) {
     EXPECT_EQ(levitate.name, "Levitate");
     EXPECT_FLOAT_EQ(levitate.cost, 10.0f);
     EXPECT_FLOAT_EQ(levitate.duration, 60.0f);
+    const SpellType& waterbreathing = config.spell(Spell::kWaterbreathing);
+    EXPECT_EQ(waterbreathing.name, "Waterbreathing");
+    EXPECT_FLOAT_EQ(waterbreathing.cost, 10.0f);
+    EXPECT_FLOAT_EQ(waterbreathing.duration, 120.0f);
     for (const SpellType& spell : config.spells) {
         EXPECT_FALSE(spell.description.empty()) << spell.name;
     }

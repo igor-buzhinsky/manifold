@@ -13,6 +13,8 @@ const char* spell_key(Spell spell) {
             return "candlelight";
         case Spell::kLevitate:
             return "levitate";
+        case Spell::kWaterbreathing:
+            return "waterbreathing";
     }
     return "unknown";
 }

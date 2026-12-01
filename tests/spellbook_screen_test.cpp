@@ -114,12 +114,13 @@ TEST(SpellbookScreenTest, UpAndDownStopAtTheEnds) {
     Spellbook book;
     book.screen->handle(NavKey::kUp, kPicture);
     EXPECT_EQ(book.screen->selection(), 0u);
-    book.screen->handle(NavKey::kDown, kPicture);
-    book.screen->handle(NavKey::kDown, kPicture);
-    EXPECT_EQ(book.screen->selection(), 1u);
+    for (std::size_t i = 0; i < kAllSpells.size(); ++i) {
+        book.screen->handle(NavKey::kDown, kPicture);
+    }
+    EXPECT_EQ(book.screen->selection(), kAllSpells.size() - 1);
 }
 
-/// More spells than fit, as the same two again and again.
+/// More spells than fit, as all spells again and again.
 std::vector<Spell> many_spells(std::size_t count) {
     std::vector<Spell> spells;
     spells.reserve(count);

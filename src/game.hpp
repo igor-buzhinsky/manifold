@@ -188,6 +188,7 @@ public:
     ///
     /// While the player's eyes are under water, without noclip, the party holds its breath, and when it runs out, each
     /// living character drowns, see advance_breath() and GameConfig::drowning. Above water, the breath comes back.
+    /// While Waterbreathing is in effect, the party doesn't drown under water, but has no breath there either.
     ///
     /// A swimmer who swims up and towards a ledge right in front (kLedgeReach), whose top is above floating, at most
     /// WaterMovementConfig::max_climb_above_water above the surface, and which they can stand on, climbs: rises above

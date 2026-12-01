@@ -342,7 +342,7 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   them too; the tests use the defaults in code.
 - **Casting sounds**: `SPELL_SOUNDS` of the asset mapping gives each spell, by its key (`candlelight`, `levitate`),
   the sound that plays when it is cast (`Game::take_casts()`, `SpellSounds`), from the spellbook or with the `cast` command;
-  a cast that fails for want of mana is silent. For now both spells play "Shimmer glitter magic" (CC-BY 3.0) from
+  a cast that fails for want of mana is silent. For now all spells play "Shimmer glitter magic" (CC-BY 3.0) from
   `assets/sounds/spells/`.
 - **Saving in the middle of a level** (see [DECISIONS.md](DECISIONS.md)): there are two saves. `save.json` holds the
   game as it is, written when a level starts, every 10 s of play (`autosave` and `autosave_interval` in
@@ -435,6 +435,10 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   cost, duration and time left, as text that scrolls if it doesn't fit, with the party's mana and the Cast and Exit
   buttons. A click only selects a spell; a double click, Enter or Cast casts it and closes the book, if the party has
   enough mana. `open spellbook` opens it from the console.
+- **Waterbreathing** (see [DECISIONS.md](DECISIONS.md)): a spell, cost 10, that lasts 120 s. With the eyes under water
+  while it is in effect, the party doesn't drown, and drowning that had started stops, but it has no breath either:
+  `advance_breath()` sets the air and the drowning time to 0, so when the spell ends under water, drowning starts at
+  once. Above water, the breath comes back as without it.
 
 ## Later (unordered)
 

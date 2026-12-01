@@ -154,9 +154,9 @@ The numbers of this section and of the chests below are those of the game's data
 [data/README.md](data/README.md).
 
 The party shares its mana: 100 at the start of a game, which is also the most it can have. It regains 1 mana per second,
-also while spells are in effect, but not while the game is paused. Each spell costs mana when it is cast and lasts 60
-seconds of game time. Casting a spell that is in effect starts its 60 seconds again; the time that was left is not
-added. Casting a spell plays its sound. If the party has less mana than a spell costs, nothing happens, without a
+also while spells are in effect, but not while the game is paused. Each spell costs mana when it is cast and lasts for a
+while of game time: 2 minutes for Waterbreathing, 1 minute for the others. Casting a spell that is in effect starts
+that time again; the time that was left is not added. Casting a spell plays its sound. If the party has less mana than a spell costs, nothing happens, without a
 sound.
 
 C opens the spellbook over the darkened game, which is paused while it is open. On the left it lists the spells,
@@ -174,6 +174,7 @@ and the Cast and Exit buttons.
 |---|---|---|
 | Candlelight | 5 | A warm light at the party's eyes. Without it the party has no light of its own, and sees only by the torches, the portal and the level's ambient light, if any |
 | Levitate | 10 | No gravity: Page Up and Page Down fly up and down, and the party floats where it is. Walls, floors, ceilings and closed doors still stop it, unlike noclip. It makes no footsteps. Items can be dropped only with the feet on the floor: fly down onto it first. When the spell ends in the air, the party falls |
+| Waterbreathing | 10 | For 2 minutes, the party breathes under water and doesn't drown. It holds no breath there either, so when the spell ends under water, drowning starts at once. Above water, the breath comes back as usual |
 
 A new game starts without Candlelight. So that the party can see where it is, the first level always has a torch on
 one of the walls nearest to where the party starts, also if the room has other torches, unless every wall of the room
@@ -273,7 +274,8 @@ While the eyes are under water, the party holds its breath for 60 seconds. Then 
 point every second, and after 72 seconds ever faster, so that an ordinary person of 100 hit points is dead about 96
 seconds later, after about 2.6 minutes under water in all, and a character with more hit points lasts longer. The screen
 turns slightly red while the party drowns, redder as it goes on. Back above water, drowning stops at once, and the
-breath comes back within 6 seconds. Each level starts with a full breath. Noclip needs no air.
+breath comes back within 6 seconds. Each level starts with a full breath. Noclip needs no air, and the spell
+Waterbreathing lets the party breathe under water, see [Spells](#spells).
 
 ### Chests
 
