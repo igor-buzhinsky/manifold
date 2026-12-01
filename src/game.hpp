@@ -183,8 +183,9 @@ public:
     /// WaterMovementConfig::swim_speed, but rises no higher than to float with the feet that deep, and a fall or a jump
     /// into the water, faster than swimming, slows down to the speed of the keys over WaterMovementConfig::stop_time,
     /// while the horizontal velocity of a jump becomes that of the keys at once. A
-    /// swimmer is on the ground only while touching a floor below, and makes no footsteps. Hitting the floor while
-    /// still sinking fast hurts as a landing does. Noclip and Levitate ignore the water, except for the breath.
+    /// swimmer is on the ground only while touching a floor below, and makes no footsteps but splashes, see
+    /// take_splashes(). Hitting the floor while still sinking fast hurts as a landing does. Noclip and Levitate ignore
+    /// the water, except for the breath.
     ///
     /// While the player's eyes are under water, without noclip, the party holds its breath, and when it runs out, each
     /// living character drowns, see advance_breath() and GameConfig::drowning. Above water, the breath comes back.
@@ -315,7 +316,8 @@ public:
     ///
     /// Without noclip, a player on the ground makes a step every kWalkStepLength walked, or kRunStepLength run, the
     /// first one a quarter of a step after starting to move from standing. Landing at more than kLandingSpeed, e.g.
-    /// after a jump, is a step too. The count starts again from 0 in each level and after teleport().
+    /// after a jump, is a step too. A step in water at least kSplashDepth deep is a splash instead, see
+    /// take_splashes(). The count starts again from 0 in each level and after teleport().
     int take_footsteps() { return std::exchange(footsteps_, 0); }
 
     /// How many times the player's eyes came up out of the water since the last call, e.g. to play the sound of
@@ -325,6 +327,14 @@ public:
     /// kMinTimeUnderWaterToSurface: not the water draining (see set_water_level()), teleport() or another level. The
     /// count starts again from 0 in each level and after teleport().
     int take_surfacings() { return std::exchange(surfacings_, 0); }
+
+    /// How many splashes the player made in water since the last call, e.g. to play their sounds. Resets the count.
+    ///
+    /// A footstep (see take_footsteps()) in water at least kSplashDepth deep at the feet is a splash instead. A swimmer
+    /// whose eyes are above water splashes every kSwimStrokeLength swum horizontally, the first one a quarter of a
+    /// stroke after starting to move; swimming up or down, or under water, doesn't splash. The count starts again from
+    /// 0 in each level and after teleport().
+    int take_splashes() { return std::exchange(splashes_, 0); }
 
     /// The doors that started to move since the last call, in the order they started, e.g. to play their sounds.
     /// Clears the list. The moves of a level are dropped when the next level starts.
@@ -488,6 +498,12 @@ public:
     /// take_surfacings(), in seconds, so that dipping briefly under the surface and back up doesn't surface again and
     /// again.
     static constexpr float kMinTimeUnderWaterToSurface = 0.5f;
+    /// From how deep water at the feet, as a part of the player's height (see submersion()), a footstep is a splash,
+    /// see take_splashes(): about the ankles.
+    static constexpr float kSplashDepth = 0.05f;
+    /// How far a swimmer moves horizontally per stroke that splashes, see take_splashes(), in metres. At the default
+    /// WaterMovementConfig::swim_speed of 1.2 m/s, that is a stroke per second.
+    static constexpr float kSwimStrokeLength = 1.2f;
     /// Moving less than this in a frame, in metres, counts as standing still for footsteps, e.g. pushing into a wall.
     static constexpr float kStandingDistance = 1e-4f;
     /// How far down a player on the ground looks for the ground after moving, at least, in metres, see move_player().
@@ -528,6 +544,10 @@ private:
     /// \param landing_speed The vertical speed at which the player landed in the frame, positive downwards, or 0.
     /// \param step_length   The length of a step of the frame's gait, kWalkStepLength or kRunStepLength, in metres.
     void count_footsteps(float walked, float landing_speed, float step_length);
+    /// Counts the splashes of the strokes of a swimmer in a frame, see take_splashes(), after the swimmer moved.
+    ///
+    /// \param swum How far the swimmer moved horizontally in the frame, in metres.
+    void count_strokes(float swum);
 
     /// The height of the top of a ledge that a swimmer can climb onto, see update(): something the player's body can
     /// stand on a radius ahead in the direction of `walk`, higher than the feet (by more than kStandingDistance) and at
@@ -612,11 +632,15 @@ private:
     std::vector<Spell> casts_;                    ///< See take_casts().
     int footsteps_ = 0;                           ///< See take_footsteps().
     int surfacings_ = 0;                          ///< See take_surfacings().
+    int splashes_ = 0;                            ///< See take_splashes().
     /// How long the player's eyes have been under water without a break, in seconds, see take_surfacings().
     float time_under_water_ = 0.0f;
     /// How much of a step the player has moved on the ground since the last footstep, from 0 to 1. Running and
     /// walking add to it by their own step lengths.
     float step_progress_ = 1.0f - kFirstStepFraction;
+    /// How much of a stroke a swimmer with the eyes above water has swum since the last splash, from 0 to 1, see
+    /// take_splashes().
+    float stroke_progress_ = 1.0f - kFirstStepFraction;
 };
 
 }  // namespace manifold

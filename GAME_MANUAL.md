@@ -258,7 +258,8 @@ player's eyes at the start, so the party may start in water, but never with the 
 clear, with a blue tint that grows with the depth; under water, everything fades into its blue with the distance, by
 two thirds at 7 m, and the surface above is a rippling blue ceiling. While the eyes are under water, a quiet sound of
 bubbles plays, also while the inventory or a menu is open, until the party is defeated. Coming up out of the water
-after at least half a second under it makes a splash.
+after at least half a second under it makes a splash. Steps in water above the ankles splash instead of sounding like
+the floor, and swimming with the head above water splashes about once a second.
 
 Torches whose flame is under water go out, unless their fire burns under water in that level: an orange fire does in one
 level of ten, a blue flame in half of the levels, and a green one in two of five. All torches of a level have the same
@@ -274,7 +275,8 @@ about a second, so deep water saves the party from a fall that would hurt, unles
 the floor. A swimmer who reaches a floor or a ramp where the water is shallower walks out of the water. To climb onto a
 ledge, such as a block or the edge of a floor, whose top is at most 0.5 m above the water, swim towards it while holding
 Page Up: the party rises along it, at the speed of swimming, until it is up there and steps onto it; letting go before
-drops it back into the water. Swimming makes no footsteps. Noclip and Levitate fly as without water.
+drops it back into the water. Swimming makes no footsteps, but splashes, see above. Noclip and Levitate fly as without
+water.
 
 While the eyes are under water, the party holds its breath for 60 seconds. Then it drowns: each character loses a hit
 point every second, and after 72 seconds ever faster, so that an ordinary person of 100 hit points is dead about 96

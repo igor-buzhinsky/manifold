@@ -210,6 +210,38 @@ TEST(GameWaterTest, TheTimeUnderWaterStartsAgainAfterATeleportOrALoad) {
     EXPECT_EQ(game.take_surfacings(), 0);
 }
 
+TEST(GameWaterTest, StepsInWaterAboveTheAnklesAreSplashes) {
+    // Below kSplashDepth, steps are footsteps.
+    Game dry = make_game(0.05f);
+    run(dry, {.forward = 1.0f}, 3.0f);
+    EXPECT_GT(dry.take_footsteps(), 0);
+    EXPECT_EQ(dry.take_splashes(), 0);
+    // Knee deep, they splash instead.
+    Game wading = make_game(0.5f);
+    run(wading, {.forward = 1.0f}, 3.0f);
+    EXPECT_EQ(wading.take_footsteps(), 0);
+    EXPECT_GT(wading.take_splashes(), 0);
+}
+
+TEST(GameWaterTest, SwimmingAtTheSurfaceSplashesAStrokeASecond) {
+    Game game = make_game(3.0f);
+    ASSERT_TRUE(run_until(game, {.rise = 1.0f}, [&game] { return !game.eyes_under_water(); }));
+    run(game, {}, 1.0f);
+    // Floating still doesn't splash.
+    EXPECT_EQ(game.take_splashes(), 0);
+    // At 1.2 m/s, a stroke of kSwimStrokeLength every second, the first a quarter of a stroke after starting.
+    run(game, {.forward = 1.0f}, 0.3f);
+    EXPECT_EQ(game.take_splashes(), 1);
+    run(game, {.forward = 1.0f}, 3.0f);
+    EXPECT_EQ(game.take_splashes(), 3);
+    EXPECT_EQ(game.take_footsteps(), 0);
+    // Swimming under water doesn't splash.
+    ASSERT_TRUE(run_until(game, {.rise = -1.0f}, [&game] { return game.eyes_under_water(); }));
+    game.take_splashes();
+    run(game, {.forward = 1.0f}, 3.0f);
+    EXPECT_EQ(game.take_splashes(), 0);
+}
+
 TEST(GameWaterTest, SwimmingDownReachesTheFloor) {
     Game game = make_game(5.0f);
     game.teleport({0.0f, 0.0f, 3.0f});

@@ -32,6 +32,13 @@
   "SURFACING_SOUNDS": [
     "sounds/surfacing/freesound-org/679410-surfacing.ogg"
   ],
+  "SPLASH_SOUNDS": [
+    "sounds/splashes/freesound-org/524524-splash-01.ogg",
+    "sounds/splashes/freesound-org/524524-splash-02.ogg",
+    "sounds/splashes/freesound-org/524524-splash-03.ogg",
+    "sounds/splashes/freesound-org/524524-splash-04.ogg",
+    "sounds/splashes/freesound-org/524524-splash-05.ogg"
+  ],
   "FOOTSTEP_SOUNDS_GRASS": [
     "sounds/footsteps/grass/freesound-org/673305-step-01.ogg",
     "sounds/footsteps/grass/freesound-org/673305-step-02.ogg",
