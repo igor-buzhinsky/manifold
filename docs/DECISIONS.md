@@ -1382,7 +1382,8 @@ Decision: support Windows x86_64 from v0.4, with these parts:
   "posix" variant) and `cmake/mingw-w64.cmake`, locally and in CI, which runs on Ubuntu as before. The executables are
   linked statically, so they need only the DLLs of Windows itself and no runtime to install.
 - **Testing**: the unit tests run under Wine, which the toolchain file sets as CMake's emulator, also in CI, on each push
-  to `main` and each pull request that changes more than Markdown files. A real Windows computer is the last check of each release archive before it is published.
+  to `main` and each pull request that changes more than Markdown files. A real Windows computer is the last check of
+  each release archive before it is published.
 - **No console window**: the game is a windowed program (`WIN32_EXECUTABLE`), with the `WinMain()` of SDL_main.h,
   which also gives `main()` its arguments in UTF-8. Since stderr is lost there, the log also goes to `manifold.log` in
   the game's data directory (`%APPDATA%\manifold\` on Windows), written through after each message. At each start, the

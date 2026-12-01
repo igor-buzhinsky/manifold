@@ -151,6 +151,8 @@ sudo apt install --no-install-recommends wine wine64
 Then build in a directory of its own, with the toolchain file [cmake/mingw-w64.cmake](cmake/mingw-w64.cmake):
 
 ```sh
+# Keeps Wine running, so that each test takes about 0.1 s instead of 1.5 s; the same command with -k stops it.
+/usr/lib/x86_64-linux-gnu/wine/wineserver -p > /dev/null 2>&1; wineboot --init > /dev/null 2>&1
 cmake -S . -B build-windows -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake
 cmake --build build-windows
 ctest --test-dir build-windows --output-on-failure      # runs the tests with Wine
