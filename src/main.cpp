@@ -317,25 +317,42 @@ private:
 constexpr float kUnderwaterGain = 0.3f;
 /// How long the sound of being under water takes to fade in or out, in seconds.
 constexpr float kUnderwaterFadeTime = 0.3f;
+/// How loud the sound of surfacing is played, relative to its file, which is scaled to the same peak as the footsteps.
+constexpr float kSurfacingGain = 0.7f;
 
-/// The sound of being under water, played over and over while the player's eyes are under the water surface, see
-/// manifold::Game::eyes_under_water(), also while a screen pauses the game, but not once the party is defeated, e.g.
-/// drowned, see manifold::Game::defeated(). It fades in and out.
-class UnderwaterSound {
+/// The sounds of water: the sound of being under water, played over and over while the player's eyes are under the
+/// water surface, see manifold::Game::eyes_under_water(), also while a screen pauses the game, but not once the party
+/// is defeated, e.g. drowned, see manifold::Game::defeated(), which fades in and out; and the sound of surfacing, see
+/// manifold::Game::take_surfacings().
+class WaterSounds {
 public:
-    explicit UnderwaterSound(const manifold::AssetMapping& assets)
-        : sounds_(assets, manifold::AssetKey::kUnderwaterSounds) {}
+    explicit WaterSounds(const manifold::AssetMapping& assets)
+        : underwater_(assets, manifold::AssetKey::kUnderwaterSounds),
+          surfacing_(assets, manifold::AssetKey::kSurfacingSounds),
+          random_(random_seed()) {}
 
-    /// Starts, goes on with, fades or pauses the sound for a frame of `dt` seconds.
-    void play(const manifold::Game& game, float dt, manifold::AudioOutput& audio) {
+    /// Starts, goes on with, fades or pauses the sound of being under water for a frame of `dt` seconds, and plays the
+    /// sounds of surfacing since the last call. Two surfacings in a row sound different, if there is more than one
+    /// sound.
+    void play(manifold::Game& game, float dt, manifold::AudioOutput& audio) {
+        const int surfacings = game.take_surfacings();
+        for (int i = 0; i < surfacings; ++i) {
+            previous_surfacing_ = surfacing_.pick_other(previous_surfacing_, random_());
+            if (const manifold::Sound* sound = surfacing_.get(previous_surfacing_)) {
+                audio.play(*sound, kSurfacingGain);
+            }
+        }
         const bool on = game.eyes_under_water() && !game.defeated();
         level_ = manifold::fade_level(level_, on, dt, kUnderwaterFadeTime);
-        audio.set_loop(sounds_.get(0), level_ * kUnderwaterGain);
+        audio.set_loop(underwater_.get(0), level_ * kUnderwaterGain);
     }
 
 private:
-    manifold::SoundSet sounds_;  ///< The first is played.
-    float level_ = 0.0f;         ///< How far it faded in, see manifold::fade_level().
+    manifold::SoundSet underwater_;  ///< The first is played.
+    float level_ = 0.0f;             ///< How far it faded in, see manifold::fade_level().
+    manifold::SoundSet surfacing_;
+    manifold::AssetIndex previous_surfacing_ = 0;  ///< The index of the sound of surfacing played last.
+    manifold::Rng random_;                         ///< Picks the sounds of surfacing. It doesn't depend on the seed.
 };
 
 /// How loud footsteps are played, relative to the files: they are scaled to the same peak as the other sounds, but
@@ -1652,7 +1669,7 @@ void run(const Options& options) {
     const manifold::SpellSounds spell_sounds(assets);
     FootstepSounds footsteps(assets);
     UiSounds ui_sounds(assets);
-    UnderwaterSound underwater_sound(assets);
+    WaterSounds water_sounds(assets);
     const manifold::OverlayRenderer overlay_renderer;
     PartyPortraits portraits(assets);
     const ItemIcons icons(assets, game.items());
@@ -1724,7 +1741,7 @@ void run(const Options& options) {
         play_spell_sounds(game, spell_sounds, audio);
         footsteps.play(game, audio);
         ui_sounds.play(ui.screens, audio);
-        underwater_sound.play(game, frame_time, audio);
+        water_sounds.play(game, frame_time, audio);
         // A new game or a loaded one has another party.
         portraits.follow(game.party());
 

@@ -29,6 +29,9 @@
   "UNDERWATER_SOUNDS": [
     "sounds/underwater/freesound-org/366159-underwater-loop.ogg"
   ],
+  "SURFACING_SOUNDS": [
+    "sounds/surfacing/freesound-org/679410-surfacing.ogg"
+  ],
   "FOOTSTEP_SOUNDS_GRASS": [
     "sounds/footsteps/grass/freesound-org/673305-step-01.ogg",
     "sounds/footsteps/grass/freesound-org/673305-step-02.ogg",

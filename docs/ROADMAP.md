@@ -255,7 +255,8 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
 - TODO
   - Monsters as billboard sprites, with Recast/Detour navigation.
   - **Water sounds**: splashes when falling into water, swimming and walking in water, and muffling the other sounds
-    under water. (The sound of being under water is done, see Sound under water below.)
+    under water. (The sounds of being under water and of surfacing are done, see Sound under water and Sound of
+    surfacing below.)
   - **Static 3D props** loaded from glTF, with simple collision shapes (boxes, cylinders, hulls): furniture and
     decoration such as tables, crates, pillars and statues, and models for braziers, crystals and items, made in
     Blender or taken from free packs. Props don't move, so they can join the level mesh and cast shadows like walls.
@@ -472,12 +473,17 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   random each time (`ObjectSounds`) rather than when the level is generated, since bags come and go during a level.
 - **Sound under water**: while the player's eyes are under water (`Game::eyes_under_water()`), a sound of
   `UNDERWATER_SOUNDS` of the asset mapping plays over and over, at 0.3 of its level, since the party may stay under
-  water for minutes, and fades in and out in 0.3 s (`fade_level()`, `UnderwaterSound` in `main.cpp`). It also plays
+  water for minutes, and fades in and out in 0.3 s (`fade_level()`, `WaterSounds` in `main.cpp`). It also plays
   while a screen pauses the game, but not once the party is defeated (e.g. drowned), and pauses where it is when the
   eyes come out, to go on from there.
   `AudioOutput::set_loop()` plays it on an audio stream of its own besides the 4 voices, which SDL asks for more data
   when it runs short, so the loop has no gap. The sound is "Underwater [Loop] AMB" (CC0 1.0) from
   `assets/sounds/underwater/`, 15 s of it with the first second crossfaded so that the end joins the start.
+- **Sound of surfacing**: when the player's eyes come up out of the water by their own move, after at least 0.5 s
+  under it (`Game::kMinTimeUnderWaterToSurface`), so that bobbing at the surface doesn't repeat it, a sound of
+  `SURFACING_SOUNDS` of the asset mapping plays at 0.7 of its level (`Game::take_surfacings()`, `WaterSounds` in
+  `main.cpp`). The water draining, a teleport or another level doesn't surface. The sound is 2.55 s of "Coming up from
+  underwater" (CC0 1.0) from `assets/sounds/surfacing/`: the splash of rising out of the water.
 
 ## Later (unordered)
 

@@ -318,6 +318,14 @@ public:
     /// after a jump, is a step too. The count starts again from 0 in each level and after teleport().
     int take_footsteps() { return std::exchange(footsteps_, 0); }
 
+    /// How many times the player's eyes came up out of the water since the last call, e.g. to play the sound of
+    /// surfacing. Resets the count.
+    ///
+    /// Only the player's own moves in update() count, after the eyes were under water for at least
+    /// kMinTimeUnderWaterToSurface: not the water draining (see set_water_level()), teleport() or another level. The
+    /// count starts again from 0 in each level and after teleport().
+    int take_surfacings() { return std::exchange(surfacings_, 0); }
+
     /// The doors that started to move since the last call, in the order they started, e.g. to play their sounds.
     /// Clears the list. The moves of a level are dropped when the next level starts.
     std::vector<DoorMove> take_door_moves();
@@ -476,6 +484,9 @@ public:
     static constexpr float kLandingSpeed = 2.0f;
     /// The part of a step that the player moves from standing before the first footstep.
     static constexpr float kFirstStepFraction = 0.25f;
+    /// How long the player's eyes must have been under water for coming up to count as surfacing, see
+    /// take_surfacings(), in seconds, so that bobbing at the surface doesn't surface again and again.
+    static constexpr float kMinTimeUnderWaterToSurface = 0.5f;
     /// Moving less than this in a frame, in metres, counts as standing still for footsteps, e.g. pushing into a wall.
     static constexpr float kStandingDistance = 1e-4f;
     /// How far down a player on the ground looks for the ground after moving, at least, in metres, see move_player().
@@ -599,6 +610,9 @@ private:
     std::vector<std::size_t> pile_activations_;   ///< See take_pile_activations().
     std::vector<Spell> casts_;                    ///< See take_casts().
     int footsteps_ = 0;                           ///< See take_footsteps().
+    int surfacings_ = 0;                          ///< See take_surfacings().
+    /// How long the player's eyes have been under water without a break, in seconds, see take_surfacings().
+    float time_under_water_ = 0.0f;
     /// How much of a step the player has moved on the ground since the last footstep, from 0 to 1. Running and
     /// walking add to it by their own step lengths.
     float step_progress_ = 1.0f - kFirstStepFraction;

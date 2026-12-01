@@ -18,6 +18,7 @@ one file can be listed under several keys:
 | `EXIT_SOUNDS` | OGG sounds of entering the exit of a level |
 | `ITEM_MOVE_SOUNDS` | OGG sounds of items that move between the party's inventory and a chest or a bag on the floor; a random one plays each time, another than the one before if there are several |
 | `UNDERWATER_SOUNDS` | OGG sound played over and over, quietly, while the player's eyes are under water; the first is used. Its end should join its start without a seam |
+| `SURFACING_SOUNDS` | OGG sounds of the player's eyes coming up out of the water after at least 0.5 s under it; a random one plays each time, another than the one before if there are several |
 | `FOOTSTEP_SOUNDS_GRASS`, `_WOOD`, `_METAL`, `_STONE` | OGG footsteps in levels of each texture kind |
 | `LEVEL_TEXTURES_GRASS`, `_WOOD`, `_METAL`, `_STONE` | PNG textures of levels, at most 128 × 128 pixels, by what they show; a level gets one of all of them |
 | `PORTRAITS_MALE`, `PORTRAITS_FEMALE`, `PORTRAITS_ANY` | PNG portraits of men, women and anyone (e.g. a skeleton), whose gender is then random |
