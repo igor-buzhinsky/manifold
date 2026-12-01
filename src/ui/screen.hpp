@@ -74,6 +74,7 @@ public:
 
     /// The sounds that the events since the last call asked for, in order, which the call forgets. None by default.
     virtual std::vector<UiSound> take_sounds() { return {}; }
+
     /// Whether the screen shows something of the current level, such as what a chest holds, so that it must be closed
     /// when another level starts, see ScreenStack::close_level_screens(). False by default.
     virtual bool shows_level() const { return false; }
