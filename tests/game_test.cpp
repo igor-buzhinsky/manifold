@@ -1439,6 +1439,35 @@ TEST(GameTest, ItemsCanBeDroppedOnlyOnTheGround) {
     EXPECT_TRUE(game.can_drop());
 }
 
+TEST(GameTest, ItemsCanBeDroppedWhileLevitatingOnlyOnTheFloor) {
+    Game game = make_pile_game();
+    const float floor = game.player().position().z;
+    ASSERT_TRUE(game.cast(Spell::kLevitate));
+    // Levitating where the player stood: the feet still touch the floor.
+    game.update({}, 0.01f);
+    ASSERT_TRUE(game.levitating());
+    EXPECT_FALSE(game.player().on_ground());
+    EXPECT_TRUE(game.touches_floor());
+    EXPECT_TRUE(game.can_drop());
+    // Up in the air, not.
+    const PlayerInput up{.rise = 1.0f};
+    EXPECT_TRUE(run_until(game, up, [&game, floor] { return game.player().position().z > floor + 0.5f; }));
+    EXPECT_FALSE(game.touches_floor());
+    EXPECT_FALSE(game.can_drop());
+    // Back down on the floor, again.
+    const PlayerInput down{.rise = -1.0f};
+    EXPECT_TRUE(run_until(game, down, [&game, floor] { return game.player().position().z <= floor + 1e-4f; }));
+    game.update({}, 0.01f);
+    EXPECT_TRUE(game.levitating());
+    EXPECT_TRUE(game.touches_floor());
+    EXPECT_TRUE(game.can_drop());
+    // With noclip, never.
+    game.set_noclip(true);
+    game.update({}, 0.01f);
+    EXPECT_FALSE(game.touches_floor());
+    EXPECT_FALSE(game.can_drop());
+}
+
 TEST(GameTest, ItemsCanBeDroppedUpAndDownARampButNotIntoAHole) {
     GameConfig config = make_config();
     config.level.items = make_test_items();

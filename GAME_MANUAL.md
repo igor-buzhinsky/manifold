@@ -199,7 +199,7 @@ again. Items moved to the other grid join the stack of their kind there, or star
 The Drop items button, at the bottom right of the party's inventory, drops items on the floor: it shows the party's
 items next to those of a bag on the floor, titled "Items on the floor", and items are moved into the bag as into a
 chest. The bag lies 0.4 m in front of the party, where they look, so they see it when looking down. It works only while
-the party stands on the ground, not in the air or while levitating, and only if there is a floor there about as high as
+the party's feet touch the ground, also while levitating, but not in the air or with noclip, and only if there is a floor there about as high as
 the party's: up or down a ramp, but not over the edge of a hole or a ledge. A bag lies in a small circle of 0.2 m: if
 that circle overlaps the circle of a bag already there, the items join the bag whose circle it overlaps most, so that
 the floor doesn't fill with bags. A bag that gets no items, or loses all of them, is gone. It has one of four sizes by
