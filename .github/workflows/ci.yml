@@ -100,7 +100,9 @@ jobs:
           packages: ${{ env.WINDOWS_APT_PACKAGES }}
           cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DMANIFOLD_WARNINGS_AS_ERRORS=ON
       - name: Start Wine
+        # The server needs Wine's directory, which wineboot fills only after the server runs.
         run: |
+          mkdir -p ~/.wine
           /usr/lib/x86_64-linux-gnu/wine/wineserver -p > /dev/null 2>&1
           wineboot --init > /dev/null 2>&1
       - name: Build
