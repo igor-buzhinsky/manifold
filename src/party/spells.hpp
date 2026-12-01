@@ -11,15 +11,16 @@ namespace manifold {
 
 /// A spell that the party can cast. Each spell is an effect that lasts for a while, see PartyMagic.
 enum class Spell : std::uint8_t {
-    kCandlelight,  ///< A light at the player's eyes, see scene_lighting().
-    kLevitate,     ///< No gravity: the player flies up and down, but still collides, see Game::update().
+    kCandlelight,     ///< A light at the player's eyes, see scene_lighting().
+    kLevitate,        ///< No gravity: the player flies up and down, but still collides, see Game::update().
+    kWaterbreathing,  ///< The party breathes under water and doesn't drown, see advance_breath().
 };
 
 /// All spells, in the order of the enum.
-inline constexpr std::array<Spell, 2> kAllSpells{Spell::kCandlelight, Spell::kLevitate};
+inline constexpr std::array<Spell, 3> kAllSpells{Spell::kCandlelight, Spell::kLevitate, Spell::kWaterbreathing};
 
-/// The key of a spell, as saves store it, console commands take it and the spell file names it: `candlelight` or
-/// `levitate`.
+/// The key of a spell, as saves store it, console commands take it and the spell file names it: `candlelight`,
+/// `levitate` or `waterbreathing`.
 const char* spell_key(Spell spell);
 
 /// The spell with the key spell_key(), or nothing if `key` is none.
@@ -55,6 +56,11 @@ struct MagicConfig {
                         "party falls.",
          .cost = 10.0f,
          .duration = 60.0f},
+        {.name = "Waterbreathing",
+         .description = "The party breathes under water. It holds no breath there, so when the spell ends under water, "
+                        "drowning starts at once.",
+         .cost = 10.0f,
+         .duration = 120.0f},
     }};
 
     /// The settings of `spell`.

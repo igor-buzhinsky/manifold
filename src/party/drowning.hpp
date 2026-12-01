@@ -53,10 +53,15 @@ float drowning_damage(const DrowningConfig& config, float drowning_time);
 
 /// Advances the breath by `dt` seconds, with the head under water or above it, see DrowningConfig.
 ///
+/// With `water_breathing` (the spell Waterbreathing) under water, the party breathes the water: it neither drowns
+/// nor holds its breath, so `air` and `drowning_time` become 0, and when the spell ends under water, drowning starts
+/// at once. Above water, `water_breathing` changes nothing.
+///
 /// \return The whole hit points that drowning takes from each character in these seconds: the rise of the rounded
 ///         up drowning_damage(), so that the damage of all frames together is the rounded up damage of their
 ///         whole time, whatever the frame rate.
-int advance_breath(Breath& breath, const DrowningConfig& config, bool underwater, float dt);
+int advance_breath(Breath& breath, const DrowningConfig& config, bool underwater, float dt,
+                   bool water_breathing = false);
 
 /// Hurts each living character of `party` by `damage` hit points, down to 0. Dead characters, see Character::dead(),
 /// take no damage.

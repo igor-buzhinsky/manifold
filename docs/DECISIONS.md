@@ -534,7 +534,8 @@ Drawbacks:
 ## 2026-11-19: Spells as timed effects that cost shared mana, starting with Candlelight and Levitate
 
 Status: **ACCEPTED**. Done in v0.3. The keys of the spells (C and L) later gave way to a spellbook that C opens, which
-also shows how long a spell has left.
+also shows how long a spell has left. Each spell's duration is now in `data/spells.json`, and
+Waterbreathing, added later, lasts 120 seconds.
 
 Decision: the party has one pool of mana (100 of 100 at the start), which regains 1 per second of game time. A spell is
 an effect that lasts 60 seconds of game time after it is cast and costs mana when it is cast. Casting a spell that is in
@@ -1298,3 +1299,34 @@ Drawbacks:
 - The spell takes effect while the game is paused, so the book can't be used to time a cast to the frame, which doesn't
   matter for spells that last a minute.
 - The list doesn't remember the last spell cast; it opens with the first spell selected.
+
+## 2026-12-01: Waterbreathing, a spell that replaces the breath instead of adding to it
+
+Status: **ACCEPTED**.
+
+Decision: a third spell, **Waterbreathing** (cost 10, 120 seconds), lets the party breathe under water. While it is in
+effect with the eyes under water, drowning neither hurts nor goes on, and drowning that had started stops, as above
+water. But the party then holds no breath: the air is 0 (`advance_breath()`), so when the spell ends under water,
+drowning starts at once instead of after the usual 60 seconds. Above water, the spell changes nothing, and the breath
+comes back as without it.
+
+Gains:
+
+- Lets the party explore flooded levels for two minutes at a time, which holding the breath alone doesn't allow.
+- The spell has a risk to weigh: running out of it deep under water is worse than never casting it, so the party has
+  to watch its time left (the HUD blinks in the last seconds) or cast it again in time.
+- One flag of `advance_breath()`, with no new saved state: a save under water keeps the empty air and the spell.
+
+Rejected alternatives:
+
+- **Keeping the air as it was while the spell lasts**: the party would get its 60 seconds of breath on top of the
+  spell, so the spell's end would hardly matter.
+- **Filling the air instead**: the same, and even more generous.
+- **Freezing the drowning time, as it was when cast**: the screen would stay red while the party breathes, and drowning
+  would go on at its later, faster rate when the spell ends.
+
+Drawbacks:
+
+- Casting it with a full breath right before diving wastes that breath, which may surprise players; the description
+  in the spellbook says so.
+- There is no bar of breath yet, so only the spell in the HUD tells that the party has no air.

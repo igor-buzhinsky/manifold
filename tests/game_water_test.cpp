@@ -416,6 +416,24 @@ TEST(GameWaterTest, AirStopsDrowningAndBringsTheBreathBack) {
     EXPECT_EQ(hps_of(game), hurt);
 }
 
+TEST(GameWaterTest, WaterbreathingStopsDrowningButLeavesNoBreathWhenItEnds) {
+    Game game = make_game(10.0f);
+    run(game, {}, 70.0f);
+    ASSERT_GT(game.breath().drowning_time, 0.0f);
+    const std::vector<int> hurt = hps_of(game);
+    ASSERT_LT(hurt[0], 100);
+    ASSERT_TRUE(game.cast(Spell::kWaterbreathing));
+    run(game, {}, 119.0f);
+    EXPECT_TRUE(game.eyes_under_water());
+    EXPECT_EQ(game.breath(), (Breath{.air = 0.0f, .drowning_time = 0.0f}));
+    EXPECT_EQ(hps_of(game), hurt);
+    // The spell ends after 120 s, and the party drowns at once, without holding its breath first.
+    run(game, {}, 3.0f);
+    EXPECT_FALSE(game.magic().active(Spell::kWaterbreathing));
+    EXPECT_NEAR(game.breath().drowning_time, 2.0f, 0.02f);
+    EXPECT_LT(hps_of(game)[0], hurt[0]);
+}
+
 TEST(GameWaterTest, NoclipNeedsNoAir) {
     Game game = make_game(10.0f);
     game.set_noclip(true);

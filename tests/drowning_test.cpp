@@ -80,6 +80,22 @@ TEST(DrowningTest, AirStopsTheDamageAndBringsTheBreathBack) {
     EXPECT_GT(advance_breath(breath, config, true, 20.0f), 0);
 }
 
+TEST(DrowningTest, WaterBreathingUnderWaterStopsDrowningAndLeavesNoBreath) {
+    const DrowningConfig config;
+    Breath breath{.air = 0.0f, .drowning_time = 50.0f};
+    EXPECT_EQ(advance_breath(breath, config, true, 100.0f, true), 0);
+    EXPECT_EQ(breath, (Breath{.air = 0.0f, .drowning_time = 0.0f}));
+    // With a full breath, the breath is gone too, so without the spell, drowning starts at once.
+    breath = Breath::full(config);
+    EXPECT_EQ(advance_breath(breath, config, true, 0.01f, true), 0);
+    EXPECT_FLOAT_EQ(breath.air, 0.0f);
+    EXPECT_EQ(advance_breath(breath, config, true, 1.0f), 1);
+    EXPECT_FLOAT_EQ(breath.drowning_time, 1.0f);
+    // Above water, the spell changes nothing: the breath comes back.
+    EXPECT_EQ(advance_breath(breath, config, false, 1.0f, true), 0);
+    EXPECT_EQ(breath, (Breath{.air = 10.0f, .drowning_time = 0.0f}));
+}
+
 TEST(DrowningTest, NoTimePassingChangesNothing) {
     const DrowningConfig config;
     Breath breath{.air = 0.0f, .drowning_time = 50.0f};

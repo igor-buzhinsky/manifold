@@ -23,13 +23,17 @@ float drowning_damage(const DrowningConfig& config, float drowning_time) {
            (kFullDrowningDamage * ((drowning_time * drowning_time) - (turn * turn)) / squared_time);
 }
 
-int advance_breath(Breath& breath, const DrowningConfig& config, bool underwater, float dt) {
+int advance_breath(Breath& breath, const DrowningConfig& config, bool underwater, float dt, bool water_breathing) {
     if (dt <= 0.0f) {
         return 0;
     }
     if (!underwater) {
         breath.drowning_time = 0.0f;
         breath.air = std::min(breath.air + (config.recovery * dt), config.breath);
+        return 0;
+    }
+    if (water_breathing) {
+        breath = {.air = 0.0f, .drowning_time = 0.0f};
         return 0;
     }
     const float before = drowning_damage(config, breath.drowning_time);
