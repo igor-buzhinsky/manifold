@@ -382,8 +382,20 @@ glm::vec3 Game::drop_spot() const {
     return player_.position() + (item_pile_config_.drop_distance * glm::vec3(std::cos(yaw), std::sin(yaw), 0.0f));
 }
 
+bool Game::touches_floor() const {
+    if (player_.on_ground()) {
+        return true;
+    }
+    if (noclip_ || !levitating()) {
+        return false;
+    }
+    // Levitation never sets the player on the ground, see fly(), so a floor just below the feet is looked for.
+    return move_and_slide(level_.world, player_.body(), {0.0f, 0.0f, -kMinSnapDistance}, door_blockers()).correction.z >
+           0.0f;
+}
+
 std::optional<glm::vec3> Game::drop_point() const {
-    if (!player_.on_ground()) {
+    if (!touches_floor()) {
         return std::nullopt;
     }
     const glm::vec3 ahead = drop_spot();

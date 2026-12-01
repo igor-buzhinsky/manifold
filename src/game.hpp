@@ -391,14 +391,18 @@ public:
     /// Where a pile that the party drops items into now is made, if it can drop items: on the floor below drop_spot(),
     /// ItemPileConfig::drop_distance in front of the player, in the direction they face.
     ///
-    /// Only while the player stands on the ground, so never with noclip or while levitating (see Player::on_ground()),
-    /// and only where that floor is less than ItemPileConfig::max_drop_depth below the player's feet, so that items can
-    /// be dropped up or down a ramp, but not over a hole or a ledge down to a floor far below. A thin upright probe
+    /// Only while the player's feet touch a floor, see touches_floor(), so never with noclip or in the air, also while
+    /// levitating, and only where that floor is less than ItemPileConfig::max_drop_depth below the player's feet, so
+    /// that items can be dropped up or down a ramp, but not over a hole or a ledge down to a floor far below. A thin
+    /// upright probe
     /// falls there from ItemPileConfig::same_floor_height above the feet to that depth below them: if it finds no
     /// floor, or is pushed sideways by an edge below the feet, such as the side of a ramp, there is no such point. The
     /// spot is within the player's circle, which nothing enters above the feet, so it is never in a wall, a block or a
     /// door, and on a ramp up, it is still below the feet, which rest on the highest point of the ramp under them.
     std::optional<glm::vec3> drop_point() const;
+    /// Whether the player's feet touch a floor: on the ground (see Player::on_ground()), or, while Levitate is in
+    /// effect without noclip, less than kMinSnapDistance (1 mm) above a floor, e.g. after flying down onto it.
+    bool touches_floor() const;
     /// Whether the party can drop items now, see drop_point().
     bool can_drop() const { return drop_point().has_value(); }
     /// The pile that the party drops items into now, if it can drop items (see drop_point()): the pile whose circle
