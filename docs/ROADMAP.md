@@ -473,7 +473,8 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
 - **Sound under water**: while the player's eyes are under water (`Game::eyes_under_water()`), a sound of
   `UNDERWATER_SOUNDS` of the asset mapping plays over and over, at 0.3 of its level, since the party may stay under
   water for minutes, and fades in and out in 0.3 s (`fade_level()`, `UnderwaterSound` in `main.cpp`). It also plays
-  while a screen pauses the game, and pauses where it is when the eyes come out, to go on from there.
+  while a screen pauses the game, but not once the party is defeated (e.g. drowned), and pauses where it is when the
+  eyes come out, to go on from there.
   `AudioOutput::set_loop()` plays it on an audio stream of its own besides the 4 voices, which SDL asks for more data
   when it runs short, so the loop has no gap. The sound is "Underwater [Loop] AMB" (CC0 1.0) from
   `assets/sounds/underwater/`, 15 s of it with the first second crossfaded so that the end joins the start.

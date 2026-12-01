@@ -319,7 +319,8 @@ constexpr float kUnderwaterGain = 0.3f;
 constexpr float kUnderwaterFadeTime = 0.3f;
 
 /// The sound of being under water, played over and over while the player's eyes are under the water surface, see
-/// manifold::Game::eyes_under_water(), also while a screen pauses the game. It fades in and out.
+/// manifold::Game::eyes_under_water(), also while a screen pauses the game, but not once the party is defeated, e.g.
+/// drowned, see manifold::Game::defeated(). It fades in and out.
 class UnderwaterSound {
 public:
     explicit UnderwaterSound(const manifold::AssetMapping& assets)
@@ -327,7 +328,8 @@ public:
 
     /// Starts, goes on with, fades or pauses the sound for a frame of `dt` seconds.
     void play(const manifold::Game& game, float dt, manifold::AudioOutput& audio) {
-        level_ = manifold::fade_level(level_, game.eyes_under_water(), dt, kUnderwaterFadeTime);
+        const bool on = game.eyes_under_water() && !game.defeated();
+        level_ = manifold::fade_level(level_, on, dt, kUnderwaterFadeTime);
         audio.set_loop(sounds_.get(0), level_ * kUnderwaterGain);
     }
 
