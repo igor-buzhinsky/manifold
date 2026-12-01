@@ -232,8 +232,8 @@ with its source, license, the files taken and how they were processed. A pack wh
   [RPG Audio](https://kenney.nl/assets/rpg-audio) by Kenney (kenney.nl), CC0 1.0.
 - Footstep sounds: from [Freesound](https://freesound.org/), CC0 1.0. The author of each is in the README next to
   it, under `assets/sounds/footsteps/`.
-- Sound of moving items and opening bags: [grab-item](https://freesound.org/people/1bob/sounds/651515/) by 1bob, from Freesound,
-  CC0 1.0, converted to OGG Vorbis.
+- Sound of moving items and opening bags: [grab-item](https://freesound.org/people/1bob/sounds/651515/) by 1bob,
+  from Freesound, CC0 1.0, converted to OGG Vorbis.
 - Portraits: paintings, prints and photographs from the
   [Metropolitan Museum of Art](https://www.metmuseum.org/hubs/open-access) (Open Access, CC0 1.0) and the
   [Rijksmuseum](https://www.rijksmuseum.nl/) (public domain), cropped. The artist and title of each are in the
