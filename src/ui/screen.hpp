@@ -25,6 +25,11 @@ enum class UiCommand : std::uint8_t {
     kDropItems,
 };
 
+/// A sound that a screen asks the game to play, e.g. when items move, see Screen::take_sounds().
+enum class UiSound : std::uint8_t {
+    kItemMove,  ///< Items moved between two inventories, see InventoryScreen. See AssetKey::kItemMoveSounds.
+};
+
 /// The icon of an item that a screen shows, see Screen::add_icons(). The main loop draws it over the shapes of the
 /// screen, since they are drawn separately from images, and under what Screen::add_over_icons() adds.
 struct IconPlacement {
@@ -67,6 +72,8 @@ public:
     /// numbers of items of stacks, or a dialog over the icons. Nothing by default.
     virtual void add_over_icons(OverlayMesh& /*mesh*/, const PixelSize& /*picture*/) const {}
 
+    /// The sounds that the events since the last call asked for, in order, which the call forgets. None by default.
+    virtual std::vector<UiSound> take_sounds() { return {}; }
     /// Whether the screen shows something of the current level, such as what a chest holds, so that it must be closed
     /// when another level starts, see ScreenStack::close_level_screens(). False by default.
     virtual bool shows_level() const { return false; }

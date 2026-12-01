@@ -42,6 +42,10 @@ public:
     /// \return What the screen asks for, or nothing, also when no screen is open.
     std::optional<UiCommand> handle(const UiEvent& event, const PixelSize& picture);
 
+    /// The sounds that the screens asked for since the last call, see Screen::take_sounds(), in order, also those of
+    /// screens that were closed since. The call forgets them.
+    std::vector<UiSound> take_sounds();
+
     /// What each screen draws, laid out over a picture of `picture` size, bottom first, see Screen::add_to(),
     /// Screen::add_icons() and Screen::add_over_icons(). Each layer, the shapes, the icons and then the shapes over
     /// them, is drawn before the next.
@@ -56,6 +60,7 @@ public:
 
 private:
     std::vector<std::unique_ptr<Screen>> screens_;
+    std::vector<UiSound> sounds_;  ///< See take_sounds().
 };
 
 }  // namespace manifold

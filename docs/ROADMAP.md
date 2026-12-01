@@ -463,6 +463,11 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   build cross-compiled like the CI job and made by `cmake --install`, which a job of its own builds before the release
   job builds the Linux one and makes the draft. The draft release is tried on a real Windows computer before it is published. The release notes tell how
   to start the game, which Windows may warn about since it isn't signed, and where its log is.
+- **Sound of moving items**: each move of items between the party's inventory and a chest or a bag on the floor plays
+  a sound of `ITEM_MOVE_SOUNDS` of the asset mapping, "grab-item" (CC0 1.0) from `assets/sounds/item_move/`, and Take
+  all plays one for all items; moves within one grid are silent. `InventoryScreen` asks for it with a `UiSound`
+  (`Screen::take_sounds()`), which `ScreenStack` collects after each event, so it isn't lost when the screen closes,
+  and the main loop plays it.
 
 ## Later (unordered)
 

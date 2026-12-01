@@ -405,6 +405,45 @@ TEST(InventoryScreenTest, TakeAllMovesTheChestsItemsInTheirOrder) {
     EXPECT_EQ(fixture.party.stacks()[2], (ItemStack{.item = kCrown, .count = 5}));
 }
 
+TEST(InventoryScreenTest, MovesToTheOtherInventoryAskForASound) {
+    const std::vector<UiSound> one_move{UiSound::kItemMove};
+    Fixture fixture;
+    fixture.party = make_inventory({{.item = kPebble, .count = 5}, {.item = kGoldBar}});
+    InventoryScreen screen(fixture.items, fixture.party, fixture.chest, "Wooden chest");
+    EXPECT_TRUE(screen.take_sounds().empty());
+    // A move within one inventory makes none.
+    screen.handle(press(Fixture::cell_point(screen, 0, 0, fixture.chest)), kPicture);
+    screen.handle(press(Fixture::cell_point(screen, 0, 5, fixture.chest)), kPicture);
+    EXPECT_EQ(fixture.chest, Inventory({kPebble, kGoldBar, kCrown}));
+    EXPECT_TRUE(screen.take_sounds().empty());
+    // A click on the other grid makes one, which the call forgets.
+    screen.handle(press(Fixture::cell_point(screen, 1, 7, fixture.party)), kPicture);
+    EXPECT_EQ(fixture.chest, Inventory({kPebble, kGoldBar}));
+    EXPECT_EQ(screen.take_sounds(), one_move);
+    EXPECT_TRUE(screen.take_sounds().empty());
+    // So does Enter.
+    screen.handle(NavKey::kConfirm, kPicture);
+    EXPECT_EQ(screen.take_sounds(), one_move);
+    // A stack of many makes one only once the dialog moves them, and none if it is closed.
+    screen.handle(press(Fixture::cell_point(screen, 1, 0, fixture.party)), kPicture);
+    screen.handle(NavKey::kConfirm, kPicture);
+    ASSERT_NE(screen.split_dialog(), nullptr);
+    screen.handle(NavKey::kCancel, kPicture);
+    EXPECT_TRUE(screen.take_sounds().empty());
+    screen.handle(NavKey::kConfirm, kPicture);
+    EXPECT_TRUE(screen.take_sounds().empty());
+    screen.handle(NavKey::kConfirm, kPicture);
+    EXPECT_EQ(screen.split_dialog(), nullptr);
+    EXPECT_EQ(screen.take_sounds(), one_move);
+    // Take all makes one for all stacks, and none with nothing to take.
+    ASSERT_GT(fixture.chest.size(), 1U);
+    screen.handle(NavKey::kTakeAll, kPicture);
+    EXPECT_TRUE(fixture.chest.empty());
+    EXPECT_EQ(screen.take_sounds(), one_move);
+    screen.handle(NavKey::kTakeAll, kPicture);
+    EXPECT_TRUE(screen.take_sounds().empty());
+}
+
 TEST(InventoryScreenTest, DropItemsButtonAsksToDropOnlyIfThePartyCan) {
     Fixture fixture;
     InventoryScreen screen(fixture.items, fixture.party, true);

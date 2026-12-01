@@ -20,6 +20,9 @@
     "sounds/portal/kenney-digital-audio/spaceTrash4.ogg",
     "sounds/portal/kenney-digital-audio/spaceTrash5.ogg"
   ],
+  "ITEM_MOVE_SOUNDS": [
+    "sounds/item_move/freesound-org/651515-grab-item.ogg"
+  ],
   "FOOTSTEP_SOUNDS_GRASS": [
     "sounds/footsteps/grass/freesound-org/673305-step-01.ogg",
     "sounds/footsteps/grass/freesound-org/673305-step-02.ogg",

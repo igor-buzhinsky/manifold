@@ -50,6 +50,9 @@ struct ItemSelection {
 ///   Game::drop_point().
 /// - Escape or I closes the screen (UiCommand::kResume).
 ///
+/// Each move of items to the other inventory, by any of these, asks for UiSound::kItemMove, see take_sounds(), and so
+/// does Take all once if it moves anything. Moves within one inventory make no sound.
+///
 /// The party's grid shows the total weight of its items, see format_weight(); with a container open, the Take all
 /// button is below the container's, and without one, the Drop items button is at the right below the party's. Values
 /// of items are never shown.
@@ -93,6 +96,7 @@ public:
     /// The numbers of items of the stacks, and the ItemSplitDialog if it is open, over a dimmed screen.
     void add_over_icons(OverlayMesh& mesh, const PixelSize& picture) const override;
     bool hides_game() const override { return false; }
+    std::vector<UiSound> take_sounds() override;
     /// True, also for the party alone: the inventories of the level's containers are replaced by another level, and
     /// opening an inventory closes the one that is open (see ScreenStack::close_level_screens()) rather than stacking
     /// another over it.
@@ -189,6 +193,7 @@ private:
     /// The empty cell of the last press of the main button. The second press of a double click there is ignored.
     std::optional<ItemSelection> last_empty_press_;
     std::optional<PendingSplit> split_;  ///< See split_dialog().
+    std::vector<UiSound> sounds_;        ///< See take_sounds().
 };
 
 }  // namespace manifold

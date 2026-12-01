@@ -18,15 +18,17 @@ namespace {
 
 constexpr PixelSize kPicture{.width = 800, .height = 450};
 
-/// A screen that answers every event with its command, draws one rectangle and the icon of item `command`, and shows
-/// the level if `level` is set.
+/// A screen that answers every event with its command and asks for UiSound::kItemMove, draws one rectangle and the
+/// icon of item `command`, and shows the level if `level` is set.
 class FakeScreen : public Screen {
 public:
     FakeScreen(UiCommand command, bool hides, bool level = false) : command_(command), hides_(hides), level_(level) {}
 
     std::optional<UiCommand> handle(const UiEvent& /*event*/, const PixelSize& /*picture*/) override {
+        sounds_.push_back(UiSound::kItemMove);
         return command_;
     }
+    std::vector<UiSound> take_sounds() override { return std::exchange(sounds_, {}); }
     void add_to(OverlayMesh& mesh, const PixelSize& /*picture*/) const override {
         mesh.add_rectangle({0.0f, 0.0f}, {1.0f, 1.0f}, {static_cast<float>(command_), 0.0f, 0.0f, 1.0f});
     }
@@ -38,6 +40,7 @@ public:
 
 private:
     UiCommand command_;
+    std::vector<UiSound> sounds_;
     bool hides_;
     bool level_;
 };
@@ -51,6 +54,17 @@ TEST(ScreenStackTest, EmptyStackHandlesNothing) {
     EXPECT_EQ(stack.top(), nullptr);
     stack.pop();  // Does nothing.
     EXPECT_TRUE(stack.empty());
+}
+
+TEST(ScreenStackTest, SoundsOfTheEventsAreKeptAfterTheirScreenCloses) {
+    ScreenStack stack;
+    EXPECT_TRUE(stack.take_sounds().empty());
+    stack.push(std::make_unique<FakeScreen>(UiCommand::kResume, false));
+    stack.handle(NavKey::kConfirm, kPicture);
+    stack.handle(NavKey::kConfirm, kPicture);
+    stack.pop();
+    EXPECT_EQ(stack.take_sounds(), (std::vector<UiSound>{UiSound::kItemMove, UiSound::kItemMove}));
+    EXPECT_TRUE(stack.take_sounds().empty());
 }
 
 TEST(ScreenStackTest, TopScreenGetsEventsAndAllAreDrawnBottomFirst) {
