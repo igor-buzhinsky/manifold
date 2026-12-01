@@ -11,6 +11,8 @@
 
 #include <gtest/gtest.h>
 
+#include "util/utf8_path.hpp"
+
 namespace manifold {
 namespace {
 
@@ -28,6 +30,19 @@ TEST(SoundTest, DecodesOggVorbis) {
     EXPECT_GT(sound->duration(), 0.05f);
     EXPECT_LT(sound->duration(), 10.0f);
     EXPECT_TRUE(std::ranges::any_of(sound->samples, [](std::int16_t sample) { return sample != 0; }));
+}
+
+TEST(SoundTest, LoadsFileWithNonAsciiPath) {
+    // E.g. a copy of the game in a folder named in Cyrillic, which Windows can't open by a path in its code page.
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / utf8_to_path("manifold_SoundTest_Ψ");
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const std::filesystem::path copy = dir / utf8_to_path("ääni_Ж.ogg");
+    std::filesystem::copy_file(kPortalSound, copy);
+    const std::optional<Sound> sound = load_sound(copy);
+    ASSERT_TRUE(sound.has_value());
+    EXPECT_EQ(sound->samples, load_sound(kPortalSound).value().samples);
+    std::filesystem::remove_all(dir);
 }
 
 TEST(SoundTest, BrokenOrMissingFileGivesNothing) {

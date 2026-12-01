@@ -223,7 +223,7 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   `std::mt19937_64`, instead of the standard distributions and `std::shuffle`, whose results differ between standard
   libraries. So the random choices of a seed are the same on Linux, Windows and macOS. Levels may still differ, since
   the math functions such as `std::cos`, which level generation also uses, may differ in their last bits between
-  platforms (see Windows and macOS support below). A test (`PortableRandomChoices`) fails if a source uses the
+  platforms (see The same levels on every platform below). A test (`PortableRandomChoices`) fails if a source uses the
   standard tools, and `random_test.cpp` pins the results for a seed. Levels of a seed are not those of before, so the
   save format version is 3, which also refuses saves of version 2, the first with a party.
 - **Spells and mana** (see [DECISIONS.md](DECISIONS.md)): the party has shared mana (`PartyMagic`), 100 of 100 at the
@@ -261,6 +261,9 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
     This needs several textures per level, placement rules that keep doorways, ramps, the start and the exit free,
     and new collision shapes (or Jolt). A first version can use a few box-shaped props with box collision.
   - Monsters and other containers that hold items, filled by value as chests are.
+  - **Windows support**, the rest (see [DECISIONS.md](DECISIONS.md)): a CI job that cross-builds the game with
+    MinGW-w64 and runs the tests under Wine, then a Windows archive in each release, tried on a real Windows computer
+    before the release is published.
 
 - **Small chests** (`Chest`): boxes with a lid of another color, at a small gap from a wall, without collision.
   In room levels, each room at least 2 x 2 tiles, except the start room, gets one with a chance of 20%, at a random
@@ -447,6 +450,14 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   only those fields of each spell, and the description tells the strength with the placeholder `{effect_strength}`,
   since the spellbook shows the duration but not the strength. A spell without a duration is never in effect, and a
   save with one in effect is refused.
+- **Windows portability**, the first part of Windows support (see [DECISIONS.md](DECISIONS.md)): the game builds for
+  Windows x86_64 with MinGW-w64, cross-compiled on Linux with `cmake/mingw-w64.cmake`, into executables linked
+  statically, and its tests pass under Wine. Paths are text in UTF-8 (`path_to_utf8()`, `utf8_to_path()`), so that
+  folders named outside the system's code page work on Windows, and textures, sounds and screenshots are read and
+  written by the game's own file streams instead of stb's `fopen()`. On Windows, the game is a windowed program without
+  a console: SDL_main.h gives it `WinMain()`, an error that stops it is shown in a message box, and nothing is read from
+  the terminal. On every platform, the log also goes to `manifold.log` in the game's data directory, emptied at each
+  start (`set_log_file()`).
 
 ## Later (unordered)
 
@@ -472,9 +483,6 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
 - **macOS support**: possible as long as the renderer runs on OpenGL 4.1 (Apple's newest, and
   deprecated, version). Needs testing on a Mac. If we move to OpenGL 4.5, macOS needs a separate 4.1
   path or another renderer.
-- **Windows support**: add MSVC warning flags, and send logs to a file or console. SDL3, GLM, stb, glad
-  and the C++ code are already portable, except reading console commands from the terminal, which uses POSIX
-  `poll()` (`src/platform/terminal_input.cpp`).
 - **The same levels on every platform**: random choices already are the same everywhere (`src/util/random.hpp`), but
   level generation also uses math functions such as `std::sin` and `std::cos` (e.g. `bounding_half_size()` in
   `src/world/geometry.cpp`, which decides whether a block of a debug level fits), whose last bits can differ between C

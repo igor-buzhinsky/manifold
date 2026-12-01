@@ -34,6 +34,7 @@
 #include "render/lighting.hpp"
 #include "util/log.hpp"
 #include "util/text_file.hpp"
+#include "util/utf8_path.hpp"
 #include "world/item_pile.hpp"
 #include "world/torch.hpp"
 
@@ -573,7 +574,7 @@ GameData load_game_data(const std::filesystem::path& data_dir) {
     const auto read = [&data_dir, &problems](std::string_view name, const auto& parse) {
         const std::filesystem::path file = data_dir / name;
         try {
-            parse(read_text_file(file), file.string());
+            parse(read_text_file(file), path_to_utf8(file));
         } catch (const GameDataError& error) {
             problems.emplace_back(error.what());
         } catch (const std::runtime_error& error) {
@@ -590,7 +591,7 @@ GameData load_game_data(const std::filesystem::path& data_dir) {
     });
     if (problems.empty()) {
         // Settings of several files that must fit together.
-        const std::string constants = (data_dir / kConstantsFileName).string();
+        const std::string constants = path_to_utf8(data_dir / kConstantsFileName);
         const RoomLayoutConfig& rooms = data.game.level.rooms;
         if (data.game.player.height >= rooms.height) {
             problems.push_back(std::format("{}: player.height {:g} is not below rooms.height {:g} of {}", constants,
@@ -605,7 +606,7 @@ GameData load_game_data(const std::filesystem::path& data_dir) {
         }
     }
     if (problems.empty()) {
-        const std::string layouts = (data_dir / kLevelLayoutsFileName).string();
+        const std::string layouts = path_to_utf8(data_dir / kLevelLayoutsFileName);
         for (const LayoutKind kind : {LayoutKind::kRooms, LayoutKind::kDebug}) {
             try {
                 // The level is left out; only whether it can be made counts.
@@ -618,7 +619,7 @@ GameData load_game_data(const std::filesystem::path& data_dir) {
         }
     }
     throw_problems(problems);
-    log_info("Game data {}: spells, level layouts and constants", data_dir.string());
+    log_info("Game data {}: spells, level layouts and constants", path_to_utf8(data_dir));
     return data;
 }
 

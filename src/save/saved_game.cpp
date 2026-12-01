@@ -26,6 +26,7 @@
 #include "util/asset_index.hpp"
 #include "util/asset_mapping.hpp"
 #include "util/text_file.hpp"
+#include "util/utf8_path.hpp"
 #include "world/door.hpp"
 #include "world/player.hpp"
 
@@ -532,7 +533,7 @@ void write_save_file(const std::filesystem::path& path, const SavedGame& save) {
         file << save_to_json(save);
         file.close();
         if (!file) {
-            throw std::runtime_error("can't write " + temporary.string());
+            throw std::runtime_error("can't write " + path_to_utf8(temporary));
         }
     }
     std::error_code error;
@@ -540,7 +541,7 @@ void write_save_file(const std::filesystem::path& path, const SavedGame& save) {
     if (error) {
         std::error_code ignored;
         std::filesystem::remove(temporary, ignored);
-        throw std::runtime_error("can't replace " + path.string() + ": " + error.message());
+        throw std::runtime_error("can't replace " + path_to_utf8(path) + ": " + error.message());
     }
 }
 
@@ -549,7 +550,7 @@ SavedGame read_save_file(const std::filesystem::path& path) {
     try {
         return parse_saved_game(text);
     } catch (const std::runtime_error& error) {
-        throw std::runtime_error(path.string() + ": " + error.what());
+        throw std::runtime_error(path_to_utf8(path) + ": " + error.what());
     }
 }
 

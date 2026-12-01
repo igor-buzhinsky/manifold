@@ -95,8 +95,8 @@ The game reads its settings from two JSON files, if they exist:
 
 1. The game's own `settings.json`, next to the executable in a copy of the game, otherwise in the source tree.
 2. The player's `settings.json`, in the same directory as the save (see Saving below): `$XDG_DATA_HOME/manifold/` on
-   Linux, by default `~/.local/share/manifold/`. A setting given here replaces the game's own; settings it doesn't
-   give stay as the game's file has them.
+   Linux, by default `~/.local/share/manifold/`, and `%APPDATA%\manifold\` on Windows. A setting given here replaces
+   the game's own; settings it doesn't give stay as the game's file has them.
 
 ```json
 {
@@ -290,7 +290,7 @@ chest holds more items than a wooden one on average, and more valuable ones.
 ## Saving
 
 The game keeps two saves, both in the game's data directory: `$XDG_DATA_HOME/manifold/` on Linux, by default
-`~/.local/share/manifold/`.
+`~/.local/share/manifold/`, and `%APPDATA%\manifold\` on Windows. Its log, `manifold.log`, is there too.
 
 - `save.json` holds the game as it was when it was last saved: when a level starts, every 10 seconds of play (see
   `autosave` and `autosave_interval` in Settings above) and when the game quits, by Exit game, Ctrl+Q or closing the

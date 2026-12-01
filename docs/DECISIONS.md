@@ -1371,3 +1371,57 @@ Drawbacks:
 - The strength is a whole number, as hit points are. A later spell with a fractional strength would need a float.
 - A placeholder in a description is a small template language of its own; only `{effect_strength}` is known.
 - Casting it with the party unhurt wastes 20 mana.
+
+## 2026-12-01: Windows support by cross-compiling with MinGW-w64 on Linux, as a windowed program with a log file
+
+Status: **ACCEPTED**. The portability part is done in v0.4; the CI job and the Windows release archive are planned.
+
+Decision: support Windows x86_64 from v0.4, with these parts:
+
+- **Toolchain**: the Windows build is cross-compiled on Linux with Ubuntu's MinGW-w64 GCC (13.2 on Ubuntu 26.04, the
+  "posix" variant) and `cmake/mingw-w64.cmake`, locally and in CI, which runs on Ubuntu as before. The executables are
+  linked statically, so they need only the DLLs of Windows itself and no runtime to install.
+- **Testing**: the unit tests run under Wine, which the toolchain file sets as CMake's emulator; CI will run them the
+  same way. A real Windows computer is the last check of each release archive before it is published.
+- **No console window**: the game is a windowed program (`WIN32_EXECUTABLE`), with the `WinMain()` of SDL_main.h,
+  which also gives `main()` its arguments in UTF-8. Since stderr is lost there, the log also goes to `manifold.log` in
+  the game's data directory (`%APPDATA%\manifold\` on Windows), emptied at each start and written through after each
+  message; this is done on Linux too, so that bug reports work alike. An error that stops the game is also shown in a
+  message box on Windows. Console commands can't come from the terminal on Windows; `--exec` and the console window
+  work.
+- **Paths in UTF-8**: all text in the game is UTF-8, so paths are converted with `path_to_utf8()` and `utf8_to_path()`
+  instead of `std::filesystem::path::string()` and its constructor from `std::string`, which use the system's code
+  page on Windows. Files are opened by the game's own streams, and stb only decodes and encodes in memory, since its
+  `fopen()` takes paths in the code page too.
+
+Gains:
+
+- One development platform: Windows builds, their tests and the release archive come from the Linux machine and CI
+  that build the game now, without a Windows runner or a second toolchain to keep working.
+- The same compiler family and the same warning flags (`-Wall -Wextra -Wpedantic`) as on Linux: before this change, all
+  the code but the terminal input already compiled for Windows, without a warning.
+- Under Wine, all tests and the movement simulation pass, and the game runs and draws seed 42 as on Linux.
+- Players see no console window, and a log to send with a bug report is in a known place on every platform.
+- Folders whose names are outside the code page, e.g. a Windows user name in Cyrillic, which `%APPDATA%` contains,
+  work for the saves, the settings, the assets and screenshots.
+
+Rejected alternatives:
+
+- **MSVC on a Windows CI runner**: the native toolchain, but it needs a second CI platform, its own warning flags
+  (`/W4`), likely many new warnings to fix, and Windows to build locally. MinGW gives the same result for a game that
+  uses only portable libraries.
+- **A console program**: simpler, since logs and terminal commands would work unchanged, but every start would open a
+  console window next to the game.
+- **A log file only on Windows**: less to write on Linux, but bug reports would differ between platforms.
+- **stb's own UTF-8 options (`STBI_WINDOWS_UTF8`)**: they cover stb_image and stb_image_write but not stb_vorbis, so
+  reading the files with the game's streams is needed anyway.
+
+Drawbacks:
+
+- Ubuntu's MinGW GCC is older (13) than the GCC that builds the game on Linux (15), so newer library features, such as
+  those of C++23, can't be used until Ubuntu updates it.
+- Wine isn't Windows: drivers, file system details and window handling are checked only on a real computer, by hand,
+  before each release.
+- MinGW links the older `msvcrt.dll` instead of the Universal C Runtime, and the executables are larger (static
+  linking) than with MSVC.
+- On Windows, console commands can't be piped into a normal run, so a full-screen run can't be scripted there.

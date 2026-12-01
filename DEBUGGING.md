@@ -76,7 +76,8 @@ Console commands inspect the game, e.g. to test a level. There are three ways to
 
 - In the console window, which the `/~ key opens over the top half of the picture. It shows the log and
   an input line. While it is open, the keys type into it and the player stands still.
-- In the terminal the game was started from: type them one per line. They can also be piped into a normal run, which,
+- In the terminal the game was started from (not on Windows, where the game has no console window): type them one per
+  line. They can also be piped into a normal run, which,
   unlike `--exec`, uses the settings (e.g. full screen) and saves, e.g. with a scratch directory for the save:
 
   ```sh
@@ -96,6 +97,10 @@ typed into the console window or the terminal, it only shows the error. Commands
 only while the game runs in the foreground of the shell. Words are separated by spaces and can't contain
 any, so neither can file names. Angles are in degrees. Screenshots don't show the console window, but show
 the crosshair, the portraits of the party, the spells in effect, the bar of mana and an open menu.
+
+The log, which the console window shows, also goes to stderr and to `manifold.log` in the game's data directory, next
+to the saves (`~/.local/share/manifold/` on Linux, `%APPDATA%\manifold\` on Windows). The file is emptied when the
+game starts, also for runs with `--exec`, and holds everything up to a crash.
 
 Keys of the console window:
 

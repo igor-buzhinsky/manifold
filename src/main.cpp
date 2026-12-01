@@ -24,12 +24,16 @@
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_keycode.h>
+#include <SDL3/SDL_main.h>  // IWYU pragma: keep
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_scancode.h>
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_timer.h>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
+#ifdef _WIN32
+#include <SDL3/SDL_messagebox.h>
+#endif
 
 #include "audio/sound.hpp"
 #include "audio/sound_set.hpp"
@@ -83,6 +87,7 @@
 #include "util/frame_times.hpp"
 #include "util/log.hpp"
 #include "util/random.hpp"
+#include "util/utf8_path.hpp"
 #include "world/chest.hpp"
 #include "world/door.hpp"
 #include "world/item_pile.hpp"
@@ -175,11 +180,11 @@ GameAssets load_assets() {
         manifold::log_warning("The directory of the executable isn't known: {}", SDL_GetError());
     }
     const std::filesystem::path executable_dir =
-        base_path != nullptr ? std::filesystem::path(base_path) : std::filesystem::path();
+        base_path != nullptr ? manifold::utf8_to_path(base_path) : std::filesystem::path();
     const std::filesystem::path assets = manifold::find_assets_dir(executable_dir, MANIFOLD_ASSETS_DIR);
     const std::filesystem::path data =
         manifold::find_game_dir(executable_dir, manifold::kDataDirName, MANIFOLD_DATA_DIR);
-    manifold::log_info("Assets: {}, data: {}", assets.string(), data.string());
+    manifold::log_info("Assets: {}, data: {}", manifold::path_to_utf8(assets), manifold::path_to_utf8(data));
     return {.mapping = manifold::AssetMapping::load(assets), .data = manifold::load_game_data(data)};
 }
 
@@ -422,8 +427,12 @@ void log_game(const manifold::Game& game) {
     manifold::log_info("Level info:\n{}", game.level().info);
 }
 
-/// The game's directory for user data, of the save and the player's settings, which SDL_GetPrefPath() gives and
-/// creates: on Linux `$XDG_DATA_HOME/manifold/`, by default `~/.local/share/manifold/`.
+/// The file of the game's log in the game's directory for user data, see user_data_dir() and manifold::set_log_file().
+constexpr std::string_view kLogFileName = "manifold.log";
+
+/// The game's directory for user data, of the saves, the player's settings and the log, which SDL_GetPrefPath() gives
+/// and creates: on Linux `$XDG_DATA_HOME/manifold/`, by default `~/.local/share/manifold/`, and on Windows
+/// `%APPDATA%\manifold\`.
 ///
 /// \return The directory, or nothing (after logging a warning) if there is no such directory.
 std::optional<std::filesystem::path> user_data_dir() {
@@ -432,7 +441,7 @@ std::optional<std::filesystem::path> user_data_dir() {
         manifold::log_warning("The game's directory for user data isn't known: {}", SDL_GetError());
         return std::nullopt;
     }
-    std::filesystem::path path(dir);
+    std::filesystem::path path = manifold::utf8_to_path(dir);
     SDL_free(dir);
     return path;
 }
@@ -476,7 +485,7 @@ manifold::Settings read_settings(const std::optional<std::filesystem::path>& dat
     // SDL keeps the string, so it isn't freed.
     const char* base_path = SDL_GetBasePath();
     std::vector<std::filesystem::path> files = {manifold::find_game_settings_file(
-        base_path != nullptr ? std::filesystem::path(base_path) : std::filesystem::path(), MANIFOLD_SETTINGS_FILE)};
+        base_path != nullptr ? manifold::utf8_to_path(base_path) : std::filesystem::path(), MANIFOLD_SETTINGS_FILE)};
     if (data_dir) {
         files.push_back(*data_dir / manifold::kSettingsFileName);
     }
@@ -496,7 +505,7 @@ bool write_save(const manifold::SavedGame& save, const std::filesystem::path& pa
     try {
         manifold::write_save_file(path, save);
         if (logging.success) {
-            manifold::log_info("Saved the game to {}", path.string());
+            manifold::log_info("Saved the game to {}", manifold::path_to_utf8(path));
         }
         return true;
     } catch (const std::runtime_error& error) {
@@ -688,9 +697,10 @@ public:
         }
         std::error_code error;
         if (std::filesystem::remove(save_paths_->progress, error)) {
-            manifold::log_info("Deleted {}, since the party is dead", save_paths_->progress.string());
+            manifold::log_info("Deleted {}, since the party is dead", manifold::path_to_utf8(save_paths_->progress));
         } else if (error) {
-            manifold::log_warning("Can't delete {}: {}", save_paths_->progress.string(), error.message());
+            manifold::log_warning("Can't delete {}: {}", manifold::path_to_utf8(save_paths_->progress),
+                                  error.message());
         }
     }
 
@@ -1534,6 +1544,12 @@ void run(const Options& options) {
         console_window.add_output(level, message);
     });
     const LogListenerReset reset_log_listener;
+    // The log also goes to a file, since on Windows the game has no console window. It stays open after run(), for
+    // the error that may end the game.
+    const std::optional<std::filesystem::path> data_dir = user_data_dir();
+    if (data_dir) {
+        manifold::set_log_file(*data_dir / kLogFileName);
+    }
 
     const GameAssets game_assets = load_assets();
     const manifold::AssetMapping& assets = game_assets.mapping;
@@ -1541,7 +1557,6 @@ void run(const Options& options) {
     config.level.assets = assets.counts();
     manifold::Game game(config, options.seed.value_or(random_seed()), options.layout);
 
-    const std::optional<std::filesystem::path> data_dir = user_data_dir();
     // Scripts of console commands mostly test the game and take screenshots, so they run in a window, which doesn't
     // take over the screen.
     const bool scripted = !options.commands.empty();
@@ -1663,11 +1678,17 @@ void run(const Options& options) {
 
 }  // namespace
 
+// With SDL_main.h, SDL calls main() on every platform: on Windows, where the game has no console window, from its own
+// WinMain(), with the arguments in UTF-8.
 int main(int argc, char* argv[]) {
     try {
         run(parse_options(std::span(argv, argc)));
     } catch (const std::exception& error) {
         manifold::log_error("{}", error.what());
+#ifdef _WIN32
+        // Without a console window, the error would only be in the log file.
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Manifold", error.what(), nullptr);
+#endif
         return EXIT_FAILURE;
     }
     return EXIT_SUCCESS;

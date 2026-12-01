@@ -10,7 +10,7 @@ namespace manifold {
 
 /// Saves the current OpenGL read framebuffer as a PNG file.
 ///
-/// \param path   File to write.
+/// \param path   File to write, in UTF-8.
 /// \param width  Width of the framebuffer in pixels.
 /// \param height Height of the framebuffer in pixels.
 /// \throws std::runtime_error if the file can't be written.

@@ -14,6 +14,7 @@
 
 #include "util/log.hpp"
 #include "util/text_file.hpp"
+#include "util/utf8_path.hpp"
 
 namespace manifold {
 
@@ -84,15 +85,15 @@ Settings load_settings(std::span<const std::filesystem::path> files) {
         std::error_code error;
         if (!std::filesystem::exists(path, error)) {
             if (error) {
-                log_warning("Settings: {} skipped: {}", path.string(), error.message());
+                log_warning("Settings: {} skipped: {}", path_to_utf8(path), error.message());
             }
             continue;
         }
         try {
             settings = parse_settings(read_text_file(path), settings);
-            log_info("Settings: read {}", path.string());
+            log_info("Settings: read {}", path_to_utf8(path));
         } catch (const std::runtime_error& failure) {
-            log_error("Settings: {} skipped: {}", path.string(), failure.what());
+            log_error("Settings: {} skipped: {}", path_to_utf8(path), failure.what());
         }
     }
     return settings;

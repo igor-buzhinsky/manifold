@@ -6,11 +6,13 @@
 #include <string_view>
 #include <vector>
 
+#ifndef _WIN32
 #include <sys/poll.h>
 #include <sys/types.h>
 #include <unistd.h>
 
 #include "util/log.hpp"
+#endif
 
 namespace manifold {
 
@@ -18,6 +20,12 @@ void TerminalInput::end() {
     ended_ = true;
     buffer_.append("\n");  // The last line may have no line break.
 }
+
+#ifdef _WIN32
+
+std::vector<std::string> TerminalInput::read_lines() { return {}; }
+
+#else
 
 std::vector<std::string> TerminalInput::read_lines() {
     // A game started in the background of a shell (`manifold &`) would be stopped by reading the terminal,
@@ -47,5 +55,7 @@ std::vector<std::string> TerminalInput::read_lines() {
     }
     return buffer_.take_lines();
 }
+
+#endif
 
 }  // namespace manifold

@@ -1,8 +1,13 @@
 #include "util/log.hpp"
 
+#include <filesystem>
+#include <fstream>
+#include <ios>
 #include <iostream>
 #include <string_view>
 #include <utility>
+
+#include "util/utf8_path.hpp"
 
 namespace manifold {
 
@@ -27,13 +32,38 @@ LogListener& current_listener() {
     return instance;
 }
 
+/// The file of set_log_file(), closed if none is set.
+std::ofstream& log_file() {
+    static std::ofstream instance;
+    return instance;
+}
+
 }  // namespace
 
 void log_message(LogLevel level, std::string_view message) {
     std::cerr << level_prefix(level) << message << '\n';
+    if (std::ofstream& file = log_file(); file.is_open()) {
+        file << level_prefix(level) << message << '\n' << std::flush;
+    }
     if (current_listener()) {
         current_listener()(level, message);
     }
+}
+
+bool set_log_file(const std::filesystem::path& path) {
+    std::ofstream& file = log_file();
+    file.close();
+    file.clear();
+    if (path.empty()) {
+        return true;
+    }
+    file.open(path, std::ios::binary | std::ios::trunc);
+    if (!file) {
+        file.close();
+        log_warning("Can't write the log to {}", path_to_utf8(path));
+        return false;
+    }
+    return true;
 }
 
 void set_log_listener(LogListener listener) { current_listener() = std::move(listener); }
