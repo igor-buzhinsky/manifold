@@ -480,7 +480,7 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   when it runs short, so the loop has no gap. The sound is "Underwater [Loop] AMB" (CC0 1.0) from
   `assets/sounds/underwater/`, 15 s of it with the first second crossfaded so that the end joins the start.
 - **Sound of surfacing**: when the player's eyes come up out of the water by their own move, after at least 0.5 s
-  under it (`Game::kMinTimeUnderWaterToSurface`), so that bobbing at the surface doesn't repeat it, a sound of
+  under it (`Game::kMinTimeUnderWaterToSurface`), so that dipping briefly under the surface doesn't repeat it, a sound of
   `SURFACING_SOUNDS` of the asset mapping plays at 0.7 of its level (`Game::take_surfacings()`, `WaterSounds` in
   `main.cpp`). The water draining, a teleport or another level doesn't surface. The sound is 2.55 s of "Coming up from
   underwater" (CC0 1.0) from `assets/sounds/surfacing/`: the splash of rising out of the water.

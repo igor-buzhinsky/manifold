@@ -320,10 +320,10 @@ constexpr float kUnderwaterFadeTime = 0.3f;
 /// How loud the sound of surfacing is played, relative to its file, which is scaled to the same peak as the footsteps.
 constexpr float kSurfacingGain = 0.7f;
 
-/// The sounds of water: the sound of being under water, played over and over while the player's eyes are under the
-/// water surface, see manifold::Game::eyes_under_water(), also while a screen pauses the game, but not once the party
-/// is defeated, e.g. drowned, see manifold::Game::defeated(), which fades in and out; and the sound of surfacing, see
-/// manifold::Game::take_surfacings().
+/// The sounds of water. The sound of being under water fades in and out, and plays over and over while the player's
+/// eyes are under the water surface, see manifold::Game::eyes_under_water(), also while a screen pauses the game, but
+/// not once the party is defeated, e.g. drowned, see manifold::Game::defeated(). The sound of surfacing plays once for
+/// each surfacing, see manifold::Game::take_surfacings().
 class WaterSounds {
 public:
     explicit WaterSounds(const manifold::AssetMapping& assets)

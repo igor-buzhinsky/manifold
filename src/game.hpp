@@ -485,7 +485,8 @@ public:
     /// The part of a step that the player moves from standing before the first footstep.
     static constexpr float kFirstStepFraction = 0.25f;
     /// How long the player's eyes must have been under water for coming up to count as surfacing, see
-    /// take_surfacings(), in seconds, so that bobbing at the surface doesn't surface again and again.
+    /// take_surfacings(), in seconds, so that dipping briefly under the surface and back up doesn't surface again and
+    /// again.
     static constexpr float kMinTimeUnderWaterToSurface = 0.5f;
     /// Moving less than this in a frame, in metres, counts as standing still for footsteps, e.g. pushing into a wall.
     static constexpr float kStandingDistance = 1e-4f;

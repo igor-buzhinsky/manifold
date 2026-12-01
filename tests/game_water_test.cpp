@@ -187,6 +187,29 @@ TEST(GameWaterTest, ABriefDipOrTheWaterDrainingIsNoSurfacing) {
     EXPECT_EQ(drained.take_surfacings(), 0);
 }
 
+TEST(GameWaterTest, TheTimeUnderWaterStartsAgainAfterATeleportOrALoad) {
+    // The eyes just under the surface, long enough to surface, so that rising at once surfaces only if the time under
+    // water before still counts.
+    const glm::vec3 just_under(0.0f, 0.0f, 3.0f - 1.8f - 0.05f);
+    Game game = make_game(3.0f);
+    game.teleport(just_under);
+    run(game, {}, 1.0f);
+    ASSERT_TRUE(game.eyes_under_water());
+    game.teleport(just_under);
+    ASSERT_TRUE(run_until(game, {.rise = 1.0f}, [&game] { return !game.eyes_under_water(); }));
+    EXPECT_EQ(game.take_surfacings(), 0);
+    // Loading a save made under water, whose level gets the water again.
+    game.teleport(just_under);
+    run(game, {}, 1.0f);
+    const SavedGame save = game.progress_save();
+    run(game, {}, 1.0f);
+    game.load(save);
+    game.set_water_level(3.0f);
+    ASSERT_TRUE(game.eyes_under_water());
+    ASSERT_TRUE(run_until(game, {.rise = 1.0f}, [&game] { return !game.eyes_under_water(); }));
+    EXPECT_EQ(game.take_surfacings(), 0);
+}
+
 TEST(GameWaterTest, SwimmingDownReachesTheFloor) {
     Game game = make_game(5.0f);
     game.teleport({0.0f, 0.0f, 3.0f});
