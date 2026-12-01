@@ -261,9 +261,8 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
     This needs several textures per level, placement rules that keep doorways, ramps, the start and the exit free,
     and new collision shapes (or Jolt). A first version can use a few box-shaped props with box collision.
   - Monsters and other containers that hold items, filled by value as chests are.
-  - **Windows support**, the rest (see [DECISIONS.md](DECISIONS.md)): a CI job that cross-builds the game with
-    MinGW-w64 and runs the tests under Wine, then a Windows archive in each release, tried on a real Windows computer
-    before the release is published.
+  - **Windows support**, the rest (see [DECISIONS.md](DECISIONS.md)): a Windows archive in each release, tried on a
+    real Windows computer before the release is published.
 
 - **Small chests** (`Chest`): boxes with a lid of another color, at a small gap from a wall, without collision.
   In room levels, each room at least 2 x 2 tiles, except the start room, gets one with a chance of 20%, at a random
@@ -458,6 +457,10 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   a console: SDL_main.h gives it `WinMain()`, an error that stops it is shown in a message box, and nothing is read from
   the terminal. On every platform, the log also goes to `manifold.log` in the game's data directory, and the log of the
   previous run is kept as `manifold.old.log` (`set_log_file()`).
+- **Windows in CI**: a CI job cross-builds the game for Windows with MinGW-w64, with warnings as errors, and runs the
+  unit tests under Wine, on every pull request and push to `main`; releases wait for it too. Agents also build for
+  Windows locally after changes to platform code, file and path handling, system headers or CMake (see
+  [AGENTS.md](../AGENTS.md)).
 
 ## Later (unordered)
 

@@ -62,6 +62,19 @@ falls, no speeds above running. It exits with 1 if one is broken, and lists exam
 and frame (`--help` tells more). A run with more seeds or longer is worth it for a change that touches collision
 itself.
 
+After a change to platform code (`src/platform/`, `src/main.cpp`), to how files are opened or paths are turned into
+text and back (see `src/util/utf8_path.hpp`), to `#include`s of system headers, or to CMake, also build for Windows
+and run the tests under Wine, as in "Building for Windows" of [README.md](README.md). It needs
+`g++-mingw-w64-x86-64-posix` and Wine; the first build takes a few minutes. The build must print no `warning:`:
+
+```sh
+cmake -S . -B build-windows -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DMANIFOLD_WARNINGS_AS_ERRORS=ON
+cmake --build build-windows > "$SCRATCH/windows-build.txt" 2>&1; echo "exit $?"
+ctest --test-dir build-windows --output-on-failure > "$SCRATCH/windows-tests.txt" 2>&1; echo "exit $?"
+```
+
+CI runs the same build and tests for every change, so other changes can leave Windows to it.
+
 - Python scripts in `scripts/` follow [docs/CODING_STYLE.md](docs/CODING_STYLE.md#python-scripts). After
   changing one, run the Python checks, which must pass:
 
@@ -95,7 +108,8 @@ itself.
 - When changing key bindings, update [GAME_MANUAL.md](GAME_MANUAL.md), and when changing cheats,
   [DEBUGGING.md](DEBUGGING.md).
 - If a new system package is needed, add it to the install command in [README.md](README.md) and to
-  `APT_PACKAGES` in [.github/workflows/ci.yml](.github/workflows/ci.yml).
+  `APT_PACKAGES` in [.github/workflows/ci.yml](.github/workflows/ci.yml) (for the Windows build, to "Building for
+  Windows" in README.md and to `WINDOWS_APT_PACKAGES`).
 - To check rendering or levels, run the game with console commands (see the Console section of
   [DEBUGGING.md](DEBUGGING.md)) and look at the screenshots, e.g.
   `./build/manifold SEED --exec "level_info; arrow on; cutaway HEIGHT; camera X Y 40 90 -90; screenshot FILE.png 800 450; quit"`.

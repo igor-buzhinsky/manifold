@@ -1,5 +1,6 @@
-# Builds the game with GCC and with Clang, with warnings as errors, and runs the unit tests; runs the `lint` target;
-# and checks the Python scripts of scripts/. The runner is the Ubuntu release that README.md documents, so the
+# Builds the game with GCC and with Clang, with warnings as errors, and runs the unit tests; cross-builds it for
+# Windows with MinGW-w64, also with warnings as errors, and runs the unit tests under Wine; runs the `lint` target; and
+# checks the Python scripts of scripts/. The runner is the Ubuntu release that README.md documents, so the
 # compilers and the clang-format and clang-tidy versions match a local setup. CMake is the runner's own, which is
 # newer than Ubuntu's. A pull request that changes only Markdown files doesn't run it, since nothing it checks can
 # change; pushes to main always run it. Pushing a tag vX.Y.Z also runs it, and once all checks pass, the release job
@@ -31,6 +32,9 @@ env:
     libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev
     libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libegl1-mesa-dev libgl1-mesa-dev
     libasound2-dev libpulse-dev libpipewire-0.3-dev libdbus-1-dev libudev-dev
+  # Keep in sync with "Building for Windows" in README.md. The Windows build needs none of the libraries above.
+  WINDOWS_APT_PACKAGES: >-
+    cmake ninja-build git g++-mingw-w64-x86-64-posix wine wine64
 
 jobs:
   build-and-test:
@@ -67,6 +71,30 @@ jobs:
         with:
           packages: ${{ env.APT_PACKAGES }} ${{ matrix.extra_packages }}
           cmake-args: -DMANIFOLD_WARNINGS_AS_ERRORS=ON
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  # Cross-builds for Windows x86_64 with cmake/mingw-w64.cmake, which makes Wine run the tests. Wine sets up its
+  # directory at its first start, while CMake lists the tests, without asking anything: there is no display, and Mono
+  # and Gecko, which it would offer to install, are turned off.
+  windows:
+    name: Build for Windows (MinGW-w64) and test under Wine
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      WINEDEBUG: -all  # Wine's own messages would bury the output of the tests.
+      WINEDLLOVERRIDES: mscoree,mshtml=
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false  # No step pushes, so the token needn't stay in .git/config.
+      - name: Install packages and configure
+        uses: ./.github/actions/prepare
+        with:
+          packages: ${{ env.WINDOWS_APT_PACKAGES }}
+          cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DMANIFOLD_WARNINGS_AS_ERRORS=ON
       - name: Build
         run: cmake --build build
       - name: Test
@@ -124,7 +152,7 @@ jobs:
   release:
     name: Release (Linux x86_64)
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-and-test, lint, python]
+    needs: [build-and-test, windows, lint, python]
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
