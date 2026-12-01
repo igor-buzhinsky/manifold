@@ -40,7 +40,8 @@ splitting them into functions with one job each, rather than splitting them only
 ## Logging
 
 - Write messages with `log_info`, `log_warning` and `log_error` from `src/util/log.hpp`, not with `std::cout`.
-  They take `std::format` arguments and go to stderr with a `[info]`, `[warning]` or `[error]` prefix.
+  They take `std::format` arguments and go to stderr, and to the log file (`manifold.log`, see `set_log_file()`), with a
+  `[info]`, `[warning]` or `[error]` prefix.
 - Use a warning for something unusual that still works, such as a level that needed many generation attempts.
 
 ## Random numbers

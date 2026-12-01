@@ -39,6 +39,7 @@ protected:
         std::filesystem::create_directories(path.parent_path());
         const std::vector<std::uint8_t> pixels(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4,
                                                200);
+        // stb's fopen() takes the path in the code page on Windows, which is fine for the ASCII names of the tests.
         EXPECT_NE(stbi_write_png(path.string().c_str(), width, height, 4, pixels.data(), width * 4), 0);
         return path;
     }
@@ -94,9 +95,9 @@ TEST_F(TextureImageTest, LevelTextureMustNotBeTooLarge) {
     EXPECT_FALSE(load_level_texture(write_broken("broken.png")).has_value());
     EXPECT_FALSE(load_level_texture(dir() / "missing.png").has_value());
     const std::string log = testing::internal::GetCapturedStderr();
-    EXPECT_NE(log.find("[warning] Texture " + wide.string() + " is 129x4, larger than 128x128"), std::string::npos)
+    EXPECT_NE(log.find("[warning] Texture " + path_to_utf8(wide) + " is 129x4, larger than 128x128"), std::string::npos)
         << log;
-    EXPECT_NE(log.find("[warning] Can't load " + (dir() / "broken.png").string()), std::string::npos) << log;
+    EXPECT_NE(log.find("[warning] Can't load " + path_to_utf8(dir() / "broken.png")), std::string::npos) << log;
 
     const std::optional<Image> largest = load_level_texture(write_png("ok.png", kMaxTextureSize, kMaxTextureSize));
     ASSERT_TRUE(largest.has_value());

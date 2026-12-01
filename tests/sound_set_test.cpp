@@ -11,6 +11,7 @@
 
 #include "util/asset_index.hpp"
 #include "util/asset_mapping.hpp"
+#include "util/utf8_path.hpp"
 
 namespace manifold {
 namespace {
@@ -63,8 +64,8 @@ TEST(SoundSetTest, BrokenAndMissingFilesKeepTheirPlacesWithoutSounds) {
     EXPECT_EQ(set.get(0), nullptr);
     EXPECT_EQ(set.get(1), nullptr);
     EXPECT_NE(set.get(2), nullptr);
-    EXPECT_NE(log.find("[warning] Can't load " + (dir / "broken.ogg").string()), std::string::npos) << log;
-    EXPECT_NE(log.find("[warning] Can't load " + (dir / "missing.ogg").string()), std::string::npos) << log;
+    EXPECT_NE(log.find("[warning] Can't load " + path_to_utf8(dir / "broken.ogg")), std::string::npos) << log;
+    EXPECT_NE(log.find("[warning] Can't load " + path_to_utf8(dir / "missing.ogg")), std::string::npos) << log;
     EXPECT_NE(log.find("[info] 1 of 3 TEST_SOUNDS loaded"), std::string::npos) << log;
     std::filesystem::remove_all(dir);
 }
