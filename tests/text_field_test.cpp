@@ -46,22 +46,32 @@ TEST(TextFieldTest, SetTextPutsCursorAtEnd) {
     EXPECT_EQ(field.cursor(), 0U);
 }
 
-TEST(TextFieldTest, LetterKeysOfNonLatinLayoutsTypeLatinLetters) {
-    // The A key of a Russian layout types a Cyrillic ef, which TextField leaves out, and with Shift a capital ef.
-    EXPECT_EQ(latin_letter_for_key(U'\u0444', U'\u0444', U'a', false), 'a');
-    EXPECT_EQ(latin_letter_for_key(U'\u0444', U'\u0424', U'a', true), 'A');
-    // Its key left of Enter types a Cyrillic e, but isn't a letter on a US keyboard.
-    EXPECT_EQ(latin_letter_for_key(U'\u044D', U'\u044D', U'\'', false), std::nullopt);
+TEST(TextFieldTest, KeysOfNonLatinLayoutsTypeUsCharacters) {
+    // The A key of a Russian layout types a Cyrillic ef, which TextField leaves out, and a capital one with Shift or
+    // Caps Lock, but not both.
+    EXPECT_EQ(us_char_for_key(true, U'\u0444', U'a', false, false), 'a');
+    EXPECT_EQ(us_char_for_key(true, U'\u0424', U'a', true, false), 'A');
+    EXPECT_EQ(us_char_for_key(true, U'\u0424', U'a', false, true), 'A');
+    EXPECT_EQ(us_char_for_key(true, U'\u0444', U'a', true, true), 'a');
+    // Its letters on punctuation keys of a US keyboard type the US characters, with Shift too, but Caps Lock doesn't
+    // change them: zhe on the semicolon key, ha on the left bracket, e on the quote.
+    EXPECT_EQ(us_char_for_key(true, U'\u0436', U';', false, false), ';');
+    EXPECT_EQ(us_char_for_key(true, U'\u0416', U';', true, false), ':');
+    EXPECT_EQ(us_char_for_key(true, U'\u0425', U'[', false, true), '[');
+    EXPECT_EQ(us_char_for_key(true, U'\u042D', U'\'', true, false), '"');
+    // Shift+3 types the numero sign, the US key a hash.
+    EXPECT_EQ(us_char_for_key(true, U'\u2116', U'3', true, false), '#');
+    // Shift+4 types a semicolon, which typed text already has.
+    EXPECT_EQ(us_char_for_key(true, U';', U'4', true, false), std::nullopt);
     // Shift and the A key of a Hebrew layout type a Latin A, which typed text already has.
-    EXPECT_EQ(latin_letter_for_key(U'\u05E9', U'A', U'a', true), std::nullopt);
-    // Latin layouts type their own letters, also beyond ASCII with AltGr or Shift: Polish AltGr+A types an a with an
-    // ogonek, and Turkish Shift+i a capital dotted I.
-    EXPECT_EQ(latin_letter_for_key(U'q', U'q', U'q', false), std::nullopt);
-    EXPECT_EQ(latin_letter_for_key(U'a', U'\u0105', U'a', false), std::nullopt);
-    EXPECT_EQ(latin_letter_for_key(U'i', U'\u0130', U'i', true), std::nullopt);
-    EXPECT_EQ(latin_letter_for_key(U'\u00E4', U'\u00E4', U'\u00E4', false), std::nullopt);  // The Finnish a with dots.
+    EXPECT_EQ(us_char_for_key(true, U'A', U'a', true, false), std::nullopt);
+    // Layouts with Latin letters type their own characters, also beyond ASCII: Finnish a with dots, Polish AltGr+A an a
+    // with an ogonek, and Turkish Shift+i a capital dotted I.
+    EXPECT_EQ(us_char_for_key(false, U'\u00E4', U'\u00E4', false, false), std::nullopt);
+    EXPECT_EQ(us_char_for_key(false, U'\u0105', U'a', false, false), std::nullopt);
+    EXPECT_EQ(us_char_for_key(false, U'\u0130', U'i', true, false), std::nullopt);
     // Keys such as F1 type nothing.
-    EXPECT_EQ(latin_letter_for_key(0x4000003AU, 0x4000003AU, 0x4000003AU, false), std::nullopt);
+    EXPECT_EQ(us_char_for_key(true, 0x4000003AU, 0x4000003AU, false, false), std::nullopt);
 }
 
 }  // namespace

@@ -1,5 +1,6 @@
 #include "ui/text_field.hpp"
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -55,14 +56,27 @@ void TextField::set_text(std::string text) {
     cursor_ = text_.size();
 }
 
-std::optional<char> latin_letter_for_key(char32_t base_char, char32_t typed_char, char32_t us_char, bool upper) {
+std::optional<char> us_char_for_key(bool us_layout, char32_t typed_char, char32_t us_char, bool shift, bool caps_lock) {
     constexpr char32_t kLastUnicode = 0x10FFFF;
-    const auto beyond_ascii = [](char32_t c) { return c >= 0x80 && c <= kLastUnicode; };
-    if (!beyond_ascii(base_char) || !beyond_ascii(typed_char) || us_char < U'a' || us_char > U'z') {
+    if (!us_layout || typed_char < 0x80 || typed_char > kLastUnicode || us_char < U' ' || us_char > U'~') {
         return std::nullopt;
     }
-    const auto letter = static_cast<char>(us_char);
-    return upper ? static_cast<char>(letter - 'a' + 'A') : letter;
+    const auto c = static_cast<char>(us_char);
+    if (c >= 'a' && c <= 'z') {
+        return shift != caps_lock ? static_cast<char>(c - 'a' + 'A') : c;
+    }
+    if (!shift) {
+        return c;
+    }
+    // The other characters of the keys of a US keyboard with Shift.
+    constexpr std::string_view kUnshifted = "`1234567890-=[]\\;',./";
+    constexpr std::string_view kShifted = "~!@#$%^&*()_+{}|:\"<>?";
+    static_assert(kUnshifted.size() == kShifted.size());
+    const std::size_t index = kUnshifted.find(c);
+    if (index == std::string_view::npos) {
+        return std::nullopt;
+    }
+    return kShifted[index];
 }
 
 }  // namespace manifold
