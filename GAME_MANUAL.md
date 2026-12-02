@@ -47,9 +47,9 @@ Closing it otherwise, with the `menu` command, also starts the new game and repl
 read, e.g. one of an older version of the game, isn't offered: its item is greyed out, and if neither save can be read,
 the menu is the one without a save, and a new game replaces them.
 
-The **Quick help** lists the main keys: walking, running, stepping aside, turning and looking, jumping and swimming up
-and down, activating, the inventory, the spellbook, mouse look and the game menu, and asks to look for the portal of
-each level, which leads to the next. Its **Back** button and Escape go back to the menu it was opened from.
+The **Quick help** lists the main keys: walking, running, stepping aside, turning and looking, jumping, swimming or
+levitating up and down, activating, the inventory, the spellbook, mouse look and the game menu, and asks to look for the
+portal of each level, which leads to the next. Its **Back** button and Escape go back to the menu it was opened from.
 
 Menus are used with the keys or the mouse:
 
