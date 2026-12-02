@@ -29,6 +29,7 @@ Escape opens the game menu over the darkened game, which is paused while the men
 portal stand still. It has these items:
 
 - **Resume**: close the menu and go on playing, as Escape does.
+- **Quick help**: show the main keys and how to reach the next level, see Quick help below.
 - **New game**: start a new game with a random level, which replaces both saves. A layout given with `--layout` is
   used for its first level.
 - **Load game**: load the game as it was at the last autosave or exit, as F9 does. It is greyed out if there is no
@@ -38,12 +39,17 @@ portal stand still. It has these items:
   such save.
 - **Exit game**: quit the game, which saves it.
 
-When the game starts and there is a save, it asks on a black screen whether to **Continue** the saved game where it
-was left, to **Restart last level** from its start, to start a **New game**, which replaces both saves once it is chosen, or
-to **Exit game**, which keeps them. Escape doesn't leave this menu. Closing it otherwise, with the `menu` command, also
-starts the new game and replaces the saves. A save that can't be read, e.g. one of an older version of the game, isn't
-offered: its item is greyed out, and if neither save can be read, a new game starts, as without a save, and replaces
-them.
+The game starts with a menu on a black screen. When there is a save, it asks whether to **Continue** the saved game
+where it was left, to **Restart last level** from its start, to start a **New game**, which replaces both saves once it
+is chosen, to see the **Quick help**, or to **Exit game**, which keeps the saves. Without a save, it offers **New
+game**, **Quick help** and **Exit game**; the new game is saved only once it is chosen. Escape doesn't leave this menu.
+Closing it otherwise, with the `menu` command, also starts the new game and replaces the saves. A save that can't be
+read, e.g. one of an older version of the game, isn't offered: its item is greyed out, and if neither save can be read,
+the menu is the one without a save, and a new game replaces them.
+
+The **Quick help** lists the main keys: walking, running, stepping aside, turning and looking, jumping and swimming up
+and down, activating, the inventory, the spellbook and the game menu, and asks to look for the portal of each level,
+which leads to the next. Its **Back** button and Escape go back to the menu it was opened from.
 
 Menus are used with the keys or the mouse:
 
@@ -56,8 +62,8 @@ Menus are used with the keys or the mouse:
 Once all characters of the party are dead (see Party below), the **Game over** menu pauses the darkened game. It offers
 to **Restart last level** from its start, as the game menu does, to start a **New game**, or to **Exit game**. Escape
 doesn't leave it. When the game is over, `save.json` is deleted and neither save is written while the party is dead, so
-there is no going back to just before the death: F9 and Load game fail, and after Exit game, the start menu offers only
-Restart last level and New game.
+there is no going back to just before the death: F9 and Load game fail, and after Exit game, the start menu greys out
+Continue.
 
 The console can be opened over a menu; while it is open, the menu gets no keys or clicks. The `load` command closes
 the menus, as Load game does. The debug overlay (F3) can't be used while a menu is open, and isn't shown over the
@@ -326,4 +332,4 @@ seed, so a save of an older version of the game may give another level, or be re
 
 A run with `--exec` or `--screenshot` (see the Console section of [DEBUGGING.md](DEBUGGING.md#console)) never saves,
 not even the levels reached after its commands or when it quits, so that test runs don't replace the player's saves.
-They can still load them. They also don't ask whether to continue a save, but start a new game.
+They can still load them. They also don't show the start menu, but start a new game at once.

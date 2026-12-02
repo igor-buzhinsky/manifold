@@ -19,7 +19,8 @@ enum class UiCommand : std::uint8_t {
     kLoad,     ///< Load the saved game as it was at the last autosave or exit, see SaveKind::kProgress.
     /// Load the save of the start of the level, see SaveKind::kLevelStart.
     kLoadLevelStart,
-    kExit,  ///< Quit the game.
+    kExit,       ///< Quit the game.
+    kQuickHelp,  ///< Show the quick help over the open screens, see make_quick_help_screen().
     /// Close the screen and show the party's items next to those of the pile on the floor that they would be dropped
     /// into, see Game::drop_pile().
     kDropItems,
