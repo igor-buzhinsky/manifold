@@ -199,7 +199,8 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   Resume, New game, Load game and Exit game. Ctrl+Q quits at once. When the game starts and there is a save, a menu of
   the same style on black asks whether to continue it, to start a new game, which replaces the save only once it is
   chosen, or to exit. (Later, the game menu and the start menu got Quick help, which lists the main keys and points
-  to the portal, and the game starts with a menu of New game, Quick help and Exit game also without a save.) Menus are used with the arrow keys and Enter or with the mouse. They are built of the game's own controls
+  to the portal, and the game starts with a menu of New game, Quick help and Exit game also without a save.) Menus
+  are used with the arrow keys and Enter or with the mouse. They are built of the game's own controls
   (see [DECISIONS.md](DECISIONS.md)): a stack of screens (`ScreenStack`), each a `Screen` that lays itself out anew
   for every event and drawing; `MenuScreen` with a `ButtonList`, drawn as an `OverlayMesh` in shared colors
   (`ui_style.hpp`). Later screens, such as the party screen with tabs, add controls to this. The `menu` command opens

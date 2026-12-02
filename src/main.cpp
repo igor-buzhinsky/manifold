@@ -905,6 +905,9 @@ private:
     bool deferred_ = false;  ///< Whether the level that is set up waits for save_deferred() to be saved.
 };
 
+// When changing the keys of playing, here and in read_input(), also change the Quick help, see
+// manifold::make_quick_help_screen(), and GAME_MANUAL.md.
+
 /// The key that opens and closes the console: the one left of 1, labelled `/~ on US keyboards.
 constexpr SDL_Scancode kConsoleKey = SDL_SCANCODE_GRAVE;
 /// The key that shows and hides the debug overlay.
