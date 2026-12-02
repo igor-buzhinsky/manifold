@@ -9,7 +9,7 @@ dark dungeons lit by torches and spells, and a linear series of procedurally gen
 written in C++20 from scratch, almost entirely by an AI coding agent, and is an early work in progress: there are no
 monsters or story yet. It runs on Linux and Windows.
 
-![Screenshots of three generated levels](docs/images/screenshots.gif)
+![Screenshots of five generated levels](docs/images/screenshots.gif)
 
 ## Features
 
