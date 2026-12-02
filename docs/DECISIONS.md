@@ -1115,12 +1115,12 @@ Drawbacks:
 
 ## 2026-11-29: Dropped items in piles in front of the party, drawn as bags of four sizes
 
-Status: **ACCEPTED**. Done in v0.4. Since then, a drop also works while levitating with the feet on a floor.
+Status: **ACCEPTED**. Done in v0.4. Since then, a drop also works while levitating or swimming with the feet on a floor.
 
 Decision: the Drop items button of the party's inventory shows the party's items next to those of a pile on the floor,
 where they are moved as into a chest. A drop puts its pile 0.4 m in front of the player, in the direction they face, on
 the floor that a thin upright probe finds there, falling from 0.5 m above the player's feet to 1 m below them: only
-while the player's feet touch a floor (at first, only while they stood on the ground, not while levitating), and only if
+while the player's feet touch a floor (at first, only while they stood on the ground, not while levitating or swimming), and only if
 the probe finds a floor in that range without being pushed sideways by an edge, such as the side of a ramp. (The spot is
 within the player's circle, which nothing enters above the feet, and the floor up a ramp is below the feet too, which
 rest on its highest point under the player.) A pile (`ItemPile`) is a circle of the rest of the player's radius, 0.2 m,

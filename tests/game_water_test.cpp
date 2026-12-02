@@ -281,6 +281,27 @@ TEST(GameWaterTest, SwimmingDownReachesTheFloor) {
     EXPECT_EQ(hps_of(game), (std::vector<int>{100, 100, 100}));
 }
 
+TEST(GameWaterTest, ItemsCanBeDroppedUnderWaterOnlyOnTheFloor) {
+    Game game = make_game(5.0f);
+    game.teleport({0.0f, 0.0f, 3.0f});
+    game.update({}, 0.01f);
+    ASSERT_TRUE(game.swimming());
+    EXPECT_FALSE(game.touches_floor());
+    EXPECT_FALSE(game.can_drop());
+    // Swum down onto the floor, and still once the keys no longer push the swimmer into it.
+    EXPECT_TRUE(run_until(game, {.rise = -1.0f}, [&game] { return game.player().on_ground(); }));
+    run(game, {}, 0.5f);
+    ASSERT_TRUE(game.swimming());
+    EXPECT_FALSE(game.player().on_ground());
+    EXPECT_TRUE(game.touches_floor());
+    EXPECT_TRUE(game.can_drop());
+    EXPECT_TRUE(game.drop_pile().has_value());
+    // Swimming up off the floor, not.
+    run(game, {.rise = 1.0f}, 0.5f);
+    EXPECT_FALSE(game.touches_floor());
+    EXPECT_FALSE(game.can_drop());
+}
+
 TEST(GameWaterTest, DeepWaterStopsAFallThatWouldHurt) {
     Game dry = make_game(std::nullopt);
     dry.teleport({0.0f, 0.0f, 10.0f});

@@ -203,8 +203,8 @@ the other grid makes a sound, and Take all makes one for all items.
 The Drop items button, at the bottom right of the party's inventory, drops items on the floor: it shows the party's
 items next to those of a bag on the floor, titled "Items on the floor", and items are moved into the bag as into a
 chest. The bag lies 0.4 m in front of the party, where they look, so they see it when looking down. It works only while
-the party's feet touch the ground, also while levitating, but not in the air or with noclip, and only if there is a
-floor there about as high as the party's: up or down a ramp, but not over the edge of a hole or a ledge. A bag lies in a
+the party's feet touch the ground, also while levitating or swimming, but not in the air, afloat or with noclip, and
+only if there is a floor there about as high as the party's: up or down a ramp, but not over the edge of a hole or a ledge. A bag lies in a
 small circle of 0.2 m: if that circle overlaps the circle of a bag already there, the items join the bag whose circle it
 overlaps most, so that the floor doesn't fill with bags. A bag that gets no items, or loses all of them, is gone. It has
 one of four sizes by the weight of its items: a pouch of 0.3 m below 5 kg, 0.45 m from 5 kg, 0.6 m from 20 kg and a sack
@@ -276,7 +276,7 @@ about a second, so deep water saves the party from a fall that would hurt, unles
 the floor. A swimmer who reaches a floor or a ramp where the water is shallower walks out of the water. To climb onto a
 ledge, such as a block or the edge of a floor, whose top is at most 0.5 m above the water, swim towards it while holding
 Page Up: the party rises along it, at the speed of swimming, until it is up there and steps onto it; letting go before
-drops it back into the water. Swimming makes no footsteps, but splashes, see above. Noclip and Levitate fly as without
+drops it back into the water. Items can be dropped under water only with the feet on the floor: swim down onto it first. Swimming makes no footsteps, but splashes, see above. Noclip and Levitate fly as without
 water.
 
 While the eyes are under water, the party holds its breath for 60 seconds. Then it drowns: each character loses a hit
