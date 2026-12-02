@@ -37,8 +37,8 @@ Done so far (v0.1 to v0.4):
 Planned (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 
 - Monsters with navigation meshes and simple AI that fight the party, and a way to hit them (v0.5).
-- Characters who act on their own, equippable items such as swords and robes, a screen of character stats, and
-  experience (v0.6).
+- Characters who attack and cast spells one by one rather than as a whole party, equippable items such as swords
+  and robes, a screen of character stats, and experience (v0.6).
 - Levels that grow harder as the game goes on, and spells that must be found (v0.7).
 - Better level generation (keys and locked doors, secrets, several exits), static 3D props loaded from glTF,
   more level layouts, in-game settings, macOS support.
@@ -51,11 +51,13 @@ Planned (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 - **SDL3** for the window, input and audio; **OpenGL 4.1 core** for rendering, loaded with **glad**; **GLM** for
   math.
 - **stb_image**, **stb_image_write** and **stb_vorbis** for textures, screenshots and sounds; **nlohmann/json** for
-  saves, settings and data files; **Dear ImGui** for the debug overlay. Collision, level generation and the game's interface are own code.
+  saves, settings and data files; **Dear ImGui** for the debug overlay. Collision, level generation and the game's
+  interface are own code.
 - **GoogleTest** for unit tests of the game logic, which is kept in a library without any window or OpenGL code.
 - **MinGW-w64** for the Windows build, cross-compiled on Linux, with **Wine** to run its tests.
-- **clang-format** and **clang-tidy** for style and lint; **GitHub Actions** builds with GCC and Clang, and for
-  Windows, with warnings as errors, runs the tests, the lint and the Python checks, and makes the releases.
+- **clang-format** and **clang-tidy** for style and lint; **GitHub Actions** builds with GCC and Clang and for
+  Windows, all with warnings as errors, runs the tests (the Windows ones under Wine), the lint and the Python checks,
+  and makes the releases.
 
 The reasons for the main choices, and the alternatives that were rejected, are in
 [docs/DECISIONS.md](docs/DECISIONS.md).
