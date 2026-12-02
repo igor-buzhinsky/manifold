@@ -257,9 +257,11 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   half a second, by the spell's time left in game time, so it stops while the game is paused (`spell_box_visible()`).
   A hidden box keeps its place, so the boxes below it don't move.
 
-## v0.4 — Inventory, water, spellbook, mouse look, Windows support
+## v0.4 — Inventory, water, spellbook, mouse look, Windows support (finished: 2026-12-02, commit 5337611)
 
-Scope: TODO
+Scope: items in chests and the party's inventory, water with swimming and drowning, damage from falling, a spellbook
+with new spells, running and mouse look, saving in the middle of a level, game settings in data files, more sounds,
+faster rendering, and Windows support. Done:
 
 - **Small chests** (`Chest`): boxes with a lid of another color, at a small gap from a wall, without collision.
   In room levels, each room at least 2 x 2 tiles, except the start room, gets one with a chance of 20%, at a random
@@ -508,12 +510,12 @@ TODO:
 ## v0.7 — Progressive difficulty
 
 TODO:
-  - Game starts with simper levels, which gradually progress to more difficult.
+  - Game starts with simpler levels, which gradually progress to more difficult.
   - Some spells are no longer available from the start but must be obtained.
 
 ## Later (unordered)
 
-- Better level genenration logic
+- Better level generation logic
   - **Level exit far from the start**: place the exit where it is far from the start and surely reachable.
   - **Error-proof level generation**: generating a level can fail, e.g. when the holes, the player start or the
     exit of a room level don't fit after `max_plan_attempts` attempts, or when a debug level has no room for a
@@ -537,7 +539,7 @@ TODO:
     Blender or taken from free packs. Props don't move, so they can join the level mesh and cast shadows like walls.
     This needs several textures per level, placement rules that keep doorways, ramps, the start and the exit free,
     and new collision shapes (or Jolt). A first version can use a few box-shaped props with box collision.
-  - **3D items in the world**: items on the floor as 3D models of their own (see Static 3D props in v0.4), e.g. a sword
+  - **3D items in the world**: items on the floor as 3D models of their own (see Static 3D props above), e.g. a sword
     or a heap of gems, instead of the bag that shows a pile of dropped items now, and items placed in levels, which the
     party can pick up.
 - **OpenGL 4.5** (considered, see [DECISIONS.md](DECISIONS.md)): debug output through the logger, Direct State
@@ -559,7 +561,7 @@ TODO:
   path or another renderer.
 - **Stamina and sanity** of each character of the party, next to its hit points. Running uses up stamina, and the
   party can't run without it.
-- A way to temporarilly transport characters to a pocket dimension.
+- A way to temporarily transport characters to a pocket dimension.
 - New level layouts: areas with floating platforms and no walls, open areas, pseudo-platformer levels.
 - Story and lore.
 - Water enhancements: a splash sound when falling into water, and muffling the other sounds under water.

@@ -7,35 +7,41 @@
 A hobby first-person fantasy game about a party of mages, in the spirit of *Daggerfall*: a retro, low-fi look,
 dark dungeons lit by torches and spells, and a linear series of procedurally generated, rogue-like 3D levels. It is
 written in C++20 from scratch, almost entirely by an AI coding agent, and is an early work in progress: there are no
-monsters, items or story yet.
+monsters or story yet. It runs on Linux and Windows.
 
 ![Screenshots of three generated levels](docs/images/screenshots.gif)
 
 ## Features
 
-Done so far (v0.1 to v0.3):
+Done so far (v0.1 to v0.4):
 
 - **Procedural levels** from a seed: rooms on a grid in three layers, connected by openings, holes and ramps, with
-  sliding wooden or metal doors. A spinning portal cube leads to the next level. The same seed gives the same level,
-  and its random choices don't depend on the standard library.
+  sliding wooden or metal doors. A spinning portal cube leads to the next level. Some levels are flooded. The same
+  seed gives the same level, and its random choices don't depend on the standard library.
 - **Lighting**: linear-space lighting with tonemapping, flickering torches in three flame colors, up to 32 point
   lights at once, and cubemap shadows, cached for static lights, for up to 31 of them. Some levels are lit only by
   torches and the player's spells.
-- **Movement and collision** in full 3D: walking, running, jumping, ramps, and doors that block movement and light.
+- **Movement and collision** in full 3D: walking, running, jumping with momentum, ramps, doors that block movement
+  and light, swimming and diving, and climbing out of the water. Keyboard controls or mouse look.
 - **A party** of three characters with hit points, shared mana and portraits from public-domain artworks in
-  museum collections.
-- **Spells**: Candlelight (a light around the party) and Levitate.
-- **Sound**: footsteps that depend on the level's texture (grass, wood, metal or stone), doors and portals.
+  museum collections. Falls from high enough hurt them, and they drown if they stay under water too long.
+- **Items**: chests in levels hold gems, which the party takes into its shared inventory and can drop on the floor.
+- **Spells**, cast from a spellbook: Candlelight (a light around the party), Levitate, Waterbreathing and Mass Heal.
+- **Saving**: the game saves itself at the start of each level, every 10 seconds and when it quits, and can go back
+  to the start of the level.
+- **Sound**: footsteps that depend on the level's texture (grass, wood, metal or stone), doors, chests, portals,
+  spells, moving items, splashes, and sounds under water.
 - **Tools**: an in-game console with commands for inspecting levels, taking screenshots and cheats, which can also
   be scripted from the command line, and a Dear ImGui debug overlay.
 
 Planned (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 
-- Monsters with navigation meshes, items and an inventory, damage from falling.
-- Water with swimming and diving.
-- Static 3D props (furniture, statues) loaded from glTF.
-- Attack spells and spell effects, more level layouts, secrets.
-- Windows support (in progress, for v0.4), in-game settings, macOS support.
+- Monsters with navigation meshes and simple AI that fight the party, and a way to hit them (v0.5).
+- Characters who act on their own, equippable items such as swords and robes, a screen of character stats, and
+  experience (v0.6).
+- Levels that grow harder as the game goes on, and spells that must be found (v0.7).
+- Better level generation (keys and locked doors, secrets, several exits), static 3D props loaded from glTF,
+  more level layouts, in-game settings, macOS support.
 - Story and lore, eventually.
 
 ## Technologies
@@ -45,10 +51,11 @@ Planned (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 - **SDL3** for the window, input and audio; **OpenGL 4.1 core** for rendering, loaded with **glad**; **GLM** for
   math.
 - **stb_image**, **stb_image_write** and **stb_vorbis** for textures, screenshots and sounds; **nlohmann/json** for
-  saves; **Dear ImGui** for the debug overlay. Collision, level generation and the game's interface are own code.
+  saves, settings and data files; **Dear ImGui** for the debug overlay. Collision, level generation and the game's interface are own code.
 - **GoogleTest** for unit tests of the game logic, which is kept in a library without any window or OpenGL code.
-- **clang-format** and **clang-tidy** for style and lint; **GitHub Actions** builds with GCC and Clang, with warnings
-  as errors, runs the tests, the lint and the Python checks, and makes the releases.
+- **MinGW-w64** for the Windows build, cross-compiled on Linux, with **Wine** to run its tests.
+- **clang-format** and **clang-tidy** for style and lint; **GitHub Actions** builds with GCC and Clang, and for
+  Windows, with warnings as errors, runs the tests, the lint and the Python checks, and makes the releases.
 
 The reasons for the main choices, and the alternatives that were rejected, are in
 [docs/DECISIONS.md](docs/DECISIONS.md).
@@ -187,10 +194,10 @@ for Windows with warnings as errors and runs the tests under Wine, and runs the 
 each push to `main` and on each pull request that changes more than Markdown files.
 
 To make a release, raise the version in `project()` in [CMakeLists.txt](CMakeLists.txt), merge that into `main`,
-and push a tag of the same version, such as `v0.3.0`, on that commit:
+and push a tag of the same version, such as `v0.4.0`, on that commit:
 
 ```sh
-git fetch origin && git tag v0.3.0 origin/main && git push origin v0.3.0
+git fetch origin && git tag v0.4.0 origin/main && git push origin v0.4.0
 ```
 
 CI then runs its checks on the tag and, if they pass, makes a draft release with two archives of a Release build of
