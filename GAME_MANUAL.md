@@ -48,8 +48,8 @@ read, e.g. one of an older version of the game, isn't offered: its item is greye
 the menu is the one without a save, and a new game replaces them.
 
 The **Quick help** lists the main keys: walking, running, stepping aside, turning and looking, jumping and swimming up
-and down, activating, the inventory, the spellbook and the game menu, and asks to look for the portal of each level,
-which leads to the next. Its **Back** button and Escape go back to the menu it was opened from.
+and down, activating, the inventory, the spellbook, mouse look and the game menu, and asks to look for the portal of
+each level, which leads to the next. Its **Back** button and Escape go back to the menu it was opened from.
 
 Menus are used with the keys or the mouse:
 
@@ -315,7 +315,8 @@ run, `manifold.old.log`, are there too.
   where the player was before. With `autosave` off, `save.json` stays until the game quits or the next level starts.
 
 A level that is left can't be returned to, and there are no saves made by hand. When the game starts and there is a
-save, it asks which one to continue or whether to start a new game, which replaces both, see Menus above. New game in
+save, it asks which one to continue or whether to start a new game, which replaces both, see Menus above. Without a
+save, the new game is saved only once New game is chosen in the start menu. New game in
 the game menu also replaces them. A game that stops without quitting, e.g. when it crashes, loses at most the play
 since the last autosave. Each save is written to a temporary file next to it first, which then replaces it, so a game
 that stops while saving keeps the old save.

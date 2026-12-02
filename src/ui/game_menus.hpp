@@ -33,7 +33,8 @@ std::unique_ptr<MenuScreen> make_game_menu(SavesToLoad saves);
 /// \param saves The saves there are. Restart last level is disabled without the save of the level's start.
 std::unique_ptr<MenuScreen> make_game_over_menu(SavesToLoad saves);
 
-/// The quick help, over the dimmed game or the menu it is opened from: the main keys, and that the portal of each level
+/// The quick help, over the dimmed game or the menu it is opened from: the main keys, which must match those of
+/// `read_input()` and the key constants of `main.cpp`, and that the portal of each level
 /// leads to the next. Its Back button and Escape close it (UiCommand::kResume).
 std::unique_ptr<MenuScreen> make_quick_help_screen();
 
