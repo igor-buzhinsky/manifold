@@ -315,11 +315,10 @@ run, `manifold.old.log`, are there too.
   where the player was before. With `autosave` off, `save.json` stays until the game quits or the next level starts.
 
 A level that is left can't be returned to, and there are no saves made by hand. When the game starts and there is a
-save, it asks which one to continue or whether to start a new game, which replaces both, see Menus above. Without a
-save, the new game is saved only once New game is chosen in the start menu. New game in
-the game menu also replaces them. A game that stops without quitting, e.g. when it crashes, loses at most the play
-since the last autosave. Each save is written to a temporary file next to it first, which then replaces it, so a game
-that stops while saving keeps the old save.
+save, it asks which one to continue or whether to start a new game, which replaces both; without a save, it offers New
+game, which is saved only once it is chosen, see Menus above. New game in the game menu also replaces them. A game that
+stops without quitting, e.g. when it crashes, loses at most the play since the last autosave. Each save is written to a
+temporary file next to it first, which then replaces it, so a game that stops while saving keeps the old save.
 
 Both saves hold the seed of the level, how many levels came before it, the game time at its start, the party as it was
 then (each character's portrait, as its key and index in the asset mapping, see [DEBUGGING.md](DEBUGGING.md#assets),
