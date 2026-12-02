@@ -145,6 +145,9 @@ TEST(GameCommandsTest, MenuAsksTheMainLoopAndTheNextCommandsWait) {
     fixture.run("menu start");
     EXPECT_EQ(fixture.state.menu, MenuRequest::kStart);
     fixture.queue.run_frame(fixture.console);
+    fixture.run("menu help");
+    EXPECT_EQ(fixture.state.menu, MenuRequest::kHelp);
+    fixture.queue.run_frame(fixture.console);
     fixture.run("menu close");
     EXPECT_EQ(fixture.state.menu, MenuRequest::kClose);
     fixture.queue.run_frame(fixture.console);

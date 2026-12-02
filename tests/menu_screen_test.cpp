@@ -47,7 +47,7 @@ TEST(MenuScreenTest, PanelIsCenteredAroundTheButtons) {
     // Centered to within an interface pixel.
     EXPECT_NEAR(panel.top_left.x + (panel.size.x / 2.0f), 800.0f, 3.0f);
     EXPECT_NEAR(panel.top_left.y + (panel.size.y / 2.0f), 450.0f, 3.0f);
-    EXPECT_EQ(buttons.area.size.y, ButtonList::height(5, 3.0f));
+    EXPECT_EQ(buttons.area.size.y, ButtonList::height(6, 3.0f));
     EXPECT_GE(buttons.area.size.x, MenuScreen::kMinButtonWidth * 3.0f);
     EXPECT_TRUE(panel.contains(buttons.area.top_left));
     EXPECT_TRUE(panel.contains(buttons.area.top_left + buttons.area.size - glm::vec2(1.0f)));
@@ -65,29 +65,31 @@ TEST(MenuScreenTest, GameMenuChoosesByKeysAndMouseAndEscapeResumes) {
     EXPECT_FALSE(menu->hides_game());
     EXPECT_EQ(menu->handle(NavKey::kConfirm, kPicture), UiCommand::kResume);
     menu->handle(NavKey::kDown, kPicture);
-    EXPECT_EQ(menu->handle(NavKey::kConfirm, kPicture), UiCommand::kNewGame);
-    EXPECT_EQ(click(*menu, 2), UiCommand::kLoad);
-    EXPECT_EQ(click(*menu, 3), UiCommand::kLoadLevelStart);
-    EXPECT_EQ(click(*menu, 4), UiCommand::kExit);
+    EXPECT_EQ(menu->handle(NavKey::kConfirm, kPicture), UiCommand::kQuickHelp);
+    EXPECT_EQ(click(*menu, 2), UiCommand::kNewGame);
+    EXPECT_EQ(click(*menu, 3), UiCommand::kLoad);
+    EXPECT_EQ(click(*menu, 4), UiCommand::kLoadLevelStart);
+    EXPECT_EQ(click(*menu, 5), UiCommand::kExit);
     EXPECT_EQ(menu->handle(NavKey::kCancel, kPicture), UiCommand::kResume);
 }
 
 TEST(MenuScreenTest, GameMenuWithoutASaveCantLoad) {
     const auto menu = make_game_menu({});
-    EXPECT_EQ(click(*menu, 2), std::nullopt);
     EXPECT_EQ(click(*menu, 3), std::nullopt);
+    EXPECT_EQ(click(*menu, 4), std::nullopt);
     menu->handle(NavKey::kDown, kPicture);
-    menu->handle(NavKey::kDown, kPicture);  // Over Load game and Restart last level to Exit game.
+    menu->handle(NavKey::kDown, kPicture);
+    menu->handle(NavKey::kDown, kPicture);  // From New game over Load game and Restart last level to Exit game.
     EXPECT_EQ(menu->handle(NavKey::kConfirm, kPicture), UiCommand::kExit);
 }
 
 TEST(MenuScreenTest, GameMenuLoadsOnlyTheSavesThereAre) {
     const auto progress = make_game_menu({.progress = true});
-    EXPECT_EQ(click(*progress, 2), UiCommand::kLoad);
-    EXPECT_EQ(click(*progress, 3), std::nullopt);
+    EXPECT_EQ(click(*progress, 3), UiCommand::kLoad);
+    EXPECT_EQ(click(*progress, 4), std::nullopt);
     const auto level_start = make_game_menu({.level_start = true});
-    EXPECT_EQ(click(*level_start, 2), std::nullopt);
-    EXPECT_EQ(click(*level_start, 3), UiCommand::kLoadLevelStart);
+    EXPECT_EQ(click(*level_start, 3), std::nullopt);
+    EXPECT_EQ(click(*level_start, 4), UiCommand::kLoadLevelStart);
 }
 
 TEST(MenuScreenTest, StartMenuHidesTheGameAndCantBeLeftWithEscape) {
@@ -97,22 +99,67 @@ TEST(MenuScreenTest, StartMenuHidesTheGameAndCantBeLeftWithEscape) {
     EXPECT_EQ(menu->handle(NavKey::kConfirm, kPicture), UiCommand::kLoad);
     EXPECT_EQ(click(*menu, 1), UiCommand::kLoadLevelStart);
     EXPECT_EQ(click(*menu, 2), UiCommand::kNewGame);
-    EXPECT_EQ(click(*menu, 3), UiCommand::kExit);
+    EXPECT_EQ(click(*menu, 3), UiCommand::kQuickHelp);
+    EXPECT_EQ(click(*menu, 4), UiCommand::kExit);
 }
 
-TEST(MenuScreenTest, StartMenuWithoutASaveCantContinue) {
+TEST(MenuScreenTest, StartMenuWithoutASaveOffersANewGameHelpAndExit) {
     const auto menu = make_start_menu({});
-    EXPECT_EQ(menu->buttons().focus(), 2U);
-    EXPECT_EQ(click(*menu, 0), std::nullopt);
-    EXPECT_EQ(click(*menu, 1), std::nullopt);
+    EXPECT_TRUE(menu->hides_game());
+    ASSERT_EQ(menu->buttons().buttons().size(), 3U);
+    EXPECT_EQ(menu->buttons().buttons()[0].label, "New game");
+    EXPECT_EQ(menu->handle(NavKey::kCancel, kPicture), std::nullopt);
     EXPECT_EQ(menu->handle(NavKey::kConfirm, kPicture), UiCommand::kNewGame);
+    EXPECT_EQ(click(*menu, 1), UiCommand::kQuickHelp);
+    EXPECT_EQ(click(*menu, 2), UiCommand::kExit);
 }
 
-TEST(MenuScreenTest, StartMenuCanContinueFromTheLevelStartAlone) {
+TEST(MenuScreenTest, StartMenuWithoutProgressCantContinue) {
     const auto menu = make_start_menu({.level_start = true});
     EXPECT_EQ(menu->buttons().focus(), 1U);
     EXPECT_EQ(click(*menu, 0), std::nullopt);
     EXPECT_EQ(menu->handle(NavKey::kConfirm, kPicture), UiCommand::kLoadLevelStart);
+}
+
+TEST(MenuScreenTest, StartMenuWithoutTheLevelStartCantRestartIt) {
+    const auto menu = make_start_menu({.progress = true});
+    EXPECT_EQ(click(*menu, 1), std::nullopt);
+    menu->handle(NavKey::kDown, kPicture);  // Over Restart last level to New game.
+    EXPECT_EQ(menu->handle(NavKey::kConfirm, kPicture), UiCommand::kNewGame);
+}
+
+TEST(MenuScreenTest, QuickHelpExplainsTheKeysAndThePortalAndGoesBack) {
+    const auto help = make_quick_help_screen();
+    EXPECT_FALSE(help->hides_game());
+    EXPECT_EQ(help->handle(NavKey::kCancel, kPicture), UiCommand::kResume);
+    EXPECT_EQ(help->handle(NavKey::kConfirm, kPicture), UiCommand::kResume);
+    EXPECT_EQ(click(*help, 0), UiCommand::kResume);
+    // The panel fits in the smallest picture the game is meant for, see ui_scale().
+    for (const PixelSize picture : {PixelSize{.width = 533, .height = 300}, kPicture}) {
+        const Rect panel = help->panel(picture);
+        EXPECT_GE(panel.top_left.x, 0.0f);
+        EXPECT_GE(panel.top_left.y, 0.0f);
+        EXPECT_LE(panel.top_left.x + panel.size.x, static_cast<float>(picture.width));
+        EXPECT_LE(panel.top_left.y + panel.size.y, static_cast<float>(picture.height));
+    }
+}
+
+TEST(MenuScreenTest, TextIsBetweenTheTitleAndTheButtons) {
+    const MenuScreen plain(
+        MenuConfig{.title = "T", .items = {{.label = "A"}}, .cancel = std::nullopt, .hides_game = false});
+    const MenuScreen with_text(MenuConfig{.title = "T",
+                                          .text = {std::string(60, 'x'), "y"},
+                                          .items = {{.label = "A"}},
+                                          .cancel = std::nullopt,
+                                          .hides_game = false});
+    const float scale = 3.0f;
+    const Rect plain_panel = plain.panel(kPicture);
+    const Rect panel = with_text.panel(kPicture);
+    const Placement buttons = with_text.buttons_placement(kPicture);
+    EXPECT_FLOAT_EQ(panel.size.y - plain_panel.size.y, ((2.0f * kTextLineHeight) + MenuScreen::kTitleGap) * scale);
+    EXPECT_GE(buttons.area.size.x, text_width(std::string(60, 'x'), scale));
+    EXPECT_FLOAT_EQ(buttons.area.top_left.y - panel.top_left.y,
+                    (MenuScreen::kPadding + (3.0f * kTextLineHeight) + (2.0f * MenuScreen::kTitleGap)) * scale);
 }
 
 TEST(MenuScreenTest, GameOverMenuShowsTheGameAndCantBeLeftWithEscape) {

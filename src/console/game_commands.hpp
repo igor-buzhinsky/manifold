@@ -55,8 +55,9 @@ struct ScreenshotRequest {
 
 /// Which menu the `menu` command asks the main loop to show, see ConsoleState::menu.
 enum class MenuRequest : std::uint8_t {
-    kStart,  ///< The menu shown at the start when there is a save, see make_start_menu().
+    kStart,  ///< The menu shown at the start, see make_start_menu().
     kGame,   ///< The game menu that Escape opens, see make_game_menu().
+    kHelp,   ///< The quick help over the game menu, see make_quick_help_screen().
     kClose,  ///< No menu.
 };
 

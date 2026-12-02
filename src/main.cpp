@@ -1499,6 +1499,10 @@ void open_menu(manifold::MenuRequest request, manifold::ScreenStack& screens, ma
         case manifold::MenuRequest::kGame:
             screens.push(manifold::make_game_menu(saves));
             break;
+        case manifold::MenuRequest::kHelp:
+            screens.push(manifold::make_game_menu(saves));
+            screens.push(manifold::make_quick_help_screen());
+            break;
         case manifold::MenuRequest::kClose:
             break;
     }
@@ -1593,6 +1597,9 @@ void apply_ui_command(manifold::UiCommand command, manifold::ScreenStack& screen
             break;
         case manifold::UiCommand::kExit:
             state.quit = true;
+            break;
+        case manifold::UiCommand::kQuickHelp:
+            screens.push(manifold::make_quick_help_screen());
             break;
         case manifold::UiCommand::kDropItems:
             // Opened at the end of apply_requests(), as the `open drop` command asks, instead of the party's inventory.
@@ -1689,12 +1696,13 @@ void run(const Options& options) {
     const ItemIcons icons(assets, game.items());
     // Each level is saved when it starts, to both saves, which replaces the saves of the level before, and the game is
     // saved to save.json every autosave interval and on exit. Scripts of console commands mostly test the game, so
-    // they leave the player's saves alone. If there is a save, the player is asked first whether to continue it, and
-    // the new game is saved only once the start menu is closed without continuing.
+    // they leave the player's saves alone, and start playing at once. Otherwise the game starts with the start menu,
+    // which asks whether to continue the save, if there is one, and the new game is saved only once the start menu is
+    // closed without continuing.
     const bool saving = !scripted;
     std::optional<SavePaths> save_paths = save_file_paths(data_dir);
     const manifold::SavesToLoad saves = saves_to_continue(save_paths, saving);
-    const bool ask = saves.progress || saves.level_start;
+    const bool ask = !scripted;
     LevelSession level(game, state.view, assets, std::move(save_paths), saving, autosave_interval(settings), ask);
     Ui ui;
     ui.mouse_look = settings.mouse_look && !scripted;

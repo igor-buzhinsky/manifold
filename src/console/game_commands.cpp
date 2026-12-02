@@ -516,16 +516,18 @@ void add_view_commands(Console& console, CommandQueue& queue, ConsoleState& stat
                     queue.wait(1);
                 });
 
-    const std::string menu_usage = "menu start|game|close";
+    const std::string menu_usage = "menu start|game|help|close";
     console.add("menu", menu_usage,
-                "Shows the start menu or the game menu instead of the open menus, or closes them. The game is paused "
-                "while a menu is open.",
+                "Shows the start menu, the game menu, or the quick help over the game menu instead of the open menus, "
+                "or closes them. The game is paused while a menu is open.",
                 [&queue, &state, menu_usage](std::span<const std::string> arguments) {
                     expect_count(arguments, 1, menu_usage);
                     if (arguments[0] == "start") {
                         state.menu = MenuRequest::kStart;
                     } else if (arguments[0] == "game") {
                         state.menu = MenuRequest::kGame;
+                    } else if (arguments[0] == "help") {
+                        state.menu = MenuRequest::kHelp;
                     } else if (arguments[0] == "close") {
                         state.menu = MenuRequest::kClose;
                     } else {
