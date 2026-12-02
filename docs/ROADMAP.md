@@ -1,4 +1,4 @@
-# Manifold — Roadmap
+# Manifold — Roadmap and Changelog
 
 *Manifold* is a working title. It is a hobby first-person fantasy game played by a party of mages.
 It looks and feels like *Daggerfall*, but is structured as a linear series of
@@ -187,14 +187,18 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   58 µs. Ray casts test only the obstacles and doors in the cells under the box around the ray, which is small for
   short rays such as the reach for activating doors.
 - **Audio: footsteps, entering portals, doors**. Portals: each level picks its exit sound among the OGG files in
-  `assets/sounds/portal/` from the level seed, and plays it when the player enters the exit (SDL3 audio, decoded with stb_vorbis). Doors: level generation gives each door a random open and close sound, from `assets/sounds/door_open/`
-  and `assets/sounds/door_close/`, played when the door starts to move. Footsteps: the directory of the level's texture (grass, wood, metal or stone) gives the level's texture kind, and walking plays a random footstep of that kind every
+  `assets/sounds/portal/` from the level seed, and plays it when the player enters the exit (SDL3 audio, decoded with
+  stb_vorbis). Doors: level generation gives each door a random open and close sound, from `assets/sounds/door_open/`
+  and `assets/sounds/door_close/`, played when the door starts to move. Footsteps: the directory of the level's texture
+  (grass, wood, metal or stone) gives the level's texture kind, and walking plays a random footstep of that kind every
   metre (every 1.5 m running, since v0.4). Since v0.4, the files of each use are listed in the asset mapping, and the
   texture's key there gives its kind.
 - **Saving and loading**: the game saves itself when it starts and when the player reaches a new level, in one save
   (`save.json` in the user's data directory, `~/.local/share/manifold/` on Linux; since v0.4 there is also a save of
-  the middle of the level, see "Saving in the middle of a level" under v0.4), so a level that is left can't be returned to. Until v0.4, F9 or the `load` command started the saved level again from its start. A save holds the level seed, the
-  level number, the game time at the level's start and a layout given with `--layout`; the level is generated again from them. Runs with `--exec` don't save, so test runs keep the player's save.
+  the middle of the level, see "Saving in the middle of a level" under v0.4), so a level that is left can't be returned
+  to. Until v0.4, F9 or the `load` command started the saved level again from its start. A save holds the level seed,
+  the level number, the game time at the level's start and a layout given with `--layout`; the level is generated again
+  from them. Runs with `--exec` don't save, so test runs keep the player's save.
 - **Game menu and start menu**: Escape opens a vertical menu over the dimmed game, which is paused while it is open:
   Resume, New game, Load game and Exit game. Ctrl+Q quits at once. When the game starts and there is a save, a menu of
   the same style on black asks whether to continue it, to start a new game, which replaces the save only once it is
@@ -215,10 +219,10 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   in `assets/portraits/male/`, `female/` and `any/`, and the gender of its directory, or a random one in `any/`. If
   there are too few portraits, a warning is logged and the last characters get none. (Since v0.4, the portraits are
   the files of keys of the asset mapping, and the save holds their keys and indices.) Each character has current and
-  maximum hit points (100), which nothing lowered yet (falls do since v0.4). The portraits are drawn scaled down in the bottom-left corner of
-  the screen, side by side with small gaps (`layout_party_hud()`, textured by `ImageRenderer`), with a thin red bar of
-  hit points below each, or an empty dark place for a missing portrait. The save holds the party at the start of the
-  level: portraits, genders and hit points. `party` lists the characters, and the `hp` cheat sets
+  maximum hit points (100), which nothing lowered yet (falls do since v0.4). The portraits are drawn scaled down in the
+  bottom-left corner of the screen, side by side with small gaps (`layout_party_hud()`, textured by `ImageRenderer`),
+  with a thin red bar of hit points below each, or an empty dark place for a missing portrait. The save holds the party
+  at the start of the level: portraits, genders and hit points. `party` lists the characters, and the `hp` cheat sets
   their hit points.
 - **Portable random choices** (see [DECISIONS.md](DECISIONS.md)): all random choices made from a seed (levels,
   textures, sounds, ambient light, the party) use the helpers of `src/util/random.hpp` on the raw output of
@@ -232,13 +236,14 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   start, which regains 1 per second of game time. Spells are effects that last 60 seconds (Waterbreathing, added in v0.4,
   lasts 120): casting one costs mana and starts its duration, also again while it is in effect, without adding what was
   left. Without enough mana, a cast does nothing. **Candlelight** (C, cost 5) is the party's light at the eyes, which
-  was always on before, so a new game starts darker; without it the torches get its place among the lights drawn. **Levitate** (L, cost 10) turns off
-  gravity: Page Up / Page Down fly as with noclip, but with collision, without footsteps and sticking to ramps; when it
-  ends in the air, the party falls from rest. Loading moved from L to F9. The spells in effect are listed in white
-  boxes in the top-right corner, and a blue bar in the bottom-right corner shows the mana (`spell_hud.hpp`). The save
-  holds the mana and the spells in effect at the start of the level, with the time left of each, so the save format
-  version is 4. The `cast` command casts a spell as its key did, the `mana` cheat sets the mana, and `party` shows
-  both. In v0.4, C opened a spellbook instead, and L no longer casts Levitate, see Spellbook there.
+  was always on before, so a new game starts darker; without it the torches get its place among the lights drawn.
+  **Levitate** (L, cost 10) turns off gravity: Page Up / Page Down fly as with noclip, but with collision, without
+  footsteps and sticking to ramps; when it ends in the air, the party falls from rest. Loading moved from L to F9. The
+  spells in effect are listed in white boxes in the top-right corner, and a blue bar in the bottom-right corner shows
+  the mana (`spell_hud.hpp`). The save holds the mana and the spells in effect at the start of the level, with the time
+  left of each, so the save format version is 4. The `cast` command casts a spell as its key did, the `mana` cheat sets
+  the mana, and `party` shows both. In v0.4, C opened a spellbook instead, and L no longer casts Levitate, see Spellbook
+  there.
 - **A torch at the start**: the first level of a game gets an extra torch on the wall nearest to where the player
   starts, also when the start room has torches or the level has ambient light, so the party isn't in the dark before
   casting Candlelight. The room layout keeps the wall sides of the start room that got no torch
@@ -252,19 +257,9 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   half a second, by the spell's time left in game time, so it stops while the game is paused (`spell_box_visible()`).
   A hidden box keeps its place, so the boxes below it don't move.
 
-## v0.4 — Water, rudimentary monsters and inventory
+## v0.4 — Inventory, water, spellbook, mouse look, Windows support
 
-- TODO
-  - Monsters as billboard sprites, with Recast/Detour navigation.
-  - **Water sounds**: a splash when falling into water, and muffling the other sounds under water. (The sounds of
-    being under water, of surfacing, and of wading and swimming are done, see Sound under water, Sound of surfacing
-    and Splashes below.)
-  - **Static 3D props** loaded from glTF, with simple collision shapes (boxes, cylinders, hulls): furniture and
-    decoration such as tables, crates, pillars and statues, and models for braziers, crystals and items, made in
-    Blender or taken from free packs. Props don't move, so they can join the level mesh and cast shadows like walls.
-    This needs several textures per level, placement rules that keep doorways, ramps, the start and the exit free,
-    and new collision shapes (or Jolt). A first version can use a few box-shaped props with box collision.
-  - Monsters and other containers that hold items, filled by value as chests are.
+Scope: TODO
 
 - **Small chests** (`Chest`): boxes with a lid of another color, at a small gap from a wall, without collision.
   In room levels, each room at least 2 x 2 tiles, except the start room, gets one with a chance of 20%, at a random
@@ -308,14 +303,15 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   (and, with momentum in the air, the keys for a few). Now a step of `move_and_slide()` whose pushes don't get a
   body that was free before it free again (to less than 0.1 mm) moves only vertically, so the player stops at such a
   gap, and overlaps are pushed out up to 16 times per step instead of 4. A player who is in such a gap already, after
-  `teleport` or noclip, is pushed as before, so they can walk out. In a simulation of 80 levels with random walking, the short losses of the
-  ground went from 116 to 0.
+  `teleport` or noclip, is pushed as before, so they can walk out. In a simulation of 80 levels with random walking,
+  the short losses of the ground went from 116 to 0.
 - **Tools for checking changes**: a limit of 60 s on each test, and limits on the loops of tests that wait for
   something. `manifold_sim` (`src/sim/movement_sim.hpp`) plays 40 seeds of each layout with random input, opening
-  and closing doors near the player, and checks the player's movement after every frame: brief losses of the ground, overlaps, endless falls and speeds above
-  running. It catches the collision bug of narrow gaps fixed above on the old code. `scripts/scratch_build.py` builds
-  throwaway programs against `manifold_core`. The `player_info` console command shows the player's position, view,
-  velocity, whether they stand on the ground, noclip and Levitate; `level_info` no longer shows the player.
+  and closing doors near the player, and checks the player's movement after every frame: brief losses of the ground,
+  overlaps, endless falls and speeds above running. It catches the collision bug of narrow gaps fixed above on the old
+  code. `scripts/scratch_build.py` builds throwaway programs against `manifold_core`. The `player_info` console command
+  shows the player's position, view, velocity, whether they stand on the ground, noclip and Levitate; `level_info` no
+  longer shows the player.
 - **Mouse look** (see [DECISIONS.md](DECISIONS.md)): M turns it on and off while playing, and the `mouse_look` setting,
   `false` in the game's `settings.json`, says how the game starts; `mouse_sensitivity` is in degrees per unit of mouse
   motion. While it is on, SDL's relative mouse mode hides the pointer and keeps it in the window, mouse motion turns the
@@ -373,11 +369,11 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   from 0.7 to 1.3 drawn for each character (`apply_fall_damage()`, `src/party/fall_damage.hpp`). The numbers are in the
   `fall_damage` group of `data/constants.json`. The random numbers come from the level's seed, so the same play gives
   the same damage. A landing that hurts (`Game::last_fall_impact()`) turns the picture red for half a second of game
-  time, from 25% to 60% opaque by the largest damage dealt, also beyond the hit points left (`damage_flash_opacity()`). A character at 0 hit points is dead
-  (`Character::dead()`), with a gray portrait, and takes no more damage; once all are dead (`Game::defeated()`), the
-  main loop opens the Game over menu (`make_game_over_menu()`: Restart last level, New game, Exit game), which can't be
-  left with Escape. Then `save.json` is deleted, so that the game can't go back to just before the death, and while the
-  party is dead, neither save is written and the exit doesn't start the next level.
+  time, from 25% to 60% opaque by the largest damage dealt, also beyond the hit points left (`damage_flash_opacity()`).
+  A character at 0 hit points is dead (`Character::dead()`), with a gray portrait, and takes no more damage; once all are
+  dead (`Game::defeated()`), the main loop opens the Game over menu (`make_game_over_menu()`: Restart last level,
+  New game, Exit game), which can't be left with Escape. Then `save.json` is deleted, so that the game can't go back to
+  just before the death, and while the party is dead, neither save is written and the exit doesn't start the next level.
 - **Faster rendering**: the `profile` console command measures the phases of frames, also the GPU's work (see
   Profiling in [DEBUGGING.md](../DEBUGGING.md)). It showed that the GPU set the frame rate of room levels, almost all
   of it in the lighting of each pixel: 14–20 FPS in full screen on a built-in Intel GPU. Each pixel now skips the
@@ -409,7 +405,6 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   items button and could lose a jump; it happened with vsync off at thousands of frames per second, and in the first
   frames of runs with `--exec`. After moving, a player on the ground now looks for the ground at least 1 mm below
   (`Game::kMinSnapDistance`), as walking down a ramp already did farther.
-
 - **Water and swimming** (see [DECISIONS.md](DECISIONS.md)): 30% of levels (`water.level_chance` of
   `data/constants.json`) are flooded up to a height drawn uniformly from the bottom of the level (z = 0) to 1 m below
   the player's eyes at the start (`choose_water_level()`, from the level's seed with its own salt), also in the debug
@@ -465,8 +460,9 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   system headers or CMake (see [AGENTS.md](../AGENTS.md)).
 - **Windows releases**: each release also has a Windows archive, `manifold-VERSION-windows-x86_64.zip`, of a Release
   build cross-compiled like the CI job and made by `cmake --install`, which a job of its own builds before the release
-  job builds the Linux one and makes the draft. The draft release is tried on a real Windows computer before it is published. The release notes tell how
-  to start the game, which Windows may warn about since it isn't signed, and where its log is.
+  job builds the Linux one and makes the draft. The draft release is tried on a real Windows computer before it is
+  published. The release notes tell how to start the game, which Windows may warn about since it isn't signed, and
+  where its log is.
 - **Sound of moving items**: each move of items between the party's inventory and a chest or a bag on the floor plays
   a sound of `ITEM_MOVE_SOUNDS` of the asset mapping, "grab-item" (CC0 1.0) from `assets/sounds/item_move/`, and Take
   all plays one for all items; moves within one grid are silent. `InventoryScreen` asks for it with a `UiSound`
@@ -493,21 +489,65 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   of the footsteps (`WaterSounds` in `main.cpp`). The sounds are the 5 splashes of "Water Splash in Lake 05" (CC0 1.0)
   in `assets/sounds/splashes/`, cut by `scripts/cut_sounds.py`.
 
+## v0.5 — Monsters
+
+TODO:
+  - Monsters as billboard sprites, with Recast/Detour navigation.
+  - Simple monster AI and damage to characters from monsters.
+  - At least one way of hitting monsters (for example, a spell).
+  - Defeated monsters can drop items.
+
+## v0.6 — Character actions and equipped items
+
+TODO:
+  - Characters can attack and/or cast spells separately, not as a whole party.
+  - Basic equippable items such as swords and robes. Characters can equip items.
+  - A new screen that shows basic stats of characters.
+  - Experience, which is increased by defeating monsters.
+
+## v0.7 — Progressive difficulty
+
+TODO:
+  - Game starts with simper levels, which gradually progress to more difficult.
+  - Some spells are no longer available from the start but must be obtained.
+
 ## Later (unordered)
 
+- Better level genenration logic
+  - **Level exit far from the start**: place the exit where it is far from the start and surely reachable.
+  - **Error-proof level generation**: generating a level can fail, e.g. when the holes, the player start or the
+    exit of a room level don't fit after `max_plan_attempts` attempts, or when a debug level has no room for a
+    block or the exit. Generation then throws, and the game quits, also when the player reaches the exit of a
+    level that was fine. Trying again with the same seed fails again. Generation should always give a level,
+    e.g. by trying other seeds or relaxing the settings, or by construction.
+  - Better abstraction of level planning, ideally with separation of the room graph and 3D placement.
+  - Keys and locked doors.
+  - Secrets.
+  - Two or more exit portals per level (different colors) with non-equivalent next level generation, and a
+    possibility to know the distinction by finding secrets.
+  - **More 3D level structure**: stairs (?), pits and bridges in generated levels.
+  - **The same levels on every platform**: random choices already are the same everywhere (`src/util/random.hpp`), but
+    level generation also uses math functions such as `std::sin` and `std::cos` (e.g. `bounding_half_size()` in
+    `src/world/geometry.cpp`, which decides whether a block of a debug level fits), whose last bits can differ between C
+    libraries. Before saves move between platforms, compare the levels of many seeds on each platform, and make
+    generation independent of such differences where they show, e.g. by deciding on the tile grid.
+- 3D objects
+  - **Static 3D props** loaded from glTF, with simple collision shapes (boxes, cylinders, hulls): furniture and
+    decoration such as tables, crates, pillars and statues, and models for braziers, crystals and items, made in
+    Blender or taken from free packs. Props don't move, so they can join the level mesh and cast shadows like walls.
+    This needs several textures per level, placement rules that keep doorways, ramps, the start and the exit free,
+    and new collision shapes (or Jolt). A first version can use a few box-shaped props with box collision.
+  - **3D items in the world**: items on the floor as 3D models of their own (see Static 3D props in v0.4), e.g. a sword
+    or a heap of gems, instead of the bag that shows a pile of dropped items now, and items placed in levels, which the
+    party can pick up.
 - **OpenGL 4.5** (considered, see [DECISIONS.md](DECISIONS.md)): debug output through the logger, Direct State
   Access, shader storage buffers and compute shaders. A shader storage buffer could hold all lights of the level,
   and a compute shader could choose the lights for each part of the screen. This closes the macOS path unless we
   keep a 4.1 render path.
 - **Jolt Physics** (considered, see [DECISIONS.md](DECISIONS.md)): replace our collision code with Jolt, with the
   player as a `CharacterVirtual`. Keep the current behavior: sliding, ramps, gravity, jumping and noclip.
-- **Level exit far from the start**: place the exit where it is far from the start and surely reachable.
 - **Fewer shadow maps per frame**: a limit on how many shadow maps are drawn in one frame, so that many torches at
   once don't cause a stutter. While a door moves, only the cube faces that can see it could be drawn again.
-- **More 3D level structure**: stairs (?), pits and bridges in generated levels.
-- **3D items in the world**: items on the floor as 3D models of their own (see Static 3D props in v0.4), e.g. a sword
-  or a heap of gems, instead of the bag that shows a pile of dropped items now, and items placed in levels, which the
-  party can pick up.
 - **In-game settings**: a screen in the game menu to change the settings of `settings.json`, such as full-screen
   mode, which writes them to the player's `settings.json`.
 - A quick bar of chosen spells, each cast with a key, and a sign when a cast fails.
@@ -517,27 +557,12 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
 - **macOS support**: possible as long as the renderer runs on OpenGL 4.1 (Apple's newest, and
   deprecated, version). Needs testing on a Mac. If we move to OpenGL 4.5, macOS needs a separate 4.1
   path or another renderer.
-- **The same levels on every platform**: random choices already are the same everywhere (`src/util/random.hpp`), but
-  level generation also uses math functions such as `std::sin` and `std::cos` (e.g. `bounding_half_size()` in
-  `src/world/geometry.cpp`, which decides whether a block of a debug level fits), whose last bits can differ between C
-  libraries. Before saves move between platforms, compare the levels of many seeds on each platform, and make
-  generation independent of such differences where they show, e.g. by deciding on the tile grid.
 - **Stamina and sanity** of each character of the party, next to its hit points. Running uses up stamina, and the
   party can't run without it.
-- **Advanced party implementation**: The party is bound to a magical orb (?), and characters can transport
-  themselves to a pocket dimension.
+- A way to temporarilly transport characters to a pocket dimension.
 - New level layouts: areas with floating platforms and no walls, open areas, pseudo-platformer levels.
 - Story and lore.
-- **Error-proof level generation**: generating a level can fail, e.g. when the holes, the player start or the
-  exit of a room level don't fit after `max_plan_attempts` attempts, or when a debug level has no room for a
-  block or the exit. Generation then throws, and the game quits, also when the player reaches the exit of a
-  level that was fine. Trying again with the same seed fails again. Generation should always give a level,
-  e.g. by trying other seeds or relaxing the settings, or by construction.
-- Better abstraction of level planning, ideally with separation of the room graph and 3D placement.
-- Secrets.
-- Two or more exit portals per level (different colors) with non-equivalent next level generation, and a
-  possibility to know the distinction by finding secrets.
-- Pixelation (of textures or the entire visible region as a whole).
+- Water enhancements: a splash sound when falling into water, and muffling the other sounds under water.
 
 ## Later (unordered, low priority, might not be done)
 
