@@ -55,9 +55,10 @@ void TextField::set_text(std::string text) {
     cursor_ = text_.size();
 }
 
-std::optional<char> latin_letter_for_key(char32_t layout_char, char32_t us_char, bool upper) {
+std::optional<char> latin_letter_for_key(char32_t base_char, char32_t typed_char, char32_t us_char, bool upper) {
     constexpr char32_t kLastUnicode = 0x10FFFF;
-    if (layout_char < 0x80 || layout_char > kLastUnicode || us_char < U'a' || us_char > U'z') {
+    const auto beyond_ascii = [](char32_t c) { return c >= 0x80 && c <= kLastUnicode; };
+    if (!beyond_ascii(base_char) || !beyond_ascii(typed_char) || us_char < U'a' || us_char > U'z') {
         return std::nullopt;
     }
     const auto letter = static_cast<char>(us_char);
