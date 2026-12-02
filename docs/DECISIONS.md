@@ -1120,23 +1120,23 @@ Status: **ACCEPTED**. Done in v0.4. Since then, a drop also works while levitati
 Decision: the Drop items button of the party's inventory shows the party's items next to those of a pile on the floor,
 where they are moved as into a chest. A drop puts its pile 0.4 m in front of the player, in the direction they face, on
 the floor that a thin upright probe finds there, falling from 0.5 m above the player's feet to 1 m below them: only
-while the player's feet touch a floor (at first, only while they stood on the ground, not while levitating or swimming), and only if
-the probe finds a floor in that range without being pushed sideways by an edge, such as the side of a ramp. (The spot is
-within the player's circle, which nothing enters above the feet, and the floor up a ramp is below the feet too, which
-rest on its highest point under the player.) A pile (`ItemPile`) is a circle of the rest of the player's radius, 0.2 m,
-so it is within the player's circle. A drop joins the pile on the same floor (heights within 0.5 m) whose circle
-overlaps its own most, which for circles of one radius is the one with the nearest center, and otherwise makes a new
-pile, which is removed at the next update if it gets no items, as is any pile that loses all its items. A pile is drawn
-at its center as a billboard of one picture of a bag, lit like the world, with shadows, but casting none. It stands on
-its bottom edge and leans back as the camera looks down, parallel to the picture, so that it isn't flattened when seen
-from above. It has one of four sizes by the weight of its items: a pouch of 0.3 m below 5 kg, 0.45 m from 5 kg, 0.6 m
-from 20 kg and a sack of 0.8 m from 60 kg. For each size, the one picture is scaled down on the CPU, averaging its
-pixels, to 64 pixels per metre, as many as the textures of levels have, so that bags are as blocky as walls. Activating
-a bag, which has no collision, shows its items as for a chest; a bag is within reach if the view meets it within 2 m of
-the eyes horizontally, since looking down by 45° meets the floor 2.4 m from the eyes, and E that activates nothing else
-opens the nearest pile within the player's radius of the spot where a drop would go, whose bag is below the view, also
-one that a drop put down a ramp. Looking up and down reaches 45° instead of 40°, so that the bag in front of the feet
-can be seen. Piles are saved in the progress of a save.
+while the player's feet touch a floor (at first, only while they stood on the ground, not while levitating or swimming),
+and only if the probe finds a floor in that range without being pushed sideways by an edge, such as the side of a ramp.
+(The spot is within the player's circle, which nothing enters above the feet, and the floor up a ramp is below the feet
+too, which rest on its highest point under the player.) A pile (`ItemPile`) is a circle of the rest of the player's
+radius, 0.2 m, so it is within the player's circle. A drop joins the pile on the same floor (heights within 0.5 m) whose
+circle overlaps its own most, which for circles of one radius is the one with the nearest center, and otherwise makes a
+new pile, which is removed at the next update if it gets no items, as is any pile that loses all its items. A pile is
+drawn at its center as a billboard of one picture of a bag, lit like the world, with shadows, but casting none. It
+stands on its bottom edge and leans back as the camera looks down, parallel to the picture, so that it isn't flattened
+when seen from above. It has one of four sizes by the weight of its items: a pouch of 0.3 m below 5 kg, 0.45 m from 5
+kg, 0.6 m from 20 kg and a sack of 0.8 m from 60 kg. For each size, the one picture is scaled down on the CPU, averaging
+its pixels, to 64 pixels per metre, as many as the textures of levels have, so that bags are as blocky as walls.
+Activating a bag, which has no collision, shows its items as for a chest; a bag is within reach if the view meets it
+within 2 m of the eyes horizontally, since looking down by 45° meets the floor 2.4 m from the eyes, and E that activates
+nothing else opens the nearest pile within the player's radius of the spot where a drop would go, whose bag is below the
+view, also one that a drop put down a ramp. Looking up and down reaches 45° instead of 40°, so that the bag in front of
+the feet can be seen. Piles are saved in the progress of a save.
 
 Gains:
 
