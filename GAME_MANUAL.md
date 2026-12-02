@@ -276,8 +276,8 @@ about a second, so deep water saves the party from a fall that would hurt, unles
 the floor. A swimmer who reaches a floor or a ramp where the water is shallower walks out of the water. To climb onto a
 ledge, such as a block or the edge of a floor, whose top is at most 0.5 m above the water, swim towards it while holding
 Page Up: the party rises along it, at the speed of swimming, until it is up there and steps onto it; letting go before
-drops it back into the water. Items can be dropped under water only with the feet on the floor: swim down onto it
-first. Swimming makes no footsteps, but splashes, see above. Noclip and Levitate fly as without water.
+drops it back into the water. While swimming, items can be dropped only with the feet on the floor: swim down onto
+it first. Swimming makes no footsteps, but splashes, see above. Noclip and Levitate fly as without water.
 
 While the eyes are under water, the party holds its breath for 60 seconds. Then it drowns: each character loses a hit
 point every second, and after 72 seconds ever faster, so that an ordinary person of 100 hit points is dead about 96
