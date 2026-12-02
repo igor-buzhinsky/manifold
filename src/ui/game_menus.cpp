@@ -59,13 +59,24 @@ std::unique_ptr<MenuScreen> make_game_over_menu(SavesToLoad saves) {
 std::unique_ptr<MenuScreen> make_quick_help_screen() {
     return std::make_unique<MenuScreen>(MenuConfig{
         .title = "Quick help",
-        .text = {"W / S             Walk forward / backward", "Shift + W         Run",
-                 "A / D             Step left / right", "Left / Right      Turn left / right",
-                 "Up / Down         Look up / down", "Page Up           Jump, or swim up in water",
-                 "Page Down         Swim down in water", "E or left click   Open doors, chests and bags",
-                 "I                 Inventory", "C                 Spellbook, to cast spells",
-                 "M                 Mouse look on / off", "Escape            Game menu", "",
-                 "Look for the portal, a spinning blue cube, and touch it", "to move to the next level."},
+        // One line of the help on each line of code.
+        // clang-format off
+        .text = {"W / S             Walk forward / backward",
+                 "Shift + W         Run",
+                 "A / D             Step left / right",
+                 "Left / Right      Turn left / right",
+                 "Up / Down         Look up / down",
+                 "Page Up           Jump, or swim or levitate up",
+                 "Page Down         Swim or levitate down",
+                 "E or left click   Open doors, chests and bags",
+                 "I                 Inventory",
+                 "C                 Spellbook, to cast spells",
+                 "M                 Mouse look on / off",
+                 "Escape            Game menu",
+                 "",
+                 "Look for the portal, a spinning blue cube, and touch it",
+                 "to move to the next level."},
+        // clang-format on
         .items = {{.label = "Back", .command = UiCommand::kResume}},
         .cancel = UiCommand::kResume,
         .hides_game = false,
