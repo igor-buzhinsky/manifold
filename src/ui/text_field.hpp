@@ -53,8 +53,8 @@ inline bool is_printable_ascii(char c) { return c >= ' ' && c <= '~'; }
 /// Russian, whose letters the font doesn't have and TextField::insert() leaves out. The key types the letter at its
 /// place on a US keyboard instead, as SDL names it in key events.
 ///
-/// \param layout_char The character that the key types in the layout without modifiers, or a code of a key that types
-///                    none, above the Unicode range.
+/// \param layout_char The character that the key types in the layout with the modifiers held, or a code of a key that
+///                    types none, above the Unicode range.
 /// \param us_char     The character of the key on a US keyboard.
 /// \param upper       Whether the letter is upper case: Shift or Caps Lock, but not both.
 /// \return The letter, or nothing if the layout's character is ASCII, so typed text already has it, or the key isn't a
