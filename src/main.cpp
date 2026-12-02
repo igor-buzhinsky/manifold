@@ -1043,9 +1043,21 @@ void set_console_open(manifold::ConsoleWindow& console_window, manifold::Window&
     window.set_text_input(open);
 }
 
-/// Handles a key press while the console window is open: editing, history, scrolling and running commands.
+/// Handles a key press while the console window is open: editing, history, scrolling, running commands, and the letter
+/// keys of a keyboard layout without Latin letters, see manifold::latin_letter_for_key(). Other typed text comes as
+/// SDL_EVENT_TEXT_INPUT, see handle_console_text().
 void handle_console_key(const SDL_KeyboardEvent& key, manifold::ConsoleWindow& console_window,
                         manifold::CommandQueue& commands) {
+    // Typed text has the layout's letter, which the input line leaves out. key.key has the US letter: SDL's default
+    // SDL_HINT_KEYCODE_OPTIONS include latin_letters. Keys with Ctrl, Alt or the system key type nothing.
+    if ((key.mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)) == 0) {
+        const SDL_Keycode layout_key = SDL_GetKeyFromScancode(key.scancode, SDL_KMOD_NONE, false);
+        const bool upper = ((key.mod & SDL_KMOD_SHIFT) != 0) != ((key.mod & SDL_KMOD_CAPS) != 0);
+        if (const std::optional<char> letter = manifold::latin_letter_for_key(layout_key, key.key, upper)) {
+            console_window.input().insert(std::string(1, *letter));
+            return;
+        }
+    }
     if (const std::optional<manifold::EditKey> edit = edit_key(key.key)) {
         console_window.input().apply(*edit);
     } else if (const std::optional<manifold::ConsoleKey> console = console_key(key.key)) {

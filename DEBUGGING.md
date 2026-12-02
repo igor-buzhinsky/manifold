@@ -120,7 +120,8 @@ Keys of the console window:
 | `/~ or Escape | Close the console |
 
 The console font has only ASCII characters. The `/~ key only opens and closes the console, so the character
-it types can't be typed.
+it types can't be typed. With a keyboard layout without Latin letters, such as Russian, the letter keys type the
+Latin letters at their places on a US keyboard. Its other keys that type letters of the layout type nothing.
 
 | Command | Action |
 |---|---|

@@ -1,5 +1,7 @@
 #include "ui/text_field.hpp"
 
+#include <optional>
+
 #include <gtest/gtest.h>
 
 namespace manifold {
@@ -42,6 +44,18 @@ TEST(TextFieldTest, SetTextPutsCursorAtEnd) {
     field.clear();
     EXPECT_EQ(field.text(), "");
     EXPECT_EQ(field.cursor(), 0U);
+}
+
+TEST(TextFieldTest, LetterKeysOfNonLatinLayoutsTypeLatinLetters) {
+    // The A key of a Russian layout types a Cyrillic ef, which TextField leaves out.
+    EXPECT_EQ(latin_letter_for_key(U'\u0444', U'a', false), 'a');
+    EXPECT_EQ(latin_letter_for_key(U'\u0444', U'a', true), 'A');
+    // Its key left of Enter types a Cyrillic e, but isn't a letter on a US keyboard.
+    EXPECT_EQ(latin_letter_for_key(U'\u044D', U'\'', false), std::nullopt);
+    // Latin layouts already type ASCII, and keys such as F1 type nothing.
+    EXPECT_EQ(latin_letter_for_key(U'q', U'q', false), std::nullopt);
+    EXPECT_EQ(latin_letter_for_key(U'\u00E4', U'\u00E4', false), std::nullopt);  // The Finnish a with dots.
+    EXPECT_EQ(latin_letter_for_key(0x4000003AU, 0x4000003AU, false), std::nullopt);
 }
 
 }  // namespace
