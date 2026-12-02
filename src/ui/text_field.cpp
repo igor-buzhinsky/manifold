@@ -1,5 +1,6 @@
 #include "ui/text_field.hpp"
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -52,6 +53,15 @@ void TextField::apply(EditKey key) {
 void TextField::set_text(std::string text) {
     text_ = std::move(text);
     cursor_ = text_.size();
+}
+
+std::optional<char> latin_letter_for_key(char32_t layout_char, char32_t us_char, bool upper) {
+    constexpr char32_t kLastUnicode = 0x10FFFF;
+    if (layout_char < 0x80 || layout_char > kLastUnicode || us_char < U'a' || us_char > U'z') {
+        return std::nullopt;
+    }
+    const auto letter = static_cast<char>(us_char);
+    return upper ? static_cast<char>(letter - 'a' + 'A') : letter;
 }
 
 }  // namespace manifold
