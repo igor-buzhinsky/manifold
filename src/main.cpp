@@ -1048,10 +1048,14 @@ void set_console_open(manifold::ConsoleWindow& console_window, manifold::Window&
 /// SDL_EVENT_TEXT_INPUT, see handle_console_text().
 void handle_console_key(const SDL_KeyboardEvent& key, manifold::ConsoleWindow& console_window,
                         manifold::CommandQueue& commands) {
-    // Typed text has the layout's letter, which the input line leaves out. key.key has the US letter: SDL's default
-    // SDL_HINT_KEYCODE_OPTIONS include latin_letters. Keys with Ctrl, Alt or the system key type nothing.
+    // Typed text has the layout's letter, which the input line leaves out. key.key has the US letter, since SDL's
+    // default SDL_HINT_KEYCODE_OPTIONS include latin_letters; without them, key.key is the layout's letter and nothing
+    // is typed here. Keys with Ctrl, Alt or the system key type nothing. The layout's character is looked up with the
+    // modifiers held, since a layout may type ASCII with Shift or AltGr, e.g. Hebrew, which typed text already has.
+    // SDL's layout is the current one, not that of when the key was pressed, so letters typed in the same frame as a
+    // switch of the layout may be typed twice or not at all.
     if ((key.mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)) == 0) {
-        const SDL_Keycode layout_key = SDL_GetKeyFromScancode(key.scancode, SDL_KMOD_NONE, false);
+        const SDL_Keycode layout_key = SDL_GetKeyFromScancode(key.scancode, key.mod, false);
         const bool upper = ((key.mod & SDL_KMOD_SHIFT) != 0) != ((key.mod & SDL_KMOD_CAPS) != 0);
         if (const std::optional<char> letter = manifold::latin_letter_for_key(layout_key, key.key, upper)) {
             console_window.input().insert(std::string(1, *letter));

@@ -121,7 +121,8 @@ Keys of the console window:
 
 The console font has only ASCII characters. The `/~ key only opens and closes the console, so the character
 it types can't be typed. With a keyboard layout without Latin letters, such as Russian, the letter keys type the
-Latin letters at their places on a US keyboard. Its other keys that type letters of the layout type nothing.
+Latin letters at their places on a US keyboard. Other keys that type letters of such a layout, e.g. the Russian б, ю,
+х, ъ, ж and э on punctuation keys of a US keyboard, type nothing.
 
 | Command | Action |
 |---|---|

@@ -52,6 +52,8 @@ TEST(TextFieldTest, LetterKeysOfNonLatinLayoutsTypeLatinLetters) {
     EXPECT_EQ(latin_letter_for_key(U'\u0444', U'a', true), 'A');
     // Its key left of Enter types a Cyrillic e, but isn't a letter on a US keyboard.
     EXPECT_EQ(latin_letter_for_key(U'\u044D', U'\'', false), std::nullopt);
+    // Shift and the A key of a Hebrew layout type a Latin A, which typed text already has.
+    EXPECT_EQ(latin_letter_for_key(U'A', U'a', true), std::nullopt);
     // Latin layouts already type ASCII, and keys such as F1 type nothing.
     EXPECT_EQ(latin_letter_for_key(U'q', U'q', false), std::nullopt);
     EXPECT_EQ(latin_letter_for_key(U'\u00E4', U'\u00E4', false), std::nullopt);  // The Finnish a with dots.
