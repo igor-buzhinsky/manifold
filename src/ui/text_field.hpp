@@ -53,12 +53,14 @@ inline bool is_printable_ascii(char c) { return c >= ' ' && c <= '~'; }
 /// Russian, whose letters the font doesn't have and TextField::insert() leaves out. The key types the letter at its
 /// place on a US keyboard instead, as SDL names it in key events.
 ///
-/// \param layout_char The character that the key types in the layout with the modifiers held, or a code of a key that
-///                    types none, above the Unicode range.
+/// \param base_char   The character that the key types in the layout without modifiers, or a code of a key that types
+///                    none, above the Unicode range. Only a character beyond ASCII tells of a layout without Latin
+///                    letters, so that e.g. AltGr+A of a Polish layout, ą, doesn't type an a.
+/// \param typed_char  The same with the modifiers held.
 /// \param us_char     The character of the key on a US keyboard.
 /// \param upper       Whether the letter is upper case: Shift or Caps Lock, but not both.
-/// \return The letter, or nothing if the layout's character is ASCII, so typed text already has it, or the key isn't a
-///         letter on a US keyboard.
-std::optional<char> latin_letter_for_key(char32_t layout_char, char32_t us_char, bool upper);
+/// \return The letter, or nothing if one of the layout's characters is ASCII, so the layout has Latin letters or typed
+///         text already has the character, or the key isn't a letter on a US keyboard.
+std::optional<char> latin_letter_for_key(char32_t base_char, char32_t typed_char, char32_t us_char, bool upper);
 
 }  // namespace manifold

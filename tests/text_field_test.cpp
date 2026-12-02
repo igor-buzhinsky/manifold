@@ -47,17 +47,21 @@ TEST(TextFieldTest, SetTextPutsCursorAtEnd) {
 }
 
 TEST(TextFieldTest, LetterKeysOfNonLatinLayoutsTypeLatinLetters) {
-    // The A key of a Russian layout types a Cyrillic ef, which TextField leaves out.
-    EXPECT_EQ(latin_letter_for_key(U'\u0444', U'a', false), 'a');
-    EXPECT_EQ(latin_letter_for_key(U'\u0444', U'a', true), 'A');
+    // The A key of a Russian layout types a Cyrillic ef, which TextField leaves out, and with Shift a capital ef.
+    EXPECT_EQ(latin_letter_for_key(U'\u0444', U'\u0444', U'a', false), 'a');
+    EXPECT_EQ(latin_letter_for_key(U'\u0444', U'\u0424', U'a', true), 'A');
     // Its key left of Enter types a Cyrillic e, but isn't a letter on a US keyboard.
-    EXPECT_EQ(latin_letter_for_key(U'\u044D', U'\'', false), std::nullopt);
+    EXPECT_EQ(latin_letter_for_key(U'\u044D', U'\u044D', U'\'', false), std::nullopt);
     // Shift and the A key of a Hebrew layout type a Latin A, which typed text already has.
-    EXPECT_EQ(latin_letter_for_key(U'A', U'a', true), std::nullopt);
-    // Latin layouts already type ASCII, and keys such as F1 type nothing.
-    EXPECT_EQ(latin_letter_for_key(U'q', U'q', false), std::nullopt);
-    EXPECT_EQ(latin_letter_for_key(U'\u00E4', U'\u00E4', false), std::nullopt);  // The Finnish a with dots.
-    EXPECT_EQ(latin_letter_for_key(0x4000003AU, 0x4000003AU, false), std::nullopt);
+    EXPECT_EQ(latin_letter_for_key(U'\u05E9', U'A', U'a', true), std::nullopt);
+    // Latin layouts type their own letters, also beyond ASCII with AltGr or Shift: Polish AltGr+A types an a with an
+    // ogonek, and Turkish Shift+i a capital dotted I.
+    EXPECT_EQ(latin_letter_for_key(U'q', U'q', U'q', false), std::nullopt);
+    EXPECT_EQ(latin_letter_for_key(U'a', U'\u0105', U'a', false), std::nullopt);
+    EXPECT_EQ(latin_letter_for_key(U'i', U'\u0130', U'i', true), std::nullopt);
+    EXPECT_EQ(latin_letter_for_key(U'\u00E4', U'\u00E4', U'\u00E4', false), std::nullopt);  // The Finnish a with dots.
+    // Keys such as F1 type nothing.
+    EXPECT_EQ(latin_letter_for_key(0x4000003AU, 0x4000003AU, 0x4000003AU, false), std::nullopt);
 }
 
 }  // namespace
