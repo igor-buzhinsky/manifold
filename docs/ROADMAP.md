@@ -494,24 +494,24 @@ faster rendering, and Windows support. Done:
 ## v0.5 — Monsters
 
 TODO:
-  - Monsters as billboard sprites, with Recast/Detour navigation.
-  - Simple monster AI and damage to characters from monsters.
-  - At least one way of hitting monsters (for example, a spell).
-  - Defeated monsters can drop items.
+- Monsters as billboard sprites, with Recast/Detour navigation.
+- Simple monster AI and damage to characters from monsters.
+- At least one way of hitting monsters (for example, a spell).
+- Defeated monsters can drop items.
 
 ## v0.6 — Character actions and equipped items
 
 TODO:
-  - Characters can attack and/or cast spells separately, not as a whole party.
-  - Basic equippable items such as swords and robes. Characters can equip items.
-  - A new screen that shows basic stats of characters.
-  - Experience, which is increased by defeating monsters.
+- Characters can attack and/or cast spells separately, not as a whole party.
+- Basic equippable items such as swords and robes. Characters can equip items.
+- A new screen that shows basic stats of characters.
+- Experience, which is increased by defeating monsters.
 
 ## v0.7 — Progressive difficulty
 
 TODO:
-  - Game starts with simpler levels, which gradually progress to more difficult.
-  - Some spells are no longer available from the start but must be obtained.
+- The game starts with simpler levels, which gradually grow more difficult.
+- Some spells are no longer available from the start but must be obtained.
 
 ## Later (unordered)
 
