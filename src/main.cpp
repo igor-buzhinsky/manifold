@@ -1050,12 +1050,14 @@ void handle_console_key(const SDL_KeyboardEvent& key, manifold::ConsoleWindow& c
                         manifold::CommandQueue& commands) {
     // Typed text has the layout's characters, which the input line leaves out if they aren't ASCII. For a layout
     // without Latin letters, key.key has the character of a US keyboard, since SDL's default SDL_HINT_KEYCODE_OPTIONS
-    // include latin_letters: then the A key is named a in key events, but not by the layout. A layout may type ASCII on
-    // some keys or with Shift or AltGr, e.g. Hebrew, which typed text already has, so the layout's character is looked
-    // up with the modifiers held. Keys with Ctrl, Alt or the system key type nothing. SDL's layout is the current one,
-    // not that of when the key was pressed, so keys pressed in the same frame as a switch of the layout may type
-    // twice or not at all.
-    if ((key.mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)) == 0) {
+    // include latin_letters (and for Thai layouts always): then the A key is named a in key events, but not by the
+    // layout. A layout may type ASCII on some keys or with Shift or AltGr, e.g. Hebrew, which typed text already has,
+    // so the layout's character is looked up with the modifiers held. Keys with Ctrl, Alt, AltGr or the system key type
+    // nothing here, since a US keyboard has no characters with them; AltGr is SDL_KMOD_MODE or SDL_KMOD_LEVEL5 on Linux
+    // and Ctrl+Alt on Windows. SDL's layout is the current one, not that of when the key was pressed, so keys pressed
+    // in the same frame as a switch of the layout may type twice or not at all.
+    constexpr SDL_Keymod kNoUsChars = SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI | SDL_KMOD_MODE | SDL_KMOD_LEVEL5;
+    if ((key.mod & kNoUsChars) == 0) {
         const bool us_layout = SDL_GetKeyFromScancode(SDL_SCANCODE_A, SDL_KMOD_NONE, true) !=
                                SDL_GetKeyFromScancode(SDL_SCANCODE_A, SDL_KMOD_NONE, false);
         const SDL_Keycode typed_key = SDL_GetKeyFromScancode(key.scancode, key.mod, false);

@@ -121,8 +121,9 @@ Keys of the console window:
 
 The console font has only ASCII characters. The `/~ key only opens and closes the console, so the character
 it types can't be typed. With a keyboard layout without Latin letters, such as Russian, the keys whose characters of
-the layout aren't ASCII type those of a US keyboard, also with Shift: e.g. the Russian ф types a, and ж types ; (or : with
-Shift). Characters of the layout that are ASCII, such as the Russian . on the / key, are typed as they are.
+the layout aren't ASCII type those of a US keyboard, also with Shift but not with AltGr: e.g. the Russian ф types a, and ж
+types ; (or : with Shift). Characters of the layout that are ASCII, such as the Russian . on the / key, are typed as they
+are. Keys that a US keyboard lacks, such as the one left of Z on European keyboards, type only ASCII characters.
 
 | Command | Action |
 |---|---|
