@@ -49,18 +49,20 @@ private:
 /// Whether `c` is a printable ASCII character: from space to tilde.
 inline bool is_printable_ascii(char c) { return c >= ' ' && c <= '~'; }
 
-/// The Latin letter that a letter key types into a TextField while the keyboard layout has no Latin letters, such as
-/// Russian, whose letters the font doesn't have and TextField::insert() leaves out. The key types the letter at its
-/// place on a US keyboard instead, as SDL names it in key events.
+/// The character that a key types into a TextField in place of what a keyboard layout without Latin letters types,
+/// such as Russian, whose letters the font doesn't have and TextField::insert() leaves out: the character of the key on
+/// a US keyboard. Such layouts are typed as if they were the US one, also for their letters on punctuation keys of a US
+/// keyboard, e.g. the Russian zhe on its semicolon key.
 ///
-/// \param base_char   The character that the key types in the layout without modifiers, or a code of a key that types
-///                    none, above the Unicode range. Only a character beyond ASCII tells of a layout without Latin
-///                    letters, so that e.g. AltGr+A of a Polish layout, ą, doesn't type an a.
-/// \param typed_char  The same with the modifiers held.
-/// \param us_char     The character of the key on a US keyboard.
-/// \param upper       Whether the letter is upper case: Shift or Caps Lock, but not both.
-/// \return The letter, or nothing if one of the layout's characters is ASCII, so the layout has Latin letters or typed
-///         text already has the character, or the key isn't a letter on a US keyboard.
-std::optional<char> latin_letter_for_key(char32_t base_char, char32_t typed_char, char32_t us_char, bool upper);
+/// \param us_layout  Whether SDL names the keys by a US keyboard in key events instead of by the layout, which it does
+///                   for layouts without Latin letters.
+/// \param typed_char The character that the key types in the layout with the modifiers held, or a code of a key that
+///                   types none, above the Unicode range.
+/// \param us_char    The character of the key on a US keyboard, without modifiers, as SDL names it in key events.
+/// \param shift      Whether Shift is held.
+/// \param caps_lock  Whether Caps Lock is on, which makes letters upper case, or lower case with Shift.
+/// \return The US character, or nothing if SDL names the keys by the layout, the layout's character is ASCII, so typed
+///         text already has it, or the key types no printable ASCII character on a US keyboard.
+std::optional<char> us_char_for_key(bool us_layout, char32_t typed_char, char32_t us_char, bool shift, bool caps_lock);
 
 }  // namespace manifold

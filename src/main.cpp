@@ -1043,23 +1043,25 @@ void set_console_open(manifold::ConsoleWindow& console_window, manifold::Window&
     window.set_text_input(open);
 }
 
-/// Handles a key press while the console window is open: editing, history, scrolling, running commands, and the letter
-/// keys of a keyboard layout without Latin letters, see manifold::latin_letter_for_key(). Other typed text comes as
+/// Handles a key press while the console window is open: editing, history, scrolling, running commands, and the keys
+/// of a keyboard layout without Latin letters, see manifold::us_char_for_key(). Other typed text comes as
 /// SDL_EVENT_TEXT_INPUT, see handle_console_text().
 void handle_console_key(const SDL_KeyboardEvent& key, manifold::ConsoleWindow& console_window,
                         manifold::CommandQueue& commands) {
-    // Typed text has the layout's letter, which the input line leaves out. key.key has the US letter, since SDL's
-    // default SDL_HINT_KEYCODE_OPTIONS include latin_letters; without them, key.key is the layout's letter and nothing
-    // is typed here. Keys with Ctrl, Alt or the system key type nothing. The layout's character is also looked up with
-    // the modifiers held, since a layout may type ASCII with Shift or AltGr, e.g. Hebrew, which typed text already has.
-    // SDL's layout is the current one, not that of when the key was pressed, so letters typed in the same frame as a
-    // switch of the layout may be typed twice or not at all.
+    // Typed text has the layout's characters, which the input line leaves out if they aren't ASCII. For a layout
+    // without Latin letters, key.key has the character of a US keyboard, since SDL's default SDL_HINT_KEYCODE_OPTIONS
+    // include latin_letters: then the A key is named a in key events, but not by the layout. A layout may type ASCII on
+    // some keys or with Shift or AltGr, e.g. Hebrew, which typed text already has, so the layout's character is looked
+    // up with the modifiers held. Keys with Ctrl, Alt or the system key type nothing. SDL's layout is the current one,
+    // not that of when the key was pressed, so keys pressed in the same frame as a switch of the layout may type
+    // twice or not at all.
     if ((key.mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)) == 0) {
-        const SDL_Keycode base_key = SDL_GetKeyFromScancode(key.scancode, SDL_KMOD_NONE, false);
+        const bool us_layout = SDL_GetKeyFromScancode(SDL_SCANCODE_A, SDL_KMOD_NONE, true) !=
+                               SDL_GetKeyFromScancode(SDL_SCANCODE_A, SDL_KMOD_NONE, false);
         const SDL_Keycode typed_key = SDL_GetKeyFromScancode(key.scancode, key.mod, false);
-        const bool upper = ((key.mod & SDL_KMOD_SHIFT) != 0) != ((key.mod & SDL_KMOD_CAPS) != 0);
-        if (const std::optional<char> letter = manifold::latin_letter_for_key(base_key, typed_key, key.key, upper)) {
-            console_window.input().insert(std::string(1, *letter));
+        if (const std::optional<char> c = manifold::us_char_for_key(
+                us_layout, typed_key, key.key, (key.mod & SDL_KMOD_SHIFT) != 0, (key.mod & SDL_KMOD_CAPS) != 0)) {
+            console_window.input().insert(std::string(1, *c));
             return;
         }
     }
