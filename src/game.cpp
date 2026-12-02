@@ -416,10 +416,11 @@ bool Game::touches_floor() const {
     if (player_.on_ground()) {
         return true;
     }
-    if (noclip_ || !levitating()) {
+    if (noclip_ || !(levitating() || swimming())) {
         return false;
     }
-    // Levitation never sets the player on the ground, see fly(), so a floor just below the feet is looked for.
+    // Levitation never sets the player on the ground, see fly(), and swimming only in a frame that moves the swimmer
+    // into the floor, see swim(), so a floor just below the feet is looked for.
     return move_and_slide(level_.world, player_.body(), {0.0f, 0.0f, -kMinSnapDistance}, door_blockers()).correction.z >
            0.0f;
 }
