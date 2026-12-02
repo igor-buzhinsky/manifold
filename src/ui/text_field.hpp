@@ -51,8 +51,9 @@ inline bool is_printable_ascii(char c) { return c >= ' ' && c <= '~'; }
 
 /// The character that a key types into a TextField in place of what a keyboard layout without Latin letters types,
 /// such as Russian, whose letters the font doesn't have and TextField::insert() leaves out: the character of the key on
-/// a US keyboard. Such layouts are typed as if they were the US one, also for their letters on punctuation keys of a US
-/// keyboard, e.g. the Russian zhe on its semicolon key.
+/// a US keyboard, also for their letters on punctuation keys of a US keyboard, e.g. the Russian zhe on its semicolon
+/// key. The layout's ASCII characters are typed as they are, and keys that a US keyboard lacks, such as the one left of
+/// Z on European keyboards, type nothing for characters beyond ASCII.
 ///
 /// \param us_layout  Whether SDL names the keys by a US keyboard in key events instead of by the layout, which it does
 ///                   for layouts without Latin letters.
