@@ -1474,4 +1474,3 @@ Drawbacks:
 - One mesh is for one size of body. Monsters of other sizes, or that fly or swim, will need meshes or ways of their own.
 - DetourCrowd's steering depends on floating-point rounding, so monsters may move a little differently on another
   platform. Level generation doesn't depend on it, so seeds still give the same levels.
-

@@ -110,8 +110,7 @@ that SDL3 needs to talk to X11/Wayland, the GPU, audio, the desktop (D-Bus) and 
 The full list of SDL's optional dependencies is in its
 [README-linux](https://wiki.libsdl.org/SDL3/README-linux#build-dependencies). SDL3 itself and the other libraries
 (GLM, stb including stb_vorbis, Dear ImGui, nlohmann/json, Recast/Detour, GoogleTest) are downloaded and built by
-CMake. The OpenGL
-loader (glad) is generated code in `external/glad/`.
+CMake. The OpenGL loader (glad) is generated code in `external/glad/`.
 
 Build and run:
 
