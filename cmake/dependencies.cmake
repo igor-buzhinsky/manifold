@@ -43,6 +43,17 @@ FetchContent_Declare(imgui
     GIT_SHALLOW TRUE
 )
 
+# Recast builds navigation meshes from the level geometry, Detour finds paths on them and DetourCrowd moves monsters
+# along the paths. Their sources are built in CMakeLists.txt rather than by their own CMake files, which would also add
+# their install rules and demo. SOURCE_SUBDIR names a directory without a CMakeLists.txt, so only the sources are
+# downloaded.
+FetchContent_Declare(recastnavigation
+    GIT_REPOSITORY https://github.com/recastnavigation/recastnavigation.git
+    GIT_TAG v1.6.0
+    GIT_SHALLOW TRUE
+    SOURCE_SUBDIR do-not-add
+)
+
 # Only downloaded when the tests are built.
 FetchContent_Declare(googletest
     GIT_REPOSITORY https://github.com/google/googletest.git

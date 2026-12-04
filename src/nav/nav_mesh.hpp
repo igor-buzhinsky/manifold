@@ -1,0 +1,138 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <vector>
+
+#include <glm/vec3.hpp>
+
+#include "world/geometry.hpp"
+#include "world/world.hpp"
+
+// Detour's own names.
+class dtNavMesh;       // NOLINT(readability-identifier-naming)
+class dtNavMeshQuery;  // NOLINT(readability-identifier-naming)
+class dtQueryFilter;   // NOLINT(readability-identifier-naming)
+
+namespace manifold {
+
+/// The size of the bodies that walk on a navigation mesh, and where they can walk, see NavMesh.
+struct NavAgent {
+    float radius = 0.4f;  ///< Radius of the body, in metres. The mesh keeps this far from walls and blocks.
+    float height = 1.6f;  ///< Height of the body, in metres. The mesh leaves out places with less room above.
+    /// The highest step that the body walks up or down, in metres. Higher edges, such as the sides of a block, are
+    /// walls, and lower ones join the floors on both sides.
+    float max_climb = 0.25f;
+    float max_slope = 0.785398f;  ///< The steepest slope that the body walks on, in radians: 45 degrees by default.
+};
+
+/// A segment of the navigation mesh for drawing it, see NavMesh::edges(): from one point to the other.
+using NavEdge = std::array<glm::vec3, 2>;
+
+/// A navigation mesh: the floors of a level where a body of a given size can stand, as convex polygons, and paths on
+/// them. Built with Recast and searched with Detour.
+///
+/// The mesh is built from the level's geometry as it is in 3D: its floor, its obstacles and its ramps, so it works for
+/// every layout, also for floors above each other, joined by ramps. Each obstacle and ramp is a solid, and whatever
+/// is flat enough on top of one is a floor too, if there is room above it. The level bounds are walls.
+///
+/// The level is split into square tiles of kNavTileSize, each built on its own, so that a change of the geometry in a
+/// small area only builds the tiles there again, see rebuild().
+///
+/// Doors are built open: only their frames are obstacles. The polygons in the opening of each door, and up to a radius
+/// of the body away from its blocker on both sides, are the door's, see set_door_passable(), and paths don't go
+/// through those of a door that isn't passable.
+///
+/// Positions are in the coordinates of the world. Paths are searched along the polygons that a body can walk on, and
+/// then straightened, so they turn only at corners.
+class NavMesh {
+public:
+    /// Builds the mesh of `world` for bodies of the size `agent`. All doors are passable.
+    ///
+    /// \throws std::runtime_error if Recast or Detour fail, e.g. out of memory.
+    NavMesh(const World& world, const NavAgent& agent);
+    ~NavMesh();
+    NavMesh(const NavMesh&) = delete;
+    NavMesh& operator=(const NavMesh&) = delete;
+    NavMesh(NavMesh&&) = delete;
+    NavMesh& operator=(NavMesh&&) = delete;
+
+    /// Builds the tiles that overlap `area` again from `world`, e.g. after an obstacle there disappeared, which must
+    /// have the same bounds and doors as the world that the mesh was built from. Paths over these tiles must be
+    /// searched again: the polygons of the old tiles are gone. The doors keep whether they are passable.
+    ///
+    /// \throws std::invalid_argument if the bounds or the number of doors differ.
+    /// \throws std::runtime_error if Recast or Detour fail.
+    void rebuild(const World& world, const Box2& area);
+
+    /// Lets paths go through door `index` of World::doors(), or not.
+    ///
+    /// \throws std::out_of_range if there is no such door.
+    void set_door_passable(std::size_t index, bool passable);
+    /// Whether paths may go through door `index` of World::doors(), see set_door_passable().
+    ///
+    /// \throws std::out_of_range if there is no such door.
+    bool door_passable(std::size_t index) const { return door_passable_.at(index); }
+    /// Whether `point` is on the floor of door `index` of World::doors(), see NavMesh: within the door's blocker,
+    /// deeper by the body's radius and a voxel on both sides, and from NavAgent::max_climb below the door's floor up to
+    /// its top. A body that stands there when the door stops being passable is moved off the door's polygons, so
+    /// a door shouldn't close while a body stands there.
+    ///
+    /// \throws std::out_of_range if there is no such door.
+    bool in_door_zone(std::size_t index, const glm::vec3& point) const;
+
+    /// The point of a polygon that a body can walk on nearest to `point`, within `half_extents` of it along each axis.
+    ///
+    /// \return The point, or nothing if there is no such polygon there.
+    std::optional<glm::vec3> nearest_point(const glm::vec3& point, const glm::vec3& half_extents) const;
+
+    /// A path for a body from `from` to `to`, both near the mesh (see kNavSearchExtents): the points where it turns,
+    /// from the nearest point of the mesh to `from` to the one to `to`. If `to` can't be reached, the path leads to the
+    /// reachable point nearest to it.
+    ///
+    /// \return The points, at least two, or nothing if `from` or `to` is not near the mesh.
+    std::optional<std::vector<glm::vec3>> find_path(const glm::vec3& from, const glm::vec3& to) const;
+
+    /// The edges of all polygons, a little above them, for drawing the mesh. The edges between two polygons come twice.
+    std::vector<NavEdge> edges() const;
+
+    /// How many polygons the mesh has.
+    std::size_t polygon_count() const;
+    /// How many tiles have polygons.
+    std::size_t tile_count() const;
+
+    const NavAgent& agent() const { return agent_; }
+
+    /// The Detour mesh, for a crowd of bodies on it, see Monsters.
+    dtNavMesh& detour_mesh() { return *mesh_; }
+    /// The filter of the polygons that bodies may walk on, which leaves out the doors that aren't passable.
+    const dtQueryFilter& filter() const { return *filter_; }
+
+private:
+    /// Builds the tile at column `x` and row `y` from `world`, replacing the old one, if any. Columns go along +x from
+    /// x_min, and rows along -y from y_max, as Detour's tiles go along its own x and z.
+    void build_tile(const World& world, int x, int y);
+    /// Sets the flags of the polygons of all doors, as door_passable_ says.
+    void update_door_flags();
+
+    NavAgent agent_;
+    WorldBounds bounds_;
+    std::vector<Door> doors_;
+    std::vector<bool> door_passable_;
+    int tile_columns_ = 0;
+    int tile_rows_ = 0;
+    std::unique_ptr<dtNavMesh, void (*)(dtNavMesh*)> mesh_;
+    std::unique_ptr<dtNavMeshQuery, void (*)(dtNavMeshQuery*)> query_;
+    std::unique_ptr<dtQueryFilter> filter_;
+};
+
+/// Side of the square tiles of a NavMesh, in metres.
+inline constexpr float kNavTileSize = 6.4f;
+
+/// How far from a point NavMesh::find_path() looks for the mesh, along each axis, in metres: horizontally a little,
+/// vertically enough for a point at the feet of a body that jumps.
+inline constexpr glm::vec3 kNavSearchExtents{1.0f, 1.0f, 2.0f};
+
+}  // namespace manifold

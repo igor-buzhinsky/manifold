@@ -37,7 +37,7 @@ rogue-like, procedurally generated 3D levels. There is no story or lore yet.
 | Collision | Own code | In use | See below. **Jolt Physics** is considered, see [DECISIONS.md](DECISIONS.md). |
 | Debug UI | **Dear ImGui** | In use | The debug overlay (F3): live tuning of lights, frame times, player state. |
 | Game UI | Own code | In use | Menus, later the party screen: own controls drawn with the console's blocky font, see [DECISIONS.md](DECISIONS.md). |
-| Navigation | **Recast/Detour** | Later | Navmeshes for monsters, including multi-layer levels. |
+| Navigation | **Recast/Detour** | In use | Navmeshes for monsters, built from the 3D geometry, so also for floors above each other; DetourCrowd moves the monsters. See [DECISIONS.md](DECISIONS.md). |
 | Sound decoding | **stb_vorbis** | In use | OGG Vorbis, decoded when the game or a level starts. SDL3 mixes up to 4 sounds at a time, and a loop besides them. |
 | Save files | **nlohmann/json** | In use | Saves are plain JSON, see [DECISIONS.md](DECISIONS.md). |
 
@@ -493,8 +493,30 @@ faster rendering, and Windows support. Done:
 
 ## v0.5 — Monsters
 
+Done:
+- **Navigation meshes** (see [DECISIONS.md](DECISIONS.md)): `NavMesh` (`src/nav/nav_mesh.hpp`) builds a navigation mesh
+  of a level with Recast, from its 3D geometry: the floor, the obstacles and the ramps, whose insides are filled, so
+  that it works for every layout and for floors above each other, without the grid of the room layout. It is split
+  into tiles of 6.4 m, and `rebuild()` builds the tiles of an area again, for obstacles that will disappear later, e.g.
+  when a lever is pulled. Doors are built open, and the polygons of a door that isn't passable are left out of paths.
+  Paths are searched and straightened with Detour.
+- **Monsters**, for now only in the debug layout: `monster_count` of them (5 in `data/level_layouts.json`) stand at
+  random places on the floor, at least 8 m from the start. `Monsters` (`src/nav/monsters.hpp`) moves them as a
+  DetourCrowd along the mesh towards the player, keeping apart from each other, until the gap between their bodies is
+  `approach_distance`; then they stand until it grows by 0.3 m. Each has 100 hit points, which nothing uses yet, and
+  they don't block the player or hurt the party. Their size, speed and the slopes and steps they walk on are in the
+  `monsters` group of `data/constants.json`. They can't fly or swim: under water, they walk on the floor as on dry
+  ground. A level without monsters builds no mesh.
+- Monsters are drawn as upright dark red rectangles as wide and high as their bodies, sprites with a placeholder
+  picture until they have pictures of their own. Saves keep where they are and their hit points. The console commands
+  `monster_info` and `navmesh` show them and their navigation mesh.
+
 TODO:
-- Monsters as billboard sprites, with Recast/Detour navigation.
+- Billboard sprites with pictures of monsters instead of the placeholder rectangles.
+- Monsters in room levels. Building the mesh of a room level takes about 8 s in a Debug build (about a second in a
+  Release build), so it may need to be faster first, e.g. by building only the tiles near the player.
+- Non-swimming monsters, which don't enter water, and swimming ones, which are placed only in water and don't leave it,
+  instead of monsters that walk on the floor under water.
 - Simple monster AI and damage to characters from monsters.
 - At least one way of hitting monsters (for example, a spell).
 - Defeated monsters can drop items.

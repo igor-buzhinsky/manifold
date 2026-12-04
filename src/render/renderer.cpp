@@ -29,6 +29,7 @@
 #include "render/world_mesh.hpp"
 #include "world/door.hpp"
 #include "world/item_pile.hpp"
+#include "world/monster.hpp"
 #include "world/torch.hpp"
 #include "world/world.hpp"
 
@@ -236,27 +237,28 @@ void main() {
 )glsl";
 
 /// Draws each sprite, e.g. the bag of a pile of items (see BagView), as a quad parallel to the picture's plane, which
-/// stands on its bottom edge: it turns around the vertical to face the camera, and leans back as the camera looks down,
-/// so that an object on the floor seen from above isn't flattened, as an upright quad would be. The picture is fitted
-/// into a square of the sprite's size, keeping its proportions.
+/// stands on its bottom edge: it turns around the vertical to face the camera, and, for a bag, leans back as the camera
+/// looks down, so that an object on the floor seen from above isn't flattened, as an upright quad would be. Monsters
+/// stay upright, as u_up says. The picture is fitted into a square of the sprite's size, as wide as the sprite's
+/// aspect says.
 ///
 /// It is drawn instanced: one instance per sprite, four vertices each, as a triangle strip.
 constexpr const char* kSpriteVertexShader = R"glsl(
 #version 410 core
 layout(location = 0) in vec3 a_bottom;
 layout(location = 1) in float a_size;
+layout(location = 2) in float a_aspect;  // Width of the sprite divided by its height.
 
 uniform mat4 u_view_projection;
 uniform vec3 u_right;        // Horizontal unit vector to the right of the camera.
-uniform vec3 u_up;           // Unit vector up in the camera's picture.
-uniform float u_aspect;      // Width of the picture divided by its height.
+uniform vec3 u_up;           // Unit vector along which the sprite stands.
 uniform float u_cut_height;  // See DrawOptions::cut_height. Only used while GL_CLIP_DISTANCE0 is on.
 
 out vec3 v_position;
 out vec2 v_uv;
 
 void main() {
-    vec2 extent = u_aspect >= 1.0 ? vec2(a_size, a_size / u_aspect) : vec2(a_size * u_aspect, a_size);
+    vec2 extent = a_aspect >= 1.0 ? vec2(a_size, a_size / a_aspect) : vec2(a_size * a_aspect, a_size);
     // Bottom left, bottom right, top left, top right.
     vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
     // The rows of the picture are uploaded from the top down, so v grows downwards.
@@ -682,6 +684,7 @@ GpuLights to_gpu_lights(std::span<const PointLight> lights, std::span<const std:
 struct SpriteInstance {
     glm::vec3 bottom;  ///< See BagView::bottom.
     float size;        ///< See BagView::size.
+    float aspect;      ///< Width of the sprite divided by its height.
 };
 
 /// Uploads an image as a repeating texture with nearest-neighbour filtering and mipmaps.
@@ -776,6 +779,9 @@ Renderer::Renderer(const World& world, const Image& texture, std::span<const Ima
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         bag_aspects_.push_back(bag.height > 0 ? static_cast<float>(bag.width) / static_cast<float>(bag.height) : 1.0f);
     }
+    monster_texture_ = upload_texture(make_monster_placeholder());
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glGenVertexArrays(1, &vertex_array_);
     glBindVertexArray(vertex_array_);
     glGenBuffers(1, &vertex_buffer_);
@@ -854,8 +860,10 @@ Renderer::Renderer(const World& world, const Image& texture, std::span<const Ima
     glBindBuffer(GL_ARRAY_BUFFER, sprite_buffer_);
     set_vertex_attribute(0, 3, sizeof(SpriteInstance), offsetof(SpriteInstance, bottom));
     set_vertex_attribute(1, 1, sizeof(SpriteInstance), offsetof(SpriteInstance, size));
+    set_vertex_attribute(2, 1, sizeof(SpriteInstance), offsetof(SpriteInstance, aspect));
     glVertexAttribDivisor(0, 1);
     glVertexAttribDivisor(1, 1);
+    glVertexAttribDivisor(2, 1);
     glBindVertexArray(0);
 
     glGenVertexArrays(1, &marker_vertex_array_);
@@ -887,6 +895,7 @@ Renderer::Renderer(const World& world, const Image& texture, std::span<const Ima
 
 Renderer::~Renderer() {
     glDeleteTextures(static_cast<GLsizei>(bag_textures_.size()), bag_textures_.data());
+    glDeleteTextures(1, &monster_texture_);
     glDeleteBuffers(1, &sprite_buffer_);
     glDeleteVertexArrays(1, &sprite_vertex_array_);
     glDeleteProgram(sprite_program_);
@@ -1046,21 +1055,18 @@ void Renderer::update_doors(std::span<const DoorState> doors) {
     glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(std::span(vertices).size_bytes()), vertices.data());
 }
 
-void Renderer::draw_bags(const Camera& camera, const glm::mat4& view_projection, std::span<const BagView> bags,
-                         const Lighting& lighting, const DrawOptions& options) const {
-    if (bags.empty() || bag_textures_.empty()) {
+void Renderer::draw_sprites(const Camera& camera, const glm::mat4& view_projection, std::span<const BagView> bags,
+                            std::span<const Monster> monsters, const Lighting& lighting,
+                            const DrawOptions& options) const {
+    if ((bags.empty() || bag_textures_.empty()) && monsters.empty()) {
         return;
     }
     // Parallel to the picture, see kSpriteVertexShader.
     const glm::vec3 right{std::sin(camera.yaw), -std::cos(camera.yaw), 0.0f};
-    const glm::vec3 normal = -camera.forward();
-    const glm::vec3 up = glm::cross(right, camera.forward());
     use_with_water(sprite_program_);
     glUniformMatrix4fv(glGetUniformLocation(sprite_program_, "u_view_projection"), 1, GL_FALSE,
                        glm::value_ptr(view_projection));
     glUniform3fv(glGetUniformLocation(sprite_program_, "u_right"), 1, glm::value_ptr(right));
-    glUniform3fv(glGetUniformLocation(sprite_program_, "u_normal"), 1, glm::value_ptr(normal));
-    glUniform3fv(glGetUniformLocation(sprite_program_, "u_up"), 1, glm::value_ptr(up));
     glUniform3fv(glGetUniformLocation(sprite_program_, "u_ambient"), 1, glm::value_ptr(lighting.ambient));
     glUniform1i(glGetUniformLocation(sprite_program_, "u_lighting"), options.lighting ? 1 : 0);
     glUniform1f(glGetUniformLocation(sprite_program_, "u_shadow_bias"), options.shadow_bias);
@@ -1068,22 +1074,44 @@ void Renderer::draw_bags(const Camera& camera, const glm::mat4& view_projection,
     glBindVertexArray(sprite_vertex_array_);
     glBindBuffer(GL_ARRAY_BUFFER, sprite_buffer_);
     glDisable(GL_CULL_FACE);
+    const auto draw = [](GLuint texture, std::span<const SpriteInstance> instances) {
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(instances.size_bytes()), instances.data(),
+                     GL_STREAM_DRAW);
+        glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, static_cast<GLsizei>(instances.size()));
+    };
+    // Bags lean back with the view.
+    const glm::vec3 normal = -camera.forward();
+    const glm::vec3 up = glm::cross(right, camera.forward());
+    glUniform3fv(glGetUniformLocation(sprite_program_, "u_normal"), 1, glm::value_ptr(normal));
+    glUniform3fv(glGetUniformLocation(sprite_program_, "u_up"), 1, glm::value_ptr(up));
     // The bags of each size have a picture of their own, made for their size, so they are drawn by size.
     for (std::size_t size = 0; size < bag_textures_.size(); ++size) {
         std::vector<SpriteInstance> instances;
         for (const BagView& bag : bags) {
             if (std::min(bag.size_index, bag_textures_.size() - 1) == size) {
-                instances.push_back({.bottom = bag.bottom, .size = bag.size});
+                instances.push_back({.bottom = bag.bottom, .size = bag.size, .aspect = bag_aspects_[size]});
             }
         }
-        if (instances.empty()) {
-            continue;
+        if (!instances.empty()) {
+            draw(bag_textures_[size], instances);
         }
-        glBindTexture(GL_TEXTURE_2D, bag_textures_[size]);
-        glUniform1f(glGetUniformLocation(sprite_program_, "u_aspect"), bag_aspects_[size]);
-        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(std::span(instances).size_bytes()), instances.data(),
-                     GL_STREAM_DRAW);
-        glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, static_cast<GLsizei>(instances.size()));
+    }
+    // Monsters stand upright, so they face the camera horizontally.
+    if (!monsters.empty()) {
+        const glm::vec3 upright{0.0f, 0.0f, 1.0f};
+        const glm::vec3 facing = glm::cross(right, upright);
+        glUniform3fv(glGetUniformLocation(sprite_program_, "u_normal"), 1, glm::value_ptr(facing));
+        glUniform3fv(glGetUniformLocation(sprite_program_, "u_up"), 1, glm::value_ptr(upright));
+        std::vector<SpriteInstance> instances;
+        instances.reserve(monsters.size());
+        for (const Monster& monster : monsters) {
+            const float width = 2.0f * monster.radius;
+            instances.push_back({.bottom = monster.position,
+                                 .size = std::max(width, monster.height),
+                                 .aspect = monster.height > 0.0f ? width / monster.height : 1.0f});
+        }
+        draw(monster_texture_, instances);
     }
     glEnable(GL_CULL_FACE);
     glBindTexture(GL_TEXTURE_2D, texture_);
@@ -1137,8 +1165,8 @@ void Renderer::draw_water(const glm::mat4& view_projection, const Lighting& ligh
 }
 
 void Renderer::draw(const Camera& camera, const Lighting& lighting, const Viewport& viewport, float time,
-                    std::span<const DoorState> doors, std::span<const BagView> bags, std::optional<float> water,
-                    std::span<const std::size_t> torches_out, const DrawOptions& options) {
+                    std::span<const DoorState> doors, std::span<const BagView> bags, std::span<const Monster> monsters,
+                    std::optional<float> water, std::span<const std::size_t> torches_out, const DrawOptions& options) {
     update_flames(torches_out);
     water_uniforms_.eye = camera.position;
     water_uniforms_.level = water.value_or(kNoWater);
@@ -1224,7 +1252,7 @@ void Renderer::draw(const Camera& camera, const Lighting& lighting, const Viewpo
         glDepthMask(GL_TRUE);
         glDepthFunc(GL_LESS);
     }
-    draw_bags(camera, view_projection, bags, lighting, options);
+    draw_sprites(camera, view_projection, bags, monsters, lighting, options);
 
     if (flame_count_ > 0) {
         // Flames turn to the camera only around the vertical, so they stay upright when looking up or down.

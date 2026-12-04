@@ -1431,3 +1431,47 @@ Drawbacks:
 - MinGW links the older `msvcrt.dll` instead of the Universal C Runtime, and the executables are larger (static
   linking) than with MSVC.
 - On Windows, console commands can't be piped into a normal run, so a full-screen run can't be scripted there.
+
+## 2026-12-04: Monsters navigate on a Recast/Detour navigation mesh built from the 3D geometry
+
+Status: **ACCEPTED**.
+
+Decision: monsters find their way with **Recast/Detour** (v1.6.0, zlib license), built from source by CMake. Recast
+builds a navigation mesh of each level that has monsters, from the level as it is in 3D: its floor, obstacles and ramps,
+as triangles, with the voxels inside each solid filled, since Recast builds from surfaces only. The mesh is split into
+tiles of 6.4 m, so that a change of the geometry in an area only builds the tiles there again
+(`NavMesh::rebuild()`, `Monsters::geometry_changed()`), for obstacles that will disappear later. Doors are built open,
+and the polygons in and next to each door get a flag that leaves them out of paths while the door isn't passable; a door
+doesn't close while a monster stands there. **DetourCrowd** moves the monsters along their paths, keeps them apart and
+steers them around each other.
+
+Gains:
+
+- Nothing depends on the grid of the room layout: the debug layout and any later layout get navigation without code of
+  their own, also for floors above each other, joined by ramps.
+- Paths turn only at corners, instead of zigzagging between tile centres, and the mesh keeps a body's radius away from
+  walls and blocks, so monsters don't brush along them.
+- Proven code for the hard parts: path search, straightening, local steering and keeping a crowd apart.
+- Tiles make changes of the geometry cheap, and the crowd searches new paths for monsters whose old ones crossed tiles
+  that were built again.
+
+Rejected alternatives:
+
+- **A* on the tiles of the room layout**: about 200 lines of our own code, without a library, but it ties navigation to
+  one layout's grid, which nothing downstream should depend on, doesn't work for the debug layout, and gives paths
+  along tile centres.
+- **Our own navigation mesh or path following without DetourCrowd**: monsters that chase the same player would walk
+  into each other; DetourCrowd keeps them apart at the cost of a little more code that we don't own.
+- **Rebuilding the whole mesh when the geometry changes**: simpler, but a room level takes seconds, too long during
+  play.
+
+Drawbacks:
+
+- A level's mesh takes time to build: 0.2 s for a debug level and 8 s for a room level in a Debug build, about ten times
+  less in a Release build. For now, only levels with monsters build one, and only the debug layout has monsters.
+- The mesh is made of voxels of 0.1 m, so monsters may come up to that much closer to an obstacle than their radius,
+  and stand up to 5 cm above the floor.
+- One mesh is for one size of body. Monsters of other sizes, or that fly or swim, will need meshes or ways of their own.
+- DetourCrowd's steering depends on floating-point rounding, so monsters may move a little differently on another
+  platform. Level generation doesn't depend on it, so seeds still give the same levels.
+

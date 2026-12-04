@@ -23,6 +23,14 @@ struct DebugLayoutConfig {
     float torch_height = 1.6f;          ///< Height of a torch's mount above the floor, in metres.
     /// Every this many torches, starting with the first one, one gets a small chest below it. 0 for no chests.
     int torches_per_chest = 3;
+    /// How many monsters to place, see DebugLayout. 0 by default, so that tests get no monsters unless they ask for
+    /// them; the layouts file has the number of the game.
+    int monster_count = 0;
+    /// How far from the start the monsters stand at least, in metres.
+    float monster_min_start_distance = 8.0f;
+    /// Radius around each monster that stays free of obstacles, ramps and other monsters, in metres: a little more
+    /// than a monster's radius, see MonsterConfig::radius.
+    float monster_clearance = 0.5f;
 
     /// The box that encloses the level. It is 5 obstacle heights plus 4 ceiling thicknesses high, like 5
     /// layers of a room level, although only the lowest one is used.
@@ -46,8 +54,12 @@ struct DebugLayoutConfig {
 /// - Small chests stand on the floor below every `torches_per_chest`-th torch, at the wall, see Chest::at_wall(),
 ///   except where an obstacle, a ramp or the exit is in the way. Each is golden or wooden, see choose_chest_look().
 ///
+/// - Monsters stand on the floor at random places, at least `monster_min_start_distance` from the start, with
+///   `monster_clearance` around them free of obstacles on the floor, ramps and each other. A monster that finds no such
+///   place in `max_attempts_per_block` attempts is left out.
+///
 /// Everything lies fully inside the bounds, and the start in the center of the level stays free. The level
-/// info lists all obstacles, ceiling blocks, ramps, the exit and the chests.
+/// info lists all obstacles, ceiling blocks, ramps, the exit, the chests and the monsters.
 class DebugLayout final : public LevelLayout {
 public:
     /// A layout with the settings `config`, whose torches and chests are chosen with `chances`.

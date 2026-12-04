@@ -12,6 +12,7 @@
 #include "util/asset_mapping.hpp"
 #include "util/random.hpp"
 #include "world/chest.hpp"
+#include "world/monster.hpp"
 #include "world/torch.hpp"
 #include "world/world.hpp"
 
@@ -126,6 +127,9 @@ struct Level {
     /// `water_level` go out otherwise, see Game::torches_out(). All burn unless Game chooses otherwise, see
     /// choose_torches_burn_under_water().
     std::array<bool, 3> torches_burn_under_water{true, true, true};
+    /// Where the monsters of the level stand at its start, see Monsters. Only the debug layout has monsters, for now.
+    // Without the initializer, GCC warns about levels that leave it out.
+    std::vector<MonsterSpawn> monsters = {};  // NOLINT(readability-redundant-member-init)
 };
 
 /// A way of generating levels.

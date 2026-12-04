@@ -11,7 +11,9 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
+#include <glm/geometric.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
@@ -19,6 +21,7 @@
 #include "util/random.hpp"
 #include "world/chest.hpp"
 #include "world/geometry.hpp"
+#include "world/monster.hpp"
 #include "world/obstacle.hpp"
 #include "world/torch.hpp"
 #include "world/world.hpp"
@@ -198,11 +201,45 @@ void place_chests(const DebugLayoutConfig& config, const LevelObjectChances& cha
     }
 }
 
+/// Places the monsters at random on the floor, see DebugLayout.
+std::vector<MonsterSpawn> place_monsters(const DebugLayoutConfig& config, const glm::vec2& start, const World& world,
+                                         LevelRng& rng) {
+    std::vector<MonsterSpawn> spawns;
+    const float clearance = config.monster_clearance;
+    const auto fits = [&](const glm::vec2& point) {
+        const Circle body{.center = point, .radius = clearance};
+        const auto blocks = [&](const Obstacle& obstacle) {
+            return obstacle.base_center.z < config.obstacle_height && intersects(obstacle.footprint(), body);
+        };
+        const auto ramp_blocks = [&](const Ramp& ramp) { return intersects(ramp.footprint(), body); };
+        const auto too_near = [&](const MonsterSpawn& other) {
+            return glm::distance(glm::vec2(other.position), point) < 2.0f * clearance;
+        };
+        return glm::distance(point, start) >= config.monster_min_start_distance &&
+               !std::ranges::any_of(world.obstacles(), blocks) && !std::ranges::any_of(world.ramps(), ramp_blocks) &&
+               !std::ranges::any_of(spawns, too_near);
+    };
+    for (int i = 0; i < config.monster_count; ++i) {
+        for (int attempt = 0; attempt < config.max_attempts_per_block; ++attempt) {
+            if (config.x_max - config.x_min < 2.0f * clearance || config.y_max - config.y_min < 2.0f * clearance) {
+                break;
+            }
+            const glm::vec2 point{random_float(rng, config.x_min + clearance, config.x_max - clearance),
+                                  random_float(rng, config.y_min + clearance, config.y_max - clearance)};
+            if (fits(point)) {
+                spawns.push_back({.position = {point, 0.0f}});
+                break;
+            }
+        }
+    }
+    return spawns;
+}
+
 /// Converts radians to degrees, for the level info.
 float degrees(float radians) { return radians * 180.0f / std::numbers::pi_v<float>; }
 
-/// Lists the obstacles, ceiling blocks, ramps, the exit and the chests, one per line.
-std::string describe(const World& world) {
+/// Lists the obstacles, ceiling blocks, ramps, the exit, the chests and the monsters, one per line.
+std::string describe(const World& world, std::span<const MonsterSpawn> monsters) {
     std::string info;
     for (const Obstacle& obstacle : world.obstacles()) {
         info += std::format("{:13} center ({:6.2f}, {:6.2f}, {:4.2f}), size {} x {} m, yaw {:5.1f} deg\n",
@@ -222,6 +259,10 @@ std::string describe(const World& world) {
         info += std::format("{:13} center ({:6.2f}, {:6.2f}, {:4.2f}), {}, facing {:5.1f} deg\n", "Chest",
                             chest.base_center.x, chest.base_center.y, chest.base_center.z, chest_look_name(chest.look),
                             degrees(chest.yaw));
+    }
+    for (const MonsterSpawn& monster : monsters) {
+        info += std::format("{:13} at ({:6.2f}, {:6.2f}, {:4.2f})\n", "Monster", monster.position.x, monster.position.y,
+                            monster.position.z);
     }
     return info;
 }
@@ -250,8 +291,14 @@ Level DebugLayout::generate(float clearance, LevelRng& rng) const {
     place_exit(config_, keep_clear, world, rng);
     // Chests come last, so they don't change the other random choices of a seed.
     place_chests(config_, chances_, world, rng);
-    std::string info = describe(world);
-    return {.layout = LayoutKind::kDebug, .world = std::move(world), .player_start = start, .info = std::move(info)};
+    // Monsters come after the chests, for the same reason.
+    std::vector<MonsterSpawn> monsters = place_monsters(config_, glm::vec2(start), world, rng);
+    std::string info = describe(world, monsters);
+    return {.layout = LayoutKind::kDebug,
+            .world = std::move(world),
+            .player_start = start,
+            .info = std::move(info),
+            .monsters = std::move(monsters)};
 }
 
 }  // namespace manifold

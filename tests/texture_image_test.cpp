@@ -235,5 +235,26 @@ TEST(DownscaleTest, ScalingToATexelDensityFitsTheLongerSideKeepingTheProportions
     EXPECT_EQ(same.pixels, image.pixels);
 }
 
+TEST(MonsterPlaceholderTest, IsAnOpaqueSquareWithADarkBorder) {
+    const Image image = make_monster_placeholder();
+    ASSERT_EQ(image.width, kMonsterPlaceholderSize);
+    ASSERT_EQ(image.height, kMonsterPlaceholderSize);
+    ASSERT_EQ(image.pixels.size(), static_cast<std::size_t>(kMonsterPlaceholderSize * kMonsterPlaceholderSize * 4));
+    const auto pixel = [&image](int x, int y) {
+        const std::size_t at =
+            ((static_cast<std::size_t>(y) * static_cast<std::size_t>(image.width)) + static_cast<std::size_t>(x)) * 4;
+        return std::array<std::uint8_t, 4>{image.pixels[at], image.pixels[at + 1], image.pixels[at + 2],
+                                           image.pixels[at + 3]};
+    };
+    for (std::size_t i = 3; i < image.pixels.size(); i += 4) {
+        EXPECT_EQ(image.pixels[i], 255);
+    }
+    EXPECT_EQ(pixel(0, 0), (std::array<std::uint8_t, 4>{0, 0, 0, 255}));
+    EXPECT_EQ(pixel(kMonsterPlaceholderSize - 1, 5), (std::array<std::uint8_t, 4>{0, 0, 0, 255}));
+    const std::array<std::uint8_t, 4> middle = pixel(kMonsterPlaceholderSize / 2, kMonsterPlaceholderSize / 2);
+    EXPECT_GT(middle[0], middle[1]);
+    EXPECT_GT(middle[0], middle[2]);
+}
+
 }  // namespace
 }  // namespace manifold

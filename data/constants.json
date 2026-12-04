@@ -40,6 +40,16 @@
     "full_damage_time": 120,
     "recovery": 10
   },
+  "monsters": {
+    "radius": 0.4,
+    "height": 1.6,
+    "speed": 2.0,
+    "acceleration": 8.0,
+    "max_hp": 100,
+    "approach_distance": 0.5,
+    "max_climb": 0.25,
+    "max_slope": 45
+  },
   "level_objects": {
     "torch_flames": {
       "orange": 0.5,

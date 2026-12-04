@@ -1,0 +1,188 @@
+#include "nav/monsters.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <memory>
+#include <numbers>
+#include <span>
+#include <stdexcept>
+#include <vector>
+
+#include <DetourCrowd.h>
+#include <DetourNavMesh.h>
+#include <DetourNavMeshQuery.h>
+#include <DetourStatus.h>
+#include <glm/geometric.hpp>
+#include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
+
+#include "nav/nav_mesh.hpp"
+#include "world/geometry.hpp"
+#include "world/monster.hpp"
+#include "world/world.hpp"
+
+namespace manifold {
+
+namespace {
+
+// See the coordinates of Detour in nav_mesh.cpp.
+std::array<float, 3> to_recast(const glm::vec3& point) { return {point.x, point.z, -point.y}; }
+
+glm::vec3 from_recast(const float* point) { return {point[0], -point[2], point[1]}; }
+
+/// How many times its radius a monster looks around for other monsters and walls to steer around, see
+/// dtCrowdAgentParams::collisionQueryRange.
+constexpr float kCollisionQueryRadii = 12.0f;
+/// How many times its radius ahead a monster looks for a shorter way along its path, see
+/// dtCrowdAgentParams::pathOptimizationRange.
+constexpr float kPathOptimizationRadii = 30.0f;
+/// How strongly monsters keep apart, see dtCrowdAgentParams::separationWeight.
+constexpr float kSeparationWeight = 2.0f;
+
+}  // namespace
+
+NavAgent monster_agent(const MonsterConfig& config) {
+    return {.radius = config.radius,
+            .height = config.height,
+            .max_climb = config.max_climb,
+            .max_slope = config.max_slope * std::numbers::pi_v<float> / 180.0f};
+}
+
+Monsters::Monsters(const World& world, const MonsterConfig& config, std::span<const MonsterSpawn> spawns)
+    : config_(config),
+      nav_mesh_(std::make_unique<NavMesh>(world, monster_agent(config))),
+      crowd_(dtAllocCrowd(), dtFreeCrowd),
+      monsters_(spawns.size()),
+      agents_(spawns.size(), -1),
+      approaching_(spawns.size(), false),
+      targets_(spawns.size()) {
+    if (!crowd_ ||
+        !crowd_->init(std::max(static_cast<int>(spawns.size()), 1), config.radius, &nav_mesh_->detour_mesh())) {
+        throw std::runtime_error("navigation: dtCrowd::init failed");
+    }
+    *crowd_->getEditableFilter(0) = nav_mesh_->filter();
+    for (std::size_t i = 0; i < spawns.size(); ++i) {
+        monsters_[i] = {.position = spawns[i].position,
+                        .velocity = glm::vec3(0.0f),
+                        .radius = config.radius,
+                        .height = config.height,
+                        .hp = config.max_hp,
+                        .max_hp = config.max_hp};
+        add_agent(i, spawns[i].position);
+    }
+}
+
+Monsters::~Monsters() = default;
+
+void Monsters::add_agent(std::size_t index, const glm::vec3& position) {
+    dtCrowdAgentParams params{};
+    params.radius = config_.radius;
+    params.height = config_.height;
+    params.maxAcceleration = config_.acceleration;
+    params.maxSpeed = config_.speed;
+    params.collisionQueryRange = config_.radius * kCollisionQueryRadii;
+    params.pathOptimizationRange = config_.radius * kPathOptimizationRadii;
+    params.separationWeight = kSeparationWeight;
+    params.updateFlags = DT_CROWD_ANTICIPATE_TURNS | DT_CROWD_OPTIMIZE_VIS | DT_CROWD_OPTIMIZE_TOPO |
+                         DT_CROWD_OBSTACLE_AVOIDANCE | DT_CROWD_SEPARATION;
+    params.obstacleAvoidanceType = 0;
+    params.queryFilterType = 0;
+    const std::array<float, 3> point = to_recast(position);
+    agents_[index] = crowd_->addAgent(point.data(), &params);
+    approaching_[index] = false;
+    targets_[index].reset();
+    Monster& monster = monsters_[index];
+    monster.velocity = glm::vec3(0.0f);
+    const dtCrowdAgent* agent = agents_[index] >= 0 ? crowd_->getAgent(agents_[index]) : nullptr;
+    // An agent away from the mesh is invalid, and its monster stays where it is.
+    monster.position =
+        agent != nullptr && agent->state != DT_CROWDAGENT_STATE_INVALID ? from_recast(agent->npos) : position;
+}
+
+void Monsters::read_crowd() {
+    for (std::size_t i = 0; i < monsters_.size(); ++i) {
+        if (agents_[i] < 0) {
+            continue;
+        }
+        const dtCrowdAgent* agent = crowd_->getAgent(agents_[i]);
+        if (agent->state == DT_CROWDAGENT_STATE_INVALID) {
+            monsters_[i].velocity = glm::vec3(0.0f);
+            continue;
+        }
+        monsters_[i].position = from_recast(agent->npos);
+        monsters_[i].velocity = from_recast(agent->vel);
+    }
+}
+
+void Monsters::update(float dt, const VerticalCylinder& player) {
+    // The point of the mesh nearest to the player's feet, where the monsters go.
+    const dtNavMeshQuery* query = crowd_->getNavMeshQuery();
+    const std::array<float, 3> feet = to_recast(player.base);
+    const std::array<float, 3> extents{kNavSearchExtents.x, kNavSearchExtents.z, kNavSearchExtents.y};
+    dtPolyRef target_polygon = 0;
+    std::array<float, 3> target{};
+    const bool reachable = dtStatusSucceed(query->findNearestPoly(feet.data(), extents.data(), crowd_->getFilter(0),
+                                                                  &target_polygon, target.data())) &&
+                           target_polygon != 0;
+    for (std::size_t i = 0; i < monsters_.size(); ++i) {
+        if (agents_[i] < 0) {
+            continue;
+        }
+        const Monster& monster = monsters_[i];
+        const float gap = glm::length(glm::vec2(player.base - monster.position)) - player.radius - monster.radius;
+        const bool level = std::abs(player.base.z - monster.position.z) < monster.height;
+        const float stop_gap = config_.approach_distance + (approaching_[i] ? 0.0f : kMonsterResumeGap);
+        if (level && gap <= stop_gap) {
+            if (approaching_[i]) {
+                crowd_->resetMoveTarget(agents_[i]);
+                approaching_[i] = false;
+                targets_[i].reset();
+            }
+            continue;
+        }
+        if (!reachable) {
+            continue;  // The monster goes on to where it was sent last, if anywhere.
+        }
+        const glm::vec3 goal = from_recast(target.data());
+        if (!approaching_[i] || !targets_[i] || glm::length(goal - *targets_[i]) > kMonsterRetargetDistance) {
+            crowd_->requestMoveTarget(agents_[i], target_polygon, target.data());
+            approaching_[i] = true;
+            targets_[i] = goal;
+        }
+    }
+    crowd_->update(dt, nullptr);
+    read_crowd();
+}
+
+void Monsters::set_door_passable(std::size_t index, bool passable) {
+    if (nav_mesh_->door_passable(index) == passable) {
+        return;
+    }
+    nav_mesh_->set_door_passable(index, passable);
+    // The crowd checks only whether the polygons of a path still exist, not whether they may be walked on, so the
+    // monsters that walk are sent again, and search new paths.
+    for (std::size_t i = 0; i < monsters_.size(); ++i) {
+        targets_[i].reset();
+    }
+}
+
+void Monsters::geometry_changed(const World& world, const Box2& area) {
+    nav_mesh_->rebuild(world, area);
+    // The crowd finds the monsters on the new polygons, and searches paths that crossed the old ones again.
+    for (std::size_t i = 0; i < monsters_.size(); ++i) {
+        targets_[i].reset();
+    }
+}
+
+void Monsters::place(std::size_t index, const glm::vec3& position, int hp) {
+    Monster& monster = monsters_.at(index);
+    monster.hp = std::clamp(hp, 0, monster.max_hp);
+    if (agents_[index] >= 0) {
+        crowd_->removeAgent(agents_[index]);
+    }
+    add_agent(index, position);
+}
+
+}  // namespace manifold

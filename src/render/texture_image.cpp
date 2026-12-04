@@ -335,4 +335,20 @@ Image make_door_texture(DoorLook look) {
     return image;
 }
 
+Image make_monster_placeholder() {
+    Image image{.width = kMonsterPlaceholderSize, .height = kMonsterPlaceholderSize, .pixels = {}};
+    image.pixels.reserve(static_cast<std::size_t>(kMonsterPlaceholderSize) * kMonsterPlaceholderSize * kChannels);
+    for (int y = 0; y < kMonsterPlaceholderSize; ++y) {
+        for (int x = 0; x < kMonsterPlaceholderSize; ++x) {
+            const bool border =
+                x == 0 || y == 0 || x == kMonsterPlaceholderSize - 1 || y == kMonsterPlaceholderSize - 1;
+            const std::uint8_t red = border ? 0 : 150;
+            const std::uint8_t green = border ? 0 : 30;
+            const std::uint8_t blue = border ? 0 : 30;
+            image.pixels.insert(image.pixels.end(), {red, green, blue, std::uint8_t{255}});
+        }
+    }
+    return image;
+}
+
 }  // namespace manifold

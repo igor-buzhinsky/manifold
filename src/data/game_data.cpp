@@ -74,6 +74,8 @@ constexpr Range kCount{.min = 1.0, .max = kIntMax};
 constexpr Range kLightRange{.min = 0.1, .max = kFloatMax};
 /// Most characters of a party: as many as the HUD has room for, see layout_party_hud().
 constexpr Range kPartySize{.min = 1.0, .max = 6.0};
+/// A slope in degrees, above 0 (flat) and up to 90 (upright).
+constexpr Range kSlopeDegrees{.min = 0.0, .max = 90.0, .above_min = true};
 
 /// A limit of a Range for messages: without an exponent if it is a whole number, e.g. "1000000" rather than "1e+06".
 std::string format_limit(double limit) {
@@ -337,6 +339,9 @@ void read_debug(FieldReader& reader, DebugLayoutConfig& debug) {
     reader.number("torch_spacing", debug.torch_spacing, kPositive);
     reader.number("torch_height", debug.torch_height, kNonNegative);
     reader.number("torches_per_chest", debug.torches_per_chest, kSmallCount);
+    reader.number("monster_count", debug.monster_count, kSmallCount);
+    reader.number("monster_min_start_distance", debug.monster_min_start_distance, kNonNegative);
+    reader.number("monster_clearance", debug.monster_clearance, kPositive);
     reader.order("x_min", debug.x_min, "x_max", debug.x_max, true);
     reader.order("y_min", debug.y_min, "y_max", debug.y_max, true);
     // Each wall gets a torch every torch_spacing, see DebugLayout.
@@ -503,6 +508,17 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     drowning.number("full_damage_time", game.drowning.full_damage_time, kPositive);
     drowning.number("recovery", game.drowning.recovery, kPositive);
     drowning.finish();
+
+    FieldReader monsters = file.object("monsters");
+    monsters.number("radius", game.monsters.radius, kPositive);
+    monsters.number("height", game.monsters.height, kPositive);
+    monsters.number("speed", game.monsters.speed, kPositive);
+    monsters.number("acceleration", game.monsters.acceleration, kPositive);
+    monsters.number("max_hp", game.monsters.max_hp, kCount);
+    monsters.number("approach_distance", game.monsters.approach_distance, kNonNegative);
+    monsters.number("max_climb", game.monsters.max_climb, kNonNegative);
+    monsters.number("max_slope", game.monsters.max_slope, kSlopeDegrees);
+    monsters.finish();
 
     FieldReader objects = file.object("level_objects");
     LevelObjectChances& chances = game.level.object_chances;

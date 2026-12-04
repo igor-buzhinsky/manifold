@@ -56,6 +56,14 @@ struct SavedItemPile {
     bool operator==(const SavedItemPile&) const = default;
 };
 
+/// A monster in a save made in the middle of a level, see Monster.
+struct SavedMonster {
+    glm::vec3 position{0.0f};  ///< The point between its feet, see Monster::position.
+    int hp = 0;                ///< Its hit points, 0 or more, see Monster::hp.
+
+    bool operator==(const SavedMonster&) const = default;
+};
+
 /// What changed in a level since its start, for a save made in the middle of it, see SavedGame::progress.
 struct LevelProgress {
     double time = 0.0;             ///< Game time when the save was made, in seconds, see Game::time().
@@ -72,6 +80,9 @@ struct LevelProgress {
     std::vector<SavedItemPile> piles = {};  // NOLINT(readability-redundant-member-init)
     /// The party's breath, see Game::breath().
     Breath breath = {};  // NOLINT(readability-redundant-member-init)
+    /// Each monster of Level::monsters, in the same order, see Game::monsters(). Empty in saves made before levels had
+    /// monsters, whose monsters start at their spawns.
+    std::vector<SavedMonster> monsters = {};  // NOLINT(readability-redundant-member-init)
 
     bool operator==(const LevelProgress&) const = default;
 };
@@ -126,8 +137,9 @@ inline constexpr int kSaveFormatVersion = 6;
 /// object with `position` [x, y, z], `yaw`, `pitch`, `vertical_speed`, `horizontal_velocity` [x, y] and `on_ground`),
 /// `doors` (an array with an object of `openness` and `target` for each door), `chests` (an array with an array of
 /// stacks of items for each chest, as in `inventory`), `piles` (an array with an object for each pile of items on
-/// the floor: its `center` [x, y, z] and its `items`, stacks as in `inventory`) and `breath` (an object with `air`
-/// and `drowning_time`, see Breath).
+/// the floor: its `center` [x, y, z] and its `items`, stacks as in `inventory`), `breath` (an object with `air`
+/// and `drowning_time`, see Breath) and `monsters` (an array with an object of `position` [x, y, z] and `hp` for each
+/// monster).
 std::string save_to_json(const SavedGame& save);
 
 /// Reads a save written by save_to_json().
@@ -145,7 +157,8 @@ std::string save_to_json(const SavedGame& save);
 ///         and a `yaw` within [0, 2 pi), doors with an `openness` from 0 to 1 and a `target` of 0 or 1, piles with at
 ///         least one stack, and a `breath` with a non-negative `air` and `drowning_time`, which Game::load() cuts to
 ///         DrowningConfig::breath. `piles` may be missing, in saves made before items could be dropped, which have
-///         none. Unknown fields are ignored.
+///         none, and so may `monsters`, in saves made before levels had monsters; a monster must have a finite
+///         `position` and an `hp` of 0 or more. Unknown fields are ignored.
 SavedGame parse_saved_game(std::string_view json);
 
 /// Writes a save file, replacing the old one.

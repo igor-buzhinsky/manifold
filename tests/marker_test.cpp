@@ -1,11 +1,15 @@
 #include "render/marker.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstddef>
 #include <numbers>
+#include <span>
 #include <vector>
 
 #include <glm/geometric.hpp>
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <gtest/gtest.h>
 
@@ -36,6 +40,24 @@ TEST(MarkerTest, ArrowTrianglesFaceUp) {
             EXPECT_GT(normal.z, 0.0f);
         }
     }
+}
+
+TEST(MarkerTest, LinesAreStripsOfTheirWidthAlongTheSegments) {
+    const std::vector<std::array<glm::vec3, 2>> segments{
+        {glm::vec3(0.0f, 0.0f, 1.0f), glm::vec3(2.0f, 0.0f, 1.0f)},
+        {glm::vec3(1.0f, 1.0f, 0.0f), glm::vec3(1.0f, 1.0f, 3.0f)},  // Upright: no strip.
+        {glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 3.0f, 1.0f)},
+    };
+    const std::vector<glm::vec3> lines = build_lines(segments);
+    ASSERT_EQ(lines.size(), 12U);
+    for (const glm::vec3& corner : std::span(lines).first(6)) {
+        EXPECT_NEAR(std::abs(corner.y), kMarkerLineWidth / 2.0f, 1e-6f);
+        EXPECT_EQ(corner.z, 1.0f);
+    }
+    for (const glm::vec3& corner : std::span(lines).last(6)) {
+        EXPECT_NEAR(std::abs(corner.x), kMarkerLineWidth / 2.0f, 1e-6f);
+    }
+    EXPECT_TRUE(build_lines({}).empty());
 }
 
 }  // namespace

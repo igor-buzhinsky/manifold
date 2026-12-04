@@ -50,6 +50,38 @@ target_link_libraries(imgui PUBLIC SDL3::SDL3 PRIVATE ${CMAKE_DL_LIBS})
 # Keeps the game from using names that ImGui is about to remove.
 target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
 
+# Recast, Detour and DetourCrowd: navigation meshes and the movement of monsters on them, see src/nav/.
+FetchContent_MakeAvailable(recastnavigation)
+set(RECAST_DIR ${recastnavigation_SOURCE_DIR})
+add_library(recastnavigation STATIC
+    ${RECAST_DIR}/Recast/Source/Recast.cpp
+    ${RECAST_DIR}/Recast/Source/RecastAlloc.cpp
+    ${RECAST_DIR}/Recast/Source/RecastArea.cpp
+    ${RECAST_DIR}/Recast/Source/RecastAssert.cpp
+    ${RECAST_DIR}/Recast/Source/RecastContour.cpp
+    ${RECAST_DIR}/Recast/Source/RecastFilter.cpp
+    ${RECAST_DIR}/Recast/Source/RecastLayers.cpp
+    ${RECAST_DIR}/Recast/Source/RecastMesh.cpp
+    ${RECAST_DIR}/Recast/Source/RecastMeshDetail.cpp
+    ${RECAST_DIR}/Recast/Source/RecastRasterization.cpp
+    ${RECAST_DIR}/Recast/Source/RecastRegion.cpp
+    ${RECAST_DIR}/Detour/Source/DetourAlloc.cpp
+    ${RECAST_DIR}/Detour/Source/DetourAssert.cpp
+    ${RECAST_DIR}/Detour/Source/DetourCommon.cpp
+    ${RECAST_DIR}/Detour/Source/DetourNavMesh.cpp
+    ${RECAST_DIR}/Detour/Source/DetourNavMeshBuilder.cpp
+    ${RECAST_DIR}/Detour/Source/DetourNavMeshQuery.cpp
+    ${RECAST_DIR}/Detour/Source/DetourNode.cpp
+    ${RECAST_DIR}/DetourCrowd/Source/DetourCrowd.cpp
+    ${RECAST_DIR}/DetourCrowd/Source/DetourLocalBoundary.cpp
+    ${RECAST_DIR}/DetourCrowd/Source/DetourObstacleAvoidance.cpp
+    ${RECAST_DIR}/DetourCrowd/Source/DetourPathCorridor.cpp
+    ${RECAST_DIR}/DetourCrowd/Source/DetourPathQueue.cpp
+    ${RECAST_DIR}/DetourCrowd/Source/DetourProximityGrid.cpp
+)
+target_include_directories(recastnavigation SYSTEM PUBLIC
+    ${RECAST_DIR}/Recast/Include ${RECAST_DIR}/Detour/Include ${RECAST_DIR}/DetourCrowd/Include)
+
 # glad loads OpenGL functions. It is generated code kept in the repo, see external/glad/README.md.
 add_library(glad STATIC external/glad/src/gl.c)
 target_include_directories(glad SYSTEM PUBLIC external/glad/include)
@@ -87,6 +119,8 @@ add_library(manifold_core STATIC
     src/level/level.cpp
     src/level/room_layout.cpp
     src/level/texture_kind.cpp
+    src/nav/monsters.cpp
+    src/nav/nav_mesh.cpp
     src/party/drowning.cpp
     src/party/fall_damage.cpp
     src/party/party.cpp
@@ -141,7 +175,7 @@ add_library(manifold_core STATIC
     src/world/world.cpp
 )
 target_include_directories(manifold_core PUBLIC src)
-target_link_libraries(manifold_core PUBLIC glm::glm stb stb_vorbis PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(manifold_core PUBLIC glm::glm stb stb_vorbis PRIVATE nlohmann_json::nlohmann_json recastnavigation)
 target_compile_options(manifold_core PRIVATE ${MANIFOLD_WARNINGS})
 
 add_executable(manifold
@@ -194,6 +228,7 @@ install(FILES ${stb_SOURCE_DIR}/LICENSE DESTINATION licenses RENAME stb.txt)
 install(FILES ${imgui_SOURCE_DIR}/LICENSE.txt DESTINATION licenses RENAME imgui.txt)
 install(FILES ${nlohmann_json_SOURCE_DIR}/LICENSE.MIT DESTINATION licenses RENAME nlohmann_json.txt)
 install(FILES external/glad/LICENSE DESTINATION licenses RENAME glad.txt)
+install(FILES ${recastnavigation_SOURCE_DIR}/License.txt DESTINATION licenses RENAME recastnavigation.txt)
 # A MinGW build has the MinGW-w64 runtime, with winpthreads, linked in, whose license asks for its notice in copies.
 # Ubuntu's package of it has the notices of all its parts in one file. (GCC's own runtime libraries need none.)
 if(MINGW)
@@ -248,8 +283,10 @@ if(MANIFOLD_BUILD_TESTS)
         tests/loot_test.cpp
         tests/marker_test.cpp
         tests/menu_screen_test.cpp
+        tests/monsters_test.cpp
         tests/mouse_look_test.cpp
         tests/movement_sim_test.cpp
+        tests/nav_mesh_test.cpp
         tests/overlay_mesh_test.cpp
         tests/party_hud_test.cpp
         tests/spell_hud_test.cpp
