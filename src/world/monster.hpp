@@ -48,7 +48,7 @@ struct Monster {
     float height = 0.0f;       ///< Height of its body, in metres.
     /// Hit points, from 0 to `max_hp`. Nothing changes them yet.
     int hp = 0;
-    int max_hp = 0;
+    int max_hp = 0;  ///< Hit points of the monster when unhurt.
 
     /// The monster's body, as an upright cylinder.
     VerticalCylinder body() const { return {.base = position, .radius = radius, .height = height}; }

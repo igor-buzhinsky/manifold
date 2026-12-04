@@ -130,15 +130,14 @@ Game::Game(const GameConfig& config, Level level, std::uint64_t seed)
       level_start_magic_(magic_),
       chest_inventories_(level_chest_inventories(level_)),
       doors_(level_.world.doors().size()),
-      monster_config_(config.monsters) {
-    start_monsters();
-}
+      monster_config_(config.monsters),
+      monsters_(make_monsters(level_)) {}
 
-void Game::start_monsters() {
-    monsters_.reset();
-    if (!level_.monsters.empty()) {
-        monsters_ = std::make_unique<Monsters>(level_.world, monster_config_, level_.monsters);
+std::unique_ptr<Monsters> Game::make_monsters(const Level& level) const {
+    if (level.monsters.empty()) {
+        return nullptr;
     }
+    return std::make_unique<Monsters>(level.world, monster_config_, level.monsters);
 }
 
 std::span<const Monster> Game::monsters() const {
@@ -183,17 +182,19 @@ void Game::teleport(const glm::vec3& position, std::optional<float> yaw) {
 
 void Game::next_level() {
     const std::uint64_t seed = next_level_seed(seed_);
-    start_level(generate_game_level(level_config_, std::nullopt, player_params_, seed, level_number_ + 1), seed,
-                level_number_ + 1, std::nullopt);
+    Level level = generate_game_level(level_config_, std::nullopt, player_params_, seed, level_number_ + 1);
+    std::unique_ptr<Monsters> monsters = make_monsters(level);
+    start_level(std::move(level), std::move(monsters), seed, level_number_ + 1, std::nullopt);
 }
 
 void Game::new_game(std::uint64_t seed, std::optional<LayoutKind> layout) {
     Level level = generate_game_level(level_config_, layout, player_params_, seed, 0);
+    std::unique_ptr<Monsters> monsters = make_monsters(level);
     time_ = 0.0;
     party_ = make_new_party(seed);
     magic_ = PartyMagic::fresh(magic_config_);
     inventory_ = Inventory{};
-    start_level(std::move(level), seed, 0, layout);
+    start_level(std::move(level), std::move(monsters), seed, 0, layout);
 }
 
 namespace {
@@ -241,19 +242,14 @@ void Game::load(const SavedGame& save) {
     if (save.progress) {
         const std::size_t doors = level.world.doors().size();
         const std::size_t chests = level.world.chests().size();
-        const std::size_t monsters = level.monsters.size();
-        if (!save.progress->monsters.empty() && save.progress->monsters.size() != monsters) {
-            throw std::runtime_error(
-                std::format("the saved level has {} monsters, but the level generated from its seed has {}",
-                            save.progress->monsters.size(), monsters));
-        }
         if (save.progress->doors.size() != doors || save.progress->chests.size() != chests) {
             throw std::runtime_error(std::format(
                 "the saved level has {} doors and {} chests, but the level generated from its seed has {} and {}",
                 save.progress->doors.size(), save.progress->chests.size(), doors, chests));
         }
     }
-    // The items first, which can fail, so that a failure changes nothing.
+    // The monsters and the items first, which can fail, so that a failure changes nothing.
+    std::unique_ptr<Monsters> monsters = make_monsters(level);
     Inventory start_inventory = items_of_stacks(level_config_.items, save.inventory, "the party");
     Inventory progress_inventory;
     std::vector<Inventory> chest_inventories;
@@ -274,7 +270,7 @@ void Game::load(const SavedGame& save) {
     party_ = save.party;
     magic_ = cut_spells(save.magic, magic_config_);
     inventory_ = std::move(start_inventory);
-    start_level(std::move(level), save.seed, save.level_number, save.layout);
+    start_level(std::move(level), std::move(monsters), save.seed, save.level_number, save.layout);
     if (!save.progress) {
         return;
     }
@@ -294,10 +290,10 @@ void Game::load(const SavedGame& save) {
     breath_ = progress.breath;
     climbing_ = false;
     breath_.air = std::min(breath_.air, drowning_config_.breath);
-    if (monsters_) {
-        for (std::size_t i = 0; i < progress.monsters.size(); ++i) {
-            monsters_->place(i, progress.monsters[i].position, progress.monsters[i].hp);
-        }
+    // The data files may have changed the number of monsters since the save was made: the extra ones stay at their
+    // spawns, and saved ones beyond the level's are left out.
+    for (std::size_t i = 0; i < std::min(progress.monsters.size(), this->monsters().size()); ++i) {
+        monsters_->place(i, progress.monsters[i].position, progress.monsters[i].hp);
     }
 }
 
@@ -344,8 +340,10 @@ SavedGame Game::progress_save() const {
     return save;
 }
 
-void Game::start_level(Level level, std::uint64_t seed, int level_number, std::optional<LayoutKind> layout) {
+void Game::start_level(Level level, std::unique_ptr<Monsters> monsters, std::uint64_t seed, int level_number,
+                       std::optional<LayoutKind> layout) {
     level_ = std::move(level);
+    monsters_ = std::move(monsters);
     seed_ = seed;
     given_layout_ = layout;
     level_number_ = level_number;
@@ -371,7 +369,6 @@ void Game::start_level(Level level, std::uint64_t seed, int level_number, std::o
     last_fall_impact_.reset();
     breath_ = Breath::full(drowning_config_);
     climbing_ = false;
-    start_monsters();
 }
 
 bool Game::cast(Spell spell) {
@@ -570,14 +567,14 @@ bool Game::set_door_open(std::size_t index, bool open) {
     }
     if (!open) {
         const Obstacle blocker = level_.world.doors()[index].blocker();
-        // A monster in the door's part of the navigation mesh, which reaches a little beyond its blocker, would be
-        // moved off it.
-        const auto in_door = [&](const Monster& monster) {
-            return find_contact(monster.body(), blocker).has_value() ||
-                   (monsters_ && monsters_->nav_mesh().in_door_zone(index, monster.position));
-        };
-        if (find_contact(player_.body(), blocker) || std::ranges::any_of(monsters(), in_door)) {
+        if (find_contact(player_.body(), blocker)) {
             return false;
+        }
+        // A monster on the door's polygons, which reach a little beyond its blocker, would be moved off them.
+        for (std::size_t i = 0; i < monsters().size(); ++i) {
+            if (find_contact(monsters()[i].body(), blocker) || monsters_->stands_on_door(i, index)) {
+                return false;
+            }
         }
     }
     door.target = target;

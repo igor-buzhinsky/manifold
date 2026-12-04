@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <functional>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <utility>
@@ -168,6 +169,30 @@ World world_with_door() {
     return world;
 }
 
+TEST(MonstersTest, AMonsterOnAnObstacleThatDisappearsLandsOnTheFloorBelow) {
+    World world = empty_world();
+    world.add_obstacle({.base_center = {5.0f, 0.0f, 0.0f}, .half_size = {2.0f, 2.0f}, .height = 3.0f});
+    Monsters monsters(world, MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {5.0f, 0.0f, 3.0f}}});
+    const VerticalCylinder player = player_at({-5.0f, 0.0f, 0.0f});
+    run(monsters, player, 1.0f);
+    ASSERT_NEAR(monsters.monsters()[0].position.z, 3.0f, 0.1f);
+    monsters.geometry_changed(empty_world(), {.min = {3.0f, -2.0f}, .max = {7.0f, 2.0f}});
+    EXPECT_NEAR(monsters.monsters()[0].position.z, 0.0f, 0.1f);
+    run(monsters, player, 8.0f);
+    EXPECT_LT(gap(monsters.monsters()[0], player), MonsterConfig{}.approach_distance + 0.05f);
+}
+
+TEST(MonstersTest, AMonsterAwayFromTheMeshWalksOnceTheMeshReachesIt) {
+    World world = empty_world();
+    world.add_obstacle({.base_center = {5.0f, 0.0f, 0.0f}, .half_size = {4.0f, 4.0f}, .height = 3.0f});
+    // Inside the block, far from its top and sides.
+    Monsters monsters(world, MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {5.0f, 0.0f, 0.0f}}});
+    const VerticalCylinder player = player_at({-5.0f, 0.0f, 0.0f});
+    monsters.geometry_changed(empty_world(), {.min = {1.0f, -4.0f}, .max = {9.0f, 4.0f}});
+    run(monsters, player, 10.0f);
+    EXPECT_LT(gap(monsters.monsters()[0], player), MonsterConfig{}.approach_distance + 0.05f);
+}
+
 TEST(MonstersTest, MonstersDontWalkThroughADoorThatIsntPassable) {
     Monsters monsters(world_with_door(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {3.0f, -5.0f, 0.0f}}});
     monsters.set_door_passable(0, false);
@@ -180,6 +205,16 @@ TEST(MonstersTest, MonstersDontWalkThroughADoorThatIsntPassable) {
     monsters.set_door_passable(0, true);
     run(monsters, player, 8.0f);
     EXPECT_LT(gap(monsters.monsters()[0], player), MonsterConfig{}.approach_distance + 0.05f);
+}
+
+TEST(MonstersTest, AMonsterInADoorwayStandsOnTheDoor) {
+    const Monsters monsters(
+        world_with_door(), MonsterConfig{},
+        std::vector<MonsterSpawn>{{.position = {0.0f, 0.0f, 0.0f}}, {.position = {3.0f, -5.0f, 0.0f}}});
+    EXPECT_TRUE(monsters.stands_on_door(0, 0));
+    EXPECT_FALSE(monsters.stands_on_door(1, 0));
+    EXPECT_FALSE(monsters.stands_on_door(0, 1));
+    EXPECT_THROW(static_cast<void>(monsters.stands_on_door(2, 0)), std::out_of_range);
 }
 
 TEST(MonstersTest, APlacedMonsterStandsStillWithItsHitPoints) {
@@ -268,26 +303,38 @@ TEST(GameMonstersTest, MonstersOfASaveWithoutThemStartAtTheirSpawns) {
     for (std::size_t i = 0; i < 2; ++i) {
         EXPECT_LT(glm::distance(game.monsters()[i].position, game.level().monsters[i].position), 0.1f);
     }
-    save.progress->monsters.resize(3);
-    EXPECT_THROW(game.load(save), std::runtime_error);
+}
+
+TEST(GameMonstersTest, AnotherNumberOfSavedMonstersPlacesThoseThatTheLevelHas) {
+    Game game(config_with_monsters(2), 1, LayoutKind::kDebug);
+    SavedGame save = game.progress_save();
+    save.progress->monsters = {{.position = {1.0f, 18.0f, 0.0f}, .hp = 30},
+                               {.position = {-1.0f, 18.0f, 0.0f}, .hp = 40},
+                               {.position = {3.0f, 18.0f, 0.0f}, .hp = 50}};
+    game.load(save);
+    ASSERT_EQ(game.monsters().size(), 2U);
+    EXPECT_LT(glm::distance(game.monsters()[1].position, glm::vec3(-1.0f, 18.0f, 0.0f)), 0.1f);
+    EXPECT_EQ(game.monsters()[1].hp, 40);
+    save.progress->monsters.resize(1);
+    game.load(save);
+    EXPECT_EQ(game.monsters()[0].hp, 30);
+    EXPECT_LT(glm::distance(game.monsters()[1].position, game.level().monsters[1].position), 0.1f);
 }
 
 TEST(GameMonstersTest, ADoorDoesntCloseOnAMonster) {
     Level level = make_door_level();
-    // The player is near the door, so the monster in it stays there.
-    level.player_start = {0.0f, -1.5f, 0.0f};
-    level.monsters = {{.position = {0.0f, 0.0f, 0.0f}}};
+    // Beyond the door, which it walks through once it opens, and stops in, near the player.
+    level.player_start = {0.0f, -1.3f, 0.0f};
+    level.monsters = {{.position = {0.0f, 3.0f, 0.0f}}};
     Game game(GameConfig{}, std::move(level));
     ASSERT_TRUE(game.set_door_open(0, true));
-    for (int frame = 0; frame < 100 && !game.doors()[0].passable(); ++frame) {
+    for (int frame = 0; frame < 300; ++frame) {
         game.update({}, kFrame);
     }
     ASSERT_TRUE(game.doors()[0].passable());
-    for (int frame = 0; frame < 50; ++frame) {
-        game.update({}, kFrame);
-    }
-    ASSERT_TRUE(game.nav_mesh()->in_door_zone(0, game.monsters()[0].position));
+    ASSERT_LT(std::abs(game.monsters()[0].position.y), 0.5f);
     EXPECT_FALSE(game.set_door_open(0, false));
+    EXPECT_TRUE(game.doors()[0].passable());
 }
 
 }  // namespace

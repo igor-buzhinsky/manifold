@@ -170,6 +170,7 @@ public:
     /// \param level  The level. The player starts at its start.
     /// \param seed   The seed reported by seed(). The next level is generated from next_level_seed() of it. The party
     ///               is made from it, as by new_game().
+    /// \throws std::runtime_error if the navigation mesh of the level's monsters can't be built.
     Game(const GameConfig& config, Level level, std::uint64_t seed = 0);
 
     /// Advances the game by one frame.
@@ -256,11 +257,15 @@ public:
     /// are cut to their durations, which the data files may have shortened.
     ///
     /// With progress, level_start_save() still gives the save's start of the level, and the game time, the party, its
-    /// magic and items, the player, the doors, what the chests hold and the piles of items become those of the
-    /// progress. Piles whose items are all unknown are left out. The player moves on as they moved then, e.g. falling,
+    /// magic and items, the player, the doors, what the chests hold, the piles of items and the monsters become those
+    /// of the progress. Piles whose items are all unknown are left out. A save without monsters, made before levels had
+    /// them, leaves them at their spawns, and if the level has another number of monsters, e.g. since the data files
+    /// changed, those beyond the saved ones stay at their spawns, and saved ones beyond the level's are left out. The
+    /// player moves on as they moved then, e.g. falling,
     /// but footsteps, splashes and surfacings start again as at the start of a level.
     ///
-    /// \throws std::runtime_error if the level can't be generated, if the progress has another number of doors or
+    /// \throws std::runtime_error if the level or the navigation mesh of its monsters can't be generated, if the
+    /// progress has another number of doors or
     ///         chests than the level, e.g. since level generation changed, or if the saved stacks of a kind of item
     ///         have more items together than a stack can hold (std::overflow_error). The current level then stays.
     void load(const SavedGame& save);
@@ -300,7 +305,7 @@ public:
     /// \param open  True to open it, false to close it.
     /// \return False if the door doesn't start to move: it is moving, it is already open or closed as wanted, or it
     ///         should close while the player or a monster overlaps it, see Door::blocker(), or while a monster stands
-    ///         on the door's part of the navigation mesh, see NavMesh::in_door_zone().
+    ///         on the door's polygons of the navigation mesh, see Monsters::stands_on_door().
     /// \throws std::out_of_range if there is no such door.
     bool set_door_open(std::size_t index, bool open);
 
@@ -550,10 +555,12 @@ private:
     /// Puts the player at the start of a new level, which replaces the current one, see next_level().
     ///
     /// \param level        The new level.
+    /// \param monsters     Its monsters, see make_monsters().
     /// \param seed         The seed it was generated from.
     /// \param level_number How many levels came before it.
     /// \param layout       The layout it was generated with, if it was given rather than chosen from the seed.
-    void start_level(Level level, std::uint64_t seed, int level_number, std::optional<LayoutKind> layout);
+    void start_level(Level level, std::unique_ptr<Monsters> monsters, std::uint64_t seed, int level_number,
+                     std::optional<LayoutKind> layout);
 
     /// Counts the footsteps of a frame, see take_footsteps(), after the player moved and on_ground() was updated.
     ///
@@ -601,8 +608,10 @@ private:
     /// The blockers of the doors that are not passable, see Door::blocker().
     std::vector<Obstacle> door_blockers() const;
 
-    /// Puts the monsters of the level at their spawns, and builds their navigation mesh, if the level has any.
-    void start_monsters();
+    /// The monsters of `level` at their spawns, with their navigation mesh, or none if the level has no spawns.
+    ///
+    /// \throws std::runtime_error if the mesh can't be built.
+    std::unique_ptr<Monsters> make_monsters(const Level& level) const;
     /// Tells the monsters which doors are passable, and moves them, see update().
     void update_monsters(float dt);
 

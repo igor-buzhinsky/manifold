@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <numbers>
 #include <optional>
@@ -62,6 +63,8 @@ constexpr unsigned char kDoorArea = 1;
 /// The flags of polygons: whether bodies may walk on them, or they are at a door that isn't passable.
 constexpr unsigned short kWalkFlag = 1;
 constexpr unsigned short kClosedDoorFlag = 2;
+
+static_assert(sizeof(dtPolyRef) == sizeof(std::uint32_t), "NavMesh::polygon_door() takes 32-bit references");
 
 std::array<float, 3> to_recast(const glm::vec3& point) { return {point.x, point.z, -point.y}; }
 
@@ -175,6 +178,16 @@ RotatedRectangle door_zone(const Door& door, float radius) {
     RotatedRectangle zone = door.blocker().footprint();
     zone.half_size.y += radius + kCellSize;
     return zone;
+}
+
+/// The mean of the corners of a polygon of a tile, in the world.
+glm::vec3 polygon_center(const dtMeshTile& tile, const dtPoly& polygon) {
+    glm::vec3 center{0.0f};
+    const int corners = polygon.vertCount;
+    for (int v = 0; v < corners; ++v) {
+        center += from_recast(&tile.verts[static_cast<std::ptrdiff_t>(polygon.verts[v]) * 3]);
+    }
+    return center / static_cast<float>(corners);
 }
 
 /// Converts a Recast or Detour failure into an exception.
@@ -441,22 +454,29 @@ void NavMesh::update_door_flags() {
             if (polygon.getArea() != kDoorArea) {
                 continue;
             }
-            glm::vec3 center{0.0f};
-            const int corners = polygon.vertCount;
-            for (int v = 0; v < corners; ++v) {
-                center += from_recast(&tile->verts[static_cast<std::ptrdiff_t>(polygon.verts[v]) * 3]);
-            }
-            center /= static_cast<float>(polygon.vertCount);
-            unsigned short flags = kWalkFlag;
-            for (std::size_t d = 0; d < doors_.size(); ++d) {
-                if (in_door_zone(d, center)) {
-                    flags = door_passable_[d] ? kWalkFlag : kClosedDoorFlag;
-                    break;
-                }
-            }
-            mesh_->setPolyFlags(base | static_cast<dtPolyRef>(p), flags);
+            const std::optional<std::size_t> door = door_of_center(polygon_center(*tile, polygon));
+            const bool closed = door && !door_passable_[*door];
+            mesh_->setPolyFlags(base | static_cast<dtPolyRef>(p), closed ? kClosedDoorFlag : kWalkFlag);
         }
     }
+}
+
+std::optional<std::size_t> NavMesh::door_of_center(const glm::vec3& center) const {
+    for (std::size_t d = 0; d < doors_.size(); ++d) {
+        if (in_door_zone(d, center)) {
+            return d;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<std::size_t> NavMesh::polygon_door(std::uint32_t polygon) const {
+    const dtMeshTile* tile = nullptr;
+    const dtPoly* poly = nullptr;
+    if (dtStatusFailed(mesh_->getTileAndPolyByRef(polygon, &tile, &poly)) || poly->getArea() != kDoorArea) {
+        return std::nullopt;
+    }
+    return door_of_center(polygon_center(*tile, *poly));
 }
 
 bool NavMesh::in_door_zone(std::size_t index, const glm::vec3& point) const {

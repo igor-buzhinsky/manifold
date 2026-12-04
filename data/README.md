@@ -66,11 +66,11 @@ here doesn't break them, except a test that these files load without problems or
     and how much lower than the player's feet the floor of a drop may be (`max_drop_depth`, in metres, at least
     `drop_distance` and the player's `radius` together: a drop down a ramp of 45° is up to 1 m lower, one over a hole
     far more).
-  - `monsters`: what monsters are like (`MonsterConfig` in `src/world/monster.hpp`): the `radius` and `height` of
-    their bodies in metres, their fastest `speed` in metres per second and their `acceleration` in metres per second
+  - `monsters`: what monsters are like (`MonsterConfig` in `src/world/monster.hpp`): the `radius` and `height` (at least
+    0.15 m) of their bodies in metres, their fastest `speed` in metres per second and their `acceleration` in metres per second
     squared, their `max_hp`, how close they come to the player (`approach_distance`, the gap between their bodies in
     metres), and the highest step (`max_climb`, in metres) and steepest slope (`max_slope`, in degrees, above 0 and up
-    to 90) that they walk on, which shape their navigation mesh.
+    to 89) that they walk on, which shape their navigation mesh.
   - `lighting`: the `candlelight` (`color` as linear RGB, `intensity` at 1 m, `range` in metres), the `intensity` and
     `range` of each `torch` and of the `exit`, the `fade_distance` over which lights fade out before they are left out,
     and the `level_ambient_luminance` of the ambient light of the levels that have it. The debug overlay changes the

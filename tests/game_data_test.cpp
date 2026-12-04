@@ -255,7 +255,7 @@ TEST(GameDataTest, ListsEveryProblemOfTheConstants) {
     const std::string problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
     EXPECT_TRUE(contains(problems, "constants.json: player.radius is 0, not a positive number"));
     EXPECT_TRUE(contains(problems, "constants.json: party.size is \"three\", not an integer from 1 to 6"));
-    EXPECT_TRUE(contains(problems, "constants.json: monsters.max_slope is 0, not a number above 0 and up to 90"));
+    EXPECT_TRUE(contains(problems, "constants.json: monsters.max_slope is 0, not a number above 0 and up to 89"));
     EXPECT_TRUE(contains(problems, "constants.json: monsters.max_hp is 0, not an integer of 1 or more"));
     EXPECT_TRUE(contains(problems, "constants.json: fall_damage.spread is 1.5, not a number from 0 to 1"));
     EXPECT_TRUE(contains(problems, "constants.json: level_objects.torch_flames has no flame with a positive weight"));
