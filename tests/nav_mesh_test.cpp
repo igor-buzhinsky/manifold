@@ -173,6 +173,8 @@ TEST(NavMeshTest, PathsDontGoThroughADoorThatIsntPassable) {
     EXPECT_FALSE(mesh.in_door_zone(0, {0.0f, -1.0f, 0.0f}));
     EXPECT_FALSE(mesh.in_door_zone(0, {0.0f, 0.0f, 4.0f}));
 
+    EXPECT_FALSE(mesh.polygon_door(0).has_value());
+
     mesh.set_door_passable(0, false);
     EXPECT_FALSE(mesh.door_passable(0));
     const std::optional<std::vector<glm::vec3>> around = mesh.find_path(from, to);

@@ -74,8 +74,10 @@ constexpr Range kCount{.min = 1.0, .max = kIntMax};
 constexpr Range kLightRange{.min = 0.1, .max = kFloatMax};
 /// Most characters of a party: as many as the HUD has room for, see layout_party_hud().
 constexpr Range kPartySize{.min = 1.0, .max = 6.0};
-/// A slope in degrees, above 0 (flat) and up to 90 (upright).
-constexpr Range kSlopeDegrees{.min = 0.0, .max = 90.0, .above_min = true};
+/// A slope in degrees, above 0 (flat) and up to 89, so that upright faces are never floors.
+constexpr Range kSlopeDegrees{.min = 0.0, .max = 89.0, .above_min = true};
+/// The height of a body on a navigation mesh, in metres: at least 3 of its voxels of 5 cm, which Recast needs.
+constexpr Range kNavBodyHeight{.min = 0.15, .max = kFloatMax};
 
 /// A limit of a Range for messages: without an exponent if it is a whole number, e.g. "1000000" rather than "1e+06".
 std::string format_limit(double limit) {
@@ -511,7 +513,7 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
 
     FieldReader monsters = file.object("monsters");
     monsters.number("radius", game.monsters.radius, kPositive);
-    monsters.number("height", game.monsters.height, kPositive);
+    monsters.number("height", game.monsters.height, kNavBodyHeight);
     monsters.number("speed", game.monsters.speed, kPositive);
     monsters.number("acceleration", game.monsters.acceleration, kPositive);
     monsters.number("max_hp", game.monsters.max_hp, kCount);

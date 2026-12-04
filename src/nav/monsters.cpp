@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <memory>
 #include <numbers>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <vector>
@@ -161,8 +162,8 @@ void Monsters::set_door_passable(std::size_t index, bool passable) {
         return;
     }
     nav_mesh_->set_door_passable(index, passable);
-    // The crowd checks only whether the polygons of a path still exist, not whether they may be walked on, so the
-    // monsters that walk are sent again, and search new paths.
+    // The crowd checks whether the next polygons of a path may still be walked on, but only a few ahead, so the
+    // monsters are sent again, and search new paths.
     for (std::size_t i = 0; i < monsters_.size(); ++i) {
         targets_[i].reset();
     }
@@ -170,10 +171,33 @@ void Monsters::set_door_passable(std::size_t index, bool passable) {
 
 void Monsters::geometry_changed(const World& world, const Box2& area) {
     nav_mesh_->rebuild(world, area);
-    // The crowd finds the monsters on the new polygons, and searches paths that crossed the old ones again.
+    // The crowd looks for a new polygon only near a monster, and never for one that was away from the mesh, so those
+    // are put on the mesh here.
+    const dtNavMeshQuery* query = crowd_->getNavMeshQuery();
+    const glm::vec3 extents{2.0f * config_.radius, 2.0f * config_.radius, kMonsterDropHeight};
     for (std::size_t i = 0; i < monsters_.size(); ++i) {
         targets_[i].reset();
+        const dtCrowdAgent* agent = agents_[i] >= 0 ? crowd_->getAgent(agents_[i]) : nullptr;
+        if (agent != nullptr && agent->state != DT_CROWDAGENT_STATE_INVALID &&
+            query->isValidPolyRef(agent->corridor.getFirstPoly(), crowd_->getFilter(0))) {
+            continue;
+        }
+        if (const std::optional<glm::vec3> point = nav_mesh_->nearest_point(monsters_[i].position, extents)) {
+            place(i, *point, monsters_[i].hp);
+        }
     }
+}
+
+bool Monsters::stands_on_door(std::size_t index, std::size_t door) const {
+    const int agent = agents_.at(index);
+    if (agent < 0) {
+        return false;
+    }
+    const dtCrowdAgent* crowd_agent = crowd_->getAgent(agent);
+    if (crowd_agent->state == DT_CROWDAGENT_STATE_INVALID) {
+        return false;
+    }
+    return nav_mesh_->polygon_door(crowd_agent->corridor.getFirstPoly()) == door;
 }
 
 void Monsters::place(std::size_t index, const glm::vec3& position, int hp) {

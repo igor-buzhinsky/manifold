@@ -45,7 +45,15 @@ public:
 
     /// The monsters, in the order of their spawns.
     std::span<const Monster> monsters() const { return monsters_; }
+    /// The navigation mesh that the monsters walk on.
     const NavMesh& nav_mesh() const { return *nav_mesh_; }
+
+    /// Whether monster `index` stands on a polygon of door `door` of World::doors(), see NavMesh::polygon_door(). The
+    /// crowd moves a monster off the polygon it stands on when that polygon may no longer be walked on, so a door
+    /// shouldn't close while a monster stands on it.
+    ///
+    /// \throws std::out_of_range if there is no such monster.
+    bool stands_on_door(std::size_t index, std::size_t door) const;
 
     /// Moves the monsters for a frame of `dt` seconds towards `player`, see Monsters.
     void update(float dt, const VerticalCylinder& player);
@@ -57,7 +65,10 @@ public:
     void set_door_passable(std::size_t index, bool passable);
 
     /// Builds the navigation mesh again where the geometry of the world changed, e.g. where an obstacle disappeared,
-    /// see NavMesh::rebuild(). The monsters search their paths again.
+    /// see NavMesh::rebuild(). The monsters search their paths again. A monster whose polygon is gone, or that stood
+    /// away from the mesh, is put at the nearest point of the mesh within kMonsterDropHeight below or above it,
+    /// standing still, e.g. on the floor under an obstacle that disappeared below it; one that is still away from the
+    /// mesh stays where it is.
     ///
     /// \param world The world as it is now, with the same bounds and doors.
     /// \param area  Where it changed.
@@ -85,6 +96,10 @@ private:
     /// Where each monster that approaches the player was last sent, so it is sent again only when the player moved.
     std::vector<std::optional<glm::vec3>> targets_;
 };
+
+/// How far above or below a monster geometry_changed() looks for the mesh for a monster whose polygon is gone, in
+/// metres: more than the height of the layers of the room layout.
+inline constexpr float kMonsterDropHeight = 4.0f;
 
 /// How far the player must move from where the monsters were sent for them to be sent to the player's new position, in
 /// metres. Sending them asks for new paths, so it isn't done in every frame.

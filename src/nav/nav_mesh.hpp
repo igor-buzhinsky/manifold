@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -82,6 +83,9 @@ public:
     ///
     /// \throws std::out_of_range if there is no such door.
     bool in_door_zone(std::size_t index, const glm::vec3& point) const;
+    /// The door whose polygon the polygon `polygon` of the Detour mesh is, as a polygon whose center is in the door's
+    /// zone (see in_door_zone()) is, or nothing for a polygon of the floor or one that doesn't exist.
+    std::optional<std::size_t> polygon_door(std::uint32_t polygon) const;
 
     /// The point of a polygon that a body can walk on nearest to `point`, within `half_extents` of it along each axis.
     ///
@@ -103,6 +107,7 @@ public:
     /// How many tiles have polygons.
     std::size_t tile_count() const;
 
+    /// The size of the bodies that the mesh is for.
     const NavAgent& agent() const { return agent_; }
 
     /// The Detour mesh, for a crowd of bodies on it, see Monsters.
@@ -114,6 +119,8 @@ private:
     /// Builds the tile at column `x` and row `y` from `world`, replacing the old one, if any. Columns go along +x from
     /// x_min, and rows along -y from y_max, as Detour's tiles go along its own x and z.
     void build_tile(const World& world, int x, int y);
+    /// The door in whose zone `center` is, see in_door_zone(), or nothing.
+    std::optional<std::size_t> door_of_center(const glm::vec3& center) const;
     /// Sets the flags of the polygons of all doors, as door_passable_ says.
     void update_door_flags();
 
