@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <numbers>
 #include <optional>
 #include <span>
@@ -16,6 +17,8 @@
 #include "level/layout_factory.hpp"
 #include "level/level.hpp"
 #include "level/texture_kind.hpp"
+#include "nav/monsters.hpp"
+#include "nav/nav_mesh.hpp"
 #include "party/drowning.hpp"
 #include "party/fall_damage.hpp"
 #include "party/party.hpp"
@@ -24,6 +27,7 @@
 #include "util/random.hpp"
 #include "world/door.hpp"
 #include "world/item_pile.hpp"
+#include "world/monster.hpp"
 #include "world/obstacle.hpp"
 #include "world/player.hpp"
 #include "world/world.hpp"
@@ -80,6 +84,8 @@ struct GameConfig {
     DrowningConfig drowning;
     /// How piles of dropped items look and how drops join them.
     ItemPileConfig item_piles;
+    /// What monsters are like, see Monsters.
+    MonsterConfig monsters;
 };
 
 /// What the player wants to do during a frame, independent of the input device.
@@ -209,6 +215,8 @@ public:
     /// last_fall_impact(). The game goes on when the whole party is dead, see defeated(): the main loop shows the Game
     /// over menu, which pauses it.
     ///
+    /// Then the monsters move towards the player, see Monsters. They can't walk through doors that aren't passable.
+    ///
     /// If the player then touches the level exit, also with noclip, the next level starts, see next_level(), unless the
     /// whole party is dead, also by a landing in this frame.
     ///
@@ -291,7 +299,8 @@ public:
     /// \param index Index of the door in World::doors().
     /// \param open  True to open it, false to close it.
     /// \return False if the door doesn't start to move: it is moving, it is already open or closed as wanted, or it
-    ///         should close while the player overlaps it, see Door::blocker().
+    ///         should close while the player or a monster overlaps it, see Door::blocker(), or while a monster stands
+    ///         on the door's part of the navigation mesh, see NavMesh::in_door_zone().
     /// \throws std::out_of_range if there is no such door.
     bool set_door_open(std::size_t index, bool open);
 
@@ -468,6 +477,12 @@ public:
     bool levitating() const { return magic_.active(Spell::kLevitate); }
     /// The state of each door of World::doors(), in the same order.
     std::span<const DoorState> doors() const { return doors_; }
+    /// The monsters of the level, in the order of Level::monsters, see Monsters. None in a level without spawns.
+    std::span<const Monster> monsters() const;
+    /// The navigation mesh that the monsters walk on, or none in a level without monsters, which doesn't build one.
+    const NavMesh* nav_mesh() const { return monsters_ ? &monsters_->nav_mesh() : nullptr; }
+    /// What monsters are like, see GameConfig::monsters.
+    const MonsterConfig& monster_config() const { return monster_config_; }
     /// The seed the level was generated from.
     std::uint64_t seed() const { return seed_; }
     /// How many levels came before this one: 0 in the first level.
@@ -586,6 +601,11 @@ private:
     /// The blockers of the doors that are not passable, see Door::blocker().
     std::vector<Obstacle> door_blockers() const;
 
+    /// Puts the monsters of the level at their spawns, and builds their navigation mesh, if the level has any.
+    void start_monsters();
+    /// Tells the monsters which doors are passable, and moves them, see update().
+    void update_monsters(float dt);
+
     /// A new party for a game whose first level has the seed `seed`, see new_game().
     std::vector<Character> make_new_party(std::uint64_t seed) const;
 
@@ -628,6 +648,8 @@ private:
     std::vector<Inventory> chest_inventories_;    ///< See chest_inventories().
     ItemPiles item_piles_;                        ///< See item_piles().
     std::vector<DoorState> doors_;                ///< The state of each door of the level.
+    MonsterConfig monster_config_;                ///< See monster_config().
+    std::unique_ptr<Monsters> monsters_;          ///< The monsters, or none if the level has no spawns.
     std::vector<DoorMove> door_moves_;            ///< See take_door_moves().
     std::vector<std::size_t> chest_activations_;  ///< See take_chest_activations().
     std::vector<std::size_t> pile_activations_;   ///< See take_pile_activations().

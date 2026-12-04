@@ -1,0 +1,584 @@
+#include "nav/nav_mesh.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <memory>
+#include <numbers>
+#include <optional>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include <DetourAlloc.h>
+#include <DetourNavMesh.h>
+#include <DetourNavMeshBuilder.h>
+#include <DetourNavMeshQuery.h>
+#include <DetourStatus.h>
+#include <Recast.h>
+#include <glm/geometric.hpp>
+#include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
+
+#include "world/door.hpp"
+#include "world/geometry.hpp"
+#include "world/obstacle.hpp"
+#include "world/world.hpp"
+
+namespace manifold {
+
+namespace {
+
+// Recast and Detour have y up, so a point (x, y, z) of the world is (x, z, -y) for them: a rotation, which keeps the
+// sides of triangles as they are, so the normals of floors point up for them too.
+
+constexpr float kCellSize = 0.1f;     ///< Side of the voxels that Recast builds the mesh from, in metres.
+constexpr float kCellHeight = 0.05f;  ///< Height of the voxels, in metres.
+/// Side of a tile in voxels, see kNavTileSize.
+constexpr int kTileCells = 64;
+static_assert(std::abs((static_cast<float>(kTileCells) * kCellSize) - kNavTileSize) < 1e-5f);
+constexpr int kMaxVertsPerPolygon = 6;
+/// Polygons no longer than this, in metres, so that long corridors are split into several.
+constexpr float kMaxEdgeLength = 12.0f;
+/// How far contours may stray from the voxels when they are simplified, in voxels, see rcConfig.
+constexpr float kMaxSimplificationError = 1.3f;
+/// Separate areas of fewer voxels than this are left out, such as the tops of thin walls.
+constexpr int kMinRegionArea = 8 * 8;
+/// Areas of fewer voxels than this are merged with their neighbours where possible, see rcConfig.
+constexpr int kMergeRegionArea = 20 * 20;
+/// How far below and above the floor the mesh's bounding box reaches, in metres, so no floor is at its edge.
+constexpr float kVerticalMargin = 1.0f;
+/// How far above the polygons edges() draws them, in metres, so that they aren't hidden in the floor.
+constexpr float kEdgeLift = 0.05f;
+/// How many nodes a search for a path may visit at most.
+constexpr int kMaxSearchNodes = 4096;
+/// How many polygons a path may cross at most, and how many turns a straightened path may have.
+constexpr int kMaxPathLength = 512;
+
+/// The area of the polygons at a door. The others have RC_WALKABLE_AREA.
+constexpr unsigned char kDoorArea = 1;
+/// The flags of polygons: whether bodies may walk on them, or they are at a door that isn't passable.
+constexpr unsigned short kWalkFlag = 1;
+constexpr unsigned short kClosedDoorFlag = 2;
+
+std::array<float, 3> to_recast(const glm::vec3& point) { return {point.x, point.z, -point.y}; }
+
+glm::vec3 from_recast(const float* point) { return {point[0], -point[2], point[1]}; }
+
+/// Triangles for Recast, in its coordinates.
+struct TriangleSoup {
+    std::vector<float> vertices;  ///< x, y, z of each vertex.
+    std::vector<int> triangles;   ///< Three vertex indices per triangle.
+
+    int vertex_count() const { return static_cast<int>(vertices.size() / 3); }
+    int triangle_count() const { return static_cast<int>(triangles.size() / 3); }
+
+    /// Adds a convex polygon of a solid, as a fan of triangles whose normals point away from `inside`.
+    void add_face(std::span<const glm::vec3> corners, const glm::vec3& inside) {
+        const glm::vec3 normal = glm::cross(corners[1] - corners[0], corners[2] - corners[0]);
+        const bool reversed = glm::dot(normal, corners[0] - inside) < 0.0f;
+        const int first = vertex_count();
+        for (const glm::vec3& corner : corners) {
+            const std::array<float, 3> point = to_recast(corner);
+            vertices.insert(vertices.end(), point.begin(), point.end());
+        }
+        for (int i = 1; i + 1 < static_cast<int>(corners.size()); ++i) {
+            triangles.push_back(first);
+            triangles.push_back(first + (reversed ? i + 1 : i));
+            triangles.push_back(first + (reversed ? i : i + 1));
+        }
+    }
+};
+
+/// The corners of a rectangle at the height `z`, counter-clockwise from above, starting at its own -x, -y corner.
+std::array<glm::vec3, 4> corners_of(const RotatedRectangle& rectangle, float z) {
+    const glm::vec2 u{std::cos(rectangle.yaw), std::sin(rectangle.yaw)};
+    const glm::vec2 v{-u.y, u.x};
+    const glm::vec2 du = rectangle.half_size.x * u;
+    const glm::vec2 dv = rectangle.half_size.y * v;
+    const glm::vec2 c = rectangle.center;
+    return {glm::vec3(c - du - dv, z), glm::vec3(c + du - dv, z), glm::vec3(c + du + dv, z), glm::vec3(c - du + dv, z)};
+}
+
+void add_obstacle(TriangleSoup& soup, const Obstacle& obstacle) {
+    const float bottom = obstacle.base_center.z;
+    const std::array<glm::vec3, 4> low = corners_of(obstacle.footprint(), bottom);
+    const std::array<glm::vec3, 4> high = corners_of(obstacle.footprint(), bottom + obstacle.height);
+    const glm::vec3 inside = obstacle.base_center + glm::vec3(0.0f, 0.0f, obstacle.height / 2.0f);
+    soup.add_face(low, inside);
+    soup.add_face(high, inside);
+    for (std::size_t i = 0; i < 4; ++i) {
+        const std::size_t next = (i + 1) % 4;
+        soup.add_face(std::array{low[i], low[next], high[next], high[i]}, inside);
+    }
+}
+
+void add_ramp(TriangleSoup& soup, const Ramp& ramp) {
+    // The footprint's own x runs up the slope: corners 1 and 2 are at the high end.
+    const std::array<glm::vec3, 4> low = corners_of(ramp.footprint(), ramp.base_center.z);
+    const glm::vec3 rise{0.0f, 0.0f, ramp.rise};
+    const glm::vec3 top1 = low[1] + rise;
+    const glm::vec3 top2 = low[2] + rise;
+    const glm::vec3 inside = (low[0] + low[1] + low[2] + low[3] + top1 + top2) / 6.0f;
+    soup.add_face(low, inside);
+    soup.add_face(std::array{low[0], top1, top2, low[3]}, inside);
+    soup.add_face(std::array{low[1], low[2], top2, top1}, inside);
+    soup.add_face(std::array{low[0], low[1], top1}, inside);
+    soup.add_face(std::array{low[3], low[2], top2}, inside);
+}
+
+/// Fills the columns of `heightfield` whose centers lie in `footprint` with solid voxels, from the height `bottom` up
+/// to `top(u)`, where u is the position along the footprint's own x axis. Recast builds the heightfield from surfaces,
+/// so without this, the inside of a solid, such as a block or the space under a ramp, would be air, and its bottom a
+/// floor.
+template <typename Top>
+void fill_solid(rcContext& context, rcHeightfield& heightfield, const RotatedRectangle& footprint, float bottom,
+                Top top, int merge_threshold) {
+    const glm::vec2 u{std::cos(footprint.yaw), std::sin(footprint.yaw)};
+    const glm::vec2 v{-u.y, u.x};
+    const glm::vec2 extent = bounding_half_size(footprint);
+    // Columns go along +x and, as Recast's z is -y, along -y.
+    const auto column = [&heightfield](float offset, int count) {
+        return std::clamp(static_cast<int>(std::floor(offset / heightfield.cs)), 0, count - 1);
+    };
+    const int first_x = column(footprint.center.x - extent.x - heightfield.bmin[0], heightfield.width);
+    const int last_x = column(footprint.center.x + extent.x - heightfield.bmin[0], heightfield.width);
+    const int first_z = column(-(footprint.center.y + extent.y) - heightfield.bmin[2], heightfield.height);
+    const int last_z = column(-(footprint.center.y - extent.y) - heightfield.bmin[2], heightfield.height);
+    const auto voxel = [&heightfield](float z) {
+        return static_cast<int>(std::floor((z - heightfield.bmin[1]) / heightfield.ch));
+    };
+    const int span_min = std::max(voxel(bottom), 0);
+    for (int z = first_z; z <= last_z; ++z) {
+        for (int x = first_x; x <= last_x; ++x) {
+            const glm::vec2 center{heightfield.bmin[0] + ((static_cast<float>(x) + 0.5f) * heightfield.cs),
+                                   -(heightfield.bmin[2] + ((static_cast<float>(z) + 0.5f) * heightfield.cs))};
+            const glm::vec2 offset = center - footprint.center;
+            const float along = glm::dot(offset, u);
+            if (std::abs(along) > footprint.half_size.x || std::abs(glm::dot(offset, v)) > footprint.half_size.y) {
+                continue;
+            }
+            const int span_max = std::min(voxel(top(along)), RC_SPAN_MAX_HEIGHT);
+            if (span_max > span_min) {
+                rcAddSpan(&context, heightfield, x, z, static_cast<unsigned short>(span_min),
+                          static_cast<unsigned short>(span_max), RC_NULL_AREA, merge_threshold);
+            }
+        }
+    }
+}
+
+/// The area around a door whose floor is the door's, see NavMesh: its blocker, deeper by the body's radius and a
+/// voxel on both sides, so that the area is wide enough to keep its own polygons.
+RotatedRectangle door_zone(const Door& door, float radius) {
+    RotatedRectangle zone = door.blocker().footprint();
+    zone.half_size.y += radius + kCellSize;
+    return zone;
+}
+
+/// Converts a Recast or Detour failure into an exception.
+void check(bool ok, const char* what) {
+    if (!ok) {
+        throw std::runtime_error(std::string("navigation mesh: ") + what + " failed");
+    }
+}
+
+/// Deleters for the data of Recast.
+struct RecastDeleter {
+    void operator()(rcHeightfield* field) const { rcFreeHeightField(field); }
+    void operator()(rcCompactHeightfield* field) const { rcFreeCompactHeightfield(field); }
+    void operator()(rcContourSet* contours) const { rcFreeContourSet(contours); }
+    void operator()(rcPolyMesh* mesh) const { rcFreePolyMesh(mesh); }
+    void operator()(rcPolyMeshDetail* mesh) const { rcFreePolyMeshDetail(mesh); }
+};
+
+template <typename T>
+using RecastPtr = std::unique_ptr<T, RecastDeleter>;
+
+/// Whether a point lies in a rectangle, also on its edge.
+bool contains(const RotatedRectangle& rectangle, const glm::vec2& point) {
+    return intersects(rectangle, Circle{.center = point, .radius = 0.0f});
+}
+
+}  // namespace
+
+NavMesh::NavMesh(const World& world, const NavAgent& agent)
+    : agent_(agent),
+      bounds_(world.bounds()),
+      doors_(world.doors().begin(), world.doors().end()),
+      door_passable_(world.doors().size(), true),
+      mesh_(dtAllocNavMesh(), dtFreeNavMesh),
+      query_(dtAllocNavMeshQuery(), dtFreeNavMeshQuery),
+      filter_(std::make_unique<dtQueryFilter>()) {
+    check(mesh_ && query_, "allocation");
+    tile_columns_ = std::max(1, static_cast<int>(std::ceil((bounds_.x_max - bounds_.x_min) / kNavTileSize)));
+    tile_rows_ = std::max(1, static_cast<int>(std::ceil((bounds_.y_max - bounds_.y_min) / kNavTileSize)));
+    // A polygon reference has 32 bits: 10 for the salt, which tells a rebuilt tile's polygons from the old ones, and
+    // the rest for the tile and the polygon in it.
+    int tile_bits = 0;
+    while ((1 << tile_bits) < tile_columns_ * tile_rows_) {
+        ++tile_bits;
+    }
+    check(tile_bits <= 14, "a level this large");
+    dtNavMeshParams params{};
+    const std::array<float, 3> origin = to_recast({bounds_.x_min, bounds_.y_max, 0.0f});
+    std::ranges::copy(origin, params.orig);
+    params.tileWidth = kNavTileSize;
+    params.tileHeight = kNavTileSize;
+    params.maxTiles = 1 << tile_bits;
+    params.maxPolys = 1 << (22 - tile_bits);
+    check(dtStatusSucceed(mesh_->init(&params)), "dtNavMesh::init");
+    check(dtStatusSucceed(query_->init(mesh_.get(), kMaxSearchNodes)), "dtNavMeshQuery::init");
+    filter_->setIncludeFlags(kWalkFlag);
+    filter_->setExcludeFlags(0);
+    for (int y = 0; y < tile_rows_; ++y) {
+        for (int x = 0; x < tile_columns_; ++x) {
+            build_tile(world, x, y);
+        }
+    }
+    update_door_flags();
+}
+
+NavMesh::~NavMesh() = default;
+
+void NavMesh::rebuild(const World& world, const Box2& area) {
+    const WorldBounds& bounds = world.bounds();
+    if (bounds.x_min != bounds_.x_min || bounds.x_max != bounds_.x_max || bounds.y_min != bounds_.y_min ||
+        bounds.y_max != bounds_.y_max || bounds.height != bounds_.height || world.doors().size() != doors_.size()) {
+        throw std::invalid_argument(
+            "the navigation mesh can only be rebuilt from a world of the same bounds and doors");
+    }
+    // A tile reads the geometry up to its border, the body's radius and a few voxels beyond its edge.
+    const float border = (std::ceil(agent_.radius / kCellSize) + 3.0f) * kCellSize;
+    const auto column = [](float offset) { return static_cast<int>(std::floor(offset / kNavTileSize)); };
+    const int first_column = std::max(column(area.min.x - border - bounds_.x_min), 0);
+    const int last_column = std::min(column(area.max.x + border - bounds_.x_min), tile_columns_ - 1);
+    const int first_row = std::max(column(bounds_.y_max - (area.max.y + border)), 0);
+    const int last_row = std::min(column(bounds_.y_max - (area.min.y - border)), tile_rows_ - 1);
+    for (int y = first_row; y <= last_row; ++y) {
+        for (int x = first_column; x <= last_column; ++x) {
+            build_tile(world, x, y);
+        }
+    }
+    update_door_flags();
+}
+
+void NavMesh::build_tile(const World& world, int x, int y) {
+    const dtTileRef old = mesh_->getTileRefAt(x, y, 0);
+    if (old != 0) {
+        check(dtStatusSucceed(mesh_->removeTile(old, nullptr, nullptr)), "dtNavMesh::removeTile");
+    }
+
+    rcConfig config{};
+    config.cs = kCellSize;
+    config.ch = kCellHeight;
+    config.walkableSlopeAngle = agent_.max_slope * 180.0f / std::numbers::pi_v<float>;
+    config.walkableHeight = static_cast<int>(std::ceil(agent_.height / kCellHeight));
+    config.walkableClimb = static_cast<int>(std::floor(agent_.max_climb / kCellHeight));
+    config.walkableRadius = static_cast<int>(std::ceil(agent_.radius / kCellSize));
+    config.maxEdgeLen = static_cast<int>(kMaxEdgeLength / kCellSize);
+    config.maxSimplificationError = kMaxSimplificationError;
+    config.minRegionArea = kMinRegionArea;
+    config.mergeRegionArea = kMergeRegionArea;
+    config.maxVertsPerPoly = kMaxVertsPerPolygon;
+    config.tileSize = kTileCells;
+    config.borderSize = config.walkableRadius + 3;
+    config.width = kTileCells + (2 * config.borderSize);
+    config.height = config.width;
+    config.detailSampleDist = kCellSize * 6.0f;
+    config.detailSampleMaxError = kCellHeight;
+
+    // The tile with its border, in the world: columns go along +x, rows along -y.
+    const float border = static_cast<float>(config.borderSize) * kCellSize;
+    const float x_min = bounds_.x_min + (static_cast<float>(x) * kNavTileSize) - border;
+    const float x_max = bounds_.x_min + (static_cast<float>(x + 1) * kNavTileSize) + border;
+    const float y_max = bounds_.y_max - (static_cast<float>(y) * kNavTileSize) + border;
+    const float y_min = bounds_.y_max - (static_cast<float>(y + 1) * kNavTileSize) - border;
+    const std::array<float, 3> low = to_recast({x_min, y_max, -kVerticalMargin});
+    const std::array<float, 3> high = to_recast({x_max, y_min, bounds_.height + kVerticalMargin});
+    std::ranges::copy(low, config.bmin);
+    std::ranges::copy(high, config.bmax);
+
+    // The geometry of the tile: the floor of the level, and the obstacles and ramps that reach into the tile.
+    TriangleSoup soup;
+    const Box2 box{.min = {x_min, y_min}, .max = {x_max, y_max}};
+    const float floor_x_min = std::max(x_min, bounds_.x_min);
+    const float floor_x_max = std::min(x_max, bounds_.x_max);
+    const float floor_y_min = std::max(y_min, bounds_.y_min);
+    const float floor_y_max = std::min(y_max, bounds_.y_max);
+    soup.add_face(std::array{glm::vec3(floor_x_min, floor_y_min, 0.0f), glm::vec3(floor_x_max, floor_y_min, 0.0f),
+                             glm::vec3(floor_x_max, floor_y_max, 0.0f), glm::vec3(floor_x_min, floor_y_max, 0.0f)},
+                  glm::vec3(floor_x_min, floor_y_min, -1.0f));
+    std::vector<std::size_t> obstacles;
+    world.find_obstacles_near(box, obstacles);
+    for (const std::size_t index : obstacles) {
+        add_obstacle(soup, world.obstacles()[index]);
+    }
+    std::vector<std::size_t> ramps;
+    world.find_ramps_near(box, ramps);
+    for (const std::size_t index : ramps) {
+        add_ramp(soup, world.ramps()[index]);
+    }
+
+    rcContext context(false);
+    const RecastPtr<rcHeightfield> heightfield(rcAllocHeightfield());
+    check(heightfield != nullptr, "allocation");
+    check(rcCreateHeightfield(&context, *heightfield, config.width, config.height, config.bmin, config.bmax, config.cs,
+                              config.ch),
+          "rcCreateHeightfield");
+    std::vector<unsigned char> areas(static_cast<std::size_t>(soup.triangle_count()), RC_NULL_AREA);
+    rcMarkWalkableTriangles(&context, config.walkableSlopeAngle, soup.vertices.data(), soup.vertex_count(),
+                            soup.triangles.data(), soup.triangle_count(), areas.data());
+    check(rcRasterizeTriangles(&context, soup.vertices.data(), soup.vertex_count(), soup.triangles.data(), areas.data(),
+                               soup.triangle_count(), *heightfield, config.walkableClimb),
+          "rcRasterizeTriangles");
+    for (const std::size_t index : obstacles) {
+        const Obstacle& obstacle = world.obstacles()[index];
+        const float top = obstacle.base_center.z + obstacle.height;
+        fill_solid(
+            context, *heightfield, obstacle.footprint(), obstacle.base_center.z, [top](float) { return top; },
+            config.walkableClimb);
+    }
+    for (const std::size_t index : ramps) {
+        const Ramp& ramp = world.ramps()[index];
+        fill_solid(
+            context, *heightfield, ramp.footprint(), ramp.base_center.z,
+            [&ramp](float u) { return ramp.base_center.z + ramp.height_at(u); }, config.walkableClimb);
+    }
+    rcFilterLowHangingWalkableObstacles(&context, config.walkableClimb, *heightfield);
+    rcFilterLedgeSpans(&context, config.walkableHeight, config.walkableClimb, *heightfield);
+    rcFilterWalkableLowHeightSpans(&context, config.walkableHeight, *heightfield);
+
+    const RecastPtr<rcCompactHeightfield> compact(rcAllocCompactHeightfield());
+    check(compact != nullptr, "allocation");
+    check(rcBuildCompactHeightfield(&context, config.walkableHeight, config.walkableClimb, *heightfield, *compact),
+          "rcBuildCompactHeightfield");
+    check(rcErodeWalkableArea(&context, config.walkableRadius, *compact), "rcErodeWalkableArea");
+    for (const Door& door : doors_) {
+        if (!intersects(door_zone(door, agent_.radius), RotatedRectangle{.center = (box.min + box.max) / 2.0f,
+                                                                         .half_size = (box.max - box.min) / 2.0f})) {
+            continue;
+        }
+        std::vector<float> corners;
+        for (const glm::vec3& corner : corners_of(door_zone(door, agent_.radius), 0.0f)) {
+            const std::array<float, 3> point = to_recast(corner);
+            corners.insert(corners.end(), point.begin(), point.end());
+        }
+        rcMarkConvexPolyArea(&context, corners.data(), 4, door.base_center.z - agent_.max_climb,
+                             door.base_center.z + door.height, kDoorArea, *compact);
+    }
+    check(rcBuildDistanceField(&context, *compact), "rcBuildDistanceField");
+    check(rcBuildRegions(&context, *compact, config.borderSize, config.minRegionArea, config.mergeRegionArea),
+          "rcBuildRegions");
+
+    const RecastPtr<rcContourSet> contours(rcAllocContourSet());
+    check(contours != nullptr, "allocation");
+    check(rcBuildContours(&context, *compact, config.maxSimplificationError, config.maxEdgeLen, *contours),
+          "rcBuildContours");
+    if (contours->nconts == 0) {
+        return;
+    }
+    const RecastPtr<rcPolyMesh> polygons(rcAllocPolyMesh());
+    check(polygons != nullptr, "allocation");
+    check(rcBuildPolyMesh(&context, *contours, config.maxVertsPerPoly, *polygons), "rcBuildPolyMesh");
+    const RecastPtr<rcPolyMeshDetail> detail(rcAllocPolyMeshDetail());
+    check(detail != nullptr, "allocation");
+    check(rcBuildPolyMeshDetail(&context, *polygons, *compact, config.detailSampleDist, config.detailSampleMaxError,
+                                *detail),
+          "rcBuildPolyMeshDetail");
+    if (polygons->npolys == 0) {
+        return;
+    }
+    // The doors' polygons get their flags from update_door_flags().
+    for (int i = 0; i < polygons->npolys; ++i) {
+        polygons->flags[i] = kWalkFlag;
+    }
+
+    dtNavMeshCreateParams params{};
+    params.verts = polygons->verts;
+    params.vertCount = polygons->nverts;
+    params.polys = polygons->polys;
+    params.polyAreas = polygons->areas;
+    params.polyFlags = polygons->flags;
+    params.polyCount = polygons->npolys;
+    params.nvp = polygons->nvp;
+    params.detailMeshes = detail->meshes;
+    params.detailVerts = detail->verts;
+    params.detailVertsCount = detail->nverts;
+    params.detailTris = detail->tris;
+    params.detailTriCount = detail->ntris;
+    params.walkableHeight = agent_.height;
+    params.walkableRadius = agent_.radius;
+    params.walkableClimb = agent_.max_climb;
+    params.tileX = x;
+    params.tileY = y;
+    params.tileLayer = 0;
+    std::ranges::copy(std::span(polygons->bmin), params.bmin);
+    std::ranges::copy(std::span(polygons->bmax), params.bmax);
+    params.cs = config.cs;
+    params.ch = config.ch;
+    params.buildBvTree = true;
+    unsigned char* data = nullptr;
+    int size = 0;
+    check(dtCreateNavMeshData(&params, &data, &size), "dtCreateNavMeshData");
+    if (dtStatusFailed(mesh_->addTile(data, size, DT_TILE_FREE_DATA, 0, nullptr))) {
+        dtFree(data);
+        check(false, "dtNavMesh::addTile");
+    }
+}
+
+void NavMesh::update_door_flags() {
+    const dtNavMesh& mesh = *mesh_;
+    for (int t = 0; t < mesh.getMaxTiles(); ++t) {
+        const dtMeshTile* tile = mesh.getTile(t);
+        if (tile->header == nullptr) {
+            continue;
+        }
+        const dtPolyRef base = mesh.getPolyRefBase(tile);
+        for (int p = 0; p < tile->header->polyCount; ++p) {
+            const dtPoly& polygon = tile->polys[p];
+            if (polygon.getArea() != kDoorArea) {
+                continue;
+            }
+            glm::vec3 center{0.0f};
+            const int corners = polygon.vertCount;
+            for (int v = 0; v < corners; ++v) {
+                center += from_recast(&tile->verts[static_cast<std::ptrdiff_t>(polygon.verts[v]) * 3]);
+            }
+            center /= static_cast<float>(polygon.vertCount);
+            unsigned short flags = kWalkFlag;
+            for (std::size_t d = 0; d < doors_.size(); ++d) {
+                if (in_door_zone(d, center)) {
+                    flags = door_passable_[d] ? kWalkFlag : kClosedDoorFlag;
+                    break;
+                }
+            }
+            mesh_->setPolyFlags(base | static_cast<dtPolyRef>(p), flags);
+        }
+    }
+}
+
+bool NavMesh::in_door_zone(std::size_t index, const glm::vec3& point) const {
+    const Door& door = doors_.at(index);
+    return point.z >= door.base_center.z - agent_.max_climb && point.z <= door.base_center.z + door.height &&
+           contains(door_zone(door, agent_.radius), glm::vec2(point));
+}
+
+void NavMesh::set_door_passable(std::size_t index, bool passable) {
+    if (door_passable_.at(index) == passable) {
+        return;
+    }
+    door_passable_[index] = passable;
+    update_door_flags();
+}
+
+std::optional<glm::vec3> NavMesh::nearest_point(const glm::vec3& point, const glm::vec3& half_extents) const {
+    const std::array<float, 3> center = to_recast(point);
+    const std::array<float, 3> extents{half_extents.x, half_extents.z, half_extents.y};
+    dtPolyRef polygon = 0;
+    std::array<float, 3> nearest{};
+    if (dtStatusFailed(
+            query_->findNearestPoly(center.data(), extents.data(), filter_.get(), &polygon, nearest.data())) ||
+        polygon == 0) {
+        return std::nullopt;
+    }
+    return from_recast(nearest.data());
+}
+
+std::optional<std::vector<glm::vec3>> NavMesh::find_path(const glm::vec3& from, const glm::vec3& to) const {
+    const std::array<float, 3> extents{kNavSearchExtents.x, kNavSearchExtents.z, kNavSearchExtents.y};
+    const std::array<float, 3> from_point = to_recast(from);
+    const std::array<float, 3> to_point = to_recast(to);
+    dtPolyRef start = 0;
+    dtPolyRef end = 0;
+    std::array<float, 3> start_point{};
+    std::array<float, 3> end_point{};
+    if (dtStatusFailed(
+            query_->findNearestPoly(from_point.data(), extents.data(), filter_.get(), &start, start_point.data())) ||
+        dtStatusFailed(
+            query_->findNearestPoly(to_point.data(), extents.data(), filter_.get(), &end, end_point.data())) ||
+        start == 0 || end == 0) {
+        return std::nullopt;
+    }
+    std::vector<dtPolyRef> corridor(kMaxPathLength);
+    int corridor_length = 0;
+    if (dtStatusFailed(query_->findPath(start, end, start_point.data(), end_point.data(), filter_.get(),
+                                        corridor.data(), &corridor_length, kMaxPathLength)) ||
+        corridor_length == 0) {
+        return std::nullopt;
+    }
+    // A path that doesn't reach the end leads to the point of its last polygon nearest to the end.
+    if (corridor[static_cast<std::size_t>(corridor_length - 1)] != end) {
+        std::array<float, 3> closest{};
+        if (dtStatusFailed(query_->closestPointOnPoly(corridor[static_cast<std::size_t>(corridor_length - 1)],
+                                                      end_point.data(), closest.data(), nullptr))) {
+            return std::nullopt;
+        }
+        end_point = closest;
+    }
+    std::vector<float> corners(static_cast<std::size_t>(kMaxPathLength) * 3);
+    int corner_count = 0;
+    if (dtStatusFailed(query_->findStraightPath(start_point.data(), end_point.data(), corridor.data(), corridor_length,
+                                                corners.data(), nullptr, nullptr, &corner_count, kMaxPathLength)) ||
+        corner_count == 0) {
+        return std::nullopt;
+    }
+    std::vector<glm::vec3> path;
+    path.reserve(static_cast<std::size_t>(corner_count) + 1);
+    for (int i = 0; i < corner_count; ++i) {
+        path.push_back(from_recast(&corners[static_cast<std::size_t>(i) * 3]));
+    }
+    if (path.size() == 1) {
+        path.push_back(path.front());  // From a point to itself.
+    }
+    return path;
+}
+
+std::vector<NavEdge> NavMesh::edges() const {
+    std::vector<NavEdge> result;
+    const dtNavMesh& mesh = *mesh_;
+    const glm::vec3 lift{0.0f, 0.0f, kEdgeLift};
+    for (int t = 0; t < mesh.getMaxTiles(); ++t) {
+        const dtMeshTile* tile = mesh.getTile(t);
+        if (tile->header == nullptr) {
+            continue;
+        }
+        for (int p = 0; p < tile->header->polyCount; ++p) {
+            const dtPoly& polygon = tile->polys[p];
+            const int corners = polygon.vertCount;
+            for (int v = 0; v < corners; ++v) {
+                const int next = (v + 1) % corners;
+                result.push_back(
+                    {from_recast(&tile->verts[static_cast<std::ptrdiff_t>(polygon.verts[v]) * 3]) + lift,
+                     from_recast(&tile->verts[static_cast<std::ptrdiff_t>(polygon.verts[next]) * 3]) + lift});
+            }
+        }
+    }
+    return result;
+}
+
+std::size_t NavMesh::polygon_count() const {
+    std::size_t count = 0;
+    const dtNavMesh& mesh = *mesh_;
+    for (int t = 0; t < mesh.getMaxTiles(); ++t) {
+        const dtMeshTile* tile = mesh.getTile(t);
+        if (tile->header != nullptr) {
+            count += static_cast<std::size_t>(tile->header->polyCount);
+        }
+    }
+    return count;
+}
+
+std::size_t NavMesh::tile_count() const {
+    std::size_t count = 0;
+    const dtNavMesh& mesh = *mesh_;
+    for (int t = 0; t < mesh.getMaxTiles(); ++t) {
+        if (mesh.getTile(t)->header != nullptr) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+}  // namespace manifold

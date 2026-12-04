@@ -146,6 +146,8 @@ TEST(GameDataTest, ReadsTheLevelLayouts) {
     json["rooms"]["tile_size"] = 2.5;
     json["debug"]["probability"] = 0.25;
     json["debug"]["torches_per_chest"] = 0;
+    json["debug"]["monster_count"] = 7;
+    json["debug"]["monster_clearance"] = 0.75;
     LevelConfig level;
     parse_level_layouts(json.dump(), "level_layouts.json", level);
     EXPECT_FLOAT_EQ(level.rooms_probability, 0.75f);
@@ -153,6 +155,9 @@ TEST(GameDataTest, ReadsTheLevelLayouts) {
     EXPECT_FLOAT_EQ(level.rooms.tile_size, 2.5f);
     EXPECT_FLOAT_EQ(level.debug_probability, 0.25f);
     EXPECT_EQ(level.debug.torches_per_chest, 0);
+    EXPECT_EQ(level.debug.monster_count, 7);
+    EXPECT_FLOAT_EQ(level.debug.monster_clearance, 0.75f);
+    EXPECT_FLOAT_EQ(level.debug.monster_min_start_distance, 8.0f);
 }
 
 TEST(GameDataTest, ListsEveryProblemOfTheLevelLayouts) {
@@ -200,6 +205,9 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["lighting"]["torch"]["range"] = 12;
     json["item_piles"]["drop_distance"] = 0.3;
     json["item_piles"]["bags"]["huge"]["size"] = 1;
+    json["monsters"]["speed"] = 1.5;
+    json["monsters"]["max_hp"] = 40;
+    json["monsters"]["max_slope"] = 30;
     GameConfig game;
     LightSettings lights;
     parse_constants(json.dump(), "constants.json", game, lights);
@@ -222,6 +230,10 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_EQ(game.level.chest_loot.golden.max_total_value, 9000);
     EXPECT_EQ(lights.player_color, glm::vec3(0.5f, 0.25f, 2.0f));
     EXPECT_FLOAT_EQ(lights.torch.range, 12.0f);
+    EXPECT_FLOAT_EQ(game.monsters.speed, 1.5f);
+    EXPECT_EQ(game.monsters.max_hp, 40);
+    EXPECT_FLOAT_EQ(game.monsters.max_slope, 30.0f);
+    EXPECT_FLOAT_EQ(game.monsters.radius, 0.4f);
 }
 
 TEST(GameDataTest, ListsEveryProblemOfTheConstants) {
@@ -236,11 +248,15 @@ TEST(GameDataTest, ListsEveryProblemOfTheConstants) {
     json["lighting"]["exit"].erase("range");
     json["lighting"]["shadows"] = true;
     json["lighting"]["torch"]["range"] = 0.05;
+    json["monsters"]["max_slope"] = 0;
+    json["monsters"]["max_hp"] = 0;
     GameConfig game;
     LightSettings lights;
     const std::string problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
     EXPECT_TRUE(contains(problems, "constants.json: player.radius is 0, not a positive number"));
     EXPECT_TRUE(contains(problems, "constants.json: party.size is \"three\", not an integer from 1 to 6"));
+    EXPECT_TRUE(contains(problems, "constants.json: monsters.max_slope is 0, not a number above 0 and up to 90"));
+    EXPECT_TRUE(contains(problems, "constants.json: monsters.max_hp is 0, not an integer of 1 or more"));
     EXPECT_TRUE(contains(problems, "constants.json: fall_damage.spread is 1.5, not a number from 0 to 1"));
     EXPECT_TRUE(contains(problems, "constants.json: level_objects.torch_flames has no flame with a positive weight"));
     EXPECT_TRUE(contains(problems,

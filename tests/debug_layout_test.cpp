@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include <glm/geometric.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <gtest/gtest.h>
@@ -292,6 +293,62 @@ TEST(DebugLayoutTest, PlanListsObstaclesCeilingBlocksRampsAndExit) {
     EXPECT_NE(level.info.find("Ceiling block"), std::string::npos);
     EXPECT_NE(level.info.find("Ramp"), std::string::npos);
     EXPECT_NE(level.info.find("Exit"), std::string::npos);
+}
+
+TEST(DebugLayoutTest, MonstersStandOnTheFloorAwayFromTheStartObstaclesRampsAndEachOther) {
+    DebugLayoutConfig config = make_config();
+    config.monster_count = 5;
+    for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
+        const Level level = generate(config, seed);
+        ASSERT_EQ(level.monsters.size(), 5U) << seed;
+        const Blocks blocks = split_blocks(level);
+        for (std::size_t i = 0; i < level.monsters.size(); ++i) {
+            const glm::vec3& position = level.monsters[i].position;
+            const Circle body{.center = glm::vec2(position), .radius = config.monster_clearance};
+            EXPECT_EQ(position.z, 0.0f);
+            EXPECT_GE(glm::distance(glm::vec2(position), glm::vec2(level.player_start)),
+                      config.monster_min_start_distance);
+            EXPECT_GE(position.x, config.x_min + config.monster_clearance);
+            EXPECT_LE(position.x, config.x_max - config.monster_clearance);
+            EXPECT_GE(position.y, config.y_min + config.monster_clearance);
+            EXPECT_LE(position.y, config.y_max - config.monster_clearance);
+            for (const Obstacle& obstacle : blocks.floor) {
+                EXPECT_FALSE(intersects(obstacle.footprint(), body)) << seed;
+            }
+            for (const Ramp& ramp : level.world.ramps()) {
+                EXPECT_FALSE(intersects(ramp.footprint(), body)) << seed;
+            }
+            for (std::size_t j = i + 1; j < level.monsters.size(); ++j) {
+                EXPECT_GE(glm::distance(position, level.monsters[j].position), 2.0f * config.monster_clearance);
+            }
+        }
+    }
+}
+
+TEST(DebugLayoutTest, MonstersDontChangeTheRestOfTheLevel) {
+    DebugLayoutConfig config = make_config();
+    const Level without = generate(config, 3);
+    config.monster_count = 4;
+    const Level with = generate(config, 3);
+    EXPECT_TRUE(without.monsters.empty());
+    EXPECT_EQ(with.monsters.size(), 4U);
+    ASSERT_EQ(with.world.obstacles().size(), without.world.obstacles().size());
+    for (std::size_t i = 0; i < with.world.obstacles().size(); ++i) {
+        EXPECT_EQ(with.world.obstacles()[i].base_center, without.world.obstacles()[i].base_center);
+    }
+    EXPECT_EQ(with.world.exit()->floor_point, without.world.exit()->floor_point);
+    EXPECT_EQ(with.world.chests().size(), without.world.chests().size());
+    // The info lists the monsters after the rest.
+    EXPECT_EQ(with.info.substr(0, without.info.size()), without.info);
+    EXPECT_NE(with.info.find("Monster"), std::string::npos);
+}
+
+TEST(DebugLayoutTest, MonstersThatDontFitAreLeftOut) {
+    DebugLayoutConfig config = make_config();
+    config.monster_count = 3;
+    // Farther from the start than any place of the level.
+    config.monster_min_start_distance = 100.0f;
+    EXPECT_TRUE(generate(config, 1).monsters.empty());
 }
 
 TEST(DebugLayoutTest, ExitIsInsideAwayFromStartObstaclesAndRamps) {

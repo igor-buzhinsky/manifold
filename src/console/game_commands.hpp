@@ -23,6 +23,8 @@ namespace manifold {
 struct ViewSettings {
     std::optional<Camera> camera;  ///< A camera that stays in place, or none to see through the player's eyes.
     bool arrow = false;            ///< Whether an arrow at the player's feet shows where the player is and faces.
+    /// Whether the edges of the monsters' navigation mesh are shown, see NavMesh::edges(), if the level has one.
+    bool nav_mesh = false;
     /// Whether a crosshair shows the center of the player's view. It is hidden while `camera` is set.
     bool crosshair = true;
     bool lighting = true;  ///< If false, surfaces have their plain texture colors, without lights or shadows.

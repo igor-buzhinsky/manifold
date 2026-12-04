@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -19,6 +20,7 @@
 #include "items/item_catalog.hpp"
 #include "level/layout_factory.hpp"
 #include "level/level.hpp"
+#include "nav/monsters.hpp"
 #include "party/drowning.hpp"
 #include "party/fall_damage.hpp"
 #include "party/party.hpp"
@@ -32,6 +34,7 @@
 #include "world/door.hpp"
 #include "world/geometry.hpp"
 #include "world/item_pile.hpp"
+#include "world/monster.hpp"
 #include "world/obstacle.hpp"
 #include "world/player.hpp"
 #include "world/torch.hpp"
@@ -126,7 +129,31 @@ Game::Game(const GameConfig& config, Level level, std::uint64_t seed)
       magic_(PartyMagic::fresh(config.magic)),
       level_start_magic_(magic_),
       chest_inventories_(level_chest_inventories(level_)),
-      doors_(level_.world.doors().size()) {}
+      doors_(level_.world.doors().size()),
+      monster_config_(config.monsters) {
+    start_monsters();
+}
+
+void Game::start_monsters() {
+    monsters_.reset();
+    if (!level_.monsters.empty()) {
+        monsters_ = std::make_unique<Monsters>(level_.world, monster_config_, level_.monsters);
+    }
+}
+
+std::span<const Monster> Game::monsters() const {
+    return monsters_ ? monsters_->monsters() : std::span<const Monster>();
+}
+
+void Game::update_monsters(float dt) {
+    if (!monsters_) {
+        return;
+    }
+    for (std::size_t i = 0; i < doors_.size(); ++i) {
+        monsters_->set_door_passable(i, doors_[i].passable());
+    }
+    monsters_->update(dt, player_.body());
+}
 
 std::vector<Character> Game::make_new_party(std::uint64_t seed) const {
     return make_party(level_config_.assets, party_config_, seed ^ kPartySeedSalt);
@@ -214,6 +241,12 @@ void Game::load(const SavedGame& save) {
     if (save.progress) {
         const std::size_t doors = level.world.doors().size();
         const std::size_t chests = level.world.chests().size();
+        const std::size_t monsters = level.monsters.size();
+        if (!save.progress->monsters.empty() && save.progress->monsters.size() != monsters) {
+            throw std::runtime_error(
+                std::format("the saved level has {} monsters, but the level generated from its seed has {}",
+                            save.progress->monsters.size(), monsters));
+        }
         if (save.progress->doors.size() != doors || save.progress->chests.size() != chests) {
             throw std::runtime_error(std::format(
                 "the saved level has {} doors and {} chests, but the level generated from its seed has {} and {}",
@@ -261,6 +294,11 @@ void Game::load(const SavedGame& save) {
     breath_ = progress.breath;
     climbing_ = false;
     breath_.air = std::min(breath_.air, drowning_config_.breath);
+    if (monsters_) {
+        for (std::size_t i = 0; i < progress.monsters.size(); ++i) {
+            monsters_->place(i, progress.monsters[i].position, progress.monsters[i].hp);
+        }
+    }
 }
 
 SavedGame Game::level_start_save() const {
@@ -288,7 +326,8 @@ SavedGame Game::progress_save() const {
                            .doors = doors_,
                            .chests = {},
                            .piles = {},
-                           .breath = breath_};
+                           .breath = breath_,
+                           .monsters = {}};
     progress.chests.reserve(chest_inventories_.size());
     for (const Inventory& chest : chest_inventories_) {
         progress.chests.push_back(saved_stacks(level_config_.items, chest));
@@ -297,6 +336,9 @@ SavedGame Game::progress_save() const {
         if (!pile.items.empty()) {
             progress.piles.push_back({.center = pile.center, .items = saved_stacks(level_config_.items, pile.items)});
         }
+    }
+    for (const Monster& monster : monsters()) {
+        progress.monsters.push_back({.position = monster.position, .hp = monster.hp});
     }
     save.progress = std::move(progress);
     return save;
@@ -329,6 +371,7 @@ void Game::start_level(Level level, std::uint64_t seed, int level_number, std::o
     last_fall_impact_.reset();
     breath_ = Breath::full(drowning_config_);
     climbing_ = false;
+    start_monsters();
 }
 
 bool Game::cast(Spell spell) {
@@ -380,6 +423,7 @@ void Game::update(const PlayerInput& input, float dt) {
     // so that only the move can surface.
     const bool was_under_water = eyes_under_water();
     move_player(input, dt, door_blockers());
+    update_monsters(dt);
     if (eyes_under_water()) {
         time_under_water_ += dt;
     } else {
@@ -524,8 +568,17 @@ bool Game::set_door_open(std::size_t index, bool open) {
     if (door.moving() || door.target == target) {
         return false;
     }
-    if (!open && find_contact(player_.body(), level_.world.doors()[index].blocker())) {
-        return false;
+    if (!open) {
+        const Obstacle blocker = level_.world.doors()[index].blocker();
+        // A monster in the door's part of the navigation mesh, which reaches a little beyond its blocker, would be
+        // moved off it.
+        const auto in_door = [&](const Monster& monster) {
+            return find_contact(monster.body(), blocker).has_value() ||
+                   (monsters_ && monsters_->nav_mesh().in_door_zone(index, monster.position));
+        };
+        if (find_contact(player_.body(), blocker) || std::ranges::any_of(monsters(), in_door)) {
+            return false;
+        }
     }
     door.target = target;
     door_moves_.push_back({.door = index, .open = open});

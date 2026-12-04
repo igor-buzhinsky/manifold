@@ -128,7 +128,8 @@ are. Keys that a US keyboard lacks, such as the one left of Z on European keyboa
 | Command | Action |
 |---|---|
 | `help` | List all commands |
-| `level_info` | Describe the level, depending on its layout, its texture (its key in the asset mapping and its index there, see [Assets](#assets)), its ambient light and the height of its water surface, if it has water, with how many torches are out under it. For rooms: how tiles map to world coordinates, the start, the exit, how many openings have doors and what they are made of, the chests with their tiles, and a plan of all layers (`@` the start, `E` the exit). For the debug layout: all obstacles, ramps, the exit and the chests |
+| `level_info` | Describe the level, depending on its layout, its texture (its key in the asset mapping and its index there, see [Assets](#assets)), its ambient light and the height of its water surface, if it has water, with how many torches are out under it. For rooms: how tiles map to world coordinates, the start, the exit, how many openings have doors and what they are made of, the chests with their tiles, and a plan of all layers (`@` the start, `E` the exit). For the debug layout: all obstacles, ramps, the exit, the chests and the monsters |
+| `monster_info` | Describe the monsters and their navigation mesh: how many tiles and polygons the mesh has, and for each monster where its feet are, how far it is from the player's feet, how fast it moves and its hit points. Only levels with monsters have them, for now only those of the debug layout |
 | `player_info` | Describe the player: where their feet are, yaw and pitch, whether they stand on the ground, the horizontal velocity and its speed, the vertical speed, and whether noclip is on and Levitate in effect. In a level with water, also how deep the player is in it (as a part of their height), whether they swim or climb out of it and have the eyes under water, the seconds of breath left and how long the party has been drowning |
 | `camera` | Show where the camera is |
 | `camera X Y Z YAW PITCH` | Put the camera at (X, Y, Z), looking towards YAW (counter-clockwise from +x) and PITCH (from -90, straight down, to 90). The player still moves with the keys |
@@ -157,6 +158,7 @@ are. Keys that a US keyboard lacks, such as the one left of Z on European keyboa
 | `cutaway HEIGHT` | Leave out everything above HEIGHT, to look into a layer from a camera above it. Solids that are cut open are dark. For room levels, `level_info` tells the height for each layer |
 | `cutaway off` | Show everything again |
 | `arrow [on\|off]` | Show an arrow at the player's feet, pointing where the player faces. It is drawn on top of everything, so it is seen through floors and walls, and also when the player is above a `cutaway` |
+| `navmesh [on\|off]` | Show the edges of the polygons of the navigation mesh that the monsters walk on, as thin lines a little above it, on top of everything like the arrow. Only levels with monsters have a mesh. With `lighting off`, `cutaway` and a camera above, e.g. `cutaway 4; camera 0 0 22 0 -90` in a debug level, the whole mesh of a floor can be seen |
 | `crosshair [on\|off]` | Show the crosshair at the center of the player's view, or not. It is hidden while the camera is put in place with `camera` |
 | `lighting [on\|off]` | Turn lights off to see the plain texture colors, or on again |
 | `shadows [on\|off]` | Turn shadows off or on |

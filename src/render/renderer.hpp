@@ -17,6 +17,7 @@
 #include "render/viewport.hpp"
 #include "world/door.hpp"
 #include "world/item_pile.hpp"
+#include "world/monster.hpp"
 #include "world/world.hpp"
 
 namespace manifold {
@@ -69,7 +70,8 @@ public:
     /// that pulses with its light (see exit_pulse()).
     ///
     /// The bags of piles of items are sprites (see BagView) of the pictures `bags`, lit like the world, as round
-    /// objects, with its shadows. They cast none.
+    /// objects, with its shadows. They cast none. So are monsters, upright, whose picture is a placeholder for now,
+    /// see make_monster_placeholder().
     ///
     /// \param world   The world to draw. Only its geometry is copied, so it doesn't need to outlive the
     ///                renderer.
@@ -86,7 +88,7 @@ public:
     Renderer& operator=(Renderer&&) = delete;
 
     /// Draws the shadow maps that are missing, then clears the bound framebuffer to black and draws the world,
-    /// the doors, the bags, the flames, the water surface, the exit and the marker.
+    /// the doors, the bags, the monsters, the flames, the water surface, the exit and the marker.
     ///
     /// With water, everything is seen through the water between it and the camera, see through_water(): tinted blue and
     /// faded into the color of the water, which water_fog_color() lights by the lights around the camera. The surface
@@ -104,14 +106,15 @@ public:
     /// \param doors    How far each door of the world is open, see Game::doors(). Doors without a state are drawn
     ///                 closed.
     /// \param bags     The bags of the piles of items, see Game::bag_views().
+    /// \param monsters The monsters, see Game::monsters(): each as wide as its body and as high.
     /// \param water    The height of the water surface, or nothing if the level has no water, see
     ///                 Level::water_level.
     /// \param torches_out The indices into World::torches() of the torches whose flames aren't drawn, see
     ///                    Game::torches_out(). Their handles still are.
     /// \param options  Options for inspecting the level.
     void draw(const Camera& camera, const Lighting& lighting, const Viewport& viewport, float time,
-              std::span<const DoorState> doors, std::span<const BagView> bags, std::optional<float> water,
-              std::span<const std::size_t> torches_out, const DrawOptions& options = {});
+              std::span<const DoorState> doors, std::span<const BagView> bags, std::span<const Monster> monsters,
+              std::optional<float> water, std::span<const std::size_t> torches_out, const DrawOptions& options = {});
 
     /// What the last call of draw() did.
     const RenderStats& stats() const { return stats_; }
@@ -133,12 +136,13 @@ private:
     /// Changes the current program and the bound vertex array.
     void draw_exit(const Camera& camera, const glm::mat4& view_projection, float time, const DrawOptions& options);
 
-    /// Draws the bags, as kSpriteVertexShader says, with the lights and the shadow maps that draw() bound.
+    /// Draws the bags and the monsters, as kSpriteVertexShader says, with the lights and the shadow maps that draw()
+    /// bound.
     ///
     /// Changes the current program, the bound vertex array and the buffer bound to GL_ARRAY_BUFFER, and binds the
     /// level texture to GL_TEXTURE_2D again at the end.
-    void draw_bags(const Camera& camera, const glm::mat4& view_projection, std::span<const BagView> bags,
-                   const Lighting& lighting, const DrawOptions& options) const;
+    void draw_sprites(const Camera& camera, const glm::mat4& view_projection, std::span<const BagView> bags,
+                      std::span<const Monster> monsters, const Lighting& lighting, const DrawOptions& options) const;
 
     /// Draws the water surface at `water_uniforms_`, blended over what is drawn already, with the lights and the shadow
     /// maps that draw() bound. Leaves GL_CLIP_DISTANCE0 as it is, so the surface is cut like the rest.
@@ -209,9 +213,10 @@ private:
     GLuint marker_buffer_ = 0;  ///< The marker's triangles, filled on every draw that has a marker.
     GLuint sprite_program_ = 0;
     GLuint sprite_vertex_array_ = 0;
-    GLuint sprite_buffer_ = 0;          ///< One SpriteInstance per bag, filled on every draw that has bags.
+    GLuint sprite_buffer_ = 0;          ///< One SpriteInstance per bag or monster, filled on every draw that has them.
     std::vector<GLuint> bag_textures_;  ///< The picture of each size of bags.
     std::vector<float> bag_aspects_;    ///< Width of each picture of bag_textures_ divided by its height.
+    GLuint monster_texture_ = 0;        ///< The placeholder picture of monsters, see make_monster_placeholder().
     GLuint water_program_ = 0;
     GLuint water_vertex_array_ = 0;  ///< Without attributes, see kWaterVertexShader.
     WorldBounds bounds_;             ///< The bounds of the world, which the water surface covers.

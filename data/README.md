@@ -23,7 +23,9 @@ here doesn't break them, except a test that these files load without problems or
   when `--layout debug` asks for it, see [README.md](../README.md)), and the fields of `RoomLayoutConfig` and
   `DebugLayoutConfig` (`src/level/room_layout.hpp`, `src/level/debug_layout.hpp`) by their names, which those structs
   explain, such as the size of the grid, the number of layers (`layer_count`), the number of holes and ramps between
-  layers, and the chances of torches, doors and chests.
+  layers, the chances of torches, doors and chests, and, for the debug layout, how many monsters it has
+  (`monster_count`), how far from the start they stand at least (`monster_min_start_distance`, in metres) and how much
+  room around each stays free (`monster_clearance`, in metres).
 - `constants.json`: the other constants, in groups:
   - `player`: the `radius` and `height` of the player's body in metres, `walk_speed` and `run_speed` in metres per
     second, `turn_speed` and `look_speed` (of the keys) in degrees per second, `jump_height` in metres, and
@@ -64,6 +66,11 @@ here doesn't break them, except a test that these files load without problems or
     and how much lower than the player's feet the floor of a drop may be (`max_drop_depth`, in metres, at least
     `drop_distance` and the player's `radius` together: a drop down a ramp of 45° is up to 1 m lower, one over a hole
     far more).
+  - `monsters`: what monsters are like (`MonsterConfig` in `src/world/monster.hpp`): the `radius` and `height` of
+    their bodies in metres, their fastest `speed` in metres per second and their `acceleration` in metres per second
+    squared, their `max_hp`, how close they come to the player (`approach_distance`, the gap between their bodies in
+    metres), and the highest step (`max_climb`, in metres) and steepest slope (`max_slope`, in degrees, above 0 and up
+    to 90) that they walk on, which shape their navigation mesh.
   - `lighting`: the `candlelight` (`color` as linear RGB, `intensity` at 1 m, `range` in metres), the `intensity` and
     `range` of each `torch` and of the `exit`, the `fade_distance` over which lights fade out before they are left out,
     and the `level_ambient_luminance` of the ambient light of the levels that have it. The debug overlay changes the

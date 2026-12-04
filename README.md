@@ -51,8 +51,8 @@ Planned (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 - **SDL3** for the window, input and audio; **OpenGL 4.1 core** for rendering, loaded with **glad**; **GLM** for
   math.
 - **stb_image**, **stb_image_write** and **stb_vorbis** for textures, screenshots and sounds; **nlohmann/json** for
-  saves, settings and data files; **Dear ImGui** for the debug overlay. Collision, level generation and the game's
-  interface are own code.
+  saves, settings and data files; **Dear ImGui** for the debug overlay; **Recast/Detour** for the navigation meshes
+  that monsters walk on. Collision, level generation and the game's interface are own code.
 - **GoogleTest** for unit tests of the game logic, which is kept in a library without any window or OpenGL code.
 - **MinGW-w64** for the Windows build, cross-compiled on Linux, with **Wine** to run its tests.
 - **clang-format** and **clang-tidy** for style and lint; **GitHub Actions** builds with GCC and Clang and for
@@ -109,7 +109,8 @@ The first line is the toolchain (pkg-config is used by SDL3's build). The rest a
 that SDL3 needs to talk to X11/Wayland, the GPU, audio, the desktop (D-Bus) and input devices (udev).
 The full list of SDL's optional dependencies is in its
 [README-linux](https://wiki.libsdl.org/SDL3/README-linux#build-dependencies). SDL3 itself and the other libraries
-(GLM, stb including stb_vorbis, Dear ImGui, nlohmann/json, GoogleTest) are downloaded and built by CMake. The OpenGL
+(GLM, stb including stb_vorbis, Dear ImGui, nlohmann/json, Recast/Detour, GoogleTest) are downloaded and built by
+CMake. The OpenGL
 loader (glad) is generated code in `external/glad/`.
 
 Build and run:
@@ -265,5 +266,5 @@ with its source, license, the files taken and how they were processed. A pack wh
 The source code of Manifold is licensed under the [Mozilla Public License 2.0](LICENSE). Third-party files keep
 their own licenses: the assets in `assets/` (see Credits above), the generated OpenGL loader in `external/glad/`
 (see its [LICENSE](external/glad/LICENSE)), and the libraries that CMake downloads (glm, SDL3, stb, Dear ImGui,
-nlohmann/json and googletest). The Windows build also has the MinGW-w64 runtime linked in, whose license
+nlohmann/json, Recast/Detour and googletest). The Windows build also has the MinGW-w64 runtime linked in, whose license
 `cmake --install` copies into `licenses/` with the others.

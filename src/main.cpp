@@ -1341,8 +1341,12 @@ void draw_game(manifold::Renderer& renderer, const manifold::OverlayRenderer& ov
         }
     }
 
-    const std::vector<glm::vec3> arrow =
+    std::vector<glm::vec3> marker =
         view.arrow ? manifold::build_arrow(game.player().position(), game.player().yaw()) : std::vector<glm::vec3>();
+    if (view.nav_mesh && game.nav_mesh() != nullptr) {
+        const std::vector<glm::vec3> lines = manifold::build_lines(game.nav_mesh()->edges());
+        marker.insert(marker.end(), lines.begin(), lines.end());
+    }
     const manifold::Viewport viewport = manifold::fit_viewport(framebuffer, manifold::kAspectRatio);
     // The bags as the camera sees them. A pile without items, which the screen that drops items into it made, has none.
     std::vector<manifold::BagView> bags;
@@ -1353,8 +1357,9 @@ void draw_game(manifold::Renderer& renderer, const manifold::OverlayRenderer& ov
         }
     }
     renderer.draw(
-        camera, lighting, viewport, game.animation_time(), game.doors(), bags, game.water_level(), torches_out,
-        {.lighting = view.lighting, .marker = arrow, .cut_height = view.cutaway, .shadow_bias = view.shadow_bias});
+        camera, lighting, viewport, game.animation_time(), game.doors(), bags, game.monsters(), game.water_level(),
+        torches_out,
+        {.lighting = view.lighting, .marker = marker, .cut_height = view.cutaway, .shadow_bias = view.shadow_bias});
     // The crosshair shows where the player looks, which a camera put in place doesn't.
     if (view.crosshair && !view.camera) {
         manifold::OverlayMesh crosshair;

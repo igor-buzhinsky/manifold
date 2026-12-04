@@ -326,6 +326,24 @@ SavedItemPile parse_pile(const nlohmann::json& object) {
     return pile;
 }
 
+/// Reads a monster of the progress of a save.
+///
+/// \throws std::runtime_error if a field is missing or wrong.
+SavedMonster parse_monster(const nlohmann::json& object) {
+    if (!object.is_object()) {
+        throw_invalid("monster", object, "an object");
+    }
+    SavedMonster monster;
+    const std::array<float, 3> position = parse_floats<3>(object, "position");
+    monster.position = {position[0], position[1], position[2]};
+    const nlohmann::json& hp = field(object, "hp");
+    if (!is_int_in(hp, 0, std::numeric_limits<int>::max())) {
+        throw_invalid("hp", hp, "a non-negative integer");
+    }
+    monster.hp = hp.get<int>();
+    return monster;
+}
+
 /// Reads the progress of a save made in the middle of a level.
 ///
 /// \param level_time The game time at the start of the level, which the progress can't be before.
@@ -373,6 +391,15 @@ LevelProgress parse_progress(const nlohmann::json& object, double level_time) {
     }
     progress.breath.air = parse_float(breath, "air", 0.0f);
     progress.breath.drowning_time = parse_float(breath, "drowning_time", 0.0f);
+    // Saves made before levels had monsters have none.
+    if (const auto monsters = object.find("monsters"); monsters != object.end()) {
+        if (!monsters->is_array()) {
+            throw_invalid("monsters", *monsters, "an array");
+        }
+        for (const nlohmann::json& monster : *monsters) {
+            progress.monsters.push_back(parse_monster(monster));
+        }
+    }
     return progress;
 }
 
@@ -434,6 +461,12 @@ nlohmann::ordered_json progress_to_json(const LevelProgress& progress) {
     }
     json["piles"] = std::move(piles);
     json["breath"] = {{"air", progress.breath.air}, {"drowning_time", progress.breath.drowning_time}};
+    nlohmann::ordered_json monsters = nlohmann::ordered_json::array();
+    for (const SavedMonster& monster : progress.monsters) {
+        monsters.push_back(
+            {{"position", {monster.position.x, monster.position.y, monster.position.z}}, {"hp", monster.hp}});
+    }
+    json["monsters"] = std::move(monsters);
     return json;
 }
 

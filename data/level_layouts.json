@@ -39,6 +39,9 @@
     "max_attempts_per_block": 1000,
     "torch_spacing": 8.0,
     "torch_height": 1.6,
-    "torches_per_chest": 3
+    "torches_per_chest": 3,
+    "monster_count": 5,
+    "monster_min_start_distance": 8.0,
+    "monster_clearance": 0.5
   }
 }

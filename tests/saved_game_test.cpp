@@ -255,7 +255,7 @@ TEST(SavedGameTest, ParsingRejectsInvalidMagic) {
 }
 
 /// Progress of a level with a hurt party, a player in the air, a closing door, two chests, one empty, a pile of items
-/// on the floor, and a party that drowns.
+/// on the floor, a party that drowns, and two monsters, one without hit points.
 LevelProgress make_progress() {
     std::vector<Character> party = make_party();
     party[1].hp = 7;
@@ -272,7 +272,8 @@ LevelProgress make_progress() {
             .doors = {{.openness = 0.25f, .target = 0.0f}, {.openness = 1.0f, .target = 1.0f}},
             .chests = {{{.key = "pebble", .count = 1}, {.key = "gold_bar", .count = 2}}, {}},
             .piles = {{.center = {2.5f, -1.0f, 0.5f}, .items = {{.key = "ruby", .count = 4}}}},
-            .breath = {.air = 0.0f, .drowning_time = 12.5f}};
+            .breath = {.air = 0.0f, .drowning_time = 12.5f},
+            .monsters = {{.position = {3.5f, 4.25f, 0.05f}, .hp = 60}, {.position = {-1.0f, 2.0f, 3.3f}, .hp = 0}}};
 }
 
 /// A save of the start of a level at time 12.25, without progress.
@@ -352,6 +353,19 @@ TEST(SavedGameTest, ProgressWithoutPilesHasNone) {
     EXPECT_EQ(parsed, save);
 }
 
+TEST(SavedGameTest, ProgressWithoutMonstersHasNone) {
+    // Saves made before levels had monsters have no `monsters`.
+    SavedGame save = make_level_start();
+    save.progress = make_progress();
+    nlohmann::json object = nlohmann::json::parse(save_to_json(save));
+    ASSERT_EQ(object["progress"].erase("monsters"), 1U);
+    const SavedGame parsed = parse_saved_game(object.dump());
+    ASSERT_TRUE(parsed.progress.has_value());
+    EXPECT_TRUE(parsed.progress->monsters.empty());
+    save.progress->monsters.clear();
+    EXPECT_EQ(parsed, save);
+}
+
 TEST(SavedGameTest, ProgressKeepsTheExactFloatsOfThePlayer) {
     SavedGame save = make_level_start();
     save.progress = make_progress();
@@ -412,6 +426,10 @@ TEST(SavedGameTest, ParsingRejectsInvalidProgress) {
         {R"("air": 0.0)", R"("air": -1.0)"},
         {R"("drowning_time": 12.5)", R"("drowning_time": "12.5")"},
         {R"("breath": {)", R"("breath": 1, "x": {)"},
+        {R"("monsters": [)", R"("monsters": 5, "x": [)"},
+        {R"("hp": 60)", R"("hp": -1)"},
+        {R"("hp": 60)", R"("hp": 1.5)"},
+        {"3.5,", "\"3.5\","},
         {R"("items": [
           {
             "item": "ruby",

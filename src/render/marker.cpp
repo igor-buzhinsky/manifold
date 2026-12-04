@@ -3,8 +3,10 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <span>
 #include <vector>
 
+#include <glm/geometric.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
@@ -39,6 +41,23 @@ std::vector<glm::vec3> build_arrow(const glm::vec3& feet, float yaw) {
             const glm::vec2 offset = (corner.x * along) + (corner.y * left);
             triangles.emplace_back(feet.x + offset.x, feet.y + offset.y, feet.z + kLift);
         }
+    }
+    return triangles;
+}
+
+std::vector<glm::vec3> build_lines(std::span<const std::array<glm::vec3, 2>> segments) {
+    std::vector<glm::vec3> triangles;
+    triangles.reserve(segments.size() * 6);
+    for (const auto& [from, to] : segments) {
+        const glm::vec2 along(to - from);
+        const float length = glm::length(along);
+        if (length <= 0.0f) {
+            continue;
+        }
+        const glm::vec2 side = glm::vec2(-along.y, along.x) * (kMarkerLineWidth / 2.0f / length);
+        const glm::vec3 offset(side, 0.0f);
+        triangles.insert(triangles.end(),
+                         {from - offset, to - offset, to + offset, from - offset, to + offset, from + offset});
     }
     return triangles;
 }

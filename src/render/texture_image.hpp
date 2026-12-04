@@ -68,4 +68,11 @@ inline constexpr int kDoorTextureSize = 64;
 /// doesn't depend on an asset file, and is the same every time.
 Image make_door_texture(DoorLook look);
 
+/// Side of the picture of make_monster_placeholder(), in pixels.
+inline constexpr int kMonsterPlaceholderSize = 16;
+
+/// The picture of a monster until monsters have pictures of their own: an opaque dark red square with a black border of
+/// one pixel, kMonsterPlaceholderSize pixels square, which the renderer stretches to the monster's size. Made in code.
+Image make_monster_placeholder();
+
 }  // namespace manifold

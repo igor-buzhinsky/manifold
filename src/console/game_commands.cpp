@@ -20,6 +20,7 @@
 #include "items/item_catalog.hpp"
 #include "level/layout_factory.hpp"
 #include "level/level.hpp"
+#include "nav/nav_mesh.hpp"
 #include "party/party.hpp"
 #include "party/spells.hpp"
 #include "render/camera.hpp"
@@ -30,6 +31,7 @@
 #include "world/chest.hpp"
 #include "world/door.hpp"
 #include "world/item_pile.hpp"
+#include "world/monster.hpp"
 #include "world/player.hpp"
 
 namespace manifold {
@@ -160,8 +162,28 @@ void add_water_command(Console& console, Game& game) {
                 });
 }
 
-/// Adds the commands that inspect and move the player and the camera: level_info, player_info, camera, teleport,
-/// walk, run, next_level, load, water and noclip.
+/// Describes the monsters and their navigation mesh, for monster_info.
+std::string describe_monsters(const Game& game) {
+    const NavMesh* mesh = game.nav_mesh();
+    if (mesh == nullptr) {
+        return "No monsters";
+    }
+    std::string text = std::format("Navigation mesh: {} tiles, {} polygons", mesh->tile_count(), mesh->polygon_count());
+    const glm::vec3 player = game.player().position();
+    const std::span<const Monster> monsters = game.monsters();
+    for (std::size_t i = 0; i < monsters.size(); ++i) {
+        const Monster& monster = monsters[i];
+        text += std::format(
+            "\nMonster {}: at ({:.2f}, {:.2f}, {:.2f}), {:.2f} m from the player, speed {:.2f} m/s, "
+            "{}/{} HP",
+            i, monster.position.x, monster.position.y, monster.position.z, glm::distance(monster.position, player),
+            glm::length(monster.velocity), monster.hp, monster.max_hp);
+    }
+    return text;
+}
+
+/// Adds the commands that inspect and move the player and the camera: level_info, monster_info, player_info, camera,
+/// teleport, walk, run, next_level, load, water and noclip.
 void add_player_commands(Console& console, CommandQueue& queue, Game& game, ConsoleState& state) {
     add_walk_commands(console, state);
     add_water_command(console, game);
@@ -175,6 +197,13 @@ void add_player_commands(Console& console, CommandQueue& queue, Game& game, Cons
                              game.seed(), layout_name(game.level().layout), game.level().info,
                              asset_key_name(level_textures_key(texture.kind)), texture.index, ambient.r, ambient.g,
                              ambient.b, describe_water(game));
+                });
+    console.add("monster_info", "monster_info",
+                "Describes the monsters: where they are, how far from the player, how fast they move and their hit "
+                "points, and the size of their navigation mesh.",
+                [&game](std::span<const std::string> arguments) {
+                    expect_count(arguments, 0, "monster_info");
+                    log_info("{}", describe_monsters(game));
                 });
     console.add("player_info", "player_info",
                 "Describes the player: position, view, velocity, whether on the ground, noclip, Levitate and water.",
@@ -450,7 +479,7 @@ void add_activate_command(Console& console, Game& game) {
 }
 
 /// Adds the commands that change how the game is shown, take screenshots and control the script: cutaway,
-/// arrow, crosshair, lighting, shadows, imgui, screenshot, menu, wait and quit.
+/// arrow, navmesh, crosshair, lighting, shadows, imgui, screenshot, menu, wait and quit.
 void add_view_commands(Console& console, CommandQueue& queue, ConsoleState& state) {
     console.add("cutaway", "cutaway HEIGHT|off",
                 "Leaves out everything above HEIGHT, to look into a layer from above, or shows everything again.",
@@ -466,6 +495,11 @@ void add_view_commands(Console& console, CommandQueue& queue, ConsoleState& stat
     add_switch(console, "arrow", "Arrow",
                "Shows an arrow at the player's feet, in the direction the player faces, on top of everything, or not.",
                state.view.arrow);
+    add_switch(
+        console, "navmesh", "Navigation mesh",
+        "Shows the edges of the polygons of the navigation mesh that the monsters walk on, on top of everything, "
+        "or not. Only levels with monsters have one.",
+        state.view.nav_mesh);
     add_switch(console, "crosshair", "Crosshair",
                "Shows a crosshair at the center of the player's view, or not. It is hidden while the camera is put in "
                "place with camera.",
