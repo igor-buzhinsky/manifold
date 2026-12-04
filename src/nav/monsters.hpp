@@ -25,8 +25,9 @@ NavAgent monster_agent(const MonsterConfig& config);
 /// The monsters are a crowd of Detour: each follows its path along the mesh (see NavMesh), keeping clear of the
 /// others, and steers around them. For now, each walks towards the player, the shortest way that the mesh allows, until
 /// the gap between their bodies is MonsterConfig::approach_distance, and stands there until it grows by
-/// kMonsterResumeGap. A monster that can't reach the player goes as near as it can. Monsters stay on the floors of the
-/// mesh: they can't fly or swim, but walk on the floor under water as on dry ground.
+/// kMonsterResumeGap. A monster that can't reach the player goes as near as it can, also under a player who swims or
+/// flies up to kMonsterTargetHeight above a floor, where it stands, since it doesn't come near enough to stop. Monsters
+/// stay on the floors of the mesh: they can't fly or swim, but walk on the floor under water as on dry ground.
 ///
 /// Monsters don't block the player, nor the player them, for now.
 class Monsters {
@@ -100,6 +101,10 @@ private:
 /// How far above or below a monster geometry_changed() looks for the mesh for a monster whose polygon is gone, in
 /// metres: more than the height of the layers of the room layout.
 inline constexpr float kMonsterDropHeight = 4.0f;
+
+/// How far above or below the player's feet the monsters look for the floor to walk to, in metres: the whole height of
+/// a debug level, so they find the floor under a player who swims or flies anywhere in it.
+inline constexpr float kMonsterTargetHeight = 20.0f;
 
 /// How far the player must move from where the monsters were sent for them to be sent to the player's new position, in
 /// metres. Sending them asks for new paths, so it isn't done in every frame.

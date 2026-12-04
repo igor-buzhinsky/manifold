@@ -261,13 +261,13 @@ public:
     /// of the progress. Piles whose items are all unknown are left out. A save without monsters, made before levels had
     /// them, leaves them at their spawns, and if the level has another number of monsters, e.g. since the data files
     /// changed, those beyond the saved ones stay at their spawns, and saved ones beyond the level's are left out. The
-    /// player moves on as they moved then, e.g. falling,
-    /// but footsteps, splashes and surfacings start again as at the start of a level.
+    /// player moves on as they moved then, e.g. falling, but footsteps, splashes and surfacings start again as at the
+    /// start of a level.
     ///
     /// \throws std::runtime_error if the level or the navigation mesh of its monsters can't be generated, if the
-    /// progress has another number of doors or
-    ///         chests than the level, e.g. since level generation changed, or if the saved stacks of a kind of item
-    ///         have more items together than a stack can hold (std::overflow_error). The current level then stays.
+    ///         progress has another number of doors or chests than the level, e.g. since level generation changed, or
+    ///         if the saved stacks of a kind of item have more items together than a stack can hold
+    ///         (std::overflow_error). The current level then stays.
     void load(const SavedGame& save);
 
     /// What a save of the start of this level holds, to start it again with load(): the level, the party, its magic

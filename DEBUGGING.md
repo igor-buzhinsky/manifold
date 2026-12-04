@@ -158,7 +158,7 @@ are. Keys that a US keyboard lacks, such as the one left of Z on European keyboa
 | `cutaway HEIGHT` | Leave out everything above HEIGHT, to look into a layer from a camera above it. Solids that are cut open are dark. For room levels, `level_info` tells the height for each layer |
 | `cutaway off` | Show everything again |
 | `arrow [on\|off]` | Show an arrow at the player's feet, pointing where the player faces. It is drawn on top of everything, so it is seen through floors and walls, and also when the player is above a `cutaway` |
-| `navmesh [on\|off]` | Show the edges of the polygons of the navigation mesh that the monsters walk on, as thin lines a little above it, on top of everything like the arrow. Only levels with monsters have a mesh. With `lighting off`, `cutaway` and a camera above, e.g. `cutaway 4; camera 0 0 22 0 -90` in a debug level, the whole mesh of a floor can be seen |
+| `navmesh [on\|off]` | Show the edges of the polygons of the navigation mesh that the monsters walk on, as thin lines a little above it, on top of everything like the arrow. Only levels with monsters have a mesh. With `lighting off`, `cutaway` and a camera above, e.g. `cutaway 4; camera 0 0 22 0 -90` in a debug level, the whole mesh of a floor can be seen. `cutaway` doesn't cut the lines, so those of floors above, such as the tops of blocks and ramps, are drawn over it too |
 | `crosshair [on\|off]` | Show the crosshair at the center of the player's view, or not. It is hidden while the camera is put in place with `camera` |
 | `lighting [on\|off]` | Turn lights off to see the plain texture colors, or on again |
 | `shadows [on\|off]` | Turn shadows off or on |

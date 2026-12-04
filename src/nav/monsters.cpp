@@ -118,10 +118,11 @@ void Monsters::read_crowd() {
 }
 
 void Monsters::update(float dt, const VerticalCylinder& player) {
-    // The point of the mesh nearest to the player's feet, where the monsters go.
+    // The point of the mesh nearest to the player's feet, where the monsters go, also far below a player who swims or
+    // flies.
     const dtNavMeshQuery* query = crowd_->getNavMeshQuery();
     const std::array<float, 3> feet = to_recast(player.base);
-    const std::array<float, 3> extents{kNavSearchExtents.x, kNavSearchExtents.z, kNavSearchExtents.y};
+    const std::array<float, 3> extents{kNavSearchExtents.x, kMonsterTargetHeight, kNavSearchExtents.y};
     dtPolyRef target_polygon = 0;
     std::array<float, 3> target{};
     const bool reachable = dtStatusSucceed(query->findNearestPoly(feet.data(), extents.data(), crowd_->getFilter(0),
@@ -144,7 +145,7 @@ void Monsters::update(float dt, const VerticalCylinder& player) {
             continue;
         }
         if (!reachable) {
-            continue;  // The monster goes on to where it was sent last, if anywhere.
+            continue;  // Beside the mesh: the monster goes on to where it was sent last, if anywhere.
         }
         const glm::vec3 goal = from_recast(target.data());
         if (!approaching_[i] || !targets_[i] || glm::length(goal - *targets_[i]) > kMonsterRetargetDistance) {

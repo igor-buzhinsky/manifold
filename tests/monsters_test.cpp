@@ -103,6 +103,14 @@ TEST(MonstersTest, AMonsterWalksOnOnlyOnceThePlayerMovedAwayEnough) {
     EXPECT_LT(monsters.monsters()[0].position.x, stopped.x - 0.5f);
 }
 
+TEST(MonstersTest, MonstersGatherUnderAPlayerHighAboveTheFloor) {
+    // Like a player who swims in deep water or levitates.
+    Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {8.0f, 0.0f, 0.0f}}});
+    run(monsters, player_at({0.0f, 0.0f, 8.0f}), 8.0f);
+    EXPECT_LT(glm::length(glm::vec2(monsters.monsters()[0].position)), 1.0f);
+    EXPECT_LT(glm::length(monsters.monsters()[0].velocity), 0.05f);
+}
+
 TEST(MonstersTest, MonstersKeepApartAndClearOfObstacles) {
     World world = empty_world();
     world.add_obstacle({.base_center = {4.0f, 0.0f, 0.0f}, .half_size = {0.5f, 3.0f}, .height = 3.0f});
