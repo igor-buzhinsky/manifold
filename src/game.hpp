@@ -600,10 +600,12 @@ private:
     void push_monsters(const glm::vec3& keys, float dt);
 
     /// Slides a player who stands on monsters off them for a frame of `dt` seconds, straight away from their axes (on
-    /// average, for several), at MonsterConfig::slide_off_speed. Where something stops the player, the monsters move
-    /// the other way instead, as far as their mesh allows. A monster's head is no footing: a player on one doesn't walk
-    /// or jump, see move_player(), and the monster stands still, see Monsters, so the player leaves it within
-    /// (radius of the player + radius of the monster) / slide_off_speed. Nothing happens with noclip or Levitate.
+    /// average, for several), at MonsterConfig::slide_off_speed, and moves each of those monsters straight away from
+    /// the player's axis at the same speed, as far as their mesh allows, so that a gap opens under the player, also
+    /// where the monsters stand too close together for the player to drop between them, or where a wall stops the
+    /// player. A monster's head is no footing: a player on one doesn't walk or jump, see meet_monsters(), and the
+    /// monster doesn't walk, see Monsters, so the player leaves it within (radius of the player + radius of the
+    /// monster) / slide_off_speed, or half that where both move. Nothing happens with noclip or Levitate.
     ///
     /// \param blockers What the player collides with, whose bodies are those of the monsters, in their order.
     /// \return Whether the player stood on a monster.

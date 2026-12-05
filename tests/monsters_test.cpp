@@ -493,10 +493,10 @@ TEST(GameMonstersTest, APlayerWhoFallsOntoAMonsterLandsOnItAndSlidesOff) {
     level.player_start = {0.2f, 0.0f, 2.5f};
     Game game(GameConfig{}, std::move(level));
     fall_and_slide_off(game);
-    // Off the side away from the monster's axis. The monster walks towards the falling player a little, but not after
-    // them as they slide off.
-    EXPECT_GT(game.player().position().x, 0.9f);
-    EXPECT_LT(glm::length(glm::vec2(game.monsters()[0].position)), 0.2f);
+    // Off the side away from the monster's axis, while the monster made way the other way, rather than walk after them.
+    EXPECT_GT(game.player().position().x, 0.5f);
+    EXPECT_LT(game.monsters()[0].position.x, 0.0f);
+    EXPECT_NEAR(game.monsters()[0].position.y, 0.0f, 0.05f);
 }
 
 TEST(GameMonstersTest, APlayerCantStayOnAMonsterByWalkingOrJumping) {
@@ -505,8 +505,12 @@ TEST(GameMonstersTest, APlayerCantStayOnAMonsterByWalkingOrJumping) {
     level.player_yaw = std::numbers::pi_v<float>;  // Towards the monster's axis.
     Game game(GameConfig{}, std::move(level));
     const Monster& monster = game.monsters()[0];
-    for (int frame = 0; frame < 60; ++frame) {
+    // Until the player lands on the monster's head.
+    for (int frame = 0; frame < 100; ++frame) {
         game.update({}, kFrame);
+        if (game.player().on_ground() && game.player().position().z > 1.0f) {
+            break;
+        }
     }
     ASSERT_TRUE(game.player().on_ground());
     ASSERT_GT(game.player().position().z, monster.position.z + monster.height - 0.01f);
@@ -532,10 +536,31 @@ TEST(GameMonstersTest, ASwimmerDoesntClimbOntoAMonster) {
     EXPECT_LT(highest, 1.0f);
 }
 
-TEST(GameMonstersTest, AMonsterMovesFromUnderAPlayerWhoCantSlideOff) {
-    // The player just above the monster's axis, where sliding off goes along +x, into a wall. The monster, 5 cm above
-    // the floor on its mesh, stops before it can walk from under the player.
-    Level level = open_level({0.4f, 0.0f, 0.0f});
+TEST(GameMonstersTest, APlayerWhoLandsOnAGroupOfMonstersDropsBetweenThem) {
+    // Four monsters 0.9 m apart, with gaps of 0.1 m between their bodies, far narrower than the player.
+    Level level = open_level({0.45f, 0.45f, 0.0f});
+    level.monsters.push_back({.position = {-0.45f, 0.45f, 0.0f}});
+    level.monsters.push_back({.position = {-0.45f, -0.45f, 0.0f}});
+    level.monsters.push_back({.position = {0.45f, -0.45f, 0.0f}});
+    level.player_start = {0.05f, 0.0f, 2.5f};
+    Game game(GameConfig{}, std::move(level));
+    for (int frame = 0; frame < 60; ++frame) {
+        game.update({}, kFrame);
+    }
+    ASSERT_GT(game.player().position().z, 1.0f);  // On their heads.
+    // Off within (0.6 m + 0.4 m) / (1 m/s + 1 m/s), as the monsters make way, and the player slides too.
+    for (int frame = 0; frame < static_cast<int>(std::lround(1.0f / kFrame)); ++frame) {
+        game.update({}, kFrame);
+        ASSERT_LT(monster_overlap(game), 1e-3f) << frame;
+    }
+    EXPECT_LT(game.player().position().z, 0.1f);
+    EXPECT_TRUE(game.player().on_ground());
+}
+
+TEST(GameMonstersTest, AMonsterMakesWayForAPlayerWhoCantSlideOff) {
+    // The player just above the monster, beside its axis on the side of a wall, where sliding off goes along +x, into
+    // the wall. The monster, 5 cm above the floor on its mesh, stops before it can walk from under the player.
+    Level level = open_level({0.2f, 0.0f, 0.0f});
     level.world.add_obstacle({.base_center = {1.5f, 0.0f, 0.0f}, .half_size = {0.5f, 10.0f}, .height = 5.0f});
     level.player_start = {0.4f, 0.0f, 1.66f};
     Game game(GameConfig{}, std::move(level));
