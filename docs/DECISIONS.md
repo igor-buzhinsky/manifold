@@ -1591,3 +1591,39 @@ Drawbacks:
 - Walking into a monster a little off its axis slips around it rather than pushing it, now that monsters stand close
   to the player at any angle; in the open the player can walk around a monster anyway, and in a passage too narrow for
   that it still blocks them.
+
+## 2026-12-05: Monsters attack the party when their bodies touch, with a cooldown per monster
+
+Status: **ACCEPTED**.
+
+Decision: a monster attacks when the horizontal gap between its body and the player's is at most `attack_reach`
+(0.15 m) and their heights overlap by more than touching. Each monster attacks at most once per `attack_interval`
+(2 s), with its own cooldown, which starts at 0, so a monster attacks as soon as it reaches the player. An attack takes a
+uniformly random `min_damage` to `max_damage` (3 to 6) hit points from a living character chosen uniformly at random,
+drawn from a random generator of its own, seeded from the level's seed as that of falls. Monsters don't attack a player
+who flies with noclip or an all-dead party, and their cooldowns don't pass then. Saves keep each monster's cooldown.
+
+Gains:
+
+- Simple and predictable: standing next to monsters costs about 2.25 hit points per monster per second, so a few
+  monsters are a threat while one is a nuisance, and walking away, faster than monsters walk, escapes them.
+- The reach is checked on the bodies that already collide, so no new geometry is needed, and the extra 0.15 m covers a
+  monster that stopped near the player, up to `approach_distance` and `kMonsterResumeGap` (0.1 m) away.
+- The overlap of heights keeps monsters from hitting a player who stands on their heads, flies above them or is on
+  another floor.
+
+Rejected alternatives:
+
+- **One cooldown shared by all monsters**: a crowd would be no more dangerous than one monster.
+- **Hitting the character in front, or the one with the most hit points**: the party has no formation yet, and a
+  random target spreads the damage, as monsters around the party would.
+- **A 3D contact test, or a line of sight between the bodies**: costs more and gains nothing while only the debug
+  layout, which has no doors, has monsters; see the drawbacks.
+- **Not saving the cooldowns**: a quickload would let monsters that just attacked attack again at once.
+
+Drawbacks:
+
+- Nothing between the bodies stops an attack, so `attack_reach` must stay below about 0.2 m, the thickness of a closed
+  door with the voxel of the navigation mesh around it, or monsters would hit through closed doors.
+- The cooldown counts in whole frames, so attacks come up to a frame later than every 2 s.
+- Monsters walk on the floor under water, so they reach a player who swims in shallow water.
