@@ -228,11 +228,13 @@ public:
     /// Then the monsters move towards the player, see Monsters. They can't walk through doors that aren't passable.
     /// Then each monster that reaches the player attacks, at most once per MonsterConfig::attack_interval, see
     /// Monsters::attack(), and hurts a random living character, see apply_monster_attack(). Monsters don't attack a
-    /// player who flies with noclip, nor a party that is all dead, and their time between attacks doesn't pass then.
+    /// player who flies with noclip, nor a party that is all dead at the start of the frame, and their time between
+    /// attacks doesn't pass then. (A monster whose turn comes after the party died in this frame still waits as after
+    /// an attack, which changes nothing, since the game is then over.)
     /// The attack of the last frame with attacks that did the most damage is kept as last_monster_attack().
     ///
     /// If the player then touches the level exit, also with noclip, the next level starts, see next_level(), unless the
-    /// whole party is dead, also by a landing in this frame.
+    /// whole party is dead, also by a landing, a monster's attack or drowning in this frame.
     ///
     /// \param input What the player wants to do.
     /// \param dt    Duration of the frame in seconds.

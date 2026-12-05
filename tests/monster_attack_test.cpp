@@ -3,8 +3,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <memory>
 #include <optional>
 #include <set>
+#include <utility>
 #include <vector>
 
 #include <glm/vec3.hpp>
@@ -223,15 +226,25 @@ TEST(GameMonsterAttackTest, ASaveKeepsTheTimeUntilTheNextAttack) {
     EXPECT_FALSE(loaded.last_monster_attack().has_value());
 }
 
-TEST(GameMonsterAttackTest, AttacksDependOnlyOnTheSeed) {
-    Game first(GameConfig{}, open_level({1.05f, 0.0f, 0.0f}), 5);
-    Game second(GameConfig{}, open_level({1.05f, 0.0f, 0.0f}), 5);
-    for (int frame = 0; frame < 300; ++frame) {
-        first.update({}, kFrame);
-        second.update({}, kFrame);
+TEST(GameMonsterAttackTest, AttacksAreDrawnFromTheSeed) {
+    // Three monsters around the player, so that each game draws many attacks.
+    const auto make_game = [](std::uint64_t seed) {
+        Level level = open_level({1.05f, 0.0f, 0.0f});
+        level.monsters.push_back({.position = {-1.05f, 0.0f, 0.0f}});
+        level.monsters.push_back({.position = {0.0f, 1.05f, 0.0f}});
+        return std::make_unique<Game>(GameConfig{}, std::move(level), seed);
+    };
+    const std::unique_ptr<Game> first = make_game(5);
+    const std::unique_ptr<Game> same = make_game(5);
+    const std::unique_ptr<Game> other = make_game(6);
+    for (int frame = 0; frame < 500; ++frame) {
+        first->update({}, kFrame);
+        same->update({}, kFrame);
+        other->update({}, kFrame);
     }
-    ASSERT_TRUE(first.last_monster_attack().has_value());
-    EXPECT_TRUE(std::ranges::equal(first.party(), second.party()));
+    ASSERT_TRUE(first->last_monster_attack().has_value());
+    EXPECT_TRUE(std::ranges::equal(first->party(), same->party()));
+    EXPECT_FALSE(std::ranges::equal(first->party(), other->party()));
 }
 
 }  // namespace
