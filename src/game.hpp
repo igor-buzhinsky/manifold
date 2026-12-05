@@ -582,18 +582,32 @@ private:
     /// Whether something stops the player within kLedgeReach in the direction of `walk`, such as a ledge to climb.
     bool touches_ahead(const glm::vec3& walk, const Blockers& blockers) const;
 
+    /// Lets the player push the monsters and slide off them for a frame of `dt` seconds, see push_monsters() and
+    /// slide_off_monsters().
+    ///
+    /// \param[in,out] keys Unit direction of the keys' horizontal movement times their rate, at most 1 long. Set to 0
+    ///                     if the player stood on a monster, where they don't walk or swim, so that they slide off.
+    /// \param doors       The blockers of the doors that aren't passable.
+    /// \param[out] bodies The bodies of the monsters after that, for the player to collide with.
+    /// \return Whether the player stood on a monster.
+    bool meet_monsters(glm::vec3& keys, float dt, std::span<const Obstacle> doors,
+                       std::vector<VerticalCylinder>& bodies);
+
     /// Lets the player, who walks in the direction of `keys`, push the monsters they touch for a frame of `dt` seconds,
     /// see Monsters::push(), unless they fly with noclip or are in the air without Levitate.
     ///
     /// \param keys Unit direction of the keys' horizontal movement times their rate, at most 1 long.
     void push_monsters(const glm::vec3& keys, float dt);
 
-    /// Slides a player who stands on a monster off it for a frame of `dt` seconds, straight away from its axis, at
-    /// MonsterConfig::slide_off_speed. Where something stops the player, the monster moves the other way instead, as
-    /// far as its mesh allows, so that the player doesn't stay on it. Nothing happens with noclip or Levitate.
+    /// Slides a player who stands on monsters off them for a frame of `dt` seconds, straight away from their axes (on
+    /// average, for several), at MonsterConfig::slide_off_speed. Where something stops the player, the monsters move
+    /// the other way instead, as far as their mesh allows. A monster's head is no footing: a player on one doesn't walk
+    /// or jump, see move_player(), and the monster stands still, see Monsters, so the player leaves it within
+    /// (radius of the player + radius of the monster) / slide_off_speed. Nothing happens with noclip or Levitate.
     ///
     /// \param blockers What the player collides with, whose bodies are those of the monsters, in their order.
-    void slide_off_monsters(float dt, const Blockers& blockers);
+    /// \return Whether the player stood on a monster.
+    bool slide_off_monsters(float dt, const Blockers& blockers);
 
     /// Moves a player who flies with noclip or Levitate by `displacement`, see update().
     void fly(const glm::vec3& displacement, const Blockers& blockers);
