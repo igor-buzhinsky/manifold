@@ -306,6 +306,35 @@ TEST(MonstersTest, AMonsterAtTheEdgeOfTheMeshIsMovedAllTheWayOutOfThePlayer) {
     EXPECT_GE(gap(monsters.monsters()[0], player), -1e-4f);
 }
 
+TEST(MonstersTest, AMonsterNearAMovingPlayerBehindAWallComesAroundIt) {
+    // A wall 16 m long between the player and a monster 1.6 m away, and pillars beyond it that make the mesh large, so
+    // that the path around the wall takes Detour longer to find than its quick search of a new target. The player sways
+    // to and fro, so that the point beside them moves further than kMonsterNearRetargetDistance in most frames.
+    World world = empty_world();
+    world.add_obstacle({.base_center = {1.0f, 0.0f, 0.0f}, .half_size = {0.1f, 8.0f}, .height = 3.0f});
+    for (int i = 0; i < 8; ++i) {
+        for (int j = 0; j < 8; ++j) {
+            world.add_obstacle(
+                {.base_center = {3.0f + (1.3f * static_cast<float>(i)), -6.0f + (1.3f * static_cast<float>(j)), 0.0f},
+                 .half_size = {0.1f, 0.1f},
+                 .height = 3.0f});
+        }
+    }
+    Monsters monsters(world, MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {1.8f, 0.0f, 0.0f}}});
+    float time = 0.0f;
+    float nearest = 100.0f;
+    for (int frame = 0; frame < static_cast<int>(std::lround(20.0f / kFrame)); ++frame) {
+        time += kFrame;
+        // At up to 3 m/s: 6 cm per frame.
+        const VerticalCylinder player = player_at({0.0f, 0.3f * std::sin(time * 10.0f), 0.0f});
+        monsters.update(kFrame, player);
+        monsters.move_out_of(player);
+        nearest = std::min(nearest, gap(monsters.monsters()[0], player));
+    }
+    EXPECT_LT(monsters.monsters()[0].position.x, 1.0f);  // On the player's side of the wall.
+    EXPECT_LE(nearest, 0.1f);
+}
+
 TEST(MonstersTest, AMonsterHighBelowThePlayerIsntMoved) {
     Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {0.5f, 0.0f, 0.0f}}});
     // Not quite above it: the monster walks under the player, as they don't overlap.
@@ -508,8 +537,8 @@ TEST(GameMonstersTest, AMonsterAtAWallBlocksThePlayer) {
     const Monster& monster = game.monsters()[0];
     // The mesh is made of voxels of 0.1 m, so a monster may come that much closer to the wall.
     EXPECT_LT(monster.position.x, 3.0f - monster.radius + 0.1f);
-    // In front of the monster: the passage leaves its axis at most 0.3 m from the player's sideways, so the axes are at
-    // least sqrt(1 - 0.3²) > 0.95 m apart along it.
+    // In front of the monster: the player's axis is at most 0.1 m from the middle of the passage, and the monster's at
+    // most 0.2 m, the edge of its mesh, so the axes are at least sqrt(1 - 0.3²) > 0.95 m apart along it.
     EXPECT_LT(game.player().position().x, monster.position.x - 0.95f);
 }
 

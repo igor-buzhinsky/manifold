@@ -40,6 +40,12 @@ constexpr float kCollisionQueryRadii = 12.0f;
 /// How many times its radius ahead a monster looks for a shorter way along its path, see
 /// dtCrowdAgentParams::pathOptimizationRange.
 constexpr float kPathOptimizationRadii = 30.0f;
+/// How strongly monsters keep apart, see dtCrowdAgentParams::separationWeight.
+constexpr float kSeparationWeight = 2.0f;
+/// How many times Monsters::move_out_of() moves a monster at most. Each move along an edge of the mesh at an angle a to
+/// the way out leaves an overlap of 1 - cos² a of the one before, e.g. a tenth at 18°.
+constexpr int kMaxMovesOut = 8;
+
 /// A point of the mesh and its polygon.
 struct MeshPoint {
     glm::vec3 position{0.0f};
@@ -48,14 +54,14 @@ struct MeshPoint {
 
 /// The point that a monster near the player walks to: beside the player, on the way from the player to the monster,
 /// where the gap between their bodies would be `gap`, or as near it as the mesh allows from the player's point of the
-/// mesh, so that it isn't beyond a wall.
+/// mesh, so that it isn't beyond a wall. With a negative gap, the monster's body would overlap the player's there.
 ///
 /// \param query   The query of the mesh.
 /// \param filter  The polygons that monsters may walk on.
 /// \param player  The player's body.
 /// \param start   The point of the mesh nearest to the player's feet.
 /// \param monster The monster.
-/// \param gap     The gap between the bodies at the point, in metres. Negative inside the player's body.
+/// \param gap     The gap between the bodies at the point, in metres. Negative where they would overlap.
 std::optional<MeshPoint> point_beside(const dtNavMeshQuery& query, const dtQueryFilter& filter,
                                       const VerticalCylinder& player, const MeshPoint& start, const Monster& monster,
                                       float gap) {
@@ -92,11 +98,19 @@ std::optional<float> floor_under_heads(std::span<const Monster> monsters, const 
     return std::nullopt;
 }
 
-/// How strongly monsters keep apart, see dtCrowdAgentParams::separationWeight.
-constexpr float kSeparationWeight = 2.0f;
-/// How many times Monsters::move_out_of() moves a monster at most. Each move along an edge of the mesh at an angle a to
-/// the way out leaves an overlap of 1 - cos² a of the one before, e.g. a tenth at 18°.
-constexpr int kMaxMovesOut = 8;
+/// Whether `agent` can walk straight to `point` on the mesh, see dtNavMeshQuery::raycast().
+bool straight_way(const dtNavMeshQuery& query, const dtQueryFilter& filter, const dtCrowdAgent& agent,
+                  const glm::vec3& point) {
+    const std::array<float, 3> to = to_recast(point);
+    float hit = 0.0f;
+    std::array<float, 3> normal{};
+    constexpr int kMaxPolygons = 32;
+    std::array<dtPolyRef, kMaxPolygons> polygons{};
+    int polygon_count = 0;
+    return dtStatusSucceed(query.raycast(agent.corridor.getFirstPoly(), agent.npos, to.data(), &filter, &hit,
+                                         normal.data(), polygons.data(), &polygon_count, kMaxPolygons)) &&
+           hit > 1.0f;  // FLT_MAX if nothing was hit.
+}
 
 }  // namespace
 
@@ -216,13 +230,15 @@ void Monsters::update(float dt, const VerticalCylinder& player) {
         }
         // Far from the player, or not level with them, to the point under their feet; near them, to the point beside
         // them, which is followed closely as the player moves, so that the monster comes up to the player wherever
-        // they step.
+        // they step. Only where the monster can walk straight there, though: a path around a wall takes Detour longer
+        // to find than the quick search of a new target, and would be lost each time the point moves.
         MeshPoint goal{.position = from_recast(target.data()), .polygon = target_polygon};
         float retarget = kMonsterRetargetDistance;
         if (near) {
-            if (const std::optional<MeshPoint> beside =
-                    point_beside(*query, *crowd_->getFilter(0), player, goal, monster,
-                                 config_.approach_distance - kMonsterAimBeyond)) {
+            const std::optional<MeshPoint> beside = point_beside(*query, *crowd_->getFilter(0), player, goal, monster,
+                                                                 config_.approach_distance - kMonsterAimBeyond);
+            if (beside &&
+                straight_way(*query, *crowd_->getFilter(0), *crowd_->getAgent(agents_[i]), beside->position)) {
                 goal = *beside;
                 retarget = kMonsterNearRetargetDistance;
             }

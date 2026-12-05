@@ -1477,7 +1477,8 @@ Drawbacks:
 
 ## 2026-12-05: The player collides with monsters and pushes them slowly; monsters are moved out of the player
 
-Status: **ACCEPTED**.
+Status: **ACCEPTED**. Since 2026-12-05, monsters stop next to the player rather than 0.5 m away, and the crowd doesn't
+keep them apart near the player, see "Monsters near the player walk to a point beside them" below.
 
 Decision: the player collides with the bodies of the monsters, as upright cylinders, in `move_and_slide()`
 (`Blockers::bodies`). The contact with another body pushes sideways, or up onto it where that is shorter, never down. A
@@ -1508,7 +1509,7 @@ Gains:
   in the open can be shoved aside slowly.
 - Pushes go along the mesh, so a pushed monster never enters a wall or leaves the floor, with no new collision code for
   monsters.
-- The crowd itself is unchanged, so monsters still approach and stop as before.
+- The crowd itself is unchanged, so monsters still approach and stop as before (until the change of the entry below).
 
 Rejected alternatives:
 
@@ -1516,7 +1517,8 @@ Rejected alternatives:
   would push them out of. It would look more natural for monsters that pass the player, but they all walk to the
   player and stop next to them, so they rarely pass. The crowd's separation, which keeps monsters apart within 12 times
   their radius, would also push those that approach away from the player, at nearly their full speed where they
-  stop, and the crowd resolves overlaps only partly in a frame, so the move out of the player would be needed anyway.
+  stop (it is now off near the player, see the entry below), and the crowd resolves overlaps only partly in a frame,
+  so the move out of the player would be needed anyway.
 - **Monsters as boxes among the blockers of doors**: a few lines, but the player would slide along square corners.
 - **Monsters that can't be pushed**: simpler, but a single monster in a corridor would block the way for good.
 - **Sliding off a monster at once**, by a contact that only pushes sideways: simpler, but a player who falls onto the
@@ -1546,18 +1548,20 @@ Drawbacks:
 - A pushed monster that still approaches the player is sent to them again, which costs a path search. While the
   player is beyond the mesh, it waits for the crowd to search a new path, up to a second.
 
-## 2026-12-06: Monsters near the player walk to a point beside them, and come up to touch them
+## 2026-12-05: Monsters near the player walk to a point beside them, and come up to touch them
 
 Status: **ACCEPTED**.
 
 Decision: monsters come up to the player until the gap between their bodies is `approach_distance` (0.05 m, about
-touching, was 0.5 m), and walk on once it grows by `kMonsterResumeGap` (0.05 m, was 0.3 m), so that a step back of
-more than a few centimetres makes them follow. Within `kMonsterNearGap` (2 m) of a player level with it, a monster walks
-to its own point beside the player rather than to the player's feet: on the way from the player to the monster, found
-along the mesh from the player's point of it, so that it is never beyond a wall. That point is `kMonsterAimBeyond`
-(0.15 m) inside the player's body, so that the monster reaches the gap where it stops still walking, instead of creeping
-the last centimetres as Detour slows it down near the end of its path, and it is followed closely
-(`kMonsterNearRetargetDistance`, 0.05 m, rather than 0.5 m far away). Near the player, the crowd no longer keeps
+touching, was 0.5 m), and walk on once it grows by `kMonsterResumeGap` (0.05 m, was 0.3 m), so that a step back of more
+than a few centimetres makes them follow. Within `kMonsterNearGap` (2 m) of a player level with it, a monster walks to
+its own point beside the player rather than to the player's feet: on the way from the player to the monster, found along
+the mesh from the player's point of it, so that it is never beyond a wall. It does so only where it can walk straight
+there on the mesh: a path around a wall takes Detour longer to find than the quick search it makes for a new target, and
+would be lost each time the point moves. There, the monster's body would overlap the player's by 0.1 m
+(`kMonsterAimBeyond`, 0.15 m beyond the gap where it stops), so that the monster reaches the gap where it stops still
+walking, instead of creeping the last centimetres as Detour slows it down near the end of its path, and it is followed
+closely (`kMonsterNearRetargetDistance`, 0.05 m, rather than 0.5 m far away). Near the player, the crowd no longer keeps
 monsters apart (`DT_CROWD_SEPARATION`), which within 12 times their radius would hold those that gather around the
 player 0.3–0.6 m away; they still don't walk into each other.
 
@@ -1572,8 +1576,8 @@ Gains:
 Rejected alternatives:
 
 - **Only smaller values for the gaps**: monsters would walk at the player's feet at full speed until they touch, since
-  Detour slows them down only within 0.8 m of the end of their path, which is 1 m inside the player's body, and would
-  bump into the player.
+  Detour slows them down only within 0.8 m of the end of their path, the player's feet, which they never come nearer
+  than 1 m, and would bump into the player.
 - **Never stopping near the player**, held back by the player's body: the crowd doesn't know the player, so monsters
   would press into them, be moved out in every frame and jitter.
 - **The player as an agent of the crowd**: the crowd would steer monsters around the player and keep them apart, the
