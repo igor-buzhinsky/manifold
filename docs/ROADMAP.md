@@ -503,7 +503,9 @@ Done:
 - **Monsters**, for now only in the debug layout: `monster_count` of them (5 in `data/level_layouts.json`) stand at
   random places on the floor, at least 8 m from the start. `Monsters` (`src/nav/monsters.hpp`) moves them as a
   DetourCrowd along the mesh towards the player, keeping apart from each other, until the gap between their bodies is
-  `approach_distance`; then they stand until it grows by 0.3 m. Each has 100 hit points, which nothing uses yet, and
+  `approach_distance` (0.05 m, about touching); then they stand until it grows by 0.05 m. Within 2 m of the player,
+  each walks to its own point beside the player, which follows the player closely, so that they gather around the
+  player and come up again after a step back. Each has 100 hit points, which nothing uses yet, and
   they don't hurt the party. The player collides with their bodies, slides off a monster that they fell onto at
   `slide_off_speed` (1 m/s), without walking or jumping on it, while it makes way, and pushes monsters out of the way
   at `push_speed` (0.2 m/s), as far as the mesh lets them go, so that monsters against a wall trap the player. A

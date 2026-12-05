@@ -40,6 +40,58 @@ constexpr float kCollisionQueryRadii = 12.0f;
 /// How many times its radius ahead a monster looks for a shorter way along its path, see
 /// dtCrowdAgentParams::pathOptimizationRange.
 constexpr float kPathOptimizationRadii = 30.0f;
+/// A point of the mesh and its polygon.
+struct MeshPoint {
+    glm::vec3 position{0.0f};
+    dtPolyRef polygon = 0;
+};
+
+/// The point that a monster near the player walks to: beside the player, on the way from the player to the monster,
+/// where the gap between their bodies would be `gap`, or as near it as the mesh allows from the player's point of the
+/// mesh, so that it isn't beyond a wall.
+///
+/// \param query   The query of the mesh.
+/// \param filter  The polygons that monsters may walk on.
+/// \param player  The player's body.
+/// \param start   The point of the mesh nearest to the player's feet.
+/// \param monster The monster.
+/// \param gap     The gap between the bodies at the point, in metres. Negative inside the player's body.
+std::optional<MeshPoint> point_beside(const dtNavMeshQuery& query, const dtQueryFilter& filter,
+                                      const VerticalCylinder& player, const MeshPoint& start, const Monster& monster,
+                                      float gap) {
+    const glm::vec2 offset = glm::vec2(monster.position) - glm::vec2(player.base);
+    const float distance = glm::length(offset);
+    const glm::vec2 direction = distance > 0.0f ? offset / distance : glm::vec2(1.0f, 0.0f);
+    const glm::vec2 wanted = glm::vec2(player.base) + (direction * (player.radius + monster.radius + gap));
+    const std::array<float, 3> from = to_recast(start.position);
+    const std::array<float, 3> to = to_recast(glm::vec3(wanted, start.position.z));
+    std::array<float, 3> reached{};
+    constexpr int kMaxVisited = 16;
+    std::array<dtPolyRef, kMaxVisited> visited{};
+    int visited_count = 0;
+    if (!dtStatusSucceed(query.moveAlongSurface(start.polygon, from.data(), to.data(), &filter, reached.data(),
+                                                visited.data(), &visited_count, kMaxVisited)) ||
+        visited_count == 0) {
+        return std::nullopt;
+    }
+    const dtPolyRef polygon = visited.at(static_cast<std::size_t>(visited_count - 1));
+    float height = reached[1];
+    if (dtStatusSucceed(query.getPolyHeight(polygon, reached.data(), &height))) {
+        reached[1] = height;
+    }
+    return MeshPoint{.position = from_recast(reached.data()), .polygon = polygon};
+}
+
+/// The height of the floor under the monsters that `player` stands on, or nothing if they stand on none.
+std::optional<float> floor_under_heads(std::span<const Monster> monsters, const VerticalCylinder& player) {
+    for (const Monster& monster : monsters) {
+        if (stands_on(player, monster.body())) {
+            return monster.position.z;
+        }
+    }
+    return std::nullopt;
+}
+
 /// How strongly monsters keep apart, see dtCrowdAgentParams::separationWeight.
 constexpr float kSeparationWeight = 2.0f;
 /// How many times Monsters::move_out_of() moves a monster at most. Each move along an edge of the mesh at an angle a to
@@ -136,15 +188,9 @@ void Monsters::update(float dt, const VerticalCylinder& player) {
     // walk on to stay under the player as they slide off, and the others stop kMonsterMakeWayGap further away, rather
     // than walk in and press together those that make way, see Game::slide_off_monsters(). Which monsters are level
     // with the player is judged from that floor too: those on a ledge at the player's height don't stop for them then.
-    float player_floor = player.base.z;
-    float extra_gap = 0.0f;
-    for (const Monster& monster : monsters_) {
-        if (stands_on(player, monster.body())) {
-            player_floor = monster.position.z;
-            extra_gap = kMonsterMakeWayGap;
-            break;
-        }
-    }
+    const std::optional<float> heads_floor = floor_under_heads(monsters_, player);
+    const float player_floor = heads_floor.value_or(player.base.z);
+    const float extra_gap = heads_floor ? kMonsterMakeWayGap : 0.0f;
     for (std::size_t i = 0; i < monsters_.size(); ++i) {
         if (agents_[i] < 0) {
             continue;
@@ -152,6 +198,10 @@ void Monsters::update(float dt, const VerticalCylinder& player) {
         const Monster& monster = monsters_[i];
         const float gap = glm::length(glm::vec2(player.base - monster.position)) - player.radius - monster.radius;
         const bool level = std::abs(player_floor - monster.position.z) < monster.height;
+        const bool near = level && gap < kMonsterNearGap;
+        // The crowd keeps monsters apart within kCollisionQueryRadii of their radius, which would keep those that
+        // gather around the player from coming up to them. Near the player, they only don't walk into each other.
+        set_separation(i, !near);
         const float stop_gap = config_.approach_distance + extra_gap + (approaching_[i] ? 0.0f : kMonsterResumeGap);
         if (level && gap <= stop_gap) {
             if (approaching_[i]) {
@@ -164,11 +214,24 @@ void Monsters::update(float dt, const VerticalCylinder& player) {
         if (!reachable) {
             continue;  // Beside the mesh: the monster goes on to where it was sent last, if anywhere.
         }
-        const glm::vec3 goal = from_recast(target.data());
-        if (!approaching_[i] || !targets_[i] || glm::length(goal - *targets_[i]) > kMonsterRetargetDistance) {
-            crowd_->requestMoveTarget(agents_[i], target_polygon, target.data());
+        // Far from the player, or not level with them, to the point under their feet; near them, to the point beside
+        // them, which is followed closely as the player moves, so that the monster comes up to the player wherever
+        // they step.
+        MeshPoint goal{.position = from_recast(target.data()), .polygon = target_polygon};
+        float retarget = kMonsterRetargetDistance;
+        if (near) {
+            if (const std::optional<MeshPoint> beside =
+                    point_beside(*query, *crowd_->getFilter(0), player, goal, monster,
+                                 config_.approach_distance - kMonsterAimBeyond)) {
+                goal = *beside;
+                retarget = kMonsterNearRetargetDistance;
+            }
+        }
+        if (!approaching_[i] || !targets_[i] || glm::length(goal.position - *targets_[i]) > retarget) {
+            const std::array<float, 3> point = to_recast(goal.position);
+            crowd_->requestMoveTarget(agents_[i], goal.polygon, point.data());
             approaching_[i] = true;
-            targets_[i] = goal;
+            targets_[i] = goal.position;
         }
     }
     crowd_->update(dt, nullptr);
@@ -230,6 +293,17 @@ void Monsters::move_by(std::size_t index, const glm::vec2& offset) {
     const Monster& monster = monsters_.at(index);
     if (on_mesh(index)) {
         move_along_mesh(index, monster.position + glm::vec3(offset, 0.0f));
+    }
+}
+
+void Monsters::set_separation(std::size_t index, bool separate) {
+    const dtCrowdAgent* agent = crowd_->getAgent(agents_[index]);
+    const auto flags = static_cast<unsigned char>(separate ? agent->params.updateFlags | DT_CROWD_SEPARATION
+                                                           : agent->params.updateFlags & ~DT_CROWD_SEPARATION);
+    if (flags != agent->params.updateFlags) {
+        dtCrowdAgentParams params = agent->params;
+        params.updateFlags = flags;
+        crowd_->updateAgentParameters(agents_[index], &params);
     }
 }
 

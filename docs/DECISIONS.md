@@ -1514,7 +1514,7 @@ Rejected alternatives:
 
 - **The player as an agent of the crowd**, which monsters would steer around and that the crowd's collision handling
   would push them out of. It would look more natural for monsters that pass the player, but they all walk to the
-  player and stop 0.5 m away, so they rarely pass. The crowd's separation, which keeps monsters apart within 12 times
+  player and stop next to them, so they rarely pass. The crowd's separation, which keeps monsters apart within 12 times
   their radius, would also push those that approach away from the player, at nearly their full speed where they
   stop, and the crowd resolves overlaps only partly in a frame, so the move out of the player would be needed anyway.
 - **Monsters as boxes among the blockers of doors**: a few lines, but the player would slide along square corners.
@@ -1545,3 +1545,45 @@ Drawbacks:
 - A monster off the mesh can't be pushed, but still blocks the player. Spawns are put on the mesh, so it is rare.
 - A pushed monster that still approaches the player is sent to them again, which costs a path search. While the
   player is beyond the mesh, it waits for the crowd to search a new path, up to a second.
+
+## 2026-12-06: Monsters near the player walk to a point beside them, and come up to touch them
+
+Status: **ACCEPTED**.
+
+Decision: monsters come up to the player until the gap between their bodies is `approach_distance` (0.05 m, about
+touching, was 0.5 m), and walk on once it grows by `kMonsterResumeGap` (0.05 m, was 0.3 m), so that a step back of
+more than a few centimetres makes them follow. Within `kMonsterNearGap` (2 m) of a player level with it, a monster walks
+to its own point beside the player rather than to the player's feet: on the way from the player to the monster, found
+along the mesh from the player's point of it, so that it is never beyond a wall. That point is `kMonsterAimBeyond`
+(0.15 m) inside the player's body, so that the monster reaches the gap where it stops still walking, instead of creeping
+the last centimetres as Detour slows it down near the end of its path, and it is followed closely
+(`kMonsterNearRetargetDistance`, 0.05 m, rather than 0.5 m far away). Near the player, the crowd no longer keeps
+monsters apart (`DT_CROWD_SEPARATION`), which within 12 times their radius would hold those that gather around the
+player 0.3–0.6 m away; they still don't walk into each other.
+
+Gains:
+
+- Monsters come up to touch the player and follow every step, which feels like being hunted rather than watched.
+- Monsters approaching from different sides take different points, so about six fit around the player, and the
+  rest wait behind them.
+- Arrival is smooth: a monster slows down from 2 m/s to about 0.4 m/s near the player and stops at about 0.04 m,
+  without overlapping the player.
+
+Rejected alternatives:
+
+- **Only smaller values for the gaps**: monsters would walk at the player's feet at full speed until they touch, since
+  Detour slows them down only within 0.8 m of the end of their path, which is 1 m inside the player's body, and would
+  bump into the player.
+- **Never stopping near the player**, held back by the player's body: the crowd doesn't know the player, so monsters
+  would press into them, be moved out in every frame and jitter.
+- **The player as an agent of the crowd**: the crowd would steer monsters around the player and keep them apart, the
+  opposite of coming up to them.
+
+Drawbacks:
+
+- Monsters near the player ask for a new path whenever the player moves 5 cm, which Detour spreads over frames.
+- A crowd larger than fits around the player keeps pressing in slowly, at a few centimetres per second, and those in
+  front may be shuffled. Monsters placed in a perfect ring jam all at once, about 0.6 m away, which play hardly makes.
+- Walking into a monster a little off its axis slips around it rather than pushing it, now that monsters stand close
+  to the player at any angle; in the open the player can walk around a monster anyway, and in a passage too narrow for
+  that it still blocks them.

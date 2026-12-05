@@ -92,16 +92,51 @@ TEST(MonstersTest, MonstersApproachThePlayerAndStopNearThem) {
     }
 }
 
-TEST(MonstersTest, AMonsterWalksOnOnlyOnceThePlayerMovedAwayEnough) {
+TEST(MonstersTest, AMonsterFollowsAPlayerWhoStepsBack) {
     const MonsterConfig config;
     Monsters monsters(empty_world(), config, std::vector<MonsterSpawn>{{.position = {6.0f, 0.0f, 0.0f}}});
     run(monsters, player_at({0.0f, 0.0f, 0.0f}), 6.0f);
     const glm::vec3 stopped = monsters.monsters()[0].position;
-    // A little away: less than kMonsterResumeGap.
-    run(monsters, player_at({-0.2f, 0.0f, 0.0f}), 1.0f);
+    // A little away, less than kMonsterResumeGap: the monster stays.
+    run(monsters, player_at({-0.03f, 0.0f, 0.0f}), 1.0f);
     EXPECT_LT(glm::distance(monsters.monsters()[0].position, stopped), 0.01f);
-    run(monsters, player_at({-3.0f, 0.0f, 0.0f}), 1.0f);
-    EXPECT_LT(monsters.monsters()[0].position.x, stopped.x - 0.5f);
+    // A step back: the monster comes up to the player again.
+    for (const float x : {-0.15f, -0.5f, -3.0f}) {
+        const VerticalCylinder player = player_at({x, 0.0f, 0.0f});
+        run(monsters, player, 2.0f, [&] { EXPECT_GE(gap(monsters.monsters()[0], player), -1e-3f); });
+        EXPECT_LE(gap(monsters.monsters()[0], player), config.approach_distance + 0.01f) << x;
+        EXPECT_LT(glm::length(monsters.monsters()[0].velocity), 0.05f) << x;
+    }
+}
+
+TEST(MonstersTest, MonstersFromAllSidesComeUpToThePlayer) {
+    const MonsterConfig config;
+    Monsters monsters(empty_world(), config,
+                      std::vector<MonsterSpawn>{{.position = {6.0f, 1.0f, 0.0f}},
+                                                {.position = {-5.0f, -2.0f, 0.0f}},
+                                                {.position = {1.0f, 7.0f, 0.0f}},
+                                                {.position = {-1.0f, -6.0f, 0.0f}}});
+    const VerticalCylinder player = player_at({0.0f, 0.0f, 0.0f});
+    run(monsters, player, 10.0f, [&] {
+        for (const Monster& monster : monsters.monsters()) {
+            EXPECT_GE(gap(monster, player), -1e-3f);
+        }
+    });
+    for (const Monster& monster : monsters.monsters()) {
+        EXPECT_LE(gap(monster, player), 0.1f);
+    }
+}
+
+TEST(MonstersTest, AMonsterNearThePlayerBehindAWallComesAroundIt) {
+    // A wall 3 m long between the player and a monster 1.6 m away: the point beside the player is on the player's
+    // side, not where the way from the player to the monster meets the wall.
+    World world = empty_world();
+    world.add_obstacle({.base_center = {1.0f, 0.0f, 0.0f}, .half_size = {0.1f, 1.5f}, .height = 3.0f});
+    Monsters monsters(world, MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {1.6f, 0.0f, 0.0f}}});
+    const VerticalCylinder player = player_at({0.0f, 0.0f, 0.0f});
+    run(monsters, player, 8.0f);
+    EXPECT_LT(monsters.monsters()[0].position.x, 0.9f);
+    EXPECT_LE(gap(monsters.monsters()[0], player), 0.1f);
 }
 
 TEST(MonstersTest, MonstersGatherUnderAPlayerHighAboveTheFloor) {
@@ -420,6 +455,13 @@ Level open_level(const glm::vec3& monster) {
             .monsters = {{.position = monster}}};
 }
 
+/// The gap between the bodies of the player and the first monster in `game`, in metres.
+float monster_gap(const Game& game) {
+    const Monster& monster = game.monsters()[0];
+    return glm::distance(glm::vec2(monster.position), glm::vec2(game.player().position())) - monster.radius -
+           game.player().radius();
+}
+
 /// The deepest overlap of the player with a monster in `game`, in metres, or 0.
 float monster_overlap(const Game& game) {
     float deepest = 0.0f;
@@ -434,11 +476,13 @@ float monster_overlap(const Game& game) {
 TEST(GameMonstersTest, ThePlayerPushesAMonsterSlowly) {
     const GameConfig config;
     Game game(config, open_level({3.0f, 0.0f, 0.0f}));
-    // Into the monster, which comes near and stops, and then on, pushing it.
-    for (int frame = 0; frame < 150; ++frame) {
+    // Into the monster, which comes up to the player, and then on, pushing it. Walking into a round body a little off
+    // its axis slips around it, so only the first second is measured, while the player is nearly on its axis.
+    for (int frame = 0; frame < 150 && monster_gap(game) > 0.01f; ++frame) {
         game.update({.forward = 1.0f}, kFrame);
         ASSERT_LT(monster_overlap(game), 1e-3f) << frame;
     }
+    ASSERT_LE(monster_gap(game), 0.01f);
     const float player_start = game.player().position().x;
     const float monster_start = game.monsters()[0].position.x;
     const float seconds = 1.0f;
@@ -452,8 +496,10 @@ TEST(GameMonstersTest, ThePlayerPushesAMonsterSlowly) {
 }
 
 TEST(GameMonstersTest, AMonsterAtAWallBlocksThePlayer) {
+    // In a passage 1.4 m wide, too narrow to get around the monster.
     Level level = open_level({2.0f, 0.0f, 0.0f});
-    level.world.add_obstacle({.base_center = {3.5f, 0.0f, 0.0f}, .half_size = {0.5f, 10.0f}, .height = 3.0f});
+    level.world = World({.x_min = -10.0f, .x_max = 10.0f, .y_min = -0.7f, .y_max = 0.7f, .height = 5.0f});
+    level.world.add_obstacle({.base_center = {3.5f, 0.0f, 0.0f}, .half_size = {0.5f, 0.7f}, .height = 3.0f});
     Game game(GameConfig{}, std::move(level));
     for (int frame = 0; frame < 300; ++frame) {
         game.update({.forward = 1.0f}, kFrame);
@@ -462,7 +508,9 @@ TEST(GameMonstersTest, AMonsterAtAWallBlocksThePlayer) {
     const Monster& monster = game.monsters()[0];
     // The mesh is made of voxels of 0.1 m, so a monster may come that much closer to the wall.
     EXPECT_LT(monster.position.x, 3.0f - monster.radius + 0.1f);
-    EXPECT_LT(game.player().position().x, monster.position.x - monster.radius - game.player().radius() + 1e-3f);
+    // In front of the monster: the passage leaves its axis at most 0.3 m from the player's sideways, so the axes are at
+    // least sqrt(1 - 0.3²) > 0.95 m apart along it.
+    EXPECT_LT(game.player().position().x, monster.position.x - 0.95f);
 }
 
 TEST(GameMonstersTest, ANoclipPlayerFliesThroughMonstersWithoutMovingThem) {

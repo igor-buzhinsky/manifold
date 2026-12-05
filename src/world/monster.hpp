@@ -18,8 +18,9 @@ struct MonsterConfig {
     float acceleration = 8.0f;
     int max_hp = 100;  ///< Hit points of a new monster.
     /// How close a monster comes to the player: the gap between their bodies, horizontally, at which it stops, in
-    /// metres. It walks on once the gap grows by kMonsterResumeGap.
-    float approach_distance = 0.5f;
+    /// metres. It walks on once the gap grows by kMonsterResumeGap. Near the player, it walks to a point beside them,
+    /// see Monsters.
+    float approach_distance = 0.05f;
     /// How fast the player pushes a monster out of the way by walking into it, in metres per second, see
     /// Monsters::push(): much slower than walking.
     float push_speed = 0.2f;
@@ -36,7 +37,7 @@ struct MonsterConfig {
 /// How much the gap between a monster that stopped near the player and the player must grow before the monster walks
 /// on, in metres, see MonsterConfig::approach_distance. Without it, a monster would stop and start in turns while the
 /// player moves slowly away.
-inline constexpr float kMonsterResumeGap = 0.3f;
+inline constexpr float kMonsterResumeGap = 0.05f;
 
 /// Where a monster stands at the start of a level, see Level::monsters.
 struct MonsterSpawn {
