@@ -499,6 +499,39 @@ TEST(GameMonstersTest, APlayerWhoFallsOntoAMonsterLandsOnItAndSlidesOff) {
     EXPECT_LT(glm::length(glm::vec2(game.monsters()[0].position)), 0.2f);
 }
 
+TEST(GameMonstersTest, APlayerCantStayOnAMonsterByWalkingOrJumping) {
+    Level level = open_level({0.0f, 0.0f, 0.0f});
+    level.player_start = {0.2f, 0.0f, 2.5f};
+    level.player_yaw = std::numbers::pi_v<float>;  // Towards the monster's axis.
+    Game game(GameConfig{}, std::move(level));
+    const Monster& monster = game.monsters()[0];
+    for (int frame = 0; frame < 60; ++frame) {
+        game.update({}, kFrame);
+    }
+    ASSERT_TRUE(game.player().on_ground());
+    ASSERT_GT(game.player().position().z, monster.position.z + monster.height - 0.01f);
+    // Jumping every other frame, and walking back towards the axis whenever the slide moved the player away from it.
+    // Off within (0.6 m + 0.4 m) / 1 m/s all the same, and then on the floor.
+    for (int frame = 0; frame < static_cast<int>(std::lround(1.5f / kFrame)); ++frame) {
+        const float forward = game.player().position().x > 0.3f ? 1.0f : 0.0f;
+        game.update({.forward = forward, .rise = frame % 2 == 0 ? 1.0f : 0.0f}, kFrame);
+    }
+    EXPECT_LT(game.player().position().z, 1.0f);
+}
+
+TEST(GameMonstersTest, ASwimmerDoesntClimbOntoAMonster) {
+    // Water 2 m deep, in which the top of a monster is low enough to climb onto, as onto a ledge.
+    Level level = open_level({1.8f, 0.0f, 0.0f});
+    level.water_level = 2.0f;
+    Game game(GameConfig{}, std::move(level));
+    float highest = 0.0f;
+    for (int frame = 0; frame < static_cast<int>(std::lround(3.0f / kFrame)); ++frame) {
+        game.update({.forward = 1.0f, .rise = 1.0f}, kFrame);
+        highest = std::max(highest, game.player().position().z);
+    }
+    EXPECT_LT(highest, 1.0f);
+}
+
 TEST(GameMonstersTest, AMonsterMovesFromUnderAPlayerWhoCantSlideOff) {
     // The player just above the monster's axis, where sliding off goes along +x, into a wall. The monster, 5 cm above
     // the floor on its mesh, stops before it can walk from under the player.

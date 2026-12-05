@@ -1482,9 +1482,11 @@ Status: **ACCEPTED**.
 Decision: the player collides with the bodies of the monsters, as upright cylinders, in `move_and_slide()`
 (`Blockers::bodies`). The contact with another body pushes sideways, or up onto it where that is shorter, never down.
 A player who falls onto a monster thus lands on its head, and then slides off it at `slide_off_speed` (1 m/s,
-`data/constants.json`), straight away from its axis, onto the floor (`Game::slide_off_monsters()`). Where something
-stops the slide, such as a wall, the monster moves from under the player the other way instead, and a monster that the
-player stands on stops walking, so the player never stays on a monster. Walking into a monster pushes it straight away
+`data/constants.json`), straight away from its axis (from the axes on average, on several), onto the floor
+(`Game::slide_off_monsters()`). A monster's head is no footing: there the player can't walk or jump, and a swimmer only
+rises or sinks. Where something stops the slide, such as a wall, the monster moves from under the player the other way
+instead, and a monster that the player stands on stops walking, so the player leaves it within a second. A swimmer
+can't climb onto a monster as onto a ledge. Walking into a monster pushes it straight away
 from the player at `push_speed` (0.2 m/s), scaled by the cosine of the angle between the walk and the way to the
 monster, along the navigation mesh, as far as the mesh allows (`Monsters::push()`), and the player follows into the
 space it left. A monster against a wall doesn't move, so monsters can trap the player, which is meant. Other monsters
@@ -1509,13 +1511,12 @@ Rejected alternatives:
   player and stop 0.5 m away, so they rarely pass. The crowd's separation, which keeps monsters apart within 12 times
   their radius, would also push those that approach away from the player, at nearly their full speed where they
   stop, and the crowd resolves overlaps only partly in a frame, so the move out of the player would be needed anyway.
-- **Monsters as boxes among the blockers of doors**: a few lines, but the player would slide along square corners, and
-  stand on monsters' heads, since a box pushes up where that is shorter.
+- **Monsters as boxes among the blockers of doors**: a few lines, but the player would slide along square corners.
 - **Monsters that can't be pushed**: simpler, but a single monster in a corridor would block the way for good.
 - **Sliding off a monster at once**, by a contact that only pushes sideways: simpler, but a player who falls onto the
   middle of a monster is moved off it in one frame, up to the sum of their radii (1 m) sideways.
-- **Standing on monsters**, as on low blocks: monsters would carry the player, or walk from under them, and a player
-  could stand above a crowd out of its reach.
+- **Standing on monsters**, as on low blocks, with footing: monsters would carry the player, or walk from under them,
+  and a player could stand above a crowd out of its reach.
 
 Drawbacks:
 

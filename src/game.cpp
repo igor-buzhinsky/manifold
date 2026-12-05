@@ -628,13 +628,10 @@ void Game::move_player(const PlayerInput& input, float dt, std::span<const Obsta
     }
     const glm::vec3 forward{std::cos(player_.yaw()), std::sin(player_.yaw()), 0.0f};
     const glm::vec3 right{forward.y, -forward.x, 0.0f};
-    const glm::vec3 keys = (direction.x * forward) + (direction.y * right);
-    push_monsters(keys, dt);
-    // The player collides with the monsters where the push left them.
-    const std::vector<VerticalCylinder> monster_bodies =
-        monsters_ ? monsters_->bodies() : std::vector<VerticalCylinder>();
+    glm::vec3 keys = (direction.x * forward) + (direction.y * right);
+    std::vector<VerticalCylinder> monster_bodies;
+    const bool on_monster = meet_monsters(keys, dt, doors, monster_bodies);
     const Blockers blockers{.obstacles = doors, .bodies = monster_bodies};
-    slide_off_monsters(dt, blockers);
     if (swim(input, keys, dt, blockers)) {
         return;
     }
@@ -642,7 +639,7 @@ void Game::move_player(const PlayerInput& input, float dt, std::span<const Obsta
     const auto [walk_speed, run_extra] = wading_speeds();
     const glm::vec3 walk = keys * walk_speed * dt;
     // Running only adds speed forward, in the horizontal direction of the view.
-    bool running = input.run && direction.x > 0.0f && !levitating() && run_extra > 0.0f;
+    bool running = input.run && direction.x > 0.0f && !levitating() && run_extra > 0.0f && !on_monster;
     glm::vec3 displacement = running ? walk + (direction.x * run_extra * dt * forward) : walk;
     if (flying) {
         displacement.z = input.rise * walk_speed_ * dt;
@@ -656,9 +653,11 @@ void Game::move_player(const PlayerInput& input, float dt, std::span<const Obsta
         running = false;
         displacement = glm::vec3(player_.horizontal_velocity() * dt, 0.0f);
     }
+    // Nor on a monster's head, see meet_monsters(), so the player can't stay there by jumping.
+    const bool footing = was_on_ground && !on_monster;
 
     float start_speed = player_.vertical_speed();
-    if (rise_pressed && player_.on_ground()) {
+    if (rise_pressed && footing) {
         // The extra half step of gravity makes up for the position lagging behind the speed in the update
         // below, so the peak is the same at any frame rate.
         start_speed = jump_speed_ + (level_.gravity * dt / 2.0f);
@@ -701,6 +700,20 @@ void Game::move_player(const PlayerInput& input, float dt, std::span<const Obsta
     land(landing_speed);
 }
 
+bool Game::meet_monsters(glm::vec3& keys, float dt, std::span<const Obstacle> doors,
+                         std::vector<VerticalCylinder>& bodies) {
+    push_monsters(keys, dt);
+    bodies = monsters_ ? monsters_->bodies() : std::vector<VerticalCylinder>();
+    const bool on_monster = slide_off_monsters(dt, {.obstacles = doors, .bodies = bodies});
+    if (on_monster) {
+        // The player collides with the monsters where the slide left them. A monster's head is no footing: the player
+        // doesn't walk or swim across it, so that they slide off it.
+        bodies = monsters_->bodies();
+        keys = glm::vec3(0.0f);
+    }
+    return on_monster;
+}
+
 void Game::push_monsters(const glm::vec3& keys, float dt) {
     // In the air, there is nothing to push off, and with noclip, nothing to push.
     if (monsters_ && !noclip_ && (player_.on_ground() || levitating() || swimming() || climbing_)) {
@@ -708,11 +721,16 @@ void Game::push_monsters(const glm::vec3& keys, float dt) {
     }
 }
 
-void Game::slide_off_monsters(float dt, const Blockers& blockers) {
+bool Game::slide_off_monsters(float dt, const Blockers& blockers) {
     if (!monsters_ || noclip_ || levitating()) {
-        return;
+        return false;
     }
     const VerticalCylinder body = player_.body();
+    // The monsters stood on, the sum of the directions away from their axes, and how far the player is from leaving
+    // the one they are furthest on.
+    std::vector<std::size_t> under;
+    glm::vec2 directions{0.0f};
+    float left = 0.0f;
     for (std::size_t i = 0; i < blockers.bodies.size(); ++i) {
         const VerticalCylinder& monster = blockers.bodies[i];
         if (!stands_on(body, monster)) {
@@ -720,17 +738,26 @@ void Game::slide_off_monsters(float dt, const Blockers& blockers) {
         }
         const glm::vec2 offset = glm::vec2(body.base) - glm::vec2(monster.base);
         const float distance = glm::length(offset);
-        const glm::vec2 away = distance > 0.0f ? offset / distance : glm::vec2(1.0f, 0.0f);
-        // No further than off the monster, where the player starts to fall.
-        const float slide = std::min(monster_config_.slide_off_speed * dt, body.radius + monster.radius - distance);
-        const glm::vec3 moved = move_and_slide(level_.world, body, glm::vec3(away * slide, 0.0f), blockers).position;
-        player_.set_position(moved);
-        const float stopped = slide - glm::dot(glm::vec2(moved - body.base), away);
-        if (stopped > 0.0f) {
-            monsters_->move_by(i, -away * stopped);
-        }
-        return;
+        directions += distance > 0.0f ? offset / distance : glm::vec2(1.0f, 0.0f);
+        left = std::max(left, body.radius + monster.radius - distance);
+        under.push_back(i);
     }
+    if (under.empty()) {
+        return false;
+    }
+    const float length = glm::length(directions);
+    const glm::vec2 away = length > 0.0f ? directions / length : glm::vec2(1.0f, 0.0f);
+    // No further than off the monsters, where the player starts to fall.
+    const float slide = std::min(monster_config_.slide_off_speed * dt, left);
+    const glm::vec3 moved = move_and_slide(level_.world, body, glm::vec3(away * slide, 0.0f), blockers).position;
+    player_.set_position(moved);
+    const float stopped = slide - glm::dot(glm::vec2(moved - body.base), away);
+    if (stopped > 0.0f) {
+        for (const std::size_t index : under) {
+            monsters_->move_by(index, -away * stopped);
+        }
+    }
+    return true;
 }
 
 void Game::fly(const glm::vec3& displacement, const Blockers& blockers) {
@@ -827,16 +854,18 @@ std::optional<float> Game::ledge_top(const glm::vec3& walk, float max_top, const
     if (max_top <= start.z) {
         return std::nullopt;
     }
-    // The body goes up to the highest top, a radius ahead, and down again onto what is there.
+    // The body goes up to the highest top, a radius ahead, and down again onto what is there. A monster's head is no
+    // ledge, see slide_off_monsters(), so only obstacles count.
+    const Blockers obstacles{.obstacles = blockers.obstacles};
     VerticalCylinder body = player_.body();
-    body.base = move_and_slide(level_.world, body, {0.0f, 0.0f, max_top - start.z}, blockers).position;
+    body.base = move_and_slide(level_.world, body, {0.0f, 0.0f, max_top - start.z}, obstacles).position;
     const glm::vec3 step = glm::normalize(walk) * player_.radius();
-    const glm::vec3 ahead = move_and_slide(level_.world, body, step, blockers).position;
+    const glm::vec3 ahead = move_and_slide(level_.world, body, step, obstacles).position;
     if (glm::length(glm::vec2(ahead - body.base)) < player_.radius() / 2.0f) {
         return std::nullopt;  // Something is in the way up there too.
     }
     body.base = ahead;
-    const SlideResult down = move_and_slide(level_.world, body, {0.0f, 0.0f, start.z - ahead.z}, blockers);
+    const SlideResult down = move_and_slide(level_.world, body, {0.0f, 0.0f, start.z - ahead.z}, obstacles);
     // The step ahead may push the body up onto a top a little higher than `max_top`.
     if (down.correction.z <= 0.0f || down.position.z <= start.z + kStandingDistance ||
         down.position.z > max_top + kStandingDistance) {
