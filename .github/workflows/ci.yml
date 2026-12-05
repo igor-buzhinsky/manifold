@@ -115,13 +115,13 @@ jobs:
   # (a runner has 4 cores). Each lints a third of the sources with scripts/lint_changed.py, which takes every third
   # file, so that each file is checked once and the slow ones are spread evenly.
   lint:
-    name: Lint (clang-format, clang-tidy), part ${{ matrix.shard }} of 3
+    name: Lint (clang-format, clang-tidy), part ${{ matrix.shard }} of ${{ strategy.job-total }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3]  # The jobs take their number and the number of jobs from here.
     steps:
       - uses: actions/checkout@v7
         with:
@@ -141,8 +141,8 @@ jobs:
             -DRUN_CLANG_TIDY_EXE=/usr/bin/run-clang-tidy-21
       - name: Lint
         env:
-          SHARD: ${{ matrix.shard }}
-        run: scripts/lint_changed.py --all --shard "$SHARD/3"
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: scripts/lint_changed.py --all --shard "$SHARD"
 
   python:
     name: Python scripts (black, ruff, pyrefly)
