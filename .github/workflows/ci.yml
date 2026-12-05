@@ -1,11 +1,12 @@
-# Builds the game with GCC and with Clang, with warnings as errors, and runs the unit tests; cross-builds it for
-# Windows with MinGW-w64, also with warnings as errors, and runs the unit tests under Wine; runs the `lint` target; and
-# checks the Python scripts of scripts/. The runner is the Ubuntu release that README.md documents, so the
-# compilers and the clang-format and clang-tidy versions match a local setup. CMake is the runner's own, which is
-# newer than Ubuntu's. A pull request that changes only Markdown files doesn't run it, since nothing it checks can
-# change; pushes to main always run it. Pushing a tag vX.Y.Z also runs it, and once all checks pass, the release job
-# makes a draft GitHub release of that version with a Linux and a Windows build of the game. The jobs that build install
-# the packages and configure with .github/actions/prepare, which caches the downloaded packages and libraries.
+# Builds the game with GCC and with Clang, with warnings as errors, and runs the unit tests; cross-builds it for Windows
+# with MinGW-w64, also with warnings as errors, and runs the unit tests under Wine; runs the checks of the `lint`
+# target, split among three jobs; and checks the Python scripts of scripts/. The runner is the Ubuntu release that
+# README.md documents, so the compilers and the clang-format and clang-tidy versions match a local setup. CMake is the
+# runner's own, which is newer than Ubuntu's. A pull request that changes only Markdown files doesn't run it, since
+# nothing it checks can change; pushes to main always run it. Pushing a tag vX.Y.Z also runs it, and once all checks
+# pass, the release job makes a draft GitHub release of that version with a Linux and a Windows build of the game. The
+# jobs that build install the packages and configure with .github/actions/prepare, which caches the downloaded packages
+# and libraries.
 name: CI
 
 on:
@@ -110,29 +111,38 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
+  # The checks of the `lint` target, split among three jobs that run at the same time, since one job took 20-30 minutes
+  # (a runner has 4 cores). Each lints a third of the sources with scripts/lint_changed.py, which takes every third
+  # file, so that each file is checked once and the slow ones are spread evenly.
   lint:
-    name: Lint (clang-format, clang-tidy)
+    name: Lint (clang-format, clang-tidy), part ${{ matrix.shard }} of 3
     runs-on: ubuntu-26.04
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false  # No step pushes, so the token needn't stay in .git/config.
       # Configuring is enough for clang-tidy: it needs only compile_commands.json and the downloaded headers. If a
       # generated header is ever added, build it here before linting. One job is enough to save the downloaded
-      # libraries to the cache, and this one downloads all of them.
-      # The runner has several versions of clang-format and clang-tidy, so the lint target is given those of Ubuntu
-      # 26.04, which README.md documents, rather than whichever the unversioned names lead to.
+      # libraries to the cache, and the first lint job downloads all of them.
+      # The runner has several versions of clang-format and clang-tidy, so the lint is given those of Ubuntu 26.04,
+      # which README.md documents, rather than whichever the unversioned names lead to.
       - name: Install packages and configure
         uses: ./.github/actions/prepare
         with:
           packages: ${{ env.APT_PACKAGES }}
-          save-dependencies: "true"
+          save-dependencies: ${{ matrix.shard == 1 }}
           cmake-args: >-
             -DCLANG_FORMAT_EXE=/usr/bin/clang-format-21 -DCLANG_TIDY_EXE=/usr/bin/clang-tidy-21
             -DRUN_CLANG_TIDY_EXE=/usr/bin/run-clang-tidy-21
       - name: Lint
-        run: cmake --build build --target lint
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: scripts/lint_changed.py --all --shard "$SHARD/3"
 
   python:
     name: Python scripts (black, ruff, pyrefly)

@@ -7,7 +7,12 @@ files and on every .cpp file that includes a changed header, directly or through
 By default, "changed" means different from HEAD: staged, unstaged and untracked files under src/ and
 tests/. Use --base to compare with another commit, or name the files or folders to lint. If a .clang-tidy,
 .clang-format or CMakeLists.txt file, or anything in external/ or cmake/, changed, all sources are linted,
-since any of them may be affected.
+since any of them may be affected. --all lints all sources, as the `lint` target does.
+
+--shard K/N lints only the K-th of N shares of the files, so that N jobs can split the work, as CI does: each
+file is checked by exactly one of them. A share takes every N-th file in the order of their paths, which spreads
+the slow files evenly: in a measured lint of all sources, each of three shares took within 1% of a third of the
+time.
 
 Uses the tools found by CMake (see CMakeCache.txt in the build directory) and its compilation database,
 so only files that are built are linted: tests only when MANIFOLD_BUILD_TESTS is on.
@@ -18,6 +23,7 @@ Usage::
     scripts/lint_changed.py --base HEAD~1       # also what the last commit changed
     scripts/lint_changed.py src/game.hpp        # this file, and the .cpp files that include it
     scripts/lint_changed.py src/level           # the files in this folder, and the .cpp files that include them
+    scripts/lint_changed.py --all --shard 2/3   # the second of three shares of all sources
 """
 
 import argparse
@@ -26,6 +32,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import TypeVar
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_DIRS = ("src", "tests")
@@ -35,6 +42,7 @@ CONFIG_NAMES = (".clang-tidy", ".clang-format", "CMakeLists.txt")
 # So may changes to files in these folders, e.g. the headers of third-party code.
 CONFIG_DIRS = ("external", "cmake")
 INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.MULTILINE)
+T = TypeVar("T")
 
 
 def git_lines(*args: str) -> list[str]:
@@ -173,6 +181,30 @@ def tool(cache: dict[str, str], name: str, package: str) -> str:
     return path
 
 
+def parse_shard(text: str) -> tuple[int, int]:
+    """Parses the value of ``--shard``.
+
+    :param text: The value, ``K/N`` with ``1 <= K <= N``, e.g. ``2/3``.
+    :returns: The index of the share, counted from 0, and the number of shares.
+    :raises argparse.ArgumentTypeError: If the value is not of that form.
+    """
+    match = re.fullmatch(r"(\d+)/(\d+)", text)
+    if not match or not 1 <= int(match.group(1)) <= int(match.group(2)):
+        raise argparse.ArgumentTypeError(f"expected K/N with 1 <= K <= N, got {text!r}")
+    return int(match.group(1)) - 1, int(match.group(2))
+
+
+def share(items: list[T], shard: tuple[int, int]) -> list[T]:
+    """The items of one share: every N-th item, starting with the K-th.
+
+    :param items: All items, in a fixed order, e.g. sorted.
+    :param shard: The index of the share, counted from 0, and the number of shares, see :func:`parse_shard`.
+    :returns: The items of the share, in their order.
+    """
+    index, count = shard
+    return items[index::count]
+
+
 def main() -> int:
     """Lints the sources given on the command line, or the changed ones.
 
@@ -183,15 +215,28 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("files", nargs="*", help="files to lint instead of the changed ones")
     parser.add_argument("--base", default="HEAD", help="commit to compare with (default: HEAD)")
+    parser.add_argument("--all", action="store_true", help="lint all sources, as the lint target does")
+    parser.add_argument(
+        "--shard",
+        type=parse_shard,
+        default=(0, 1),
+        metavar="K/N",
+        help="lint only the K-th of N shares of the files, e.g. 2/3 (default: 1/1, all of them)",
+    )
     parser.add_argument("--build-dir", default=str(ROOT / "build"), help="CMake build directory (default: build)")
     args = parser.parse_args()
+    if args.all and args.files:
+        parser.error("--all lints all sources, so it takes no files")
 
     build_dir = Path(args.build_dir).resolve()
     cache = cmake_cache(build_dir)
     sources = all_sources()
 
-    names = named_files(args.files) if args.files else changed_files(args.base)
-    if any(is_config(name) for name in names):
+    names = [] if args.all else named_files(args.files) if args.files else changed_files(args.base)
+    if args.all:
+        print("Linting all sources", flush=True)
+        changed = set(sources)
+    elif any(is_config(name) for name in names):
         print("Lint configuration or build changed: linting all sources", flush=True)
         changed = set(sources)
     else:
@@ -200,10 +245,10 @@ def main() -> int:
         print("No changed sources under src/ or tests/ to lint", flush=True)
         return 0
 
-    to_format = sorted(str(path) for path in changed)
+    to_format = share(sorted(str(path) for path in changed), args.shard)
     print(f"Checking formatting of {len(to_format)} file(s)", flush=True)
     clang_format = tool(cache, "CLANG_FORMAT_EXE", "clang-format")
-    if subprocess.run([clang_format, "--dry-run", "--Werror", *to_format]).returncode:
+    if to_format and subprocess.run([clang_format, "--dry-run", "--Werror", *to_format]).returncode:
         return 1
 
     database_file = build_dir / "compile_commands.json"
@@ -214,7 +259,7 @@ def main() -> int:
     units = translation_units(changed, sources)
     for skipped in sorted(units - database):
         print(f"Not in the compilation database, not linted: {skipped.relative_to(ROOT)}", flush=True)
-    units = sorted(units & database)
+    units = share(sorted(units & database), args.shard)
     if not units:
         print("No translation units to lint", flush=True)
         return 0
