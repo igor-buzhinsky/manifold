@@ -60,6 +60,8 @@ struct SavedItemPile {
 struct SavedMonster {
     glm::vec3 position{0.0f};  ///< The point between its feet, see Monster::position.
     int hp = 0;                ///< Its hit points, 0 or more, see Monster::hp.
+    /// How long until it can attack again, in seconds, 0 or more, see Monster::attack_cooldown.
+    float attack_cooldown = 0.0f;
 
     bool operator==(const SavedMonster&) const = default;
 };
@@ -138,8 +140,8 @@ inline constexpr int kSaveFormatVersion = 6;
 /// `doors` (an array with an object of `openness` and `target` for each door), `chests` (an array with an array of
 /// stacks of items for each chest, as in `inventory`), `piles` (an array with an object for each pile of items on
 /// the floor: its `center` [x, y, z] and its `items`, stacks as in `inventory`), `breath` (an object with `air`
-/// and `drowning_time`, see Breath) and `monsters` (an array with an object of `position` [x, y, z] and `hp` for each
-/// monster).
+/// and `drowning_time`, see Breath) and `monsters` (an array with an object of `position` [x, y, z], `hp` and
+/// `attack_cooldown` for each monster).
 std::string save_to_json(const SavedGame& save);
 
 /// Reads a save written by save_to_json().
@@ -158,7 +160,9 @@ std::string save_to_json(const SavedGame& save);
 ///         least one stack, and a `breath` with a non-negative `air` and `drowning_time`, which Game::load() cuts to
 ///         DrowningConfig::breath. `piles` may be missing, in saves made before items could be dropped, which have
 ///         none, and so may `monsters`, in saves made before levels had monsters; a monster must have a finite
-///         `position` and an `hp` of 0 or more. Unknown fields are ignored.
+///         `position`, an `hp` of 0 or more and an `attack_cooldown` of 0 or more, which may be missing, in saves made
+///         before monsters attacked, and is then 0. Game::load() cuts it to MonsterConfig::attack_interval. Unknown
+///         fields are ignored.
 SavedGame parse_saved_game(std::string_view json);
 
 /// Writes a save file, replacing the old one.

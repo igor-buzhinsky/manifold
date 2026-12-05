@@ -32,7 +32,9 @@ struct MonsterConfig {
     float max_slope = 45.0f;
     /// How far apart the bodies of a monster and the player may be, horizontally, for the monster to attack the party,
     /// in metres, see Monsters::attack(). At least `approach_distance` and kMonsterResumeGap together, so that a
-    /// monster that stands near the player reaches them.
+    /// monster that stands near the player reaches them. Nothing between the bodies stops an attack, so it should stay
+    /// less than the thickness of a closed door and the voxel of the navigation mesh around it (about 0.2 m), or
+    /// monsters would reach the player through closed doors.
     float attack_reach = 0.15f;
     /// The least time between two attacks of a monster, in seconds.
     float attack_interval = 2.0f;

@@ -396,7 +396,7 @@ void Monsters::geometry_changed(const World& world, const Box2& area) {
             continue;
         }
         if (const std::optional<glm::vec3> point = nav_mesh_->nearest_point(monsters_[i].position, extents)) {
-            place(i, *point, monsters_[i].hp);
+            place(i, *point, monsters_[i].hp, monsters_[i].attack_cooldown);
         }
     }
 }
@@ -413,9 +413,10 @@ bool Monsters::stands_on_door(std::size_t index, std::size_t door) const {
     return nav_mesh_->polygon_door(crowd_agent->corridor.getFirstPoly()) == door;
 }
 
-void Monsters::place(std::size_t index, const glm::vec3& position, int hp) {
+void Monsters::place(std::size_t index, const glm::vec3& position, int hp, float attack_cooldown) {
     Monster& monster = monsters_.at(index);
     monster.hp = std::clamp(hp, 0, monster.max_hp);
+    monster.attack_cooldown = std::clamp(attack_cooldown, 0.0f, config_.attack_interval);
     if (agents_[index] >= 0) {
         crowd_->removeAgent(agents_[index]);
     }

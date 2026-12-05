@@ -14,6 +14,7 @@
 #include "level/level.hpp"
 #include "nav/monsters.hpp"
 #include "party/party.hpp"
+#include "save/saved_game.hpp"
 #include "util/random.hpp"
 #include "world/geometry.hpp"
 #include "world/monster.hpp"
@@ -122,7 +123,7 @@ TEST(MonsterAttackTest, AMonsterAttacksAtOnceAndThenOncePerInterval) {
 
 TEST(MonsterAttackTest, ADeadMonsterDoesntAttack) {
     Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {1.05f, 0.0f, 0.0f}}});
-    monsters.place(0, {1.05f, 0.0f, 0.0f}, 0);
+    monsters.place(0, {1.05f, 0.0f, 0.0f}, 0, 0.0f);
     EXPECT_TRUE(monsters.attack(kFrame, player_at({0.0f, 0.0f, 0.0f})).empty());
 }
 
@@ -188,6 +189,38 @@ TEST(GameMonsterAttackTest, MonstersDontAttackANoclipPlayerNorADeadParty) {
     EXPECT_FALSE(noclip.last_monster_attack().has_value());
     EXPECT_FALSE(dead.last_monster_attack().has_value());
     EXPECT_EQ(party_hp(noclip), 300);
+}
+
+TEST(GameMonsterAttackTest, TheTimeBetweenAttacksDoesntPassWithNoclip) {
+    Game game(GameConfig{}, open_level({1.05f, 0.0f, 0.0f}));
+    game.update({}, kFrame);
+    ASSERT_TRUE(game.last_monster_attack().has_value());
+    const float cooldown = game.monsters()[0].attack_cooldown;
+    game.set_noclip(true);
+    for (int frame = 0; frame < 50; ++frame) {
+        game.update({}, kFrame);
+    }
+    EXPECT_EQ(game.monsters()[0].attack_cooldown, cooldown);
+}
+
+TEST(GameMonsterAttackTest, ASaveKeepsTheTimeUntilTheNextAttack) {
+    // A debug level, which load() generates again from its seed, with a monster on an empty floor.
+    GameConfig config;
+    config.level.debug.obstacle_count = 0;
+    config.level.debug.ramp_count = 0;
+    config.level.debug.monster_count = 1;
+    Game game(config, 1, LayoutKind::kDebug);
+    ASSERT_EQ(game.monsters().size(), 1U);
+    game.teleport(game.monsters()[0].position - glm::vec3(1.05f, 0.0f, 0.0f));
+    game.update({}, kFrame);
+    ASSERT_TRUE(game.last_monster_attack().has_value());
+    const float cooldown = game.monsters()[0].attack_cooldown;
+    ASSERT_GT(cooldown, 1.0f);
+    const SavedGame save = game.progress_save();
+    Game loaded(config, 2, LayoutKind::kDebug);
+    loaded.load(save);
+    EXPECT_EQ(loaded.monsters()[0].attack_cooldown, cooldown);
+    EXPECT_FALSE(loaded.last_monster_attack().has_value());
 }
 
 TEST(GameMonsterAttackTest, AttacksDependOnlyOnTheSeed) {

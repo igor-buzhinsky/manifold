@@ -200,6 +200,14 @@ bool check_air_time(AirTime& air, const Game& game, float start_z, bool jumped, 
     return false;
 }
 
+/// Gives each character of the party of `game` all its hit points back. Monsters, falls and drowning hurt the party,
+/// and a dead party takes no exits, so the simulation keeps it unhurt, to play all levels of each seed.
+void heal_party_fully(Game& game) {
+    for (std::size_t i = 0; i < game.party().size(); ++i) {
+        game.set_hp(i, game.party()[i].max_hp);
+    }
+}
+
 /// Plays one seed of one layout, see run_movement_sim().
 void run_seed(const MovementSimConfig& config, LayoutKind layout, std::uint64_t seed, MovementSimReport& report) {
     GameConfig game_config = config.game;
@@ -236,6 +244,7 @@ void run_seed(const MovementSimConfig& config, LayoutKind layout, std::uint64_t 
         report.jumps += jumped ? 1 : 0;
         const glm::vec3 start = game.player().position();
         const int level_starts = game.level_starts();
+        heal_party_fully(game);
         game.update(input, config.dt);
         ++report.frames;
         report.swimming_frames += game.swimming() ? 1 : 0;

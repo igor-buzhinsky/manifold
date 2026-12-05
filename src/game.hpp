@@ -229,7 +229,7 @@ public:
     /// Then each monster that reaches the player attacks, at most once per MonsterConfig::attack_interval, see
     /// Monsters::attack(), and hurts a random living character, see apply_monster_attack(). Monsters don't attack a
     /// player who flies with noclip, nor a party that is all dead, and their time between attacks doesn't pass then.
-    /// The last attack is kept as last_monster_attack().
+    /// The attack of the last frame with attacks that did the most damage is kept as last_monster_attack().
     ///
     /// If the player then touches the level exit, also with noclip, the next level starts, see next_level(), unless the
     /// whole party is dead, also by a landing in this frame.
@@ -406,8 +406,8 @@ public:
     /// The last landing in this level that hurt the party, e.g. to flash the picture red, or nothing if none did since
     /// the level started or was loaded.
     const std::optional<FallImpact>& last_fall_impact() const { return last_fall_impact_; }
-    /// The last attack of a monster in this level that hurt the party, e.g. to flash the picture red, or nothing if
-    /// none did since the level started or was loaded.
+    /// The last attack of a monster in this level that hurt the party, the one that did the most damage of those in
+    /// its frame, e.g. to flash the picture red, or nothing if none did since the level started or was loaded.
     const std::optional<MonsterAttack>& last_monster_attack() const { return last_monster_attack_; }
     /// The party's shared mana, and the spells in effect.
     const PartyMagic& magic() const { return magic_; }
