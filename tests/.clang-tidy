@@ -1,7 +1,11 @@
 InheritParentConfig: true
 # clang-tidy doesn't know that a failed ASSERT_TRUE(x.has_value()) leaves the test.
+# The Clang Static Analyzer took most of the lint time on the tests (two to three minutes for a large test file, against
+# about 15 s for all other checks), since each EXPECT_* and ASSERT_* adds branches for it to follow. It found nothing in
+# them, and failing tests catch most bugs of test code; the sources under src/ are still analyzed.
 Checks: >
-  -bugprone-unchecked-optional-access
+  -bugprone-unchecked-optional-access,
+  -clang-analyzer-*
 CheckOptions:
   # GoogleTest's EXPECT_* macros hide many branches, which shouldn't count towards a test's complexity.
   readability-function-cognitive-complexity.IgnoreMacros: true

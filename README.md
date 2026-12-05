@@ -192,8 +192,9 @@ Pass `-DMANIFOLD_BUILD_TESTS=OFF` to the first `cmake` command to skip building 
 `-DMANIFOLD_WARNINGS_AS_ERRORS=ON` to fail on compiler warnings in Manifold's own code.
 
 [CI](.github/workflows/ci.yml) builds with GCC and with Clang, with warnings as errors, runs the tests, cross-builds
-for Windows with warnings as errors and runs the tests under Wine, and runs the `lint` target and the Python checks on
-each push to `main` and on each pull request that changes more than Markdown files.
+for Windows with warnings as errors and runs the tests under Wine, and runs the checks of the `lint` target (split
+among three jobs, with `scripts/lint_changed.py --all --shard K/3`) and the Python checks on each push to `main` and
+on each pull request that changes more than Markdown files.
 
 To make a release, raise the version in `project()` in [CMakeLists.txt](CMakeLists.txt), merge that into `main`,
 and push a tag of the same version, such as `v0.4.0`, on that commit:
@@ -211,7 +212,8 @@ exists.
 ## Code style
 
 Formatting is defined in `.clang-format` (Google style, 4-space indent, 120 columns) and
-lint rules, including naming conventions, in `.clang-tidy`.
+lint rules, including naming conventions, in `.clang-tidy`. `tests/.clang-tidy` turns off the Clang Static Analyzer
+for the tests, where it took most of the lint time.
 
 ```sh
 cmake --build build --target format   # reformat all sources in place
