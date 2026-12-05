@@ -165,13 +165,13 @@ inline constexpr float kMonsterMakeWayGap = 2.0f;
 inline constexpr float kMonsterRetargetDistance = 0.5f;
 
 /// How near the player, in metres of the gap between their bodies, a monster level with them walks to a point beside
-/// them rather than to their feet, see Monsters::update(). Within it, the way to the player is straight, but for
-/// obstacles smaller than this.
+/// them rather than to their feet, see Monsters::update(), if it can walk straight to that point on the mesh.
 inline constexpr float kMonsterNearGap = 2.0f;
 
-/// How far beyond touching the player a monster near them aims, in metres: its point beside the player is this much
-/// inside the player's body. Detour slows a monster down near the end of its path, so that it would creep the last
-/// centimetres to a point at the gap where it stops; aiming beyond it, the monster reaches that gap still walking.
+/// How far beyond the gap where it stops a monster near the player aims, in metres: at its point beside the player,
+/// its body would overlap the player's by kMonsterAimBeyond less MonsterConfig::approach_distance. Detour slows a
+/// monster down near the end of its path, so that it would creep the last centimetres to a point at the gap where it
+/// stops; aiming beyond it, the monster reaches that gap still walking.
 inline constexpr float kMonsterAimBeyond = 0.15f;
 
 /// How far the point beside the player that a monster near them walks to must move for the monster to be sent to it

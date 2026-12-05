@@ -504,14 +504,15 @@ Done:
   random places on the floor, at least 8 m from the start. `Monsters` (`src/nav/monsters.hpp`) moves them as a
   DetourCrowd along the mesh towards the player, keeping apart from each other, until the gap between their bodies is
   `approach_distance` (0.05 m, about touching); then they stand until it grows by 0.05 m. Within 2 m of the player,
-  each walks to its own point beside the player, which follows the player closely, so that they gather around the
-  player and come up again after a step back. Each has 100 hit points, which nothing uses yet, and
-  they don't hurt the party. The player collides with their bodies, slides off a monster that they fell onto at
-  `slide_off_speed` (1 m/s), without walking or jumping on it, while it makes way, and pushes monsters out of the way
-  at `push_speed` (0.2 m/s), as far as the mesh lets them go, so that monsters against a wall trap the player. A
-  monster that ends up in the player's body, e.g. under a player who jumped, is moved out of it along the mesh. Their
-  size, speed and the slopes and steps they walk on are in the `monsters` group of `data/constants.json`. They can't
-  fly or swim: under water, they walk on the floor as on dry ground. A level without monsters builds no mesh.
+  each walks to its own point beside the player, if it can walk straight there, which follows the player closely, and
+  no longer keeps apart from the others, only out of them, so that they gather around the player and come up again
+  after a step back. Each has 100 hit points, which nothing uses yet, and they don't hurt the party. The player
+  collides with their bodies, slides off a monster that they fell onto at `slide_off_speed` (1 m/s), without walking
+  or jumping on it, while it makes way, and pushes monsters out of the way at `push_speed` (0.2 m/s), as far as the
+  mesh lets them go, so that monsters against a wall trap the player. A monster that ends up in the player's body,
+  e.g. under a player who jumped, is moved out of it along the mesh. Their size, speed and the slopes and steps they
+  walk on are in the `monsters` group of `data/constants.json`. They can't fly or swim: under water, they walk on the
+  floor as on dry ground. A level without monsters builds no mesh.
 - Monsters are drawn as upright dark red rectangles as wide and high as their bodies, sprites with a placeholder
   picture until they have pictures of their own. Saves keep where they are and their hit points. The console commands
   `monster_info` and `navmesh` show them and their navigation mesh.
