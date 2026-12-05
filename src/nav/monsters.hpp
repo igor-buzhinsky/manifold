@@ -25,7 +25,8 @@ NavAgent monster_agent(const MonsterConfig& config);
 /// The monsters are a crowd of Detour: each follows its path along the mesh (see NavMesh), keeping clear of the
 /// others, and steers around them. For now, each walks towards the player, the shortest way that the mesh allows, until
 /// the gap between their bodies is MonsterConfig::approach_distance, and stands there until it grows by
-/// kMonsterResumeGap. A monster that the player stands on stands still too. A monster that can't reach the player goes
+/// kMonsterResumeGap. A monster that the player stands on stops walking too, and makes way,
+/// see Game::slide_off_monsters(). A monster that can't reach the player goes
 /// as near as it can, also under a player who swims or flies up to kMonsterTargetHeight above a floor, where it stands,
 /// since it doesn't come near enough to stop. Monsters stay on the floors of the mesh: they can't fly or swim, but walk
 /// on the floor under water as on dry ground.
