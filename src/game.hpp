@@ -23,6 +23,7 @@
 #include "party/fall_damage.hpp"
 #include "party/party.hpp"
 #include "party/spells.hpp"
+#include "physics/collision.hpp"
 #include "save/saved_game.hpp"
 #include "util/random.hpp"
 #include "world/door.hpp"
@@ -549,8 +550,8 @@ public:
 private:
     /// Turns and moves the player, see update().
     ///
-    /// \param blockers Obstacles that are not part of the world, see door_blockers().
-    void move_player(const PlayerInput& input, float dt, std::span<const Obstacle> blockers);
+    /// \param doors The blockers of the doors that aren't passable, see door_blockers().
+    void move_player(const PlayerInput& input, float dt, std::span<const Obstacle> doors);
 
     /// Puts the player at the start of a new level, which replaces the current one, see next_level().
     ///
@@ -576,19 +577,25 @@ private:
     /// The height of the top of a ledge that a swimmer can climb onto, see update(): something the player's body can
     /// stand on a radius ahead in the direction of `walk`, higher than the feet (by more than kStandingDistance) and at
     /// most at `max_top`, with room for the body above it, or nothing.
-    std::optional<float> ledge_top(const glm::vec3& walk, float max_top, std::span<const Obstacle> blockers) const;
+    std::optional<float> ledge_top(const glm::vec3& walk, float max_top, const Blockers& blockers) const;
 
     /// Whether something stops the player within kLedgeReach in the direction of `walk`, such as a ledge to climb.
-    bool touches_ahead(const glm::vec3& walk, std::span<const Obstacle> blockers) const;
+    bool touches_ahead(const glm::vec3& walk, const Blockers& blockers) const;
+
+    /// Lets the player, who walks in the direction of `keys`, push the monsters they touch for a frame of `dt` seconds,
+    /// see Monsters::push(), unless they fly with noclip or are in the air without Levitate.
+    ///
+    /// \param keys Unit direction of the keys' horizontal movement times their rate, at most 1 long.
+    void push_monsters(const glm::vec3& keys, float dt);
 
     /// Moves a player who flies with noclip or Levitate by `displacement`, see update().
-    void fly(const glm::vec3& displacement, std::span<const Obstacle> blockers);
+    void fly(const glm::vec3& displacement, const Blockers& blockers);
 
     /// Moves a swimming player, see update(): like Levitate, at the speed of swimming, no higher than floating.
     ///
     /// \param walk Unit direction of the keys' horizontal movement times their rate, at most 1 long.
     /// \return False, with nothing done, if the player neither swims nor climbs, see swimming() and climbing().
-    bool swim(const PlayerInput& input, const glm::vec3& walk, float dt, std::span<const Obstacle> blockers);
+    bool swim(const PlayerInput& input, const glm::vec3& walk, float dt, const Blockers& blockers);
 
     /// The speeds of walking in the water at the player's feet, see WaterMovementConfig, in metres per second: the
     /// walking speed, which slows down from GameConfig::walk_speed on dry ground to the swimming speed at

@@ -44,6 +44,16 @@ namespace manifold {
 
 namespace {
 
+/// The horizontal velocity of a frame of `dt` seconds that moved the player by `moved`, of a wanted `displacement`:
+/// that of the actual movement, so that what stops the player, such as a wall, also stops the velocity, but no faster
+/// than wanted, so that a push sideways, such as off a monster that the player fell onto, doesn't fling them on.
+glm::vec2 frame_velocity(const glm::vec3& moved, const glm::vec3& displacement, float dt) {
+    const glm::vec2 velocity = glm::vec2(moved) / dt;
+    const float wanted = glm::length(glm::vec2(displacement)) / dt;
+    const float speed = glm::length(velocity);
+    return speed > wanted ? velocity * (wanted / speed) : velocity;
+}
+
 /// Running into something slows down to walking if the horizontal push out of the world geometry is longer than this
 /// part of the frame's horizontal movement: sin 30 degrees. Moving at an angle a into a wall, the push is sin a of the
 /// movement past the wall, so a run at less than 30 degrees to a wall slides along it at running speed. Ramps and
@@ -152,6 +162,9 @@ void Game::update_monsters(float dt) {
         monsters_->set_door_passable(i, doors_[i].passable());
     }
     monsters_->update(dt, player_.body());
+    if (!noclip_) {
+        monsters_->move_out_of(player_.body());
+    }
 }
 
 std::vector<Character> Game::make_new_party(std::uint64_t seed) const {
@@ -462,8 +475,8 @@ bool Game::touches_floor() const {
     }
     // Levitation never sets the player on the ground, see fly(), and swimming only in a frame that moves the swimmer
     // into the floor, see swim(), so a floor just below the feet is looked for.
-    return move_and_slide(level_.world, player_.body(), {0.0f, 0.0f, -kMinSnapDistance}, door_blockers()).correction.z >
-           0.0f;
+    return move_and_slide(level_.world, player_.body(), {0.0f, 0.0f, -kMinSnapDistance}, {.obstacles = door_blockers()})
+               .correction.z > 0.0f;
 }
 
 std::optional<glm::vec3> Game::drop_point() const {
@@ -474,8 +487,8 @@ std::optional<glm::vec3> Game::drop_point() const {
     const float reach = item_pile_config_.same_floor_height;
     const VerticalCylinder probe{
         .base = ahead + glm::vec3(0.0f, 0.0f, reach), .radius = kDropProbeSize, .height = kDropProbeSize};
-    const SlideResult fall =
-        move_and_slide(level_.world, probe, {0.0f, 0.0f, -(reach + item_pile_config_.max_drop_depth)}, door_blockers());
+    const SlideResult fall = move_and_slide(
+        level_.world, probe, {0.0f, 0.0f, -(reach + item_pile_config_.max_drop_depth)}, {.obstacles = door_blockers()});
     // A probe that wasn't pushed up found no floor. One that was pushed sideways caught an edge, such as the side of a
     // ramp or a ledge right below the spot. (Above the feet, the spot is within the player's free circle.)
     constexpr float kMaxSideways = 1e-3f;
@@ -595,7 +608,7 @@ std::vector<Obstacle> Game::door_blockers() const {
     return blockers;
 }
 
-void Game::move_player(const PlayerInput& input, float dt, std::span<const Obstacle> blockers) {
+void Game::move_player(const PlayerInput& input, float dt, std::span<const Obstacle> doors) {
     const bool rise_pressed = input.rise > 0.0f && !rise_held_;
     rise_held_ = input.rise > 0.0f;
     player_.rotate((input.turn * turn_speed_ * dt) + input.mouse_rotation.x,
@@ -615,6 +628,11 @@ void Game::move_player(const PlayerInput& input, float dt, std::span<const Obsta
     const glm::vec3 forward{std::cos(player_.yaw()), std::sin(player_.yaw()), 0.0f};
     const glm::vec3 right{forward.y, -forward.x, 0.0f};
     const glm::vec3 keys = (direction.x * forward) + (direction.y * right);
+    push_monsters(keys, dt);
+    // The player collides with the monsters where the push left them.
+    const std::vector<VerticalCylinder> monster_bodies =
+        monsters_ ? monsters_->bodies() : std::vector<VerticalCylinder>();
+    const Blockers blockers{.obstacles = doors, .bodies = monster_bodies};
     if (swim(input, keys, dt, blockers)) {
         return;
     }
@@ -656,8 +674,7 @@ void Game::move_player(const PlayerInput& input, float dt, std::span<const Obsta
         result = move_and_slide(level_.world, player_.body(), displacement, blockers);
     }
     player_.set_position(result.position);
-    // The velocity follows the actual movement, so what stops the player, such as a wall, also stops the velocity.
-    player_.set_horizontal_velocity(glm::vec2(result.position - start) / dt);
+    player_.set_horizontal_velocity(frame_velocity(result.position - start, displacement, dt));
     bool landed = vertical_speed < 0.0f && result.correction.z > 0.0f;
 
     // Walking down a slope, the ground drops away faster than gravity pulls the player down at first. If
@@ -682,7 +699,14 @@ void Game::move_player(const PlayerInput& input, float dt, std::span<const Obsta
     land(landing_speed);
 }
 
-void Game::fly(const glm::vec3& displacement, std::span<const Obstacle> blockers) {
+void Game::push_monsters(const glm::vec3& keys, float dt) {
+    // In the air, there is nothing to push off, and with noclip, nothing to push.
+    if (monsters_ && !noclip_ && (player_.on_ground() || levitating() || swimming() || climbing_)) {
+        monsters_->push(player_.body(), glm::vec2(keys), monster_config_.push_speed * dt);
+    }
+}
+
+void Game::fly(const glm::vec3& displacement, const Blockers& blockers) {
     // Levitation is like noclip, but stopped by what is in the way. Without gravity there is nothing to stand on, so
     // there are no footsteps and no sticking to ramps. When noclip is turned off or the spell ends in the air, the fall
     // starts from rest.
@@ -701,7 +725,7 @@ std::pair<float, float> Game::wading_speeds() const {
     return {walk, run_extra};
 }
 
-bool Game::swim(const PlayerInput& input, const glm::vec3& walk, float dt, std::span<const Obstacle> blockers) {
+bool Game::swim(const PlayerInput& input, const glm::vec3& walk, float dt, const Blockers& blockers) {
     const std::optional<float> water_level = level_.water_level;
     if (!water_level || noclip_ || levitating() || !(swimming() || climbing_)) {
         climbing_ = false;
@@ -754,7 +778,7 @@ bool Game::swim(const PlayerInput& input, const glm::vec3& walk, float dt, std::
     }
     climbing_ = ledge && !on_ledge;
     player_.set_position(result.position);
-    player_.set_horizontal_velocity(glm::vec2(result.position - start) / dt);
+    player_.set_horizontal_velocity(frame_velocity(result.position - start, displacement, dt));
     const bool landed = vertical_speed < 0.0f && result.correction.z > 0.0f;
     const bool bumped = vertical_speed > 0.0f && result.correction.z < 0.0f;
     player_.set_vertical_speed(landed || bumped ? 0.0f : vertical_speed);
@@ -765,13 +789,13 @@ bool Game::swim(const PlayerInput& input, const glm::vec3& walk, float dt, std::
     return true;
 }
 
-bool Game::touches_ahead(const glm::vec3& walk, std::span<const Obstacle> blockers) const {
+bool Game::touches_ahead(const glm::vec3& walk, const Blockers& blockers) const {
     const glm::vec3 step = glm::normalize(walk) * kLedgeReach;
     const glm::vec3 moved = move_and_slide(level_.world, player_.body(), step, blockers).position;
     return glm::length(glm::vec2(moved - player_.position())) < kLedgeReach / 2.0f;
 }
 
-std::optional<float> Game::ledge_top(const glm::vec3& walk, float max_top, std::span<const Obstacle> blockers) const {
+std::optional<float> Game::ledge_top(const glm::vec3& walk, float max_top, const Blockers& blockers) const {
     const glm::vec3 start = player_.position();
     if (max_top <= start.z) {
         return std::nullopt;

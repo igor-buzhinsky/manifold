@@ -1474,3 +1474,48 @@ Drawbacks:
 - One mesh is for one size of body. Monsters of other sizes, or that fly or swim, will need meshes or ways of their own.
 - DetourCrowd's steering depends on floating-point rounding, so monsters may move a little differently on another
   platform. Level generation doesn't depend on it, so seeds still give the same levels.
+
+## 2026-12-05: The player collides with monsters and pushes them slowly; monsters are moved out of the player
+
+Status: **ACCEPTED**.
+
+Decision: the player collides with the bodies of the monsters, as upright cylinders, in `move_and_slide()`
+(`Blockers::bodies`). The contact with another body always pushes sideways, so a player who falls onto a monster slides
+off it instead of standing on its head. Walking into a monster pushes it straight away from the player at
+`push_speed` (0.5 m/s, `data/constants.json`), scaled by the cosine of the angle between the walk and the way to the
+monster, along the navigation mesh, as far as the mesh allows (`Monsters::push()`), and the player follows into the
+space it left. A monster against a wall doesn't move, so monsters can trap the player, which is meant. Other monsters
+don't stop a push: the crowd moves them apart afterwards, so the push shoves them too, but a group wedged against a wall
+stops the player. After the crowd moves the monsters, each one whose body overlaps the player's is moved out of it
+along the mesh (`Monsters::move_out_of()`), unless the player flies with noclip: monsters stop short of the player by
+themselves, but not under a player who jumped or swims low, nor when other monsters shove them. A push off a monster
+doesn't add to the player's horizontal velocity, so one who falls onto a monster isn't flung on.
+
+Gains:
+
+- Monsters feel solid, and being surrounded is a real danger, without making the player helpless: one or two monsters
+  in the open can be shoved aside slowly.
+- Pushes go along the mesh, so a pushed monster never enters a wall or leaves the floor, with no new collision code for
+  monsters.
+- The crowd itself is unchanged, so monsters still approach and stop as before.
+
+Rejected alternatives:
+
+- **The player as an agent of the crowd**, which monsters would steer around and that the crowd's collision handling
+  would push them out of. It would look more natural for monsters that pass the player, but they all walk to the
+  player and stop 0.5 m away, so they rarely pass. The crowd's separation, which keeps monsters apart within 12 times
+  their radius, would also push those that approach away from the player, at nearly their full speed where they
+  stop, and the crowd resolves overlaps only partly in a frame, so the move out of the player would be needed anyway.
+- **Monsters as boxes among the blockers of doors**: a few lines, but the player would slide along square corners, and
+  stand on monsters' heads, since a box pushes up where that is shorter.
+- **Monsters that can't be pushed**: simpler, but a single monster in a corridor would block the way for good.
+
+Drawbacks:
+
+- A player who falls onto the middle of a monster is moved off it in one frame, up to the sum of their radii (1 m)
+  sideways, rather than sliding off over several frames.
+- A monster that the crowd can't move, such as one off the mesh, or one against a wall under a player who lands on it,
+  stays in the player's body for a frame; the player is then pushed out of it, as from anything they overlap.
+- A monster off the mesh can't be pushed, but still blocks the player. Spawns are put on the mesh, so it is rare.
+- A pushed monster that still approaches the player is sent to them again, which costs a path search. While the
+  player is beyond the mesh, it waits for the crowd to search a new path, up to a second.

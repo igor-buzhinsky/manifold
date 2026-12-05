@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <functional>
+#include <numbers>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -248,6 +249,58 @@ TEST(MonstersTest, AMonsterAwayFromTheMeshStaysWhereItIs) {
     EXPECT_EQ(monsters.monsters()[0].position, glm::vec3(5.0f, 0.0f, 0.0f));
 }
 
+TEST(MonstersTest, AMonsterInThePlayersBodyIsMovedOutOfIt) {
+    // Under a player who jumped, say: the monster doesn't come so near itself.
+    Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {0.5f, 0.0f, 0.0f}}});
+    const VerticalCylinder player = player_at({0.0f, 0.0f, 0.3f});
+    monsters.update(kFrame, player);
+    ASSERT_LT(gap(monsters.monsters()[0], player), -0.4f);
+    monsters.move_out_of(player);
+    EXPECT_GE(gap(monsters.monsters()[0], player), -1e-3f);
+    EXPECT_LT(gap(monsters.monsters()[0], player), 0.1f);
+}
+
+TEST(MonstersTest, AMonsterHighBelowThePlayerIsntMoved) {
+    Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {0.5f, 0.0f, 0.0f}}});
+    // Not quite above it: the monster walks under the player, as they don't overlap.
+    run(monsters, player_at({0.0f, 0.0f, 1.7f}), 2.0f, [&] { monsters.move_out_of(player_at({0.0f, 0.0f, 1.7f})); });
+    EXPECT_LT(gap(monsters.monsters()[0], player_at({0.0f, 0.0f, 1.7f})), 0.0f);
+}
+
+TEST(MonstersTest, ThePlayerPushesAMonsterTheyTouchAwayFromThem) {
+    const MonsterConfig config;
+    const VerticalCylinder player = player_at({0.0f, 0.0f, 0.0f});
+    const float touching = player.radius + config.radius;
+    Monsters monsters(empty_world(), config, std::vector<MonsterSpawn>{{.position = {touching, 0.0f, 0.0f}}});
+    const glm::vec3 start = monsters.monsters()[0].position;
+    // Straight ahead, then at 60 degrees, half as far.
+    monsters.push(player, {1.0f, 0.0f}, 0.1f);
+    EXPECT_NEAR(monsters.monsters()[0].position.x, start.x + 0.1f, 1e-3f);
+    const VerticalCylinder followed = player_at({0.1f, 0.0f, 0.0f});
+    monsters.push(followed, {0.5f, std::numbers::sqrt3_v<float> / 2.0f}, 0.1f);
+    EXPECT_NEAR(monsters.monsters()[0].position.x, start.x + 0.15f, 1e-3f);
+    EXPECT_NEAR(monsters.monsters()[0].position.y, start.y, 1e-3f);
+    // Sideways or away from it, or apart from it, nothing.
+    const glm::vec3 pushed = monsters.monsters()[0].position;
+    monsters.push(player_at({0.15f, 0.0f, 0.0f}), {0.0f, 1.0f}, 0.1f);
+    monsters.push(player_at({0.15f, 0.0f, 0.0f}), {-1.0f, 0.0f}, 0.1f);
+    monsters.push(player, {1.0f, 0.0f}, 0.1f);
+    EXPECT_EQ(monsters.monsters()[0].position, pushed);
+}
+
+TEST(MonstersTest, APushedMonsterStaysOnTheMesh) {
+    World world = empty_world();
+    world.add_obstacle(dividing_wall());
+    const MonsterConfig config;
+    const VerticalCylinder player = player_at({-2.0f, 0.0f, 0.0f});
+    const float touching = player.radius + config.radius;
+    Monsters monsters(world, config, std::vector<MonsterSpawn>{{.position = {-2.0f + touching, 0.0f, 0.0f}}});
+    monsters.push(player, {1.0f, 0.0f}, 1.0f);
+    // The mesh keeps the radius of a monster, and voxels of 0.1 m, from the wall.
+    EXPECT_LT(monsters.monsters()[0].position.x, -0.2f - config.radius + 0.1f);
+    EXPECT_GT(monsters.monsters()[0].position.x, -0.2f - config.radius - 0.1f);
+}
+
 // Most tests of Game use a level without monsters.
 GameConfig config_with_monsters(int count) {
     GameConfig config;
@@ -343,6 +396,89 @@ TEST(GameMonstersTest, ADoorDoesntCloseOnAMonster) {
     ASSERT_LT(std::abs(game.monsters()[0].position.y), 0.5f);
     EXPECT_FALSE(game.set_door_open(0, false));
     EXPECT_TRUE(game.doors()[0].passable());
+}
+
+/// An empty level of 20 x 20 m, 3 m high, with the player at the origin facing +x, and a monster at `monster`.
+Level open_level(const glm::vec3& monster) {
+    return {.layout = LayoutKind::kDebug,
+            .world = World({.x_min = -10.0f, .x_max = 10.0f, .y_min = -10.0f, .y_max = 10.0f, .height = 3.0f}),
+            .player_start = {0.0f, 0.0f, 0.0f},
+            .player_yaw = 0.0f,
+            .info = "An empty level with a monster",
+            .monsters = {{.position = monster}}};
+}
+
+/// The deepest overlap of the player with a monster in `game`, in metres, or 0.
+float monster_overlap(const Game& game) {
+    float deepest = 0.0f;
+    for (const Monster& monster : game.monsters()) {
+        if (const std::optional<Contact> contact = find_contact(game.player().body(), monster.body())) {
+            deepest = std::max(deepest, contact->depth);
+        }
+    }
+    return deepest;
+}
+
+TEST(GameMonstersTest, ThePlayerPushesAMonsterSlowly) {
+    const GameConfig config;
+    Game game(config, open_level({3.0f, 0.0f, 0.0f}));
+    // Into the monster, which comes near and stops, and then on, pushing it.
+    for (int frame = 0; frame < 150; ++frame) {
+        game.update({.forward = 1.0f}, kFrame);
+        ASSERT_LT(monster_overlap(game), 1e-3f) << frame;
+    }
+    const float player_start = game.player().position().x;
+    const float monster_start = game.monsters()[0].position.x;
+    const float seconds = 1.0f;
+    for (int frame = 0; frame < static_cast<int>(std::lround(seconds / kFrame)); ++frame) {
+        game.update({.forward = 1.0f}, kFrame);
+        ASSERT_LT(monster_overlap(game), 1e-3f) << frame;
+    }
+    const float pushed = config.monsters.push_speed * seconds;
+    EXPECT_NEAR(game.player().position().x - player_start, pushed, pushed / 10.0f);
+    EXPECT_NEAR(game.monsters()[0].position.x - monster_start, pushed, pushed / 10.0f);
+}
+
+TEST(GameMonstersTest, AMonsterAtAWallBlocksThePlayer) {
+    Level level = open_level({2.0f, 0.0f, 0.0f});
+    level.world.add_obstacle({.base_center = {3.5f, 0.0f, 0.0f}, .half_size = {0.5f, 10.0f}, .height = 3.0f});
+    Game game(GameConfig{}, std::move(level));
+    for (int frame = 0; frame < 300; ++frame) {
+        game.update({.forward = 1.0f}, kFrame);
+        ASSERT_LT(monster_overlap(game), 1e-3f) << frame;
+    }
+    const Monster& monster = game.monsters()[0];
+    // The mesh is made of voxels of 0.1 m, so a monster may come that much closer to the wall.
+    EXPECT_LT(monster.position.x, 3.0f - monster.radius + 0.1f);
+    EXPECT_LT(game.player().position().x, monster.position.x - monster.radius - game.player().radius() + 1e-3f);
+}
+
+TEST(GameMonstersTest, ANoclipPlayerFliesThroughMonstersWithoutMovingThem) {
+    Game game(GameConfig{}, open_level({2.0f, 0.0f, 0.0f}));
+    game.set_noclip(true);
+    for (int frame = 0; frame < 100; ++frame) {
+        game.update({.forward = 1.0f}, kFrame);
+    }
+    EXPECT_GT(game.player().position().x, 4.0f);
+    // Moved out of the player's body, the monster would have gone ahead of them.
+    EXPECT_LT(game.monsters()[0].position.x, 4.0f);
+}
+
+TEST(GameMonstersTest, APlayerWhoFallsOntoAMonsterSlidesOffIt) {
+    Level level = open_level({0.0f, 0.0f, 0.0f});
+    level.player_start = {0.2f, 0.0f, 2.5f};
+    Game game(GameConfig{}, std::move(level));
+    for (int frame = 0; frame < 100; ++frame) {
+        game.update({}, kFrame);
+    }
+    EXPECT_TRUE(game.player().on_ground());
+    EXPECT_NEAR(game.player().position().z, 0.0f, 1e-3f);
+    EXPECT_LT(monster_overlap(game), 1e-3f);
+    // Beside the monster, not flung away by the push off it.
+    const Monster& monster = game.monsters()[0];
+    EXPECT_LT(glm::distance(glm::vec2(game.player().position()), glm::vec2(monster.position)),
+              game.player().radius() + monster.radius + 0.1f);
+    EXPECT_EQ(game.player().horizontal_velocity(), glm::vec2(0.0f));
 }
 
 }  // namespace

@@ -518,6 +518,7 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     monsters.number("acceleration", game.monsters.acceleration, kPositive);
     monsters.number("max_hp", game.monsters.max_hp, kCount);
     monsters.number("approach_distance", game.monsters.approach_distance, kNonNegative);
+    monsters.number("push_speed", game.monsters.push_speed, kNonNegative);
     monsters.number("max_climb", game.monsters.max_climb, kNonNegative);
     monsters.number("max_slope", game.monsters.max_slope, kSlopeDegrees);
     monsters.finish();

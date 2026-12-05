@@ -33,7 +33,8 @@ enum class MovementViolation : std::uint8_t {
     /// The player left the ground without a jump and landed less than kRealDrop lower, e.g. because collision lost
     /// the floor for a few frames.
     kBriefGroundLoss,
-    /// After a frame, the player overlapped the level, an obstacle, a ramp or a closed door by more than kMaxOverlap.
+    /// After a frame, the player overlapped the level, an obstacle, a ramp, a closed door or a monster by more than
+    /// kMaxOverlap.
     kOverlap,
     /// The player was in the air for more than kMaxAirTime, e.g. falling through the floor. The rest of that seed is
     /// skipped.
