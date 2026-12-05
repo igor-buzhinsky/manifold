@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lints only the sources that changed: the same checks as the `lint` target, but faster.
+"""Lints the changed sources, or all of them: the same checks as the `lint` target.
 
 Checks the formatting of the changed sources with clang-format, then runs clang-tidy on the changed .cpp
 files and on every .cpp file that includes a changed header, directly or through other headers.
@@ -259,7 +259,7 @@ def main() -> int:
     units = translation_units(changed, sources)
     for skipped in sorted(units - database):
         print(f"Not in the compilation database, not linted: {skipped.relative_to(ROOT)}", flush=True)
-    units = share(sorted(units & database), args.shard)
+    units = share(sorted(units & database, key=str), args.shard)
     if not units:
         print("No translation units to lint", flush=True)
         return 0
