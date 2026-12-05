@@ -74,7 +74,8 @@ here doesn't break them, except a test that these files load without problems or
     and steepest slope (`max_slope`, in degrees, above 0 and up to 89) that they walk on, which shape their navigation
     mesh, and how they attack the party: how far apart the bodies of a monster and the player may be for it to attack
     (`attack_reach`, in metres, at least `approach_distance` and 0.05 m together, so that a monster that stopped near
-    the player reaches them), the least time between two attacks of a monster (`attack_interval`, in seconds, above
+    the player reaches them, and below about 0.2 m, since nothing between the bodies stops an attack, so that monsters
+    don't reach through closed doors), the least time between two attacks of a monster (`attack_interval`, in seconds, above
     0), and the least and the most hit points that an attack takes from a random living character (`min_damage` and
     `max_damage`, integers of 1 or more).
   - `lighting`: the `candlelight` (`color` as linear RGB, `intensity` at 1 m, `range` in metres), the `intensity` and

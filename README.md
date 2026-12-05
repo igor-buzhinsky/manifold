@@ -6,8 +6,8 @@
 
 A hobby first-person fantasy game about a party of mages, in the spirit of *Daggerfall*: a retro, low-fi look,
 dark dungeons lit by torches and spells, and a linear series of procedurally generated, rogue-like 3D levels. It is
-written in C++20 from scratch, almost entirely by an AI coding agent, and is an early work in progress: there are no
-monsters or story yet. It runs on Linux and Windows.
+written in C++20 from scratch, almost entirely by an AI coding agent, and is an early work in progress: monsters are only
+in debug levels so far, and there is no story yet. It runs on Linux and Windows.
 
 ![Screenshots of five generated levels](docs/images/screenshots.gif)
 

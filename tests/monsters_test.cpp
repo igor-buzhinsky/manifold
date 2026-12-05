@@ -264,15 +264,15 @@ TEST(MonstersTest, AMonsterInADoorwayStandsOnTheDoor) {
 TEST(MonstersTest, APlacedMonsterStandsStillWithItsHitPoints) {
     Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {5.0f, 0.0f, 0.0f}}});
     run(monsters, player_at({-5.0f, 0.0f, 0.0f}), 1.0f);
-    monsters.place(0, {2.0f, 7.0f, 0.0f}, 40);
+    monsters.place(0, {2.0f, 7.0f, 0.0f}, 40, 0.0f);
     EXPECT_LT(glm::distance(monsters.monsters()[0].position, glm::vec3(2.0f, 7.0f, 0.0f)), 0.1f);
     EXPECT_EQ(monsters.monsters()[0].velocity, glm::vec3(0.0f));
     EXPECT_EQ(monsters.monsters()[0].hp, 40);
-    monsters.place(0, {2.0f, 7.0f, 0.0f}, 1000);
+    monsters.place(0, {2.0f, 7.0f, 0.0f}, 1000, 0.0f);
     EXPECT_EQ(monsters.monsters()[0].hp, MonsterConfig{}.max_hp);
-    monsters.place(0, {2.0f, 7.0f, 0.0f}, -5);
+    monsters.place(0, {2.0f, 7.0f, 0.0f}, -5, 0.0f);
     EXPECT_EQ(monsters.monsters()[0].hp, 0);
-    EXPECT_THROW(monsters.place(1, {0.0f, 0.0f, 0.0f}, 10), std::out_of_range);
+    EXPECT_THROW(monsters.place(1, {0.0f, 0.0f, 0.0f}, 10, 0.0f), std::out_of_range);
 }
 
 TEST(MonstersTest, AMonsterAwayFromTheMeshStaysWhereItIs) {

@@ -117,11 +117,12 @@ public:
     /// \param area  Where it changed.
     void geometry_changed(const World& world, const Box2& area);
 
-    /// Puts monster `index` at `position`, on the mesh near it, standing still, with `hp` hit points, e.g. as a save
-    /// says. The hit points are clamped to [0, Monster::max_hp].
+    /// Puts monster `index` at `position`, on the mesh near it, standing still, with `hp` hit points and
+    /// `attack_cooldown`, e.g. as a save says. The hit points are clamped to [0, Monster::max_hp], and the cooldown to
+    /// [0, MonsterConfig::attack_interval].
     ///
     /// \throws std::out_of_range if there is no such monster.
-    void place(std::size_t index, const glm::vec3& position, int hp);
+    void place(std::size_t index, const glm::vec3& position, int hp, float attack_cooldown);
 
 private:
     /// Adds monster `index` to the crowd at `position`, and sets its Monster from the crowd.

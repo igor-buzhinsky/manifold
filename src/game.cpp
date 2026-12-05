@@ -176,7 +176,10 @@ void Game::update_monsters(float dt) {
         return;
     }
     for (const std::size_t monster : monsters_->attack(dt, player_.body())) {
-        if (const std::optional<MonsterHit> hit = apply_monster_attack(party_, monster_config_, attack_random_)) {
+        const std::optional<MonsterHit> hit = apply_monster_attack(party_, monster_config_, attack_random_);
+        // Of several attacks in a frame, the one that did the most damage.
+        if (hit && (!last_monster_attack_ || last_monster_attack_->time != time_ ||
+                    hit->damage > last_monster_attack_->hit.damage)) {
             last_monster_attack_ = MonsterAttack{.time = time_, .monster = monster, .hit = *hit};
         }
     }
@@ -321,7 +324,8 @@ void Game::load(const SavedGame& save) {
     // The data files may have changed the number of monsters since the save was made: the extra ones stay at their
     // spawns, and saved ones beyond the level's are left out.
     for (std::size_t i = 0; i < std::min(progress.monsters.size(), this->monsters().size()); ++i) {
-        monsters_->place(i, progress.monsters[i].position, progress.monsters[i].hp);
+        const SavedMonster& monster = progress.monsters[i];
+        monsters_->place(i, monster.position, monster.hp, monster.attack_cooldown);
     }
 }
 
@@ -362,7 +366,8 @@ SavedGame Game::progress_save() const {
         }
     }
     for (const Monster& monster : monsters()) {
-        progress.monsters.push_back({.position = monster.position, .hp = monster.hp});
+        progress.monsters.push_back(
+            {.position = monster.position, .hp = monster.hp, .attack_cooldown = monster.attack_cooldown});
     }
     save.progress = std::move(progress);
     return save;

@@ -341,6 +341,10 @@ SavedMonster parse_monster(const nlohmann::json& object) {
         throw_invalid("hp", hp, "a non-negative integer");
     }
     monster.hp = hp.get<int>();
+    // Saves made before monsters attacked have no cooldown.
+    if (object.contains("attack_cooldown")) {
+        monster.attack_cooldown = parse_float(object, "attack_cooldown", 0.0f);
+    }
     return monster;
 }
 
@@ -463,8 +467,9 @@ nlohmann::ordered_json progress_to_json(const LevelProgress& progress) {
     json["breath"] = {{"air", progress.breath.air}, {"drowning_time", progress.breath.drowning_time}};
     nlohmann::ordered_json monsters = nlohmann::ordered_json::array();
     for (const SavedMonster& monster : progress.monsters) {
-        monsters.push_back(
-            {{"position", {monster.position.x, monster.position.y, monster.position.z}}, {"hp", monster.hp}});
+        monsters.push_back({{"position", {monster.position.x, monster.position.y, monster.position.z}},
+                            {"hp", monster.hp},
+                            {"attack_cooldown", monster.attack_cooldown}});
     }
     json["monsters"] = std::move(monsters);
     return json;

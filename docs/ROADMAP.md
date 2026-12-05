@@ -516,7 +516,7 @@ Done:
 - **Monsters attack the party**: a monster whose body comes within `attack_reach` (0.15 m) of the player's,
   horizontally, at heights that overlap, attacks at most once per `attack_interval` (2 s), and hurts a random living
   character by `min_damage` to `max_damage` (3 to 6) hit points, uniformly at random. The picture flashes red as for a
-  landing. Monsters don't attack a player who flies with noclip. The time until a monster's next attack isn't saved.
+  landing. Monsters don't attack a player who flies with noclip. Saves keep the time until each monster's next attack.
 - Monsters are drawn as upright dark red rectangles as wide and high as their bodies, sprites with a placeholder
   picture until they have pictures of their own. Saves keep where they are and their hit points. The console commands
   `monster_info` and `navmesh` show them and their navigation mesh.

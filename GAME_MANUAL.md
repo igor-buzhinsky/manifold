@@ -141,20 +141,21 @@ portrait, or between them, does nothing yet, and doesn't activate what is behind
 than characters, the last characters have an empty dark place instead.
 
 A character has 100 hit points, those of an ordinary person, and only falls, drowning (see Water below) and monsters
-take them away so far. The spell Mass Heal gives some back to the living characters, see [Spells](#spells). Landing at more
-than 8.5 m/s, after a fall of more than about 3.7 m, hurts, so dropping from one layer of rooms to the next (3.3 m)
-doesn't: the faster the landing, the more, in proportion to its energy beyond that speed. A fall of 6.6 m takes about
-23 hit points, one of 10 m about 50, and one of 16.5 m about 100. Each character gets its own share, up to 30% more or less
-than that, so a fall may kill one and spare another. Only the vertical speed counts, so a running jump hurts no more
-than a standing one (though a jump lands faster than a step off the same ledge), and weaker gravity makes the same
-fall gentler. Flying down with Levitate doesn't hurt,
-but a fall after it ends in the air does. The screen turns red for a moment when a landing hurts, the more the worse
-the damage, counted in full also when it is more than the hit points left.
+take them away so far. The spell Mass Heal gives some back to the living characters, see [Spells](#spells). Landing
+at more than 8.5 m/s, after a fall of more than about 3.7 m, hurts, so dropping from one layer of rooms to the next
+(3.3 m) doesn't: the faster the landing, the more, in proportion to its energy beyond that speed. A fall of 6.6 m takes
+about 23 hit points, one of 10 m about 50, and one of 16.5 m about 100. Each character gets its own share, up to 30%
+more or less than that, so a fall may kill one and spare another. Only the vertical speed counts, so a running jump
+hurts no more than a standing one (though a jump lands faster than a step off the same ledge), and weaker gravity
+makes the same fall gentler. Flying down with Levitate doesn't hurt, but a fall after it ends in the air does. The
+screen turns red for a moment when a landing hurts, the more the worse the damage, counted in full also when it is
+more than the hit points left.
 
 Monsters, which only the debug levels have so far, walk up to the party, and each one that is close enough to touch
-it, at the same height, attacks it once every 2 seconds, taking 3 to 6 hit points from a random living
-character. The screen turns red for a moment then too. Walking away is faster than monsters walk, and a monster
-doesn't reach a party that stands on its head.
+it, at the same height, attacks it once every 2 seconds, taking 3 to 6 hit points from a random living character. The
+screen turns red for a moment then too. Walking away is faster than monsters walk, and a monster doesn't reach a party
+that stands on its head or flies above it, but it walks on the floor under water, so it reaches a party that swims in
+shallow water.
 
 A character without hit points left is dead, and its portrait turns gray. Nothing brings it back to life yet. Once all characters are dead, the game is
 over, see the Game over menu above.
