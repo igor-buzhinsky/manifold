@@ -25,12 +25,13 @@ NavAgent monster_agent(const MonsterConfig& config);
 /// The monsters are a crowd of Detour: each follows its path along the mesh (see NavMesh), keeping clear of the
 /// others, and steers around them. For now, each walks towards the player, the shortest way that the mesh allows, until
 /// the gap between their bodies is MonsterConfig::approach_distance, and stands there until it grows by
-/// kMonsterResumeGap. A player who stands on monsters counts as standing on their floor, so
-/// that those monsters stop walking, and make way, see Game::slide_off_monsters(), and the others stop
-/// kMonsterMakeWayGap further from the player than usual, instead of walking in under them. A monster that can't reach
-/// the player goes as near as it can, also under a player who swims or flies up to kMonsterTargetHeight above a floor,
-/// where it stands, since it doesn't come near enough to stop. Monsters stay on the floors of the mesh: they can't fly
-/// or swim, but walk on the floor under water as on dry ground.
+/// kMonsterResumeGap. A player who stands on monsters counts as standing on their floor, so that those monsters stop
+/// walking, and make way, see Game::slide_off_monsters(), and the others stop kMonsterMakeWayGap further from the
+/// player than usual, instead of walking in under them. Which monsters are level with the player, and stop, is then
+/// judged from that floor too, 1.6 m below the player's feet. A monster that can't reach the player goes as near as it
+/// can, also under a player who swims or flies up to kMonsterTargetHeight above a floor, where it stands, since it
+/// doesn't come near enough to stop. Monsters stay on the floors of the mesh: they can't fly or swim, but walk on the
+/// floor under water as on dry ground.
 ///
 /// Monsters and the player don't walk into each other: the player collides with the bodies of the monsters, see
 /// Blockers, and a monster that ends up in the player's body after a frame, e.g. one under a player who jumped, or one
@@ -150,8 +151,8 @@ inline constexpr float kMonsterPushContact = 0.01f;
 
 /// How much further from a player who stands on monsters the other monsters stop, in metres, see Monsters::update(),
 /// so that they leave room for those that make way. In a passage too narrow for monsters to pass each other, those
-/// that walk in would press the line together, and keep a gap from opening under the player, which needs the axes of
-/// the monsters on either side to be 2 m apart (the player's width and a monster's).
+/// that walk in would press the line together, and keep a gap from opening under the player. Chosen by trying: with
+/// it, a player on a line of monsters in a passage 1.4 m wide drops between them within about 2 s.
 inline constexpr float kMonsterMakeWayGap = 2.0f;
 
 /// How far the player must move from where the monsters were sent for them to be sent to the player's new position, in

@@ -134,7 +134,8 @@ void Monsters::update(float dt, const VerticalCylinder& player) {
                            target_polygon != 0;
     // A player who stands on monsters is as if on the floor they stand on, so that those monsters stop, rather than
     // walk on to stay under the player as they slide off, and the others stop kMonsterMakeWayGap further away, rather
-    // than walk in and press together those that make way, see Game::slide_off_monsters().
+    // than walk in and press together those that make way, see Game::slide_off_monsters(). Which monsters are level
+    // with the player is judged from that floor too: those on a ledge at the player's height don't stop for them then.
     float player_floor = player.base.z;
     float extra_gap = 0.0f;
     for (const Monster& monster : monsters_) {

@@ -570,7 +570,7 @@ TEST(GameMonstersTest, APlayerWhoLandsOnAGroupOfMonstersDropsBetweenThem) {
 }
 
 TEST(GameMonstersTest, APlayerWhoLandsOnMonstersInANarrowPassageDropsBetweenThem) {
-    // A passage 1.4 m wide, where monsters can move only 0.3 m sideways, full of monsters 0.9 m apart along it, which
+    // A passage 1.4 m wide, where monsters can move only 0.2 m sideways, full of monsters 0.9 m apart along it, which
     // would walk in from both sides to stay under the player.
     Level level = open_level({0.0f, 0.0f, 0.0f});
     level.world = World({.x_min = -10.0f, .x_max = 10.0f, .y_min = -0.7f, .y_max = 0.7f, .height = 5.0f});
