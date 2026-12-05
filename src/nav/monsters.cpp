@@ -20,6 +20,7 @@
 #include <glm/vec3.hpp>
 
 #include "nav/nav_mesh.hpp"
+#include "physics/collision.hpp"
 #include "world/geometry.hpp"
 #include "world/monster.hpp"
 #include "world/world.hpp"
@@ -156,6 +157,81 @@ void Monsters::update(float dt, const VerticalCylinder& player) {
     }
     crowd_->update(dt, nullptr);
     read_crowd();
+}
+
+void Monsters::move_out_of(const VerticalCylinder& player) {
+    for (std::size_t i = 0; i < monsters_.size(); ++i) {
+        if (!on_mesh(i)) {
+            continue;
+        }
+        const Monster& monster = monsters_[i];
+        if (const std::optional<Contact> contact = find_contact(monster.body(), player)) {
+            move_along_mesh(i, monster.position + (contact->normal * contact->depth));
+        }
+    }
+}
+
+std::vector<VerticalCylinder> Monsters::bodies() const {
+    std::vector<VerticalCylinder> bodies;
+    bodies.reserve(monsters_.size());
+    for (const Monster& monster : monsters_) {
+        bodies.push_back(monster.body());
+    }
+    return bodies;
+}
+
+void Monsters::push(const VerticalCylinder& player, const glm::vec2& direction, float distance) {
+    for (std::size_t i = 0; i < monsters_.size(); ++i) {
+        if (!on_mesh(i)) {
+            continue;
+        }
+        const Monster& monster = monsters_[i];
+        // Touching within kMonsterPushContact: the player's body, a little larger, overlaps the monster's.
+        VerticalCylinder reach = player;
+        reach.radius += kMonsterPushContact;
+        const std::optional<Contact> contact = find_contact(monster.body(), reach);
+        if (!contact) {
+            continue;
+        }
+        const glm::vec2 away(contact->normal);
+        const float cosine = glm::dot(direction, away);
+        if (cosine > 0.0f) {
+            move_along_mesh(i, monster.position + (glm::vec3(away, 0.0f) * distance * cosine));
+        }
+    }
+}
+
+bool Monsters::on_mesh(std::size_t index) const {
+    return agents_[index] >= 0 && crowd_->getAgent(agents_[index])->state != DT_CROWDAGENT_STATE_INVALID;
+}
+
+void Monsters::move_along_mesh(std::size_t index, const glm::vec3& position) {
+    dtCrowdAgent* agent = crowd_->getEditableAgent(agents_[index]);
+    const dtNavMeshQuery* query = crowd_->getNavMeshQuery();
+    const dtQueryFilter* filter = crowd_->getFilter(0);
+    const std::array<float, 3> end = to_recast(position);
+    std::array<float, 3> moved{};
+    constexpr int kMaxVisited = 16;
+    std::array<dtPolyRef, kMaxVisited> visited{};
+    int visited_count = 0;
+    if (!dtStatusSucceed(query->moveAlongSurface(agent->corridor.getFirstPoly(), agent->npos, end.data(), filter,
+                                                 moved.data(), visited.data(), &visited_count, kMaxVisited)) ||
+        visited_count == 0) {
+        return;
+    }
+    // The last polygon visited is the one the monster ends on. moveAlongSurface() doesn't put the point on the mesh's
+    // surface, so its height is taken from the polygon.
+    const dtPolyRef polygon = visited.at(static_cast<std::size_t>(visited_count - 1));
+    float height = moved[1];
+    if (dtStatusSucceed(query->getPolyHeight(polygon, moved.data(), &height))) {
+        moved[1] = height;
+    }
+    // The corridor now starts at the new position. A monster that approaches the player is sent to them again by
+    // update().
+    agent->corridor.reset(polygon, moved.data());
+    std::ranges::copy(moved, agent->npos);
+    targets_[index].reset();
+    monsters_[index].position = from_recast(agent->npos);
 }
 
 void Monsters::set_door_passable(std::size_t index, bool passable) {

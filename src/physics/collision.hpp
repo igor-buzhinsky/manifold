@@ -40,6 +40,24 @@ std::optional<Contact> find_contact(const VerticalCylinder& body, const Ramp& ra
 /// \return The deepest contact, or nothing if the body is fully inside the level.
 std::optional<Contact> find_contact(const VerticalCylinder& body, const WorldBounds& bounds);
 
+/// Finds the overlap of a body with another body, such as a monster's.
+///
+/// The normal is always horizontal, pointing from the other body's axis to the body's, so that a body that falls onto
+/// another slides off it instead of standing on it. Where the axes are the same, it is +x. Bodies that only touch don't
+/// overlap.
+///
+/// \return The contact, or nothing if they don't overlap.
+std::optional<Contact> find_contact(const VerticalCylinder& body, const VerticalCylinder& other);
+
+/// What a body collides with in move_and_slide() besides the world.
+struct Blockers {
+    // The initializers keep -Wmissing-field-initializers quiet where only one is given.
+    /// Obstacles that are not part of the world, e.g. closed doors.
+    std::span<const Obstacle> obstacles = {};  // NOLINT(readability-redundant-member-init)
+    /// Other bodies, e.g. monsters, see find_contact().
+    std::span<const VerticalCylinder> bodies = {};  // NOLINT(readability-redundant-member-init)
+};
+
 /// Where a body ended up after move_and_slide().
 struct SlideResult {
     glm::vec3 position{0.0f};  ///< The new base position of the body.
@@ -49,7 +67,8 @@ struct SlideResult {
     glm::vec3 correction{0.0f};
 };
 
-/// Moves a body through the world without letting it enter obstacles, ramps or blockers, or leave the level.
+/// Moves a body through the world without letting it enter obstacles, ramps, blockers or other bodies, or leave the
+/// level.
 ///
 /// Whenever the body runs into the world geometry, it is pushed back out along the contact normal. This
 /// removes the part of the movement that goes into the surface, so the body slides along walls instead of
@@ -61,8 +80,8 @@ struct SlideResult {
 /// \param world        The geometry to collide with.
 /// \param body         The body at its start position.
 /// \param displacement The wanted movement in metres.
-/// \param blockers     More obstacles to collide with, which are not part of the world, e.g. closed doors.
+/// \param blockers     More things to collide with, which are not part of the world, e.g. closed doors and monsters.
 SlideResult move_and_slide(const World& world, const VerticalCylinder& body, const glm::vec3& displacement,
-                           std::span<const Obstacle> blockers = {});
+                           const Blockers& blockers = {});
 
 }  // namespace manifold

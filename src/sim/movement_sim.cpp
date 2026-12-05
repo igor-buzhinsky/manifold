@@ -26,6 +26,7 @@
 #include "util/random.hpp"
 #include "world/door.hpp"
 #include "world/geometry.hpp"
+#include "world/monster.hpp"
 #include "world/world.hpp"
 
 namespace manifold {
@@ -91,7 +92,7 @@ bool move_nearest_door(Game& game) {
     return nearest && game.set_door_open(*nearest, game.doors()[*nearest].target < 1.0f);
 }
 
-/// The deepest overlap of the player with the level, its obstacles, ramps and closed doors, in metres, or 0.
+/// The deepest overlap of the player with the level, its obstacles, ramps, closed doors and monsters, in metres, or 0.
 float deepest_overlap(const Game& game) {
     const World& world = game.level().world;
     const VerticalCylinder body = game.player().body();
@@ -116,6 +117,9 @@ float deepest_overlap(const Game& game) {
         if (!game.doors()[i].passable()) {
             keep(find_contact(body, world.doors()[i].blocker()));
         }
+    }
+    for (const Monster& monster : game.monsters()) {
+        keep(find_contact(body, monster.body()));
     }
     return deepest;
 }

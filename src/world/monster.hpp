@@ -20,6 +20,9 @@ struct MonsterConfig {
     /// How close a monster comes to the player: the gap between their bodies, horizontally, at which it stops, in
     /// metres. It walks on once the gap grows by kMonsterResumeGap.
     float approach_distance = 0.5f;
+    /// How fast the player pushes a monster out of the way by walking into it, in metres per second, see
+    /// Monsters::push(): much slower than walking.
+    float push_speed = 0.5f;
     /// The highest step up or down that monsters walk over, in metres, see NavAgent::max_climb.
     float max_climb = 0.25f;
     /// The steepest slope that monsters walk on, in degrees, see NavAgent::max_slope.

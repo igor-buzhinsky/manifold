@@ -29,7 +29,10 @@ NavAgent monster_agent(const MonsterConfig& config);
 /// flies up to kMonsterTargetHeight above a floor, where it stands, since it doesn't come near enough to stop. Monsters
 /// stay on the floors of the mesh: they can't fly or swim, but walk on the floor under water as on dry ground.
 ///
-/// Monsters don't block the player, nor the player them, for now.
+/// Monsters and the player don't walk into each other: the player collides with the bodies of the monsters, see
+/// Blockers, and a monster that ends up in the player's body after a frame, e.g. one under a player who jumped, or one
+/// that others pushed, is moved out of it, see move_out_of(). The player can push monsters out of the way slowly, see
+/// push().
 class Monsters {
 public:
     /// Builds the navigation mesh of `world`, and puts a monster of `config` at each of `spawns`, on the mesh near it.
@@ -56,8 +59,27 @@ public:
     /// \throws std::out_of_range if there is no such monster.
     bool stands_on_door(std::size_t index, std::size_t door) const;
 
+    /// The bodies of the monsters, in the order of monsters(), e.g. for move_and_slide().
+    std::vector<VerticalCylinder> bodies() const;
+
     /// Moves the monsters for a frame of `dt` seconds towards `player`, see Monsters.
     void update(float dt, const VerticalCylinder& player);
+
+    /// Moves each monster on the mesh whose body overlaps `player` out of it, straight away from the player, along the
+    /// mesh, as far as the mesh allows. The crowd keeps the monsters apart, but doesn't know the player, so this is
+    /// done after update(), unless the player flies with noclip.
+    void move_out_of(const VerticalCylinder& player);
+
+    /// Lets the player, who walks in `direction`, push the monsters that they touch. Each monster on the mesh whose
+    /// body touches `player`, within kMonsterPushContact, is moved straight away from the player by `distance` times
+    /// the cosine of the angle between `direction` and the way from the player to the monster, along the mesh, as far
+    /// as the mesh allows. Pushing at a wall thus moves the monster less, or not at all. Other monsters don't stop it:
+    /// the crowd moves them apart in the next update(), and so the push shoves them too.
+    ///
+    /// \param player    The player's body.
+    /// \param direction The horizontal direction the player walks in, of length 1 at most. Its length scales the push.
+    /// \param distance  How far a monster straight ahead is pushed, in metres, see MonsterConfig::push_speed.
+    void push(const VerticalCylinder& player, const glm::vec2& direction, float distance);
 
     /// Lets the monsters walk through door `index` of World::doors(), or not, see NavMesh::set_door_passable(). A
     /// monster whose path crossed a door that is no longer passable looks for another path.
@@ -86,6 +108,12 @@ private:
     void add_agent(std::size_t index, const glm::vec3& position);
     /// Copies the positions and velocities of the crowd into monsters_.
     void read_crowd();
+    /// Whether monster `index` is on the mesh, so that the crowd moves it.
+    bool on_mesh(std::size_t index) const;
+    /// Moves monster `index`, which is on the mesh, towards `position` along the mesh, as far as the mesh allows, see
+    /// dtNavMeshQuery::moveAlongSurface(). Its corridor starts again at the new position, and update() sends it to the
+    /// player again if it approaches them.
+    void move_along_mesh(std::size_t index, const glm::vec3& position);
 
     MonsterConfig config_;
     std::unique_ptr<NavMesh> nav_mesh_;
@@ -105,6 +133,11 @@ inline constexpr float kMonsterDropHeight = 4.0f;
 /// How far above or below the player's feet the monsters look for the floor to walk to, in metres: the whole height of
 /// a debug level, so they find the floor under a player who swims or flies anywhere in it.
 inline constexpr float kMonsterTargetHeight = 20.0f;
+
+/// How far apart the bodies of the player and a monster may be for the player to push the monster, in metres, see
+/// Monsters::push(). The player stops when the bodies touch, see find_contact(), but a little apart, as the pushes of
+/// move_and_slide() are rounded.
+inline constexpr float kMonsterPushContact = 0.01f;
 
 /// How far the player must move from where the monsters were sent for them to be sent to the player's new position, in
 /// metres. Sending them asks for new paths, so it isn't done in every frame.

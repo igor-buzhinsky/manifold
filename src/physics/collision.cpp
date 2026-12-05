@@ -53,11 +53,11 @@ struct NearbyIndices {
 /// Finds the deepest overlap of a body with anything in the world or with a blocker, if any.
 ///
 /// \param world        The geometry to collide with. Only its obstacles and ramps near the body are tested.
-/// \param blockers     More obstacles to collide with. All of them are tested.
+/// \param blockers     More things to collide with. All of them are tested.
 /// \param body         The body.
 /// \param[out] nearby  Space for the search of nearby obstacles and ramps. Its contents are replaced.
-std::optional<Contact> find_deepest_contact(const World& world, std::span<const Obstacle> blockers,
-                                            const VerticalCylinder& body, NearbyIndices& nearby) {
+std::optional<Contact> find_deepest_contact(const World& world, const Blockers& blockers, const VerticalCylinder& body,
+                                            NearbyIndices& nearby) {
     // Only what overlaps the box around the body's footprint can touch it.
     const Box2 box{.min = glm::vec2(body.base) - body.radius, .max = glm::vec2(body.base) + body.radius};
     world.find_obstacles_near(box, nearby.obstacles);
@@ -68,8 +68,11 @@ std::optional<Contact> find_deepest_contact(const World& world, std::span<const 
     for (const std::size_t index : nearby.obstacles) {
         keep_deepest(deepest, find_contact(body, world.obstacles()[index]));
     }
-    for (const Obstacle& blocker : blockers) {
+    for (const Obstacle& blocker : blockers.obstacles) {
         keep_deepest(deepest, find_contact(body, blocker));
+    }
+    for (const VerticalCylinder& other : blockers.bodies) {
+        keep_deepest(deepest, find_contact(body, other));
     }
     for (const std::size_t index : nearby.ramps) {
         keep_deepest(deepest, find_contact(body, world.ramps()[index]));
@@ -79,8 +82,7 @@ std::optional<Contact> find_deepest_contact(const World& world, std::span<const 
 
 /// Whether a body overlaps nothing, or only by less than kLeftOverlap. The parameters are those of
 /// find_deepest_contact().
-bool is_free(const World& world, std::span<const Obstacle> blockers, const VerticalCylinder& body,
-             NearbyIndices& nearby) {
+bool is_free(const World& world, const Blockers& blockers, const VerticalCylinder& body, NearbyIndices& nearby) {
     const std::optional<Contact> deepest = find_deepest_contact(world, blockers, body, nearby);
     return !deepest || deepest->depth < kLeftOverlap;
 }
@@ -95,7 +97,7 @@ bool is_free(const World& world, std::span<const Obstacle> blockers, const Verti
 /// \return Whether the body overlaps nothing at the end, or only by less than kLeftOverlap. It can still overlap
 ///         something after the last push, e.g. between two surfaces closer than its width, which push it towards each
 ///         other.
-bool resolve_overlaps(const World& world, std::span<const Obstacle> blockers, VerticalCylinder& body, glm::vec3& pushed,
+bool resolve_overlaps(const World& world, const Blockers& blockers, VerticalCylinder& body, glm::vec3& pushed,
                       NearbyIndices& nearby) {
     for (int iteration = 0; iteration < kMaxResolveIterations; ++iteration) {
         const std::optional<Contact> contact = find_deepest_contact(world, blockers, body, nearby);
@@ -211,6 +213,20 @@ std::optional<Contact> find_contact(const VerticalCylinder& body, const Ramp& ra
     return contact;
 }
 
+std::optional<Contact> find_contact(const VerticalCylinder& body, const VerticalCylinder& other) {
+    if (body.base.z >= other.base.z + other.height || body.base.z + body.height <= other.base.z) {
+        return std::nullopt;
+    }
+    const glm::vec2 offset = glm::vec2(body.base) - glm::vec2(other.base);
+    const float distance = glm::length(offset);
+    const float reach = body.radius + other.radius;
+    if (distance >= reach) {
+        return std::nullopt;
+    }
+    const glm::vec2 normal = distance > 0.0f ? offset / distance : glm::vec2(1.0f, 0.0f);
+    return Contact{.normal = glm::vec3(normal, 0.0f), .depth = reach - distance};
+}
+
 std::optional<Contact> find_contact(const VerticalCylinder& body, const WorldBounds& bounds) {
     std::optional<Contact> deepest;
     const auto check = [&deepest](float depth, const glm::vec3& normal) {
@@ -228,7 +244,7 @@ std::optional<Contact> find_contact(const VerticalCylinder& body, const WorldBou
 }
 
 SlideResult move_and_slide(const World& world, const VerticalCylinder& body, const glm::vec3& displacement,
-                           std::span<const Obstacle> blockers) {
+                           const Blockers& blockers) {
     const float max_step = kMaxStepFraction * body.radius;
     const int steps = std::max(1, static_cast<int>(std::ceil(glm::length(displacement) / max_step)));
     const glm::vec3 step = displacement / static_cast<float>(steps);

@@ -47,6 +47,7 @@
     "acceleration": 8.0,
     "max_hp": 100,
     "approach_distance": 0.5,
+    "push_speed": 0.5,
     "max_climb": 0.25,
     "max_slope": 45
   },
