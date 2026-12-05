@@ -24,14 +24,16 @@ NavAgent monster_agent(const MonsterConfig& config);
 ///
 /// The monsters are a crowd of Detour: each follows its path along the mesh (see NavMesh), keeping clear of the
 /// others, and steers around them. For now, each walks towards the player, the shortest way that the mesh allows, until
-/// the gap between their bodies is MonsterConfig::approach_distance, and stands there until it grows by
-/// kMonsterResumeGap. A player who stands on monsters counts as standing on their floor, so that those monsters stop
-/// walking, and make way, see Game::slide_off_monsters(), and the others stop kMonsterMakeWayGap further from the
-/// player than usual, instead of walking in under them. Which monsters are level with the player, and stop, is then
-/// judged from that floor too, 1.6 m below the player's feet. A monster that can't reach the player goes as near as it
-/// can, also under a player who swims or flies up to kMonsterTargetHeight above a floor, where it stands, since it
-/// doesn't come near enough to stop. Monsters stay on the floors of the mesh: they can't fly or swim, but walk on the
-/// floor under water as on dry ground.
+/// the gap between their bodies is MonsterConfig::approach_distance, about touching, and stands there until it grows by
+/// kMonsterResumeGap. Within kMonsterNearGap of a player level with it, a monster walks to a point beside the player,
+/// on the way from the player to it, which follows the player closely, and the crowd only keeps it from walking into
+/// other monsters, rather than keep them apart, so that monsters gather around the player. A player who stands on
+/// monsters counts as standing on their floor, so that those monsters stop walking, and make way, see
+/// Game::slide_off_monsters(), and the others stop kMonsterMakeWayGap further from the player than usual, instead of
+/// walking in under them. Which monsters are level with the player, and stop, is then judged from that floor too, 1.6 m
+/// below the player's feet. A monster that can't reach the player goes as near as it can, also under a player who swims
+/// or flies up to kMonsterTargetHeight above a floor, where it stands, since it doesn't come near enough to stop.
+/// Monsters stay on the floors of the mesh: they can't fly or swim, but walk on the floor under water as on dry ground.
 ///
 /// Monsters and the player don't walk into each other: the player collides with the bodies of the monsters, see
 /// Blockers, and a monster that ends up in the player's body after a frame, e.g. one under a player who jumped, or one
@@ -118,6 +120,9 @@ private:
     void add_agent(std::size_t index, const glm::vec3& position);
     /// Copies the positions and velocities of the crowd into monsters_.
     void read_crowd();
+    /// Lets the crowd keep monster `index`, which has an agent, apart from the others, or not, see
+    /// DT_CROWD_SEPARATION.
+    void set_separation(std::size_t index, bool separate);
     /// Whether monster `index` is on the mesh, so that the crowd moves it.
     bool on_mesh(std::size_t index) const;
     /// Moves monster `index`, which is on the mesh, towards `position` along the mesh, as far as the mesh allows, see
@@ -158,5 +163,19 @@ inline constexpr float kMonsterMakeWayGap = 2.0f;
 /// How far the player must move from where the monsters were sent for them to be sent to the player's new position, in
 /// metres. Sending them asks for new paths, so it isn't done in every frame.
 inline constexpr float kMonsterRetargetDistance = 0.5f;
+
+/// How near the player, in metres of the gap between their bodies, a monster level with them walks to a point beside
+/// them rather than to their feet, see Monsters::update(). Within it, the way to the player is straight, but for
+/// obstacles smaller than this.
+inline constexpr float kMonsterNearGap = 2.0f;
+
+/// How far beyond touching the player a monster near them aims, in metres: its point beside the player is this much
+/// inside the player's body. Detour slows a monster down near the end of its path, so that it would creep the last
+/// centimetres to a point at the gap where it stops; aiming beyond it, the monster reaches that gap still walking.
+inline constexpr float kMonsterAimBeyond = 0.15f;
+
+/// How far the point beside the player that a monster near them walks to must move for the monster to be sent to it
+/// again, in metres, see kMonsterNearGap.
+inline constexpr float kMonsterNearRetargetDistance = 0.05f;
 
 }  // namespace manifold

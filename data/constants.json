@@ -46,7 +46,7 @@
     "speed": 2.0,
     "acceleration": 8.0,
     "max_hp": 100,
-    "approach_distance": 0.5,
+    "approach_distance": 0.05,
     "push_speed": 0.2,
     "slide_off_speed": 1.0,
     "max_climb": 0.25,
