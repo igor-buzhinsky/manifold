@@ -260,6 +260,17 @@ TEST(MonstersTest, AMonsterInThePlayersBodyIsMovedOutOfIt) {
     EXPECT_LT(gap(monsters.monsters()[0], player), 0.1f);
 }
 
+TEST(MonstersTest, AMonsterAtTheEdgeOfTheMeshIsMovedAllTheWayOutOfThePlayer) {
+    // A passage 1.4 m wide, whose mesh is about 0.4 m wide: the way out of the player goes partly into its edge, so
+    // the monster slides along it.
+    const World passage({.x_min = -10.0f, .x_max = 10.0f, .y_min = -0.7f, .y_max = 0.7f, .height = 5.0f});
+    Monsters monsters(passage, MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {0.9f, 0.3f, 0.0f}}});
+    const VerticalCylinder player = player_at({0.0f, -0.1f, 0.0f});
+    ASSERT_LT(gap(monsters.monsters()[0], player), -0.02f);
+    monsters.move_out_of(player);
+    EXPECT_GE(gap(monsters.monsters()[0], player), -1e-4f);
+}
+
 TEST(MonstersTest, AMonsterHighBelowThePlayerIsntMoved) {
     Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {0.5f, 0.0f, 0.0f}}});
     // Not quite above it: the monster walks under the player, as they don't overlap.
@@ -551,6 +562,30 @@ TEST(GameMonstersTest, APlayerWhoLandsOnAGroupOfMonstersDropsBetweenThem) {
     // Off one monster within (0.6 m + 0.4 m) / (1 m/s + 1 m/s), as the monsters make way, and the player slides too,
     // and off a group within about a second less the fall of about 0.6 s to the floor.
     for (int frame = 0; frame < static_cast<int>(std::lround(1.0f / kFrame)); ++frame) {
+        game.update({}, kFrame);
+        ASSERT_LT(monster_overlap(game), 1e-3f) << frame;
+    }
+    EXPECT_LT(game.player().position().z, 0.1f);
+    EXPECT_TRUE(game.player().on_ground());
+}
+
+TEST(GameMonstersTest, APlayerWhoLandsOnMonstersInANarrowPassageDropsBetweenThem) {
+    // A passage 1.4 m wide, where monsters can move only 0.3 m sideways, full of monsters 0.9 m apart along it, which
+    // would walk in from both sides to stay under the player.
+    Level level = open_level({0.0f, 0.0f, 0.0f});
+    level.world = World({.x_min = -10.0f, .x_max = 10.0f, .y_min = -0.7f, .y_max = 0.7f, .height = 5.0f});
+    level.monsters.clear();
+    for (int i = -5; i <= 5; ++i) {
+        level.monsters.push_back({.position = {0.45f + (0.9f * static_cast<float>(i)), 0.0f, 0.0f}});
+    }
+    level.player_start = {0.05f, 0.0f, 2.5f};
+    Game game(GameConfig{}, std::move(level));
+    for (int frame = 0; frame < 60; ++frame) {
+        game.update({}, kFrame);
+    }
+    ASSERT_GT(game.player().position().z, 1.0f);  // On their heads.
+    // Off within about 2 s.
+    for (int frame = 0; frame < static_cast<int>(std::lround(2.0f / kFrame)); ++frame) {
         game.update({}, kFrame);
         ASSERT_LT(monster_overlap(game), 1e-3f) << frame;
     }

@@ -42,6 +42,9 @@ constexpr float kCollisionQueryRadii = 12.0f;
 constexpr float kPathOptimizationRadii = 30.0f;
 /// How strongly monsters keep apart, see dtCrowdAgentParams::separationWeight.
 constexpr float kSeparationWeight = 2.0f;
+/// How many times Monsters::move_out_of() moves a monster at most. Each move along an edge of the mesh at an angle a to
+/// the way out leaves an overlap of 1 - cos² a of the one before, e.g. a tenth at 18°.
+constexpr int kMaxMovesOut = 8;
 
 }  // namespace
 
@@ -129,16 +132,27 @@ void Monsters::update(float dt, const VerticalCylinder& player) {
     const bool reachable = dtStatusSucceed(query->findNearestPoly(feet.data(), extents.data(), crowd_->getFilter(0),
                                                                   &target_polygon, target.data())) &&
                            target_polygon != 0;
+    // A player who stands on monsters is as if on the floor they stand on, so that those monsters stop, rather than
+    // walk on to stay under the player as they slide off, and the others stop kMonsterMakeWayGap further away, rather
+    // than walk in and press together those that make way, see Game::slide_off_monsters().
+    float player_floor = player.base.z;
+    float extra_gap = 0.0f;
+    for (const Monster& monster : monsters_) {
+        if (stands_on(player, monster.body())) {
+            player_floor = monster.position.z;
+            extra_gap = kMonsterMakeWayGap;
+            break;
+        }
+    }
     for (std::size_t i = 0; i < monsters_.size(); ++i) {
         if (agents_[i] < 0) {
             continue;
         }
         const Monster& monster = monsters_[i];
         const float gap = glm::length(glm::vec2(player.base - monster.position)) - player.radius - monster.radius;
-        const bool level = std::abs(player.base.z - monster.position.z) < monster.height;
-        const float stop_gap = config_.approach_distance + (approaching_[i] ? 0.0f : kMonsterResumeGap);
-        // A monster that the player stands on stops too, rather than walk on to stay under them as they slide off.
-        if ((level && gap <= stop_gap) || stands_on(player, monster.body())) {
+        const bool level = std::abs(player_floor - monster.position.z) < monster.height;
+        const float stop_gap = config_.approach_distance + extra_gap + (approaching_[i] ? 0.0f : kMonsterResumeGap);
+        if (level && gap <= stop_gap) {
             if (approaching_[i]) {
                 crowd_->resetMoveTarget(agents_[i]);
                 approaching_[i] = false;
@@ -165,9 +179,18 @@ void Monsters::move_out_of(const VerticalCylinder& player) {
         if (!on_mesh(i)) {
             continue;
         }
+        // At the edge of the mesh, a monster slides along it, which takes it out only partly, so it is moved again.
         const Monster& monster = monsters_[i];
-        if (const std::optional<Contact> contact = find_contact(monster.body(), player)) {
+        for (int move = 0; move < kMaxMovesOut; ++move) {
+            const std::optional<Contact> contact = find_contact(monster.body(), player);
+            if (!contact) {
+                break;
+            }
+            const glm::vec3 before = monster.position;
             move_along_mesh(i, monster.position + (contact->normal * contact->depth));
+            if (monster.position == before) {
+                break;  // Stuck at the edge.
+            }
         }
     }
 }

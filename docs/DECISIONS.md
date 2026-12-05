@@ -1487,17 +1487,20 @@ player who falls onto a monster thus lands on its head, and then slides off it a
 rises or sinks. The monsters that the player stands on stop walking and make way: each moves straight away from the
 player's axis, along the mesh, at the same speed. A gap thus opens under the player also where monsters stand too close
 together for the player to drop between them, which would otherwise keep a player who lands in the middle of a group
-going from head to head, and where a wall stops the slide. The player leaves a single monster within half a second, or a
-second against a wall, and a group within about 1.5 s. A swimmer can't climb onto a monster as onto a ledge. Walking
-into a monster pushes it straight away from the player at `push_speed` (0.2 m/s), scaled by the cosine of the angle
-between the walk and the way to the monster, along the navigation mesh, as far as the mesh allows (`Monsters::push()`),
-and the player follows into the space it left. A monster against a wall doesn't move, so monsters can trap the player,
-which is meant. Other monsters don't stop a push: the crowd moves them apart afterwards, so the push shoves them too,
-but a group wedged against a wall stops the player. After the crowd moves the monsters, each one whose body overlaps the
-player's is moved out of it along the mesh (`Monsters::move_out_of()`), unless the player flies with noclip: monsters
-stop short of the player by themselves, but not under a player who jumped or swims low, nor when other monsters shove
-them. A push sideways out of something doesn't add to the player's horizontal velocity, so one who falls onto the edge
-of a monster isn't flung on.
+going from head to head, and where a wall stops the slide. A player on monsters counts as standing on their floor, and
+the other monsters stop `kMonsterMakeWayGap` (2 m) further from them than usual, rather than walk in under the player
+and press together those that make way, which in a passage too narrow for monsters to pass each other would keep the gap
+from opening. The player leaves a single monster within half a second, or a second against a wall, a group within about
+1.5 s, and a line in a passage 1.4 m wide within about 2 s. A swimmer can't climb onto a monster as onto a ledge.
+Walking into a monster pushes it straight away from the player at `push_speed` (0.2 m/s), scaled by the cosine of the
+angle between the walk and the way to the monster, along the navigation mesh, as far as the mesh allows
+(`Monsters::push()`), and the player follows into the space it left. A monster against a wall doesn't move, so monsters
+can trap the player, which is meant. Other monsters don't stop a push: the crowd moves them apart afterwards, so the
+push shoves them too, but a group wedged against a wall stops the player. After the crowd moves the monsters, each one
+whose body overlaps the player's is moved out of it along the mesh (`Monsters::move_out_of()`), unless the player flies
+with noclip: monsters stop short of the player by themselves, but not under a player who jumped or swims low, nor when
+other monsters shove them. A push sideways out of something doesn't add to the player's horizontal velocity, so one who
+falls onto the edge of a monster isn't flung on.
 
 Gains:
 
@@ -1535,9 +1538,8 @@ Drawbacks:
   off it at once, as by a contact that only pushes sideways.
 - A monster that the crowd can't move, such as one off the mesh, or one against a wall under a player who lands on it,
   stays in the player's body for a frame; the player is then pushed out of it, as from anything they overlap.
-- In a passage narrower than about 1.8 m full of monsters, the monsters that the player stands on can't move far
-  enough sideways to open a gap, and their neighbours, which don't stop for a player 1.6 m above them, walk in, so the
-  player can stay on their heads for as long as they press in.
+- Near a player on heads, the other monsters stop 2 m further away than usual, so they close in again only after the
+  player dropped to the floor.
 - A monster off the mesh can't be pushed, but still blocks the player. Spawns are put on the mesh, so it is rare.
 - A pushed monster that still approaches the player is sent to them again, which costs a path search. While the
   player is beyond the mesh, it waits for the crowd to search a new path, up to a second.
