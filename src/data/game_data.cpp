@@ -36,6 +36,7 @@
 #include "util/text_file.hpp"
 #include "util/utf8_path.hpp"
 #include "world/item_pile.hpp"
+#include "world/monster.hpp"
 #include "world/torch.hpp"
 
 namespace manifold {
@@ -522,6 +523,15 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     monsters.number("slide_off_speed", game.monsters.slide_off_speed, kPositive);
     monsters.number("max_climb", game.monsters.max_climb, kNonNegative);
     monsters.number("max_slope", game.monsters.max_slope, kSlopeDegrees);
+    monsters.number("attack_reach", game.monsters.attack_reach, kNonNegative);
+    monsters.number("attack_interval", game.monsters.attack_interval, kPositive);
+    monsters.number("min_damage", game.monsters.min_damage, kCount);
+    monsters.number("max_damage", game.monsters.max_damage, kCount);
+    monsters.order("min_damage", game.monsters.min_damage, "max_damage", game.monsters.max_damage);
+    monsters.check(game.monsters.attack_reach >= game.monsters.approach_distance + kMonsterResumeGap,
+                   std::format("has attack_reach below approach_distance + {:g}, so that monsters that stop near the "
+                               "player can't reach them",
+                               kMonsterResumeGap));
     monsters.finish();
 
     FieldReader objects = file.object("level_objects");

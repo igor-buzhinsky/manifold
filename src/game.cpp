@@ -23,6 +23,7 @@
 #include "nav/monsters.hpp"
 #include "party/drowning.hpp"
 #include "party/fall_damage.hpp"
+#include "party/monster_attack.hpp"
 #include "party/party.hpp"
 #include "party/spells.hpp"
 #include "physics/collision.hpp"
@@ -108,6 +109,9 @@ constexpr std::uint64_t kPartySeedSalt = 0x8bb84b93962eacc9ULL;
 /// Mixed into the seed of each level for the damage of falls, which keeps it independent of level generation.
 constexpr std::uint64_t kFallSeedSalt = 0x3c6ef372fe94f82bULL;
 
+/// Mixed into the seed of each level for the attacks of monsters, which keeps them independent of level generation.
+constexpr std::uint64_t kAttackSeedSalt = 0xa54ff53a5f1d36f1ULL;
+
 }  // namespace
 
 Game::Game(const GameConfig& config, std::uint64_t seed, std::optional<LayoutKind> layout)
@@ -132,6 +136,7 @@ Game::Game(const GameConfig& config, Level level, std::uint64_t seed)
       breath_(Breath::full(config.drowning)),
       item_pile_config_(config.item_piles),
       fall_random_(seed ^ kFallSeedSalt),
+      attack_random_(seed ^ kAttackSeedSalt),
       seed_(seed),
       level_(std::move(level)),
       player_(at_start(config.player, level_)),
@@ -163,8 +168,17 @@ void Game::update_monsters(float dt) {
         monsters_->set_door_passable(i, doors_[i].passable());
     }
     monsters_->update(dt, player_.body());
-    if (!noclip_) {
-        monsters_->move_out_of(player_.body());
+    if (noclip_) {
+        return;
+    }
+    monsters_->move_out_of(player_.body());
+    if (defeated()) {
+        return;
+    }
+    for (const std::size_t monster : monsters_->attack(dt, player_.body())) {
+        if (const std::optional<MonsterHit> hit = apply_monster_attack(party_, monster_config_, attack_random_)) {
+            last_monster_attack_ = MonsterAttack{.time = time_, .monster = monster, .hit = *hit};
+        }
     }
 }
 
@@ -381,6 +395,8 @@ void Game::start_level(Level level, std::unique_ptr<Monsters> monsters, std::uin
     stroke_progress_ = 1.0f - kFirstStepFraction;
     fall_random_.seed(seed ^ kFallSeedSalt);
     last_fall_impact_.reset();
+    attack_random_.seed(seed ^ kAttackSeedSalt);
+    last_monster_attack_.reset();
     breath_ = Breath::full(drowning_config_);
     climbing_ = false;
 }

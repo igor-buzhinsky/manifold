@@ -123,6 +123,7 @@ add_library(manifold_core STATIC
     src/nav/nav_mesh.cpp
     src/party/drowning.cpp
     src/party/fall_damage.cpp
+    src/party/monster_attack.cpp
     src/party/party.cpp
     src/party/spells.cpp
     src/physics/collision.cpp
@@ -283,6 +284,7 @@ if(MANIFOLD_BUILD_TESTS)
         tests/loot_test.cpp
         tests/marker_test.cpp
         tests/menu_screen_test.cpp
+        tests/monster_attack_test.cpp
         tests/monsters_test.cpp
         tests/mouse_look_test.cpp
         tests/movement_sim_test.cpp

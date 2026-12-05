@@ -21,6 +21,7 @@
 #include "nav/nav_mesh.hpp"
 #include "party/drowning.hpp"
 #include "party/fall_damage.hpp"
+#include "party/monster_attack.hpp"
 #include "party/party.hpp"
 #include "party/spells.hpp"
 #include "physics/collision.hpp"
@@ -139,6 +140,13 @@ struct FallImpact {
     int damage = 0;
 };
 
+/// An attack of a monster that hurt a character of the party, see Game::last_monster_attack().
+struct MonsterAttack {
+    double time = 0.0;        ///< When the monster attacked, in game time, see Game::time().
+    std::size_t monster = 0;  ///< Index of the monster in Game::monsters().
+    MonsterHit hit;           ///< Which character was hurt, and how much.
+};
+
 /// A door that started to open or to close, see Game::take_door_moves().
 struct DoorMove {
     std::size_t door = 0;  ///< Index of the door in World::doors().
@@ -218,6 +226,10 @@ public:
     /// over menu, which pauses it.
     ///
     /// Then the monsters move towards the player, see Monsters. They can't walk through doors that aren't passable.
+    /// Then each monster that reaches the player attacks, at most once per MonsterConfig::attack_interval, see
+    /// Monsters::attack(), and hurts a random living character, see apply_monster_attack(). Monsters don't attack a
+    /// player who flies with noclip, nor a party that is all dead, and their time between attacks doesn't pass then.
+    /// The last attack is kept as last_monster_attack().
     ///
     /// If the player then touches the level exit, also with noclip, the next level starts, see next_level(), unless the
     /// whole party is dead, also by a landing in this frame.
@@ -394,6 +406,9 @@ public:
     /// The last landing in this level that hurt the party, e.g. to flash the picture red, or nothing if none did since
     /// the level started or was loaded.
     const std::optional<FallImpact>& last_fall_impact() const { return last_fall_impact_; }
+    /// The last attack of a monster in this level that hurt the party, e.g. to flash the picture red, or nothing if
+    /// none did since the level started or was loaded.
+    const std::optional<MonsterAttack>& last_monster_attack() const { return last_monster_attack_; }
     /// The party's shared mana, and the spells in effect.
     const PartyMagic& magic() const { return magic_; }
     /// The settings of the magic, such as the names, costs, durations and effect strengths of the spells, see
@@ -642,7 +657,7 @@ private:
     ///
     /// \throws std::runtime_error if the mesh can't be built.
     std::unique_ptr<Monsters> make_monsters(const Level& level) const;
-    /// Tells the monsters which doors are passable, and moves them, see update().
+    /// Tells the monsters which doors are passable, moves them, and lets them attack, see update().
     void update_monsters(float dt);
 
     /// A new party for a game whose first level has the seed `seed`, see new_game().
@@ -667,6 +682,10 @@ private:
     /// Draws the damage of falls. It starts again from the level's seed in each level, so it isn't saved.
     Rng fall_random_;
     std::optional<FallImpact> last_fall_impact_;  ///< See last_fall_impact().
+    /// Draws whom attacks of monsters hurt and how much. It starts again from the level's seed in each level, so it
+    /// isn't saved.
+    Rng attack_random_;
+    std::optional<MonsterAttack> last_monster_attack_;  ///< See last_monster_attack().
     bool noclip_ = false;
     bool rise_held_ = false;      ///< Whether input.rise was positive in the previous frame.
     bool activate_held_ = false;  ///< Whether input.activate was true in the previous frame.
