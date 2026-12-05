@@ -548,7 +548,8 @@ TEST(GameMonstersTest, APlayerWhoLandsOnAGroupOfMonstersDropsBetweenThem) {
         game.update({}, kFrame);
     }
     ASSERT_GT(game.player().position().z, 1.0f);  // On their heads.
-    // Off within (0.6 m + 0.4 m) / (1 m/s + 1 m/s), as the monsters make way, and the player slides too.
+    // Off one monster within (0.6 m + 0.4 m) / (1 m/s + 1 m/s), as the monsters make way, and the player slides too,
+    // and off a group within about a second less the fall of about 0.6 s to the floor.
     for (int frame = 0; frame < static_cast<int>(std::lround(1.0f / kFrame)); ++frame) {
         game.update({}, kFrame);
         ASSERT_LT(monster_overlap(game), 1e-3f) << frame;
