@@ -224,7 +224,16 @@ std::optional<Contact> find_contact(const VerticalCylinder& body, const Vertical
         return std::nullopt;
     }
     const glm::vec2 normal = distance > 0.0f ? offset / distance : glm::vec2(1.0f, 0.0f);
-    return Contact{.normal = glm::vec3(normal, 0.0f), .depth = reach - distance};
+    std::optional<Contact> contact = Contact{.normal = glm::vec3(normal, 0.0f), .depth = reach - distance};
+    // Pushing up onto the other may be shorter, for a body that falls onto it. Never down: a body isn't pushed under
+    // another.
+    keep_shallowest(contact, {.normal = {0.0f, 0.0f, 1.0f}, .depth = other.base.z + other.height - body.base.z});
+    return contact;
+}
+
+bool stands_on(const VerticalCylinder& body, const VerticalCylinder& other) {
+    return std::abs(body.base.z - (other.base.z + other.height)) <= kStandingOnTolerance &&
+           glm::length(glm::vec2(body.base) - glm::vec2(other.base)) < body.radius + other.radius;
 }
 
 std::optional<Contact> find_contact(const VerticalCylinder& body, const WorldBounds& bounds) {

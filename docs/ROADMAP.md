@@ -504,9 +504,9 @@ Done:
   random places on the floor, at least 8 m from the start. `Monsters` (`src/nav/monsters.hpp`) moves them as a
   DetourCrowd along the mesh towards the player, keeping apart from each other, until the gap between their bodies is
   `approach_distance`; then they stand until it grows by 0.3 m. Each has 100 hit points, which nothing uses yet, and
-  they don't hurt the party. The player collides with their bodies, slides off a monster rather than standing on it,
-  and pushes monsters out of the way at `push_speed` (0.5 m/s), as far as the mesh lets them go, so that monsters
-  against a wall trap the player. A monster that ends up in the player's body, e.g. under a player who jumped, is moved
+  they don't hurt the party. The player collides with their bodies, slides off a monster that they fell onto at
+  `slide_off_speed` (1 m/s), and pushes monsters out of the way at `push_speed` (0.2 m/s), as far as the mesh lets
+  them go, so that monsters against a wall trap the player. A monster that ends up in the player's body, e.g. under a player who jumped, is moved
   out of it along the mesh. Their size, speed and the slopes and steps they walk on are in the
   `monsters` group of `data/constants.json`. They can't fly or swim: under water, they walk on the floor as on dry
   ground. A level without monsters builds no mesh.

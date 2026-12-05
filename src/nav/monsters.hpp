@@ -25,9 +25,10 @@ NavAgent monster_agent(const MonsterConfig& config);
 /// The monsters are a crowd of Detour: each follows its path along the mesh (see NavMesh), keeping clear of the
 /// others, and steers around them. For now, each walks towards the player, the shortest way that the mesh allows, until
 /// the gap between their bodies is MonsterConfig::approach_distance, and stands there until it grows by
-/// kMonsterResumeGap. A monster that can't reach the player goes as near as it can, also under a player who swims or
-/// flies up to kMonsterTargetHeight above a floor, where it stands, since it doesn't come near enough to stop. Monsters
-/// stay on the floors of the mesh: they can't fly or swim, but walk on the floor under water as on dry ground.
+/// kMonsterResumeGap. A monster that the player stands on stands still too. A monster that can't reach the player goes
+/// as near as it can, also under a player who swims or flies up to kMonsterTargetHeight above a floor, where it stands,
+/// since it doesn't come near enough to stop. Monsters stay on the floors of the mesh: they can't fly or swim, but walk
+/// on the floor under water as on dry ground.
 ///
 /// Monsters and the player don't walk into each other: the player collides with the bodies of the monsters, see
 /// Blockers, and a monster that ends up in the player's body after a frame, e.g. one under a player who jumped, or one
@@ -80,6 +81,12 @@ public:
     /// \param direction The horizontal direction the player walks in, of length 1 at most. Its length scales the push.
     /// \param distance  How far a monster straight ahead is pushed, in metres, see MonsterConfig::push_speed.
     void push(const VerticalCylinder& player, const glm::vec2& direction, float distance);
+
+    /// Moves monster `index` horizontally by `offset`, along the mesh, as far as the mesh allows, e.g. from under a
+    /// player who slides off it but can't move. A monster away from the mesh doesn't move.
+    ///
+    /// \throws std::out_of_range if there is no such monster.
+    void move_by(std::size_t index, const glm::vec2& offset);
 
     /// Lets the monsters walk through door `index` of World::doors(), or not, see NavMesh::set_door_passable(). A
     /// monster whose path crossed a door that is no longer passable looks for another path.

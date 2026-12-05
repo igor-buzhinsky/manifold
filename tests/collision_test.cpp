@@ -309,13 +309,24 @@ TEST(BodyContactTest, ContactPushesApartHorizontally) {
     EXPECT_NEAR(contact->depth, (2.0f * kRadius) - 0.5f, 1e-6f);
 }
 
-TEST(BodyContactTest, ABodyOnTopOfAnotherIsPushedSidewaysNotUp) {
-    // Its feet a little below the top of the other: pushing up would be much shorter.
-    const std::optional<Contact> contact =
-        find_contact(body_at({-0.1f, 0.0f, kHeight - 0.01f}), body_at({0.0f, 0.0f, 0.0f}));
+TEST(BodyContactTest, ABodyOnTopOfAnotherIsPushedUpUnlessNearItsEdge) {
+    // Its feet a little below the top of the other: pushing up is shorter.
+    std::optional<Contact> contact = find_contact(body_at({-0.1f, 0.0f, kHeight - 0.01f}), body_at({0.0f, 0.0f, 0.0f}));
+    ASSERT_TRUE(contact.has_value());
+    expect_near(contact->normal, {0.0f, 0.0f, 1.0f});
+    EXPECT_NEAR(contact->depth, 0.01f, 1e-5f);
+    // Near the edge, pushing sideways is shorter.
+    contact = find_contact(body_at({-0.595f, 0.0f, kHeight - 0.01f}), body_at({0.0f, 0.0f, 0.0f}));
     ASSERT_TRUE(contact.has_value());
     expect_near(contact->normal, {-1.0f, 0.0f, 0.0f});
-    EXPECT_NEAR(contact->depth, (2.0f * kRadius) - 0.1f, 1e-6f);
+    EXPECT_NEAR(contact->depth, 0.005f, 1e-5f);
+}
+
+TEST(BodyContactTest, ABodyUnderAnotherIsPushedSidewaysNotDown) {
+    const std::optional<Contact> contact =
+        find_contact(body_at({0.1f, 0.0f, 0.0f}), body_at({0.0f, 0.0f, kHeight - 0.01f}));
+    ASSERT_TRUE(contact.has_value());
+    expect_near(contact->normal, {1.0f, 0.0f, 0.0f});
 }
 
 TEST(BodyContactTest, BodiesOnTheSameAxisArePushedAlongX) {
@@ -333,15 +344,14 @@ TEST(CollisionTest, BodiesStopTheBody) {
     expect_near(end, {2.0f - (2.0f * kRadius), 0.0f, 0.0f});
 }
 
-TEST(CollisionTest, ABodyFallingOntoAnotherSlidesOffIt) {
+TEST(CollisionTest, ABodyFallingOntoAnotherLandsOnIt) {
     const World world(kBounds);
     const std::array<VerticalCylinder, 1> bodies{body_at({0.0f, 0.0f, 0.0f})};
     VerticalCylinder body = body_at({0.1f, 0.0f, kHeight + 1.0f});
     for (int frame = 0; frame < 100; ++frame) {
         body.base = move_and_slide(world, body, {0.0f, 0.0f, -0.05f}, {.bodies = bodies}).position;
     }
-    EXPECT_NEAR(body.base.z, 0.0f, 1e-5f);
-    EXPECT_GE(body.base.x, (2.0f * kRadius) - 1e-4f);
+    expect_near(body.base, {0.1f, 0.0f, kHeight});
 }
 
 }  // namespace
