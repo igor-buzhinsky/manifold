@@ -1366,14 +1366,19 @@ void draw_game(manifold::Renderer& renderer, const manifold::OverlayRenderer& ov
         manifold::add_crosshair(crosshair, {.width = viewport.width, .height = viewport.height});
         overlay_renderer.draw(crosshair, viewport);
     }
-    // The red of drowning, under that of a landing.
+    // The red of drowning, under those of a landing and of an attack of a monster.
     float opacity =
         manifold::drowning_opacity(manifold::drowning_damage(game.drowning_config(), game.breath().drowning_time));
-    if (const std::optional<manifold::FallImpact>& impact = game.last_fall_impact()) {
-        const float flash =
-            manifold::damage_flash_opacity(static_cast<float>(game.time() - impact->time), impact->damage);
-        // Two layers of red, as if drawn over each other.
+    // Another layer of red, as if drawn over the others.
+    const auto add_flash = [&](double time, int damage) {
+        const float flash = manifold::damage_flash_opacity(static_cast<float>(game.time() - time), damage);
         opacity = 1.0f - ((1.0f - opacity) * (1.0f - flash));
+    };
+    if (const std::optional<manifold::FallImpact>& impact = game.last_fall_impact()) {
+        add_flash(impact->time, impact->damage);
+    }
+    if (const std::optional<manifold::MonsterAttack>& attack = game.last_monster_attack()) {
+        add_flash(attack->time, attack->hit.damage);
     }
     if (opacity > 0.0f) {
         manifold::OverlayMesh flash;

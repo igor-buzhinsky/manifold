@@ -72,7 +72,11 @@ here doesn't break them, except a test that these files load without problems or
     metres, about touching), how fast the player pushes one out of the way (`push_speed`, in metres per second) and slides off one
     they stand on (`slide_off_speed`, in metres per second, above 0), and the highest step (`max_climb`, in metres)
     and steepest slope (`max_slope`, in degrees, above 0 and up to 89) that they walk on, which shape their navigation
-    mesh.
+    mesh, and how they attack the party: how far apart the bodies of a monster and the player may be for it to attack
+    (`attack_reach`, in metres, at least `approach_distance` and 0.05 m together, so that a monster that stopped near
+    the player reaches them), the least time between two attacks of a monster (`attack_interval`, in seconds, above
+    0), and the least and the most hit points that an attack takes from a random living character (`min_damage` and
+    `max_damage`, integers of 1 or more).
   - `lighting`: the `candlelight` (`color` as linear RGB, `intensity` at 1 m, `range` in metres), the `intensity` and
     `range` of each `torch` and of the `exit`, the `fade_distance` over which lights fade out before they are left out,
     and the `level_ambient_luminance` of the ambient light of the levels that have it. The debug overlay changes the

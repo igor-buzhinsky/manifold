@@ -175,9 +175,9 @@ std::string describe_monsters(const Game& game) {
         const Monster& monster = monsters[i];
         text += std::format(
             "\nMonster {}: at ({:.2f}, {:.2f}, {:.2f}), {:.2f} m from the player, speed {:.2f} m/s, "
-            "{}/{} HP",
+            "{}/{} HP, can attack in {:.2f} s",
             i, monster.position.x, monster.position.y, monster.position.z, glm::distance(monster.position, player),
-            glm::length(monster.velocity), monster.hp, monster.max_hp);
+            glm::length(monster.velocity), monster.hp, monster.max_hp, monster.attack_cooldown);
     }
     return text;
 }
@@ -199,8 +199,8 @@ void add_player_commands(Console& console, CommandQueue& queue, Game& game, Cons
                              ambient.b, describe_water(game));
                 });
     console.add("monster_info", "monster_info",
-                "Describes the monsters: where they are, how far from the player, how fast they move and their hit "
-                "points, and the size of their navigation mesh.",
+                "Describes the monsters: where they are, how far from the player, how fast they move, their hit "
+                "points and how soon they can attack again, and the size of their navigation mesh.",
                 [&game](std::span<const std::string> arguments) {
                     expect_count(arguments, 0, "monster_info");
                     log_info("{}", describe_monsters(game));

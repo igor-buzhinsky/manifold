@@ -305,6 +305,20 @@ void Monsters::push(const VerticalCylinder& player, const glm::vec2& direction, 
     }
 }
 
+std::vector<std::size_t> Monsters::attack(float dt, const VerticalCylinder& player) {
+    std::vector<std::size_t> attackers;
+    for (std::size_t i = 0; i < monsters_.size(); ++i) {
+        Monster& monster = monsters_[i];
+        monster.attack_cooldown = std::max(monster.attack_cooldown - dt, 0.0f);
+        if (monster.hp > 0 && monster.attack_cooldown <= 0.0f &&
+            within_attack_reach(monster.body(), player, config_.attack_reach)) {
+            monster.attack_cooldown = config_.attack_interval;
+            attackers.push_back(i);
+        }
+    }
+    return attackers;
+}
+
 void Monsters::move_by(std::size_t index, const glm::vec2& offset) {
     const Monster& monster = monsters_.at(index);
     if (on_mesh(index)) {
@@ -406,6 +420,14 @@ void Monsters::place(std::size_t index, const glm::vec3& position, int hp) {
         crowd_->removeAgent(agents_[index]);
     }
     add_agent(index, position);
+}
+
+bool within_attack_reach(const VerticalCylinder& monster, const VerticalCylinder& player, float reach) {
+    if (monster.base.z >= player.base.z + player.height || player.base.z >= monster.base.z + monster.height) {
+        return false;
+    }
+    const float distance = glm::length(glm::vec2(monster.base) - glm::vec2(player.base));
+    return distance <= monster.radius + player.radius + reach;
 }
 
 }  // namespace manifold

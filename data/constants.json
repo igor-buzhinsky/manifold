@@ -50,7 +50,11 @@
     "push_speed": 0.2,
     "slide_off_speed": 1.0,
     "max_climb": 0.25,
-    "max_slope": 45
+    "max_slope": 45,
+    "attack_reach": 0.15,
+    "attack_interval": 2.0,
+    "min_damage": 3,
+    "max_damage": 6
   },
   "level_objects": {
     "torch_flames": {

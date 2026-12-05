@@ -87,6 +87,14 @@ public:
     /// \param distance  How far a monster straight ahead is pushed, in metres, see MonsterConfig::push_speed.
     void push(const VerticalCylinder& player, const glm::vec2& direction, float distance);
 
+    /// Lets the monsters attack the player for a frame of `dt` seconds: each monster's Monster::attack_cooldown first
+    /// shrinks by `dt`, down to 0, and then each living monster (with hit points left) whose cooldown is 0 and that
+    /// reaches `player`, see within_attack_reach() and MonsterConfig::attack_reach, attacks: its cooldown becomes
+    /// MonsterConfig::attack_interval. What an attack does is up to the caller, see apply_monster_attack().
+    ///
+    /// \return The indices of the monsters that attack, in the order of monsters().
+    std::vector<std::size_t> attack(float dt, const VerticalCylinder& player);
+
     /// Moves monster `index` horizontally by `offset`, along the mesh, as far as the mesh allows, e.g. from under a
     /// player who slides off it, see Game::slide_off_monsters(). A monster away from the mesh doesn't move.
     ///
@@ -140,6 +148,11 @@ private:
     /// Where each monster that approaches the player was last sent, so it is sent again only when the player moved.
     std::vector<std::optional<glm::vec3>> targets_;
 };
+
+/// Whether a monster with the body `monster` reaches the player's body `player` to attack it: the gap between the
+/// bodies, horizontally, is `reach` at most, and their heights overlap, by more than touching, so that a monster
+/// doesn't reach a player who stands on its head, nor one who flies above it.
+bool within_attack_reach(const VerticalCylinder& monster, const VerticalCylinder& player, float reach);
 
 /// How far above or below a monster geometry_changed() looks for the mesh for a monster whose polygon is gone, in
 /// metres: more than the height of the layers of the room layout.

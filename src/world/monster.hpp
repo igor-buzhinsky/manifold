@@ -30,6 +30,16 @@ struct MonsterConfig {
     float max_climb = 0.25f;
     /// The steepest slope that monsters walk on, in degrees, see NavAgent::max_slope.
     float max_slope = 45.0f;
+    /// How far apart the bodies of a monster and the player may be, horizontally, for the monster to attack the party,
+    /// in metres, see Monsters::attack(). At least `approach_distance` and kMonsterResumeGap together, so that a
+    /// monster that stands near the player reaches them.
+    float attack_reach = 0.15f;
+    /// The least time between two attacks of a monster, in seconds.
+    float attack_interval = 2.0f;
+    /// The least and the most damage of an attack, in hit points: each attack deals a uniformly random whole number
+    /// from `min_damage` to `max_damage` to one living character, see apply_monster_attack().
+    int min_damage = 3;
+    int max_damage = 6;
 
     bool operator==(const MonsterConfig&) const = default;
 };
@@ -55,6 +65,9 @@ struct Monster {
     /// Hit points, from 0 to `max_hp`. Nothing changes them yet.
     int hp = 0;
     int max_hp = 0;  ///< Hit points of the monster when unhurt.
+    /// How long the monster must wait before it can attack again, in seconds, 0 if it can attack now, see
+    /// Monsters::attack().
+    float attack_cooldown = 0.0f;
 
     /// The monster's body, as an upright cylinder.
     VerticalCylinder body() const { return {.base = position, .radius = radius, .height = height}; }

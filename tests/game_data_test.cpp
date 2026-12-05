@@ -208,6 +208,8 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["monsters"]["speed"] = 1.5;
     json["monsters"]["max_hp"] = 40;
     json["monsters"]["max_slope"] = 30;
+    json["monsters"]["attack_interval"] = 1.5;
+    json["monsters"]["max_damage"] = 10;
     GameConfig game;
     LightSettings lights;
     parse_constants(json.dump(), "constants.json", game, lights);
@@ -234,6 +236,26 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_EQ(game.monsters.max_hp, 40);
     EXPECT_FLOAT_EQ(game.monsters.max_slope, 30.0f);
     EXPECT_FLOAT_EQ(game.monsters.radius, 0.4f);
+    EXPECT_FLOAT_EQ(game.monsters.attack_interval, 1.5f);
+    EXPECT_EQ(game.monsters.min_damage, 3);
+    EXPECT_EQ(game.monsters.max_damage, 10);
+    EXPECT_FLOAT_EQ(game.monsters.attack_reach, 0.15f);
+}
+
+TEST(GameDataTest, ChecksTheAttacksOfMonsters) {
+    Json json = shipped(kConstantsFileName);
+    json["monsters"]["min_damage"] = 7;
+    json["monsters"]["max_damage"] = 6;
+    GameConfig game;
+    LightSettings lights;
+    std::string problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
+    EXPECT_TRUE(contains(problems, "constants.json: monsters.min_damage 7 is above monsters.max_damage 6")) << problems;
+    json = shipped(kConstantsFileName);
+    json["monsters"]["approach_distance"] = 0.2;
+    json["monsters"]["attack_reach"] = 0.2;
+    problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
+    EXPECT_TRUE(contains(problems, "constants.json: monsters has attack_reach below approach_distance + 0.05"))
+        << problems;
 }
 
 TEST(GameDataTest, ListsEveryProblemOfTheConstants) {

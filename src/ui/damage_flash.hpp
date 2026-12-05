@@ -5,21 +5,22 @@
 
 namespace manifold {
 
-// The picture turns red for a moment when a fall hurts the party, see Game::last_fall_impact(). The red is strongest at
-// the landing and fades out over kDamageFlashDuration of game time, so it stays while the game is paused.
+// The picture turns red for a moment when a fall or a monster hurts the party, see Game::last_fall_impact() and
+// Game::last_monster_attack(). The red is strongest at the landing or the attack and fades out over
+// kDamageFlashDuration of game time, so it stays while the game is paused.
 
-/// How long the red of a landing lasts, in seconds of game time.
+/// How long the red of a landing or an attack lasts, in seconds of game time.
 inline constexpr float kDamageFlashDuration = 0.5f;
-/// The opacity of the red at the landing for the least damage and for kDamageFlashFullDamage or more.
+/// The opacity of the red at the landing or the attack for the least damage and for kDamageFlashFullDamage or more.
 inline constexpr float kDamageFlashMinOpacity = 0.25f;
 inline constexpr float kDamageFlashMaxOpacity = 0.6f;
 /// The damage of a character, in hit points, from which the red is strongest: that of an ordinary person.
 inline constexpr float kDamageFlashFullDamage = 100.0f;
 
-/// The opacity of the red, from 0 to kDamageFlashMaxOpacity, `elapsed` seconds after a landing that took `damage` hit
-/// points of the character hurt most: from kDamageFlashMinOpacity to kDamageFlashMaxOpacity in proportion to the
-/// damage at the landing, then falling linearly to 0 at kDamageFlashDuration. 0 before the landing, e.g. for a negative
-/// `elapsed`, and without damage.
+/// The opacity of the red, from 0 to kDamageFlashMaxOpacity, `elapsed` seconds after a landing or an attack that took
+/// `damage` hit points of the character hurt most: from kDamageFlashMinOpacity to kDamageFlashMaxOpacity in proportion
+/// to the damage at the landing or the attack, then falling linearly to 0 at kDamageFlashDuration. 0 before it, e.g.
+/// for a negative `elapsed`, and without damage.
 float damage_flash_opacity(float elapsed, int damage);
 
 // While the party drowns, see Game::breath(), the picture stays slightly red, and redder as drowning goes on.
