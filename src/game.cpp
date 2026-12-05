@@ -46,7 +46,8 @@ namespace {
 
 /// The horizontal velocity of a frame of `dt` seconds that moved the player by `moved`, of a wanted `displacement`:
 /// that of the actual movement, so that what stops the player, such as a wall, also stops the velocity, but no faster
-/// than wanted, so that a push sideways, such as off a monster that the player fell onto, doesn't fling them on.
+/// than wanted, so that a push sideways, such as off the edge of a monster that the player fell onto, doesn't fling
+/// them on.
 glm::vec2 frame_velocity(const glm::vec3& moved, const glm::vec3& displacement, float dt) {
     const glm::vec2 velocity = glm::vec2(moved) / dt;
     const float wanted = glm::length(glm::vec2(displacement)) / dt;
@@ -633,6 +634,7 @@ void Game::move_player(const PlayerInput& input, float dt, std::span<const Obsta
     const std::vector<VerticalCylinder> monster_bodies =
         monsters_ ? monsters_->bodies() : std::vector<VerticalCylinder>();
     const Blockers blockers{.obstacles = doors, .bodies = monster_bodies};
+    slide_off_monsters(dt, blockers);
     if (swim(input, keys, dt, blockers)) {
         return;
     }
@@ -703,6 +705,31 @@ void Game::push_monsters(const glm::vec3& keys, float dt) {
     // In the air, there is nothing to push off, and with noclip, nothing to push.
     if (monsters_ && !noclip_ && (player_.on_ground() || levitating() || swimming() || climbing_)) {
         monsters_->push(player_.body(), glm::vec2(keys), monster_config_.push_speed * dt);
+    }
+}
+
+void Game::slide_off_monsters(float dt, const Blockers& blockers) {
+    if (!monsters_ || noclip_ || levitating()) {
+        return;
+    }
+    const VerticalCylinder body = player_.body();
+    for (std::size_t i = 0; i < blockers.bodies.size(); ++i) {
+        const VerticalCylinder& monster = blockers.bodies[i];
+        if (!stands_on(body, monster)) {
+            continue;
+        }
+        const glm::vec2 offset = glm::vec2(body.base) - glm::vec2(monster.base);
+        const float distance = glm::length(offset);
+        const glm::vec2 away = distance > 0.0f ? offset / distance : glm::vec2(1.0f, 0.0f);
+        // No further than off the monster, where the player starts to fall.
+        const float slide = std::min(monster_config_.slide_off_speed * dt, body.radius + monster.radius - distance);
+        const glm::vec3 moved = move_and_slide(level_.world, body, glm::vec3(away * slide, 0.0f), blockers).position;
+        player_.set_position(moved);
+        const float stopped = slide - glm::dot(glm::vec2(moved - body.base), away);
+        if (stopped > 0.0f) {
+            monsters_->move_by(i, -away * stopped);
+        }
+        return;
     }
 }
 

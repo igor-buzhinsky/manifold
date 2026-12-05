@@ -42,12 +42,21 @@ std::optional<Contact> find_contact(const VerticalCylinder& body, const WorldBou
 
 /// Finds the overlap of a body with another body, such as a monster's.
 ///
-/// The normal is always horizontal, pointing from the other body's axis to the body's, so that a body that falls onto
-/// another slides off it instead of standing on it. Where the axes are the same, it is +x. Bodies that only touch don't
-/// overlap.
+/// The normal points horizontally from the other body's axis to the body's, or up, onto the other body, whichever
+/// separates them with the shorter push, so that a body that falls onto another lands on it, unless it is near its
+/// edge, and one that walks into it is stopped. It never points down. Where the axes are the same, the horizontal
+/// normal is +x. Bodies that only touch don't overlap.
 ///
 /// \return The contact, or nothing if they don't overlap.
 std::optional<Contact> find_contact(const VerticalCylinder& body, const VerticalCylinder& other);
+
+/// How far above or below the top of another body the feet of a body may be for it to stand on it, see stands_on(),
+/// in metres.
+inline constexpr float kStandingOnTolerance = 0.01f;
+
+/// Whether `body` stands on `other`: its feet are at the top of `other`, within kStandingOnTolerance, and their
+/// footprints overlap, so that find_contact() pushes `body` up onto it.
+bool stands_on(const VerticalCylinder& body, const VerticalCylinder& other);
 
 /// What a body collides with in move_and_slide() besides the world.
 struct Blockers {

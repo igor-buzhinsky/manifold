@@ -1480,16 +1480,19 @@ Drawbacks:
 Status: **ACCEPTED**.
 
 Decision: the player collides with the bodies of the monsters, as upright cylinders, in `move_and_slide()`
-(`Blockers::bodies`). The contact with another body always pushes sideways, so a player who falls onto a monster slides
-off it instead of standing on its head. Walking into a monster pushes it straight away from the player at
-`push_speed` (0.5 m/s, `data/constants.json`), scaled by the cosine of the angle between the walk and the way to the
+(`Blockers::bodies`). The contact with another body pushes sideways, or up onto it where that is shorter, never down.
+A player who falls onto a monster thus lands on its head, and then slides off it at `slide_off_speed` (1 m/s,
+`data/constants.json`), straight away from its axis, onto the floor (`Game::slide_off_monsters()`). Where something
+stops the slide, such as a wall, the monster moves from under the player the other way instead, and a monster that the
+player stands on stops walking, so the player never stays on a monster. Walking into a monster pushes it straight away
+from the player at `push_speed` (0.2 m/s), scaled by the cosine of the angle between the walk and the way to the
 monster, along the navigation mesh, as far as the mesh allows (`Monsters::push()`), and the player follows into the
 space it left. A monster against a wall doesn't move, so monsters can trap the player, which is meant. Other monsters
 don't stop a push: the crowd moves them apart afterwards, so the push shoves them too, but a group wedged against a wall
 stops the player. After the crowd moves the monsters, each one whose body overlaps the player's is moved out of it
 along the mesh (`Monsters::move_out_of()`), unless the player flies with noclip: monsters stop short of the player by
-themselves, but not under a player who jumped or swims low, nor when other monsters shove them. A push off a monster
-doesn't add to the player's horizontal velocity, so one who falls onto a monster isn't flung on.
+themselves, but not under a player who jumped or swims low, nor when other monsters shove them. A push sideways out of
+something doesn't add to the player's horizontal velocity, so one who falls onto the edge of a monster isn't flung on.
 
 Gains:
 
@@ -1509,11 +1512,16 @@ Rejected alternatives:
 - **Monsters as boxes among the blockers of doors**: a few lines, but the player would slide along square corners, and
   stand on monsters' heads, since a box pushes up where that is shorter.
 - **Monsters that can't be pushed**: simpler, but a single monster in a corridor would block the way for good.
+- **Sliding off a monster at once**, by a contact that only pushes sideways: simpler, but a player who falls onto the
+  middle of a monster is moved off it in one frame, up to the sum of their radii (1 m) sideways.
+- **Standing on monsters**, as on low blocks: monsters would carry the player, or walk from under them, and a player
+  could stand above a crowd out of its reach.
 
 Drawbacks:
 
-- A player who falls onto the middle of a monster is moved off it in one frame, up to the sum of their radii (1 m)
-  sideways, rather than sliding off over several frames.
+- Standing on a monster needs room above it: 3.4 m from the floor for a monster of 1.6 m and the player's 1.8 m, more
+  than the 3 m of a room. Where the ceiling is lower, a player who falls onto a monster, e.g. through a hole, is pushed
+  off it at once, as by a contact that only pushes sideways.
 - A monster that the crowd can't move, such as one off the mesh, or one against a wall under a player who lands on it,
   stays in the player's body for a frame; the player is then pushed out of it, as from anything they overlap.
 - A monster off the mesh can't be pushed, but still blocks the player. Spawns are put on the mesh, so it is rare.

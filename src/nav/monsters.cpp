@@ -137,7 +137,8 @@ void Monsters::update(float dt, const VerticalCylinder& player) {
         const float gap = glm::length(glm::vec2(player.base - monster.position)) - player.radius - monster.radius;
         const bool level = std::abs(player.base.z - monster.position.z) < monster.height;
         const float stop_gap = config_.approach_distance + (approaching_[i] ? 0.0f : kMonsterResumeGap);
-        if (level && gap <= stop_gap) {
+        // A monster that the player stands on stops too, rather than walk on to stay under them as they slide off.
+        if ((level && gap <= stop_gap) || stands_on(player, monster.body())) {
             if (approaching_[i]) {
                 crowd_->resetMoveTarget(agents_[i]);
                 approaching_[i] = false;
@@ -198,6 +199,13 @@ void Monsters::push(const VerticalCylinder& player, const glm::vec2& direction, 
         if (cosine > 0.0f) {
             move_along_mesh(i, monster.position + (glm::vec3(away, 0.0f) * distance * cosine));
         }
+    }
+}
+
+void Monsters::move_by(std::size_t index, const glm::vec2& offset) {
+    const Monster& monster = monsters_.at(index);
+    if (on_mesh(index)) {
+        move_along_mesh(index, monster.position + glm::vec3(offset, 0.0f));
     }
 }
 

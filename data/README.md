@@ -69,9 +69,10 @@ here doesn't break them, except a test that these files load without problems or
   - `monsters`: what monsters are like (`MonsterConfig` in `src/world/monster.hpp`): the `radius` and `height` (at least
     0.15 m) of their bodies in metres, their fastest `speed` in metres per second and their `acceleration` in metres
     per second squared, their `max_hp`, how close they come to the player (`approach_distance`, the gap between their bodies in
-    metres), how fast the player pushes one out of the way (`push_speed`, in metres per second), and the highest
-    step (`max_climb`, in metres) and steepest slope (`max_slope`, in degrees, above 0 and up
-    to 89) that they walk on, which shape their navigation mesh.
+    metres), how fast the player pushes one out of the way (`push_speed`, in metres per second) and slides off one
+    they stand on (`slide_off_speed`, in metres per second, above 0), and the highest step (`max_climb`, in metres)
+    and steepest slope (`max_slope`, in degrees, above 0 and up to 89) that they walk on, which shape their navigation
+    mesh.
   - `lighting`: the `candlelight` (`color` as linear RGB, `intensity` at 1 m, `range` in metres), the `intensity` and
     `range` of each `torch` and of the `exit`, the `fade_distance` over which lights fade out before they are left out,
     and the `level_ambient_luminance` of the ambient light of the levels that have it. The debug overlay changes the

@@ -588,6 +588,13 @@ private:
     /// \param keys Unit direction of the keys' horizontal movement times their rate, at most 1 long.
     void push_monsters(const glm::vec3& keys, float dt);
 
+    /// Slides a player who stands on a monster off it for a frame of `dt` seconds, straight away from its axis, at
+    /// MonsterConfig::slide_off_speed. Where something stops the player, the monster moves the other way instead, as
+    /// far as its mesh allows, so that the player doesn't stay on it. Nothing happens with noclip or Levitate.
+    ///
+    /// \param blockers What the player collides with, whose bodies are those of the monsters, in their order.
+    void slide_off_monsters(float dt, const Blockers& blockers);
+
     /// Moves a player who flies with noclip or Levitate by `displacement`, see update().
     void fly(const glm::vec3& displacement, const Blockers& blockers);
 

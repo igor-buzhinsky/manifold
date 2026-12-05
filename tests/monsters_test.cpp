@@ -398,10 +398,11 @@ TEST(GameMonstersTest, ADoorDoesntCloseOnAMonster) {
     EXPECT_TRUE(game.doors()[0].passable());
 }
 
-/// An empty level of 20 x 20 m, 3 m high, with the player at the origin facing +x, and a monster at `monster`.
+/// An empty level of 20 x 20 m, 5 m high, with the player at the origin facing +x, and a monster at `monster`. A player
+/// who stands on a monster reaches 3.4 m high.
 Level open_level(const glm::vec3& monster) {
     return {.layout = LayoutKind::kDebug,
-            .world = World({.x_min = -10.0f, .x_max = 10.0f, .y_min = -10.0f, .y_max = 10.0f, .height = 3.0f}),
+            .world = World({.x_min = -10.0f, .x_max = 10.0f, .y_min = -10.0f, .y_max = 10.0f, .height = 5.0f}),
             .player_start = {0.0f, 0.0f, 0.0f},
             .player_yaw = 0.0f,
             .info = "An empty level with a monster",
@@ -464,21 +465,50 @@ TEST(GameMonstersTest, ANoclipPlayerFliesThroughMonstersWithoutMovingThem) {
     EXPECT_LT(game.monsters()[0].position.x, 4.0f);
 }
 
-TEST(GameMonstersTest, APlayerWhoFallsOntoAMonsterSlidesOffIt) {
-    Level level = open_level({0.0f, 0.0f, 0.0f});
-    level.player_start = {0.2f, 0.0f, 2.5f};
-    Game game(GameConfig{}, std::move(level));
-    for (int frame = 0; frame < 100; ++frame) {
+/// Lets the player of `game` fall onto the monster under them and slide off it, and checks that they land on it and
+/// slide off no faster than MonsterConfig::slide_off_speed, onto the floor beside it.
+void fall_and_slide_off(Game& game) {
+    const float slide_speed = MonsterConfig{}.slide_off_speed;
+    bool stood = false;
+    for (int frame = 0; frame < 300; ++frame) {
+        const glm::vec3 before = game.player().position();
         game.update({}, kFrame);
+        ASSERT_LT(monster_overlap(game), 1e-3f) << frame;
+        const Monster& monster = game.monsters()[0];
+        stood = stood || std::abs(game.player().position().z - (monster.position.z + monster.height)) < 1e-3f;
+        ASSERT_LE(glm::distance(glm::vec2(game.player().position()), glm::vec2(before)), (slide_speed * kFrame) + 1e-4f)
+            << frame;
     }
+    EXPECT_TRUE(stood);
     EXPECT_TRUE(game.player().on_ground());
     EXPECT_NEAR(game.player().position().z, 0.0f, 1e-3f);
-    EXPECT_LT(monster_overlap(game), 1e-3f);
-    // Beside the monster, not flung away by the push off it.
     const Monster& monster = game.monsters()[0];
     EXPECT_LT(glm::distance(glm::vec2(game.player().position()), glm::vec2(monster.position)),
               game.player().radius() + monster.radius + 0.1f);
     EXPECT_EQ(game.player().horizontal_velocity(), glm::vec2(0.0f));
+}
+
+TEST(GameMonstersTest, APlayerWhoFallsOntoAMonsterLandsOnItAndSlidesOff) {
+    Level level = open_level({0.0f, 0.0f, 0.0f});
+    level.player_start = {0.2f, 0.0f, 2.5f};
+    Game game(GameConfig{}, std::move(level));
+    fall_and_slide_off(game);
+    // Off the side away from the monster's axis. The monster walks towards the falling player a little, but not after
+    // them as they slide off.
+    EXPECT_GT(game.player().position().x, 0.9f);
+    EXPECT_LT(glm::length(glm::vec2(game.monsters()[0].position)), 0.2f);
+}
+
+TEST(GameMonstersTest, AMonsterMovesFromUnderAPlayerWhoCantSlideOff) {
+    // The player just above the monster's axis, where sliding off goes along +x, into a wall. The monster, 5 cm above
+    // the floor on its mesh, stops before it can walk from under the player.
+    Level level = open_level({0.4f, 0.0f, 0.0f});
+    level.world.add_obstacle({.base_center = {1.5f, 0.0f, 0.0f}, .half_size = {0.5f, 10.0f}, .height = 5.0f});
+    level.player_start = {0.4f, 0.0f, 1.66f};
+    Game game(GameConfig{}, std::move(level));
+    fall_and_slide_off(game);
+    EXPECT_NEAR(game.player().position().x, 0.4f, 0.05f);
+    EXPECT_LT(game.monsters()[0].position.x, -0.5f);
 }
 
 }  // namespace
