@@ -83,7 +83,7 @@ public:
     void push(const VerticalCylinder& player, const glm::vec2& direction, float distance);
 
     /// Moves monster `index` horizontally by `offset`, along the mesh, as far as the mesh allows, e.g. from under a
-    /// player who slides off it but can't move. A monster away from the mesh doesn't move.
+    /// player who slides off it, see Game::slide_off_monsters(). A monster away from the mesh doesn't move.
     ///
     /// \throws std::out_of_range if there is no such monster.
     void move_by(std::size_t index, const glm::vec2& offset);

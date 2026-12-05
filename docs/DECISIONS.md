@@ -1484,9 +1484,12 @@ Decision: the player collides with the bodies of the monsters, as upright cylind
 A player who falls onto a monster thus lands on its head, and then slides off it at `slide_off_speed` (1 m/s,
 `data/constants.json`), straight away from its axis (from the axes on average, on several), onto the floor
 (`Game::slide_off_monsters()`). A monster's head is no footing: there the player can't walk or jump, and a swimmer only
-rises or sinks. Where something stops the slide, such as a wall, the monster moves from under the player the other way
-instead, and a monster that the player stands on stops walking, so the player leaves it within a second. A swimmer
-can't climb onto a monster as onto a ledge. Walking into a monster pushes it straight away
+rises or sinks. The monsters that the player stands on stop walking and make way: each moves straight away from the
+player's axis, along the mesh, at the same speed. A gap thus opens under the player also where monsters stand too close
+together for the player to drop between them, which would otherwise keep a player who lands in the middle of a group
+going from head to head, and where a wall stops the slide. The player leaves a monster within half a second, or a
+second against a wall. A swimmer can't climb onto a monster as onto a ledge. Walking into a monster pushes it straight
+away
 from the player at `push_speed` (0.2 m/s), scaled by the cosine of the angle between the walk and the way to the
 monster, along the navigation mesh, as far as the mesh allows (`Monsters::push()`), and the player follows into the
 space it left. A monster against a wall doesn't move, so monsters can trap the player, which is meant. Other monsters
@@ -1517,6 +1520,13 @@ Rejected alternatives:
   middle of a monster is moved off it in one frame, up to the sum of their radii (1 m) sideways.
 - **Standing on monsters**, as on low blocks, with footing: monsters would carry the player, or walk from under them,
   and a player could stand above a crowd out of its reach.
+- **Footing on two monsters or more**, so that the player can walk off a group: it brings back standing above a crowd.
+- **Pushing a player who stays on monsters for too long off them at once**: a safety net with the sudden jump sideways
+  of sliding off at once, just where the player lands in a group.
+- **Letting the player drop through the monsters after a while**, and moving the monsters out of the player: monsters
+  would be shoved aside hard in one frame.
+- **Monsters that stop when the player is above them**, so that they don't crowd under a player who jumps or falls:
+  it makes a platform of monsters rarer, but doesn't help a player who lands on a group that stood there already.
 
 Drawbacks:
 

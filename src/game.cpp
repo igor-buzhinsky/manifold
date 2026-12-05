@@ -748,13 +748,21 @@ bool Game::slide_off_monsters(float dt, const Blockers& blockers) {
     const float length = glm::length(directions);
     const glm::vec2 away = length > 0.0f ? directions / length : glm::vec2(1.0f, 0.0f);
     // No further than off the monsters, where the player starts to fall.
-    const float slide = std::min(monster_config_.slide_off_speed * dt, left);
-    const glm::vec3 moved = move_and_slide(level_.world, body, glm::vec3(away * slide, 0.0f), blockers).position;
+    const float step = monster_config_.slide_off_speed * dt;
+    const glm::vec3 moved =
+        move_and_slide(level_.world, body, glm::vec3(away * std::min(step, left), 0.0f), blockers).position;
     player_.set_position(moved);
-    const float stopped = slide - glm::dot(glm::vec2(moved - body.base), away);
-    if (stopped > 0.0f) {
-        for (const std::size_t index : under) {
-            monsters_->move_by(index, -away * stopped);
+    // The monsters make way too, each straight away from the player's axis, so that a gap opens under a player who
+    // stands on several, e.g. between monsters too close together for the player to drop between them, or against a
+    // wall that stops the player.
+    for (const std::size_t index : under) {
+        const VerticalCylinder& monster = blockers.bodies[index];
+        const glm::vec2 offset = glm::vec2(monster.base) - glm::vec2(moved);
+        const float distance = glm::length(offset);
+        const glm::vec2 aside = distance > 0.0f ? offset / distance : -away;
+        const float overlap = body.radius + monster.radius - distance;
+        if (overlap > 0.0f) {
+            monsters_->move_by(index, aside * std::min(step, overlap));
         }
     }
     return true;
