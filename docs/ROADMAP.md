@@ -522,15 +522,15 @@ Done:
   `monster_info` and `navmesh` show them and their navigation mesh.
 - **Burning Hands and learned spells**: spells have `available_from_start` in `data/spells.json`, and the party knows
   only those of a new game (`PartyMagic::known`, `starting_spells()`); the spellbook lists, and `Game::cast()` casts,
-  only spells that it knows. The `learn` console command teaches it others, and saves keep them in `known_spells`
-  (saves without it know the four spells there were before). Burning Hands, not available from the start, costs 10
-  mana and deals its `effect_strength` (35) of damage at once to the nearest living monster within the reach of
-  activation (2 m) whose body is within 15° of the center of the view (`Game::kTouchAimAngle`), unless a wall, a closed
-  door or a chest hides it (`Game::touched_monster()`, `cast_ray()` of a `VerticalCylinder`), so that it needn't be
-  aimed exactly; it costs its mana also without one. A hurt monster
-  is drawn all white for 0.2 s of game time (`Monster::hit_flash`, `kMonsterHitFlash`). A monster without hit points is
-  dead (`Monster::alive()`): it leaves the crowd and is no longer drawn, collided with, moved or attacking, but keeps
-  its place in `Game::monsters()`, so that saves keep it dead with its 0 hit points.
+  only spells that it knows. The `learn` console command teaches it others, and saves keep them in `known_spells` (saves
+  without it know the four spells there were before). Burning Hands, not available from the start, costs 10 mana and
+  deals its `effect_strength` (35) of damage at once to the nearest living monster within the reach of activation (2 m)
+  whose body is within 15° of the center of the view (`Game::kTouchAimAngle`), unless a wall, a closed door or a chest
+  hides it (`Game::touched_monster()`, `cast_ray()` of a `VerticalCylinder`), so that it needn't be aimed exactly; it
+  costs its mana also without one. A hurt monster is drawn all white for 0.2 s of game time (`Monster::hit_flash`,
+  `kMonsterHitFlash`). A monster without hit points is dead (`Monster::alive()`): it leaves the crowd and is no longer
+  drawn, collided with, moved or attacking, but keeps its place in `Game::monsters()`, so that saves keep it dead with
+  its 0 hit points.
 
 TODO:
 - Billboard sprites with pictures of monsters instead of the placeholder rectangles.

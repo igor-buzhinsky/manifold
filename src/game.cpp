@@ -611,6 +611,12 @@ std::optional<std::size_t> Game::touched_monster() const {
     // How much the view rises per metre horizontally. The pitch is at most Player::kMaxPitch, so the view is never
     // vertical.
     const float slope = view.z / std::max(glm::length(glm::vec2(view)), 1e-3f);
+    // How far the center of the view goes before the world stops it, beyond the reach, since a body within reach may
+    // be met farther along it.
+    const Ray center{.origin = eyes, .direction = view};
+    const float view_reach = kMaxBagReach;
+    const std::optional<RayHit> world_hit = cast_ray(level_.world, doors_, center, view_reach);
+    const float clear = world_hit ? world_hit->distance : view_reach;
     float nearest = kActivationReach;
     std::optional<std::size_t> touched;
     const std::span<const Monster> all = monsters();
@@ -625,6 +631,13 @@ std::optional<std::size_t> Game::touched_monster() const {
         const float distance =
             std::hypot(std::max(horizontal - body.radius, 0.0f), eyes.z - std::clamp(eyes.z, body.base.z, top));
         if (distance > nearest || (touched && distance == nearest)) {
+            continue;
+        }
+        // A body that the center of the view meets before the world is in front, also if its axis is hidden, e.g.
+        // behind a door jamb.
+        if (cast_ray(center, body, clear)) {
+            touched = i;
+            nearest = distance;
             continue;
         }
         // The point of the axis where the view passes it, within the body's height.

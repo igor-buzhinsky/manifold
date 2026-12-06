@@ -799,10 +799,12 @@ glm::vec3 on_floor(float distance, float degrees) {
 TEST(GameBurningHandsTest, HitsAMonsterNearTheCenterOfTheView) {
     // Looking straight ahead, over its head, which is just below the eyes.
     EXPECT_EQ(game_with_monsters_at({{1.5f, 0.0f, 0.0f}}).touched_monster(), std::optional<std::size_t>(0));
-    // Beside the center: 10 degrees off, its body is within Game::kTouchAimAngle; 45 degrees off, it isn't.
-    EXPECT_EQ(game_with_monsters_at({on_floor(1.5f, 10.0f)}).touched_monster(), std::optional<std::size_t>(0));
-    EXPECT_EQ(game_with_monsters_at({on_floor(1.5f, -10.0f)}).touched_monster(), std::optional<std::size_t>(0));
-    EXPECT_FALSE(game_with_monsters_at({on_floor(1.5f, 45.0f)}).touched_monster().has_value());
+    // Beside the view, which passes beside its body: 1.5 m away, its radius takes up 15.4 degrees seen from the eyes,
+    // so with Game::kTouchAimAngle of 15 degrees, its axis may be up to 30.4 degrees off.
+    EXPECT_EQ(game_with_monsters_at({on_floor(1.5f, 25.0f)}).touched_monster(), std::optional<std::size_t>(0));
+    EXPECT_EQ(game_with_monsters_at({on_floor(1.5f, -25.0f)}).touched_monster(), std::optional<std::size_t>(0));
+    EXPECT_FALSE(game_with_monsters_at({on_floor(1.5f, 35.0f)}).touched_monster().has_value());
+    EXPECT_FALSE(game_with_monsters_at({on_floor(1.5f, -35.0f)}).touched_monster().has_value());
     EXPECT_FALSE(game_with_monsters_at({on_floor(1.5f, 180.0f)}).touched_monster().has_value());
     // Looking up, high over it.
     Game up = game_with_monsters_at({{1.5f, 0.0f, 0.0f}});
@@ -811,13 +813,24 @@ TEST(GameBurningHandsTest, HitsAMonsterNearTheCenterOfTheView) {
 }
 
 TEST(GameBurningHandsTest, HitsTheClosestMonsterNearTheCenterOfTheView) {
-    // The first at the center, the second nearer, 20 degrees aside.
-    Game game = game_with_monsters_at({{1.8f, 0.0f, 0.0f}, on_floor(1.0f, 20.0f)});
+    // One at the center, the other nearer, 30 degrees aside, which the view passes, in either order.
+    EXPECT_EQ(game_with_monsters_at({on_floor(1.0f, 30.0f), {1.8f, 0.0f, 0.0f}}).touched_monster(),
+              std::optional<std::size_t>(0));
+    Game game = game_with_monsters_at({{1.8f, 0.0f, 0.0f}, on_floor(1.0f, 30.0f)});
     EXPECT_EQ(game.touched_monster(), std::optional<std::size_t>(1));
     ASSERT_TRUE(game.learn(Spell::kBurningHands));
     ASSERT_TRUE(game.cast(Spell::kBurningHands));
     EXPECT_EQ(game.monsters()[0].hp, MonsterConfig{}.max_hp);
     EXPECT_LT(game.monsters()[1].hp, MonsterConfig{}.max_hp);
+}
+
+TEST(GameBurningHandsTest, HitsAMonsterThatTheViewMeetsBesideADoorJamb) {
+    // A jamb hides the monster's axis, but not the part of its body that the center of the view meets.
+    Level level = open_level({1.5f, 0.35f, 0.0f});
+    level.world.add_obstacle({.base_center = {0.8f, 1.6f, 0.0f}, .half_size = {0.05f, 1.5f}, .height = 3.0f});
+    Game game(GameConfig{}, std::move(level));
+    look(game, -0.3f);
+    EXPECT_EQ(game.touched_monster(), std::optional<std::size_t>(0));
 }
 
 TEST(GameBurningHandsTest, MissesAMonsterThatIsntWithinTouchOrIsHidden) {
