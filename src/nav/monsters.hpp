@@ -80,14 +80,23 @@ public:
     void update(float dt, const VerticalCylinder& player);
 
     /// Deals `damage` to monster `index`, if it is alive: takes as many hit points, down to 0, and shows it all white
-    /// for kMonsterHitFlash, see Monster::hit_flash. A monster left without hit points dies: it leaves the crowd, and
-    /// is gone from the level, see Monster::alive().
+    /// for kMonsterHitFlash, see Monster::hit_flash. A monster left without hit points dies: it leaves the crowd at
+    /// once, standing still, and is gone from the level, see Monster::alive(), but is still drawn white until the flash
+    /// ends, see Monster::shown().
     ///
     /// \param index  Index of the monster in monsters().
     /// \param damage The damage, 0 or more.
     /// \return Whether the monster died of it.
     /// \throws std::out_of_range if there is no such monster.
     bool hurt(std::size_t index, int damage);
+
+    /// Shortens Monster::hit_flash of each monster, also of the dead ones, by `dt` seconds, down to 0. update() does
+    /// it too.
+    void fade_hit_flashes(float dt);
+
+    /// Stops all monsters where they are: each forgets where it walked to, and its velocity is 0. They walk again at
+    /// the next update(), e.g. when the monster AI is turned on again, see Game::set_monster_ai().
+    void stop();
 
     /// Moves each monster on the mesh whose body overlaps `player` out of it, straight away from the player, along the
     /// mesh, as far as the mesh allows. The crowd keeps the monsters apart, but doesn't know the player, so this is
@@ -146,8 +155,6 @@ public:
 private:
     /// Adds monster `index` to the crowd at `position`, and sets its Monster from the crowd.
     void add_agent(std::size_t index, const glm::vec3& position);
-    /// Shortens Monster::hit_flash of each monster by `dt` seconds, down to 0.
-    void fade_hit_flashes(float dt);
     /// Takes monster `index` out of the crowd, if it is in it, so that it no longer moves.
     void remove_agent(std::size_t index);
     /// Copies the positions and velocities of the crowd into monsters_.

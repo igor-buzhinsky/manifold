@@ -230,7 +230,8 @@ public:
     /// Monsters::attack(), and hurts a random living character, see apply_monster_attack(). Monsters don't attack a
     /// player who flies with noclip, nor a party that is all dead at the start of the frame, and their time between
     /// attacks doesn't pass then. (A monster whose turn comes after the party died in this frame still waits as after
-    /// an attack, which changes nothing, since the game is then over.)
+    /// an attack, which changes nothing, since the game is then over.) While the monster AI is off, the monsters
+    /// neither move nor attack, see set_monster_ai().
     /// The attack of the last frame with attacks that did the most damage is kept as last_monster_attack().
     ///
     /// If the player then touches the level exit, also with noclip, the next level starts, see next_level(), unless the
@@ -421,6 +422,14 @@ public:
     bool noclip() const { return noclip_; }
     /// Turns noclip on or off.
     void set_noclip(bool noclip) { noclip_ = noclip; }
+
+    /// Whether the monsters walk towards the player and attack, as update() says. On at first; it stays as it is in
+    /// other levels and after loading a save, which doesn't keep it.
+    bool monster_ai() const { return monster_ai_; }
+    /// Turns the monster AI on or off, e.g. as a cheat. While it is off, the monsters stand still where they are (see
+    /// Monsters::stop()), don't attack and their time between attacks doesn't pass, but the player still collides with
+    /// them and pushes them, and they still flash white when hurt.
+    void set_monster_ai(bool on);
 
     const Level& level() const { return level_; }
     const World& world() const { return level_.world; }
@@ -719,6 +728,7 @@ private:
     Rng attack_random_;
     std::optional<MonsterAttack> last_monster_attack_;  ///< See last_monster_attack().
     bool noclip_ = false;
+    bool monster_ai_ = true;      ///< See monster_ai().
     bool rise_held_ = false;      ///< Whether input.rise was positive in the previous frame.
     bool activate_held_ = false;  ///< Whether input.activate was true in the previous frame.
     double time_ = 0.0;

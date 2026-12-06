@@ -174,8 +174,8 @@ std::string describe_monsters(const Game& game) {
     for (std::size_t i = 0; i < monsters.size(); ++i) {
         const Monster& monster = monsters[i];
         if (!monster.alive()) {
-            text += std::format("\nMonster {}: dead, at ({:.2f}, {:.2f}, {:.2f})", i, monster.position.x,
-                                monster.position.y, monster.position.z);
+            text += std::format("\nMonster {}: {}, at ({:.2f}, {:.2f}, {:.2f})", i, monster.shown() ? "dying" : "dead",
+                                monster.position.x, monster.position.y, monster.position.z);
             continue;
         }
         text += std::format(
@@ -212,7 +212,7 @@ void add_teleport_command(Console& console, Game& game) {
 }
 
 /// Adds the commands that inspect and move the player and the camera: level_info, monster_info, player_info, camera,
-/// teleport, walk, run, next_level, load, water and noclip.
+/// teleport, walk, run, next_level, load, water, noclip and monster_ai.
 void add_player_commands(Console& console, CommandQueue& queue, Game& game, ConsoleState& state) {
     add_walk_commands(console, state);
     add_water_command(console, game);
@@ -298,6 +298,10 @@ void add_player_commands(Console& console, CommandQueue& queue, Game& game, Cons
     add_switch(
         console, "noclip", "Noclip", "Lets the player fly through everything (Page Up / Page Down), or not.",
         [&game] { return game.noclip(); }, [&game](bool on) { game.set_noclip(on); });
+    add_switch(
+        console, "monster_ai", "Monster AI",
+        "Lets the monsters walk towards the player and attack, or makes them stand still and not attack (a cheat).",
+        [&game] { return game.monster_ai(); }, [&game](bool on) { game.set_monster_ai(on); });
 }
 
 /// What a door is doing, for the log: open, closed, opening or closing.

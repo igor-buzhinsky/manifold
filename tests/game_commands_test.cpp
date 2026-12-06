@@ -490,7 +490,7 @@ TEST(GameCommandsTest, LearnLetsThePartyCastASpellThatItDidntKnow) {
     fixture.run("cast burning_hands; monster_info");
     log = testing::internal::GetCapturedStderr();
     EXPECT_NE(log.find("monster 0: killed"), std::string::npos) << log;
-    EXPECT_NE(log.find("Monster 0: dead"), std::string::npos) << log;
+    EXPECT_NE(log.find("Monster 0: dying"), std::string::npos) << log;
     EXPECT_FALSE(fixture.game.monsters()[0].alive());
     testing::internal::CaptureStderr();
     fixture.run("cast burning_hands");
@@ -499,6 +499,21 @@ TEST(GameCommandsTest, LearnLetsThePartyCastASpellThatItDidntKnow) {
     for (const char* command : {"learn", "learn fireball", "learn levitate now"}) {
         fixture.expect_error(command);
     }
+}
+
+TEST(GameCommandsTest, MonsterAITurnsOffAndOn) {
+    Fixture fixture;
+    EXPECT_TRUE(fixture.game.monster_ai());
+    fixture.run("monster_ai off");
+    EXPECT_FALSE(fixture.game.monster_ai());
+    fixture.run("monster_ai");
+    EXPECT_TRUE(fixture.game.monster_ai());
+    fixture.run("monster_ai");
+    EXPECT_FALSE(fixture.game.monster_ai());
+    fixture.run("monster_ai on");
+    EXPECT_TRUE(fixture.game.monster_ai());
+    fixture.expect_error("monster_ai maybe");
+    fixture.expect_error("monster_ai on off");
 }
 
 TEST(GameCommandsTest, ActivateActsLikeTheKey) {
