@@ -346,9 +346,9 @@ TEST(MonstersTest, StoppedMonstersStandStillUntilTheNextUpdate) {
     monsters.stop();
     EXPECT_EQ(monsters.monsters()[0].velocity, glm::vec3(0.0f));
     const glm::vec3 stopped = monsters.monsters()[0].position;
-    // A stopped monster isn't sent anywhere, so an update with the player where it is doesn't move it far.
-    monsters.update(kFrame, player_at(stopped + glm::vec3(0.0f, 3.0f, 0.0f)));
-    EXPECT_LT(glm::distance(monsters.monsters()[0].position, stopped), 0.05f);
+    // It starts again from rest: after a frame it walks much slower than before, which it would go on at otherwise.
+    monsters.update(kFrame, player);
+    EXPECT_LT(glm::length(monsters.monsters()[0].velocity), 0.5f);
     run(monsters, player, 1.0f);
     EXPECT_LT(monsters.monsters()[0].position.x, stopped.x - 1.0f);
 }
@@ -974,10 +974,28 @@ TEST(GameMonstersTest, WithoutMonsterAIAMonsterTouchingThePlayerDoesntAttackButS
     }
     EXPECT_FALSE(game.last_monster_attack().has_value());
     EXPECT_EQ(game.monsters()[0].hit_flash, 0.0f);
-    // Attacks at once when the AI is on again, as its time between attacks didn't pass.
-    game.set_monster_ai(true);
+}
+
+TEST(GameMonstersTest, WithoutMonsterAITheTimeBetweenAttacksDoesntPass) {
+    Game game = game_with_monsters_at({{1.05f, 0.0f, 0.0f}});
     game.update({}, kFrame);
-    EXPECT_TRUE(game.last_monster_attack().has_value());
+    ASSERT_TRUE(game.last_monster_attack().has_value());
+    const double first = game.last_monster_attack()->time;
+    // Off for longer than the time between attacks.
+    game.set_monster_ai(false);
+    for (int frame = 0; frame < 150; ++frame) {
+        game.update({}, kFrame);
+    }
+    game.set_monster_ai(true);
+    const float interval = MonsterConfig{}.attack_interval;
+    for (int frame = 0; frame < static_cast<int>(std::lround(interval / kFrame)) - 5; ++frame) {
+        game.update({}, kFrame);
+        ASSERT_EQ(game.last_monster_attack()->time, first) << frame;
+    }
+    for (int frame = 0; frame < 10; ++frame) {
+        game.update({}, kFrame);
+    }
+    EXPECT_GT(game.last_monster_attack()->time, first);
 }
 
 TEST(GameBurningHandsTest, ADoorClosesWhereAKilledMonsterStood) {
