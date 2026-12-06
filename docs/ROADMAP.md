@@ -506,7 +506,7 @@ Done:
   `approach_distance` (0.05 m, about touching); then they stand until it grows by 0.05 m. Within 2 m of the player,
   each walks to its own point beside the player, if it can walk straight there, which follows the player closely, and
   no longer keeps apart from the others, only out of them, so that they gather around the player and come up again
-  after a step back. Each has 100 hit points, which nothing uses yet. The player
+  after a step back. Each has 100 hit points, which Burning Hands takes away (see below). The player
   collides with their bodies, slides off a monster that they fell onto at `slide_off_speed` (1 m/s), without walking
   or jumping on it, while it makes way, and pushes monsters out of the way at `push_speed` (0.2 m/s), as far as the
   mesh lets them go, so that monsters against a wall trap the player. A monster that ends up in the player's body,
@@ -520,6 +520,16 @@ Done:
 - Monsters are drawn as upright dark red rectangles as wide and high as their bodies, sprites with a placeholder
   picture until they have pictures of their own. Saves keep where they are and their hit points. The console commands
   `monster_info` and `navmesh` show them and their navigation mesh.
+- **Burning Hands and learned spells**: spells have `available_from_start` in `data/spells.json`, and the party knows
+  only those of a new game (`PartyMagic::known`, `starting_spells()`); the spellbook lists, and `Game::cast()` casts,
+  only spells that it knows. The `learn` console command teaches it others, and saves keep them in `known_spells`
+  (saves without it know the four spells there were before). Burning Hands, not available from the start, costs 10
+  mana and deals its `effect_strength` (35) of damage at once to the nearest living monster that the center of the
+  view meets within the reach of activation (2 m), unless a wall, a closed door or a chest is nearer
+  (`Game::touched_monster()`, `cast_ray()` of a `VerticalCylinder`); it costs its mana also without one. A hurt monster
+  is drawn all white for 0.2 s of game time (`Monster::hit_flash`, `kMonsterHitFlash`). A monster without hit points is
+  dead (`Monster::alive()`): it leaves the crowd and is no longer drawn, collided with, moved or attacking, but keeps
+  its place in `Game::monsters()`, so that saves keep it dead with its 0 hit points.
 
 TODO:
 - Billboard sprites with pictures of monsters instead of the placeholder rectangles.
@@ -528,7 +538,7 @@ TODO:
 - Non-swimming monsters, which don't enter water, and swimming ones, which are placed only in water and don't leave it,
   instead of monsters that walk on the floor under water.
 - Simple monster AI.
-- At least one way of hitting monsters (for example, a spell).
+- A way of learning spells in the game, e.g. from scrolls, rather than only with the `learn` command.
 - Defeated monsters can drop items.
 
 ## v0.6 — Character actions and equipped items

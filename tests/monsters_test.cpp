@@ -19,6 +19,7 @@
 #include "door_level.hpp"
 #include "game.hpp"
 #include "level/level.hpp"
+#include "party/spells.hpp"
 #include "physics/collision.hpp"
 #include "save/saved_game.hpp"
 #include "world/geometry.hpp"
@@ -273,6 +274,59 @@ TEST(MonstersTest, APlacedMonsterStandsStillWithItsHitPoints) {
     monsters.place(0, {2.0f, 7.0f, 0.0f}, -5, 0.0f);
     EXPECT_EQ(monsters.monsters()[0].hp, 0);
     EXPECT_THROW(monsters.place(1, {0.0f, 0.0f, 0.0f}, 10, 0.0f), std::out_of_range);
+}
+
+TEST(MonstersTest, AHurtMonsterLosesHitPointsAndShowsWhiteForAWhile) {
+    Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {5.0f, 0.0f, 0.0f}}});
+    EXPECT_FALSE(monsters.hurt(0, 35));
+    const Monster& monster = monsters.monsters()[0];
+    EXPECT_EQ(monster.hp, MonsterConfig{}.max_hp - 35);
+    EXPECT_TRUE(monster.alive());
+    EXPECT_FLOAT_EQ(monster.hit_flash, kMonsterHitFlash);
+    const VerticalCylinder player = player_at({-5.0f, 0.0f, 0.0f});
+    monsters.update(0.1f, player);
+    EXPECT_NEAR(monster.hit_flash, kMonsterHitFlash - 0.1f, 1e-6f);
+    monsters.update(0.15f, player);
+    EXPECT_EQ(monster.hit_flash, 0.0f);
+    EXPECT_THROW(monsters.hurt(1, 1), std::out_of_range);
+}
+
+TEST(MonstersTest, AMonsterWithoutHitPointsIsGone) {
+    Monsters monsters(empty_world(), MonsterConfig{},
+                      std::vector<MonsterSpawn>{{.position = {3.0f, 0.0f, 0.0f}}, {.position = {-3.0f, 0.0f, 0.0f}}});
+    EXPECT_TRUE(monsters.hurt(0, 1000));
+    const Monster& dead = monsters.monsters()[0];
+    EXPECT_EQ(dead.hp, 0);
+    EXPECT_FALSE(dead.alive());
+    EXPECT_FALSE(monsters.hurt(0, 10));
+    EXPECT_EQ(monsters.living(), std::vector<std::size_t>{1});
+    ASSERT_EQ(monsters.bodies().size(), 1U);
+    EXPECT_EQ(monsters.bodies()[0].base, monsters.monsters()[1].position);
+    // It doesn't move, nor attack, nor is it pushed or moved out of the player, while the other monster comes up.
+    const glm::vec3 where = dead.position;
+    const VerticalCylinder player = player_at({2.0f, 0.0f, 0.0f});
+    run(monsters, player, 3.0f);
+    monsters.move_out_of(player);
+    monsters.push(player, {1.0f, 0.0f}, 1.0f);
+    monsters.move_by(0, {1.0f, 0.0f});
+    EXPECT_EQ(dead.position, where);
+    EXPECT_LT(gap(monsters.monsters()[1], player), 0.2f);
+    EXPECT_EQ(monsters.attack(kFrame, player_at(where)), std::vector<std::size_t>{});
+}
+
+TEST(MonstersTest, AMonsterPlacedWithoutHitPointsIsGone) {
+    Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {5.0f, 0.0f, 0.0f}}});
+    monsters.place(0, {2.0f, 7.0f, 0.0f}, 0, 0.0f);
+    EXPECT_FALSE(monsters.monsters()[0].alive());
+    EXPECT_EQ(monsters.monsters()[0].position, glm::vec3(2.0f, 7.0f, 0.0f));
+    EXPECT_TRUE(monsters.bodies().empty());
+    run(monsters, player_at({-5.0f, 0.0f, 0.0f}), 1.0f);
+    EXPECT_EQ(monsters.monsters()[0].position, glm::vec3(2.0f, 7.0f, 0.0f));
+    // A level whose geometry changes doesn't bring it back.
+    const World world = empty_world();
+    monsters.geometry_changed(world, {.min = {-10.0f, -10.0f}, .max = {10.0f, 10.0f}});
+    EXPECT_FALSE(monsters.monsters()[0].alive());
+    EXPECT_TRUE(monsters.living().empty());
 }
 
 TEST(MonstersTest, AMonsterAwayFromTheMeshStaysWhereItIs) {
@@ -680,6 +734,132 @@ TEST(GameMonstersTest, AMonsterMakesWayForAPlayerWhoCantSlideOff) {
     fall_and_slide_off(game);
     EXPECT_NEAR(game.player().position().x, 0.4f, 0.05f);
     EXPECT_LT(game.monsters()[0].position.x, -0.5f);
+}
+
+/// Turns the view of the player of `game` by `pitch` radians, positive up, without moving anything.
+void look(Game& game, float pitch) { game.update({.mouse_rotation = {0.0f, pitch}}, 0.0f); }
+
+/// A game in open_level() with the monster 1.5 m in front of the player, who looks down at it, and knows Burning Hands.
+Game game_with_monster_in_front() {
+    Game game(GameConfig{}, open_level({1.5f, 0.0f, 0.0f}));
+    look(game, -0.3f);
+    EXPECT_TRUE(game.learn(Spell::kBurningHands));
+    return game;
+}
+
+TEST(GameBurningHandsTest, ANewPartyDoesntKnowBurningHands) {
+    Game game(GameConfig{}, open_level({1.5f, 0.0f, 0.0f}));
+    look(game, -0.3f);
+    EXPECT_FALSE(game.magic().knows(Spell::kBurningHands));
+    EXPECT_FALSE(game.cast(Spell::kBurningHands));
+    EXPECT_EQ(game.magic().mana, game.magic().max_mana);
+    EXPECT_EQ(game.monsters()[0].hp, MonsterConfig{}.max_hp);
+    EXPECT_TRUE(game.take_casts().empty());
+    EXPECT_TRUE(game.learn(Spell::kBurningHands));
+    EXPECT_FALSE(game.learn(Spell::kBurningHands));
+    EXPECT_TRUE(game.magic().knows(Spell::kBurningHands));
+}
+
+TEST(GameBurningHandsTest, HurtsTheMonsterInFrontWithinTouch) {
+    Game game = game_with_monster_in_front();
+    const MagicConfig& config = game.magic_config();
+    ASSERT_EQ(game.touched_monster(), std::optional<std::size_t>(0));
+    ASSERT_TRUE(game.cast(Spell::kBurningHands));
+    EXPECT_EQ(game.monsters()[0].hp, MonsterConfig{}.max_hp - config.spell(Spell::kBurningHands).effect_strength);
+    EXPECT_FLOAT_EQ(game.monsters()[0].hit_flash, kMonsterHitFlash);
+    EXPECT_FLOAT_EQ(game.magic().mana, game.magic().max_mana - config.spell(Spell::kBurningHands).cost);
+    EXPECT_EQ(game.take_casts(), std::vector<Spell>{Spell::kBurningHands});
+    // White for kMonsterHitFlash of game time.
+    game.update({}, 0.1f);
+    EXPECT_GT(game.monsters()[0].hit_flash, 0.0f);
+    game.update({}, 0.12f);
+    EXPECT_EQ(game.monsters()[0].hit_flash, 0.0f);
+}
+
+TEST(GameBurningHandsTest, MissesAMonsterThatIsntInFrontOrWithinTouch) {
+    // Looking straight ahead, over its head.
+    Game over(GameConfig{}, open_level({1.5f, 0.0f, 0.0f}));
+    ASSERT_TRUE(over.learn(Spell::kBurningHands));
+    EXPECT_FALSE(over.touched_monster().has_value());
+    // Beyond reach: its body begins 2.6 m ahead.
+    Game far(GameConfig{}, open_level({3.0f, 0.0f, 0.0f}));
+    look(far, -0.1f);
+    ASSERT_TRUE(far.learn(Spell::kBurningHands));
+    EXPECT_FALSE(far.touched_monster().has_value());
+    // The spell is cast all the same, and costs its mana.
+    ASSERT_TRUE(far.cast(Spell::kBurningHands));
+    EXPECT_EQ(far.monsters()[0].hp, MonsterConfig{}.max_hp);
+    EXPECT_LT(far.magic().mana, far.magic().max_mana);
+    EXPECT_EQ(far.monsters()[0].hit_flash, 0.0f);
+    // Behind a wall.
+    Level level = open_level({1.5f, 0.0f, 0.0f});
+    level.world.add_obstacle({.base_center = {0.8f, 0.0f, 0.0f}, .half_size = {0.05f, 3.0f}, .height = 3.0f});
+    Game walled(GameConfig{}, std::move(level));
+    look(walled, -0.3f);
+    EXPECT_FALSE(walled.touched_monster().has_value());
+}
+
+TEST(GameBurningHandsTest, AKilledMonsterIsGoneAndStaysGoneInASave) {
+    Game game = game_with_monster_in_front();
+    const int strength = game.magic_config().spell(Spell::kBurningHands).effect_strength;
+    const int casts = (MonsterConfig{}.max_hp + strength - 1) / strength;
+    for (int i = 0; i < casts; ++i) {
+        ASSERT_TRUE(game.cast(Spell::kBurningHands));
+    }
+    EXPECT_FALSE(game.monsters()[0].alive());
+    EXPECT_FALSE(game.touched_monster().has_value());
+    // The player walks through where it stood, and it doesn't attack.
+    const glm::vec3 where = game.monsters()[0].position;
+    for (int frame = 0; frame < 150; ++frame) {
+        game.update({.forward = 1.0f}, kFrame);
+    }
+    EXPECT_GT(game.player().position().x, where.x + 1.0f);
+    EXPECT_EQ(game.monsters()[0].position, where);
+    EXPECT_FALSE(game.last_monster_attack().has_value());
+
+    const SavedGame save = game.progress_save();
+    EXPECT_EQ(save.progress->monsters[0].hp, 0);
+    EXPECT_TRUE(save.progress->magic.knows(Spell::kBurningHands));
+}
+
+TEST(GameBurningHandsTest, ALoadedGameKeepsDeadMonstersDeadAndTheLearnedSpells) {
+    // A level given to the game can't be loaded, since loading generates the level from its seed.
+    Game game(config_with_monsters(2), 1, LayoutKind::kDebug);
+    ASSERT_TRUE(game.learn(Spell::kBurningHands));
+    SavedGame save = game.progress_save();
+    save.progress->monsters[0].hp = 0;
+    Game loaded(config_with_monsters(2), 1, LayoutKind::kDebug);
+    ASSERT_FALSE(loaded.magic().knows(Spell::kBurningHands));
+    loaded.load(parse_saved_game(save_to_json(save)));
+    EXPECT_FALSE(loaded.monsters()[0].alive());
+    EXPECT_TRUE(loaded.monsters()[1].alive());
+    EXPECT_TRUE(loaded.magic().knows(Spell::kBurningHands));
+    const glm::vec3 where = loaded.monsters()[0].position;
+    for (int frame = 0; frame < 50; ++frame) {
+        loaded.update({}, kFrame);
+    }
+    EXPECT_EQ(loaded.monsters()[0].position, where);
+}
+
+TEST(GameBurningHandsTest, ADoorClosesWhereAKilledMonsterStood) {
+    Level level = make_door_level();
+    level.player_start = {0.0f, -1.3f, 0.0f};
+    level.monsters = {{.position = {0.0f, 3.0f, 0.0f}}};
+    Game game(GameConfig{}, std::move(level));
+    ASSERT_TRUE(game.set_door_open(0, true));
+    for (int frame = 0; frame < 300; ++frame) {
+        game.update({}, kFrame);
+    }
+    ASSERT_TRUE(game.doors()[0].passable());
+    ASSERT_FALSE(game.set_door_open(0, false));
+    // The monster stands in the doorway, in front of the player, who looks down at it.
+    ASSERT_TRUE(game.learn(Spell::kBurningHands));
+    look(game, -0.3f);
+    while (game.monsters()[0].alive()) {
+        ASSERT_EQ(game.touched_monster(), std::optional<std::size_t>(0));
+        ASSERT_TRUE(game.cast(Spell::kBurningHands));
+    }
+    EXPECT_TRUE(game.set_door_open(0, false));
 }
 
 }  // namespace

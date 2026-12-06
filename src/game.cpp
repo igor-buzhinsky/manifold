@@ -194,7 +194,7 @@ void Game::set_hp(std::size_t index, int hp) {
     character.hp = std::clamp(hp, 0, character.max_hp);
 }
 
-void Game::teleport(const glm::vec3& position, std::optional<float> yaw) {
+void Game::teleport(const glm::vec3& position, std::optional<float> yaw, std::optional<float> pitch) {
     player_.set_position(position);
     player_.set_vertical_speed(0.0f);
     player_.set_horizontal_velocity(glm::vec2(0.0f));
@@ -206,6 +206,9 @@ void Game::teleport(const glm::vec3& position, std::optional<float> yaw) {
     time_under_water_ = 0.0f;
     step_progress_ = 1.0f - kFirstStepFraction;
     stroke_progress_ = 1.0f - kFirstStepFraction;
+    if (pitch) {
+        player_.set_view(player_.yaw(), *pitch);
+    }
     if (yaw) {
         player_.rotate(*yaw - player_.yaw(), 0.0f);
     }
@@ -419,6 +422,11 @@ bool Game::cast(Spell spell) {
         case Spell::kMassHeal:
             heal_party(party_, magic_config_.spell(spell).effect_strength);
             break;
+        case Spell::kBurningHands:
+            if (const std::optional<std::size_t> monster = touched_monster()) {
+                monsters_->hurt(*monster, magic_config_.spell(spell).effect_strength);
+            }
+            break;
     }
     casts_.push_back(spell);
     return true;
@@ -594,6 +602,28 @@ Activation Game::activate(std::optional<glm::vec3> direction) {
     return open ? Activation::kOpened : Activation::kClosed;
 }
 
+std::optional<std::size_t> Game::touched_monster() const {
+    if (!monsters_) {
+        return std::nullopt;
+    }
+    const Ray view{.origin = player_.eye_position(), .direction = player_.view_direction()};
+    const std::optional<RayHit> hit = cast_ray(level_.world, doors_, view, kActivationReach);
+    float nearest = hit ? hit->distance : kActivationReach;
+    std::optional<std::size_t> touched;
+    const std::span<const Monster> all = monsters();
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        if (!all[i].alive()) {
+            continue;
+        }
+        const std::optional<float> distance = cast_ray(view, all[i].body(), nearest);
+        if (distance && (!touched || *distance < nearest)) {
+            touched = i;
+            nearest = *distance;
+        }
+    }
+    return touched;
+}
+
 bool Game::set_door_open(std::size_t index, bool open) {
     DoorState& door = doors_.at(index);
     const float target = open ? 1.0f : 0.0f;
@@ -607,7 +637,8 @@ bool Game::set_door_open(std::size_t index, bool open) {
         }
         // A monster on the door's polygons, which reach a little beyond its blocker, would be moved off them.
         for (std::size_t i = 0; i < monsters().size(); ++i) {
-            if (find_contact(monsters()[i].body(), blocker) || monsters_->stands_on_door(i, index)) {
+            if (monsters()[i].alive() &&
+                (find_contact(monsters()[i].body(), blocker) || monsters_->stands_on_door(i, index))) {
                 return false;
             }
         }
@@ -747,6 +778,8 @@ bool Game::slide_off_monsters(float dt, const Blockers& blockers) {
         return false;
     }
     const VerticalCylinder body = player_.body();
+    // The bodies are those of the living monsters.
+    const std::vector<std::size_t> living = monsters_->living();
     // The monsters stood on, the sum of the directions away from their axes, and how far the player is from leaving
     // the one they are furthest on.
     std::vector<std::size_t> under;
@@ -783,7 +816,7 @@ bool Game::slide_off_monsters(float dt, const Blockers& blockers) {
         const glm::vec2 aside = distance > 0.0f ? offset / distance : -away;
         const float overlap = body.radius + monster.radius - distance;
         if (overlap > 0.0f) {
-            monsters_->move_by(index, aside * std::min(step, overlap));
+            monsters_->move_by(living.at(index), aside * std::min(step, overlap));
         }
     }
     return true;

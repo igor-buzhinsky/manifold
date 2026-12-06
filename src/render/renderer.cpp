@@ -248,6 +248,7 @@ constexpr const char* kSpriteVertexShader = R"glsl(
 layout(location = 0) in vec3 a_bottom;
 layout(location = 1) in float a_size;
 layout(location = 2) in float a_aspect;  // Width of the sprite divided by its height.
+layout(location = 3) in float a_white;   // 1 to draw the sprite all white, see SpriteInstance::white.
 
 uniform mat4 u_view_projection;
 uniform vec3 u_right;        // Horizontal unit vector to the right of the camera.
@@ -256,8 +257,10 @@ uniform float u_cut_height;  // See DrawOptions::cut_height. Only used while GL_
 
 out vec3 v_position;
 out vec2 v_uv;
+flat out float v_white;
 
 void main() {
+    v_white = a_white;
     vec2 extent = a_aspect >= 1.0 ? vec2(a_size, a_size / a_aspect) : vec2(a_size * a_aspect, a_size);
     // Bottom left, bottom right, top left, top right.
     vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
@@ -275,6 +278,7 @@ constexpr const char* kSpriteFragmentShaderStart = R"glsl(
 #version 410 core
 in vec3 v_position;
 in vec2 v_uv;
+flat in float v_white;
 
 uniform sampler2D u_texture;
 uniform bool u_lighting;  // If false, the sprite has its plain colors, without lights or shadows.
@@ -290,6 +294,10 @@ void main() {
     vec4 texel = texture(u_texture, v_uv);
     if (texel.a < 0.5) {
         discard;
+    }
+    if (v_white > 0.5) {
+        frag_color = vec4(1.0);
+        return;
     }
     if (!u_lighting) {
         frag_color = vec4(through_water(linear_to_srgb(texel.rgb), v_position), 1.0);
@@ -685,7 +693,27 @@ struct SpriteInstance {
     glm::vec3 bottom;  ///< See BagView::bottom.
     float size;        ///< See BagView::size.
     float aspect;      ///< Width of the sprite divided by its height.
+    /// 1 to draw the sprite all white where its picture covers it, e.g. a monster that was hurt, see
+    /// Monster::hit_flash, or 0 to draw it as usual.
+    float white = 0.0f;
 };
+
+/// The sprites of the living monsters: each as wide as its body and as high, all white while Monster::hit_flash lasts.
+std::vector<SpriteInstance> monster_sprites(std::span<const Monster> monsters) {
+    std::vector<SpriteInstance> instances;
+    instances.reserve(monsters.size());
+    for (const Monster& monster : monsters) {
+        if (!monster.alive()) {
+            continue;
+        }
+        const float width = 2.0f * monster.radius;
+        instances.push_back({.bottom = monster.position,
+                             .size = std::max(width, monster.height),
+                             .aspect = monster.height > 0.0f ? width / monster.height : 1.0f,
+                             .white = monster.hit_flash > 0.0f ? 1.0f : 0.0f});
+    }
+    return instances;
+}
 
 /// Uploads an image as a repeating texture with nearest-neighbour filtering and mipmaps.
 ///
@@ -861,9 +889,10 @@ Renderer::Renderer(const World& world, const Image& texture, std::span<const Ima
     set_vertex_attribute(0, 3, sizeof(SpriteInstance), offsetof(SpriteInstance, bottom));
     set_vertex_attribute(1, 1, sizeof(SpriteInstance), offsetof(SpriteInstance, size));
     set_vertex_attribute(2, 1, sizeof(SpriteInstance), offsetof(SpriteInstance, aspect));
-    glVertexAttribDivisor(0, 1);
-    glVertexAttribDivisor(1, 1);
-    glVertexAttribDivisor(2, 1);
+    set_vertex_attribute(3, 1, sizeof(SpriteInstance), offsetof(SpriteInstance, white));
+    for (GLuint location = 0; location < 4; ++location) {
+        glVertexAttribDivisor(location, 1);
+    }
     glBindVertexArray(0);
 
     glGenVertexArrays(1, &marker_vertex_array_);
@@ -1090,7 +1119,8 @@ void Renderer::draw_sprites(const Camera& camera, const glm::mat4& view_projecti
         std::vector<SpriteInstance> instances;
         for (const BagView& bag : bags) {
             if (std::min(bag.size_index, bag_textures_.size() - 1) == size) {
-                instances.push_back({.bottom = bag.bottom, .size = bag.size, .aspect = bag_aspects_[size]});
+                instances.push_back(
+                    {.bottom = bag.bottom, .size = bag.size, .aspect = bag_aspects_[size], .white = 0.0f});
             }
         }
         if (!instances.empty()) {
@@ -1103,15 +1133,10 @@ void Renderer::draw_sprites(const Camera& camera, const glm::mat4& view_projecti
         const glm::vec3 facing = glm::cross(right, upright);
         glUniform3fv(glGetUniformLocation(sprite_program_, "u_normal"), 1, glm::value_ptr(facing));
         glUniform3fv(glGetUniformLocation(sprite_program_, "u_up"), 1, glm::value_ptr(upright));
-        std::vector<SpriteInstance> instances;
-        instances.reserve(monsters.size());
-        for (const Monster& monster : monsters) {
-            const float width = 2.0f * monster.radius;
-            instances.push_back({.bottom = monster.position,
-                                 .size = std::max(width, monster.height),
-                                 .aspect = monster.height > 0.0f ? width / monster.height : 1.0f});
+        const std::vector<SpriteInstance> instances = monster_sprites(monsters);
+        if (!instances.empty()) {
+            draw(monster_texture_, instances);
         }
-        draw(monster_texture_, instances);
     }
     glEnable(GL_CULL_FACE);
     glBindTexture(GL_TEXTURE_2D, texture_);

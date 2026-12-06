@@ -1683,7 +1683,8 @@ void apply_requests(Ui& ui, manifold::ConsoleState& state, LevelSession& level, 
     if (std::exchange(state.spellbook, false) &&
         dynamic_cast<const manifold::SpellbookScreen*>(ui.screens.top()) == nullptr) {
         ui.screens.push(std::make_unique<manifold::SpellbookScreen>(
-            game.magic_config(), game.magic(), [&game](manifold::Spell spell) { return game.cast(spell); }));
+            game.magic_config(), game.magic(), [&game](manifold::Spell spell) { return game.cast(spell); },
+            game.magic().known));
     }
 }
 

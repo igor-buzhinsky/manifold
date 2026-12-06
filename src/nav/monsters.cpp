@@ -91,7 +91,7 @@ std::optional<MeshPoint> point_beside(const dtNavMeshQuery& query, const dtQuery
 /// The height of the floor under the monsters that `player` stands on, or nothing if they stand on none.
 std::optional<float> floor_under_heads(std::span<const Monster> monsters, const VerticalCylinder& player) {
     for (const Monster& monster : monsters) {
-        if (stands_on(player, monster.body())) {
+        if (monster.alive() && stands_on(player, monster.body())) {
             return monster.position.z;
         }
     }
@@ -188,6 +188,7 @@ void Monsters::read_crowd() {
 }
 
 void Monsters::update(float dt, const VerticalCylinder& player) {
+    fade_hit_flashes(dt);
     // The point of the mesh nearest to the player's feet, where the monsters go, also far below a player who swims or
     // flies.
     const dtNavMeshQuery* query = crowd_->getNavMeshQuery();
@@ -275,13 +276,45 @@ void Monsters::move_out_of(const VerticalCylinder& player) {
     }
 }
 
+void Monsters::fade_hit_flashes(float dt) {
+    for (Monster& monster : monsters_) {
+        monster.hit_flash = std::max(monster.hit_flash - dt, 0.0f);
+    }
+}
+
+std::vector<std::size_t> Monsters::living() const {
+    std::vector<std::size_t> indices;
+    for (std::size_t i = 0; i < monsters_.size(); ++i) {
+        if (monsters_[i].alive()) {
+            indices.push_back(i);
+        }
+    }
+    return indices;
+}
+
 std::vector<VerticalCylinder> Monsters::bodies() const {
     std::vector<VerticalCylinder> bodies;
     bodies.reserve(monsters_.size());
     for (const Monster& monster : monsters_) {
-        bodies.push_back(monster.body());
+        if (monster.alive()) {
+            bodies.push_back(monster.body());
+        }
     }
     return bodies;
+}
+
+bool Monsters::hurt(std::size_t index, int damage) {
+    Monster& monster = monsters_.at(index);
+    if (!monster.alive()) {
+        return false;
+    }
+    monster.hp = std::max(monster.hp - std::max(damage, 0), 0);
+    monster.hit_flash = kMonsterHitFlash;
+    if (monster.alive()) {
+        return false;
+    }
+    remove_agent(index);
+    return true;
 }
 
 void Monsters::push(const VerticalCylinder& player, const glm::vec2& direction, float distance) {
@@ -391,8 +424,8 @@ void Monsters::geometry_changed(const World& world, const Box2& area) {
     for (std::size_t i = 0; i < monsters_.size(); ++i) {
         targets_[i].reset();
         const dtCrowdAgent* agent = agents_[i] >= 0 ? crowd_->getAgent(agents_[i]) : nullptr;
-        if (agent != nullptr && agent->state != DT_CROWDAGENT_STATE_INVALID &&
-            query->isValidPolyRef(agent->corridor.getFirstPoly(), crowd_->getFilter(0))) {
+        if (!monsters_[i].alive() || (agent != nullptr && agent->state != DT_CROWDAGENT_STATE_INVALID &&
+                                      query->isValidPolyRef(agent->corridor.getFirstPoly(), crowd_->getFilter(0)))) {
             continue;
         }
         if (const std::optional<glm::vec3> point = nav_mesh_->nearest_point(monsters_[i].position, extents)) {
@@ -417,10 +450,23 @@ void Monsters::place(std::size_t index, const glm::vec3& position, int hp, float
     Monster& monster = monsters_.at(index);
     monster.hp = std::clamp(hp, 0, monster.max_hp);
     monster.attack_cooldown = std::clamp(attack_cooldown, 0.0f, config_.attack_interval);
+    monster.hit_flash = 0.0f;
+    remove_agent(index);
+    if (monster.alive()) {
+        add_agent(index, position);
+    } else {
+        monster.position = position;
+        monster.velocity = glm::vec3(0.0f);
+    }
+}
+
+void Monsters::remove_agent(std::size_t index) {
     if (agents_[index] >= 0) {
         crowd_->removeAgent(agents_[index]);
+        agents_[index] = -1;
     }
-    add_agent(index, position);
+    approaching_[index] = false;
+    targets_[index].reset();
 }
 
 bool within_attack_reach(const VerticalCylinder& monster, const VerticalCylinder& player, float reach) {

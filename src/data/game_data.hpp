@@ -35,9 +35,10 @@ public:
 
 /// Reads the spells from the text of kSpellsFileName into `magic`: an object with a field for each spell, named by
 /// spell_key(), whose value is an object with `name` and `description` (strings that aren't empty), `cost` (mana, 0 or
-/// more), and the numbers of spell_fields(): `duration` (seconds, positive) for a spell that lasts, and
-/// `effect_strength` (a positive integer) for one with an effect strength, e.g.
-/// `{"candlelight": {"name": "Candlelight", "description": "...", "cost": 5, "duration": 60}, ...}`. A spell has
+/// more), `available_from_start` (true or false, see SpellType::available_from_start), and the numbers of
+/// spell_fields(): `duration` (seconds, positive) for a spell that lasts, and `effect_strength` (a positive integer)
+/// for one with an effect strength, e.g. `{"candlelight": {"name": "Candlelight", "description": "...", "cost": 5,
+/// "available_from_start": true, "duration": 60}, ...}`. A spell has
 /// neither field if spell_fields() doesn't name it. The description of a spell with an effect strength must tell it
 /// with kEffectStrengthPlaceholder, and descriptions have no other braces.
 ///

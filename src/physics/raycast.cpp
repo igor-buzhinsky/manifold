@@ -3,12 +3,14 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <optional>
 #include <span>
 #include <utility>
 #include <vector>
 
 #include <glm/common.hpp>
+#include <glm/geometric.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <glm/vector_relational.hpp>
@@ -70,6 +72,47 @@ void cast_ray_at_chests(const World& world, const Ray& ray, const Box2& box, flo
 }
 
 }  // namespace
+
+std::optional<float> cast_ray(const Ray& ray, const VerticalCylinder& cylinder, float max_distance) {
+    // The ray is within the cylinder from `enter` to `exit` along it: both within its round side and between its
+    // bottom and top.
+    float enter = -std::numeric_limits<float>::infinity();
+    float exit = std::numeric_limits<float>::infinity();
+    const glm::vec2 offset = glm::vec2(ray.origin) - glm::vec2(cylinder.base);
+    const glm::vec2 direction(ray.direction);
+    const float a = glm::dot(direction, direction);
+    const float c = glm::dot(offset, offset) - (cylinder.radius * cylinder.radius);
+    if (a > 0.0f) {
+        const float b = glm::dot(offset, direction);
+        const float discriminant = (b * b) - (a * c);
+        if (discriminant < 0.0f) {
+            return std::nullopt;
+        }
+        const float root = std::sqrt(discriminant);
+        enter = (-b - root) / a;
+        exit = (-b + root) / a;
+    } else if (c > 0.0f) {
+        return std::nullopt;  // Straight up or down, beside the cylinder.
+    }
+    const float bottom = cylinder.base.z - ray.origin.z;
+    const float top = bottom + cylinder.height;
+    if (ray.direction.z != 0.0f) {
+        const float to_bottom = bottom / ray.direction.z;
+        const float to_top = top / ray.direction.z;
+        enter = std::max(enter, std::min(to_bottom, to_top));
+        exit = std::min(exit, std::max(to_bottom, to_top));
+    } else if (bottom > 0.0f || top < 0.0f) {
+        return std::nullopt;  // Level, below or above the cylinder.
+    }
+    if (enter > exit || exit < 0.0f) {
+        return std::nullopt;
+    }
+    const float distance = std::max(enter, 0.0f);
+    if (distance > max_distance) {
+        return std::nullopt;
+    }
+    return distance;
+}
 
 std::optional<float> cast_ray(const Ray& ray, const Obstacle& obstacle, float max_distance) {
     // In the obstacle's frame, it is the axis-aligned box from (-half_size, 0) to (half_size, height).

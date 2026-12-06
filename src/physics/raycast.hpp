@@ -8,6 +8,7 @@
 #include <glm/vec3.hpp>
 
 #include "world/door.hpp"
+#include "world/geometry.hpp"
 #include "world/obstacle.hpp"
 #include "world/world.hpp"
 
@@ -27,6 +28,15 @@ struct Ray {
 /// \return The distance from the origin to where the ray enters the obstacle, 0 if the origin is inside it or on its
 ///         surface, or nothing if the ray misses it within `max_distance`.
 std::optional<float> cast_ray(const Ray& ray, const Obstacle& obstacle, float max_distance);
+
+/// Finds where a ray enters an upright cylinder, such as the body of a monster.
+///
+/// \param ray          The ray.
+/// \param cylinder     The cylinder.
+/// \param max_distance How far along the ray to look, in metres.
+/// \return The distance from the origin to where the ray enters the cylinder, 0 if the origin is inside it or on its
+///         surface, or nothing if the ray misses it within `max_distance`.
+std::optional<float> cast_ray(const Ray& ray, const VerticalCylinder& cylinder, float max_distance);
 
 /// What kind of thing a ray hit.
 enum class RayTarget : std::uint8_t {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -125,22 +126,28 @@ struct SavedGame {
 /// saves are refused instead of giving other levels.
 inline constexpr int kSaveFormatVersion = 6;
 
+/// The spells that the party knows in a save made before the party learned spells, which has no `known_spells`: all
+/// spells that there were then.
+inline constexpr std::array<Spell, 4> kSpellsKnownInOldSaves{Spell::kCandlelight, Spell::kLevitate,
+                                                             Spell::kWaterbreathing, Spell::kMassHeal};
+
 /// Writes a save as JSON: an object with `version` (kSaveFormatVersion), `seed`, `level_number`, `time`, `party`,
-/// `mana`, `max_mana`, `spells`, `inventory`, only if the layout was given, `layout` with its name, see
+/// `mana`, `max_mana`, `known_spells`, `spells`, `inventory`, only if the layout was given, `layout` with its name, see
 /// layout_name(), and only if the save has SavedGame::progress, `progress`.
 ///
 /// `party` is an array with an object for each character: `portrait` (null for none, otherwise an object with the
 /// `key` of the portrait, see asset_key_name(), and its `index` among the files of the key), `gender` (see
-/// gender_name()), `hp` and `max_hp`. `spells` is an array with an object for each spell in effect, in the order of
+/// gender_name()), `hp` and `max_hp`. `known_spells` is an array of the keys of PartyMagic::known, see spell_key().
+/// `spells` is an array with an object for each spell in effect, in the order of
 /// PartyMagic::spells: `spell` (see spell_key()) and `remaining` (seconds). `inventory` is an array of the keys of
 /// the party's stacks of items, see SavedGame::inventory, each an object with the `item` key and the `count` of items.
 ///
-/// `progress` is an object with `time`, `party`, `mana`, `max_mana`, `spells` and `inventory` as above, `player` (an
-/// object with `position` [x, y, z], `yaw`, `pitch`, `vertical_speed`, `horizontal_velocity` [x, y] and `on_ground`),
-/// `doors` (an array with an object of `openness` and `target` for each door), `chests` (an array with an array of
-/// stacks of items for each chest, as in `inventory`), `piles` (an array with an object for each pile of items on
-/// the floor: its `center` [x, y, z] and its `items`, stacks as in `inventory`), `breath` (an object with `air`
-/// and `drowning_time`, see Breath) and `monsters` (an array with an object of `position` [x, y, z], `hp` and
+/// `progress` is an object with `time`, `party`, `mana`, `max_mana`, `known_spells`, `spells` and `inventory` as above,
+/// `player` (an object with `position` [x, y, z], `yaw`, `pitch`, `vertical_speed`, `horizontal_velocity` [x, y] and
+/// `on_ground`), `doors` (an array with an object of `openness` and `target` for each door), `chests` (an array with an
+/// array of stacks of items for each chest, as in `inventory`), `piles` (an array with an object for each pile of items
+/// on the floor: its `center` [x, y, z] and its `items`, stacks as in `inventory`), `breath` (an object with `air` and
+/// `drowning_time`, see Breath) and `monsters` (an array with an object of `position` [x, y, z], `hp` and
 /// `attack_cooldown` for each monster).
 std::string save_to_json(const SavedGame& save);
 
@@ -150,7 +157,9 @@ std::string save_to_json(const SavedGame& save);
 ///         such as a negative level number or an unknown layout. A party must have at least one character, and each
 ///         a positive `max_hp`, an `hp` from 0 to it, and a portrait that is null or of a portrait key with a
 ///         non-negative index, which may be beyond the files of the key, see AssetMapping::path(). `max_mana`
-///         must be positive and `mana` from 0 to it. Each spell must be known, last (see SpellFields::duration),
+///         must be positive and `mana` from 0 to it. `known_spells` must name each spell at most once, by its key; a
+///         save without it, made before spells were learned, knows kSpellsKnownInOldSaves. Each spell in effect must
+///         be one of kAllSpells (not necessarily one that the party knows), last (see SpellFields::duration),
 ///         appear at most once, and have a positive `remaining` time, which Game::load() cuts to the spell's duration.
 ///         `inventory` must be an array of stacks, each with a string `item` and a positive `count`, or a string, the
 ///         key of one item, as saves made before stacking have; a save without it, made before the party had items, has

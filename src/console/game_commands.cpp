@@ -173,6 +173,11 @@ std::string describe_monsters(const Game& game) {
     const std::span<const Monster> monsters = game.monsters();
     for (std::size_t i = 0; i < monsters.size(); ++i) {
         const Monster& monster = monsters[i];
+        if (!monster.alive()) {
+            text += std::format("\nMonster {}: dead, at ({:.2f}, {:.2f}, {:.2f})", i, monster.position.x,
+                                monster.position.y, monster.position.z);
+            continue;
+        }
         text += std::format(
             "\nMonster {}: at ({:.2f}, {:.2f}, {:.2f}), {:.2f} m from the player, speed {:.2f} m/s, "
             "{}/{} HP, can attack in {:.2f} s",
@@ -182,11 +187,36 @@ std::string describe_monsters(const Game& game) {
     return text;
 }
 
+/// Adds the teleport command.
+void add_teleport_command(Console& console, Game& game) {
+    const std::string teleport_usage = "teleport X Y Z [YAW [PITCH]]";
+    console.add("teleport", teleport_usage,
+                "Moves the player's feet to (X, Y, Z), without checking for obstacles, facing YAW degrees and looking "
+                "up by PITCH degrees if given.",
+                [&game, teleport_usage](std::span<const std::string> arguments) {
+                    if (arguments.size() != 3 && arguments.size() != 4) {
+                        expect_count(arguments, 5, teleport_usage);
+                    }
+                    const glm::vec3 position{parse_float_argument(arguments[0]), parse_float_argument(arguments[1]),
+                                             parse_float_argument(arguments[2])};
+                    std::optional<float> yaw;
+                    std::optional<float> pitch;
+                    if (arguments.size() >= 4) {
+                        yaw = to_radians(parse_float_argument(arguments[3]));
+                    }
+                    if (arguments.size() == 5) {
+                        pitch = to_radians(parse_float_argument(arguments[4]));
+                    }
+                    game.teleport(position, yaw, pitch);
+                });
+}
+
 /// Adds the commands that inspect and move the player and the camera: level_info, monster_info, player_info, camera,
 /// teleport, walk, run, next_level, load, water and noclip.
 void add_player_commands(Console& console, CommandQueue& queue, Game& game, ConsoleState& state) {
     add_walk_commands(console, state);
     add_water_command(console, game);
+    add_teleport_command(console, game);
     console.add("level_info", "level_info",
                 "Describes the level, depending on its layout, its texture, its ambient light and its water.",
                 [&game, &state](std::span<const std::string> arguments) {
@@ -235,22 +265,6 @@ void add_player_commands(Console& console, CommandQueue& queue, Game& game, Cons
                                    .yaw = to_radians(parse_float_argument(arguments[3])),
                                    .pitch = to_radians(pitch)};
                     }
-                });
-
-    const std::string teleport_usage = "teleport X Y Z [YAW]";
-    console.add("teleport", teleport_usage,
-                "Moves the player's feet to (X, Y, Z), without checking for obstacles, facing YAW degrees if given.",
-                [&game, teleport_usage](std::span<const std::string> arguments) {
-                    if (arguments.size() != 3) {
-                        expect_count(arguments, 4, teleport_usage);
-                    }
-                    const glm::vec3 position{parse_float_argument(arguments[0]), parse_float_argument(arguments[1]),
-                                             parse_float_argument(arguments[2])};
-                    std::optional<float> yaw;
-                    if (arguments.size() == 4) {
-                        yaw = to_radians(parse_float_argument(arguments[3]));
-                    }
-                    game.teleport(position, yaw);
                 });
 
     console.add("next_level", "next_level", "Starts the next level, as if the player reached the exit.",
@@ -352,7 +366,7 @@ std::string describe_magic(const PartyMagic& magic, const MagicConfig& config) {
     return text;
 }
 
-/// The names of all spells, for messages: `candlelight|levitate|waterbreathing`.
+/// The keys of all spells, for messages: `candlelight|levitate|...`.
 std::string spell_names() {
     std::string names;
     for (const Spell spell : kAllSpells) {
@@ -361,9 +375,76 @@ std::string spell_names() {
     return names;
 }
 
-/// Adds the commands that inspect and change the party and its magic: party, hp, cast and mana.
+/// The spell that `key` names, see spell_key().
+///
+/// \throws CommandError if it names none.
+Spell parse_spell_argument(const std::string& key) {
+    const std::optional<Spell> spell = parse_spell_key(key);
+    if (!spell) {
+        throw CommandError("no such spell: " + key + ", expected " + spell_names());
+    }
+    return *spell;
+}
+
+/// What Burning Hands did to the monster `touched` of `game`, if any, for the log after `cast`, e.g.
+/// `, monster 2: 65/100 HP`.
+std::string describe_burned(const Game& game, std::optional<std::size_t> touched) {
+    if (!touched) {
+        return ", no monster within touch";
+    }
+    const Monster& monster = game.monsters()[*touched];
+    return monster.alive() ? std::format(", monster {}: {}/{} HP", *touched, monster.hp, monster.max_hp)
+                           : std::format(", monster {}: killed", *touched);
+}
+
+/// Adds the commands that cast spells and teach them to the party: cast and learn.
+void add_spell_commands(Console& console, Game& game) {
+    const std::string cast_usage = "cast " + spell_names();
+    console.add(
+        "cast", cast_usage, "Casts a spell, as the spellbook does, if the party knows it and has enough mana for it.",
+        [&game, cast_usage](std::span<const std::string> arguments) {
+            expect_count(arguments, 1, cast_usage);
+            const Spell spell = parse_spell_argument(arguments[0]);
+            const SpellType& type = game.magic_config().spell(spell);
+            if (!game.magic().knows(spell)) {
+                throw CommandError(
+                    std::format("the party doesn't know {}: learn it with learn {}", type.name, spell_key(spell)));
+            }
+            // Burning Hands hurts the monster that the player looks at.
+            const std::optional<std::size_t> touched =
+                spell == Spell::kBurningHands ? game.touched_monster() : std::nullopt;
+            if (!game.cast(spell)) {
+                throw CommandError(std::format("not enough mana for {}: it costs {:g}, the party has {:.1f}", type.name,
+                                               type.cost, game.magic().mana));
+            }
+            std::string hit_points;
+            for (const Character& character : game.party()) {
+                hit_points += std::format("{}{}/{}", hit_points.empty() ? "" : ", ", character.hp, character.max_hp);
+            }
+            const std::string target = spell == Spell::kBurningHands ? describe_burned(game, touched) : "";
+            log_info("Cast {}: {}, hit points: {}{}", type.name, describe_magic(game.magic(), game.magic_config()),
+                     hit_points, target);
+        });
+
+    const std::string learn_usage = "learn " + spell_names();
+    console.add("learn", learn_usage, "Lets the party know a spell, so that it can cast it (a cheat).",
+                [&game, learn_usage](std::span<const std::string> arguments) {
+                    expect_count(arguments, 1, learn_usage);
+                    const Spell spell = parse_spell_argument(arguments[0]);
+                    const std::string& name = game.magic_config().spell(spell).name;
+                    if (!game.learn(spell)) {
+                        log_info("The party already knows {}", name);
+                        return;
+                    }
+                    log_info("The party learned {}", name);
+                });
+}
+
+/// Adds the commands that inspect and change the party and its magic: party, hp and mana, and those of
+/// add_spell_commands().
 void add_party_commands(Console& console, Game& game) {
-    console.add("party", "party", "Lists the characters of the party: their gender, hit points and portrait.",
+    console.add("party", "party",
+                "Lists the characters of the party: their gender, hit points and portrait, and the party's magic.",
                 [&game](std::span<const std::string> arguments) {
                     expect_count(arguments, 0, "party");
                     const std::span<const Character> party = game.party();
@@ -376,8 +457,12 @@ void add_party_commands(Console& console, Game& game) {
                             character.max_hp,
                             portrait ? std::format("{} {}", asset_key_name(portrait->key), portrait->index) : "none");
                     }
-                    log_info("Party of {}, {}{}", party.size(), describe_magic(game.magic(), game.magic_config()),
-                             list);
+                    std::string known;
+                    for (const Spell spell : game.magic().known) {
+                        known += (known.empty() ? "" : ", ") + game.magic_config().spell(spell).name;
+                    }
+                    log_info("Party of {}, {}, known spells: {}{}", party.size(),
+                             describe_magic(game.magic(), game.magic_config()), known.empty() ? "none" : known, list);
                 });
 
     const std::string hp_usage = "hp N VALUE";
@@ -395,28 +480,6 @@ void add_party_commands(Console& console, Game& game) {
                         throw CommandError(std::format("hit points must be from 0 to {}: {}", max_hp, arguments[1]));
                     }
                     game.set_hp(character, hp);
-                });
-
-    const std::string cast_usage = "cast " + spell_names();
-    console.add("cast", cast_usage, "Casts a spell, as the spellbook does, if the party has enough mana for it.",
-                [&game, cast_usage](std::span<const std::string> arguments) {
-                    expect_count(arguments, 1, cast_usage);
-                    const std::optional<Spell> spell = parse_spell_key(arguments[0]);
-                    if (!spell) {
-                        throw CommandError("no such spell: " + arguments[0] + ", expected " + spell_names());
-                    }
-                    if (!game.cast(*spell)) {
-                        const SpellType& type = game.magic_config().spell(*spell);
-                        throw CommandError(std::format("not enough mana for {}: it costs {:g}, the party has {:.1f}",
-                                                       type.name, type.cost, game.magic().mana));
-                    }
-                    std::string hit_points;
-                    for (const Character& character : game.party()) {
-                        hit_points +=
-                            std::format("{}{}/{}", hit_points.empty() ? "" : ", ", character.hp, character.max_hp);
-                    }
-                    log_info("Cast {}: {}, hit points: {}", game.magic_config().spell(*spell).name,
-                             describe_magic(game.magic(), game.magic_config()), hit_points);
                 });
 
     const std::string mana_usage = "mana VALUE";
@@ -801,6 +864,7 @@ void add_game_commands(Console& console, CommandQueue& queue, Game& game, Consol
     add_door_commands(console, game);
     add_activate_command(console, game);
     add_party_commands(console, game);
+    add_spell_commands(console, game);
     add_item_commands(console, queue, game, state);
     add_pile_commands(console, game);
     add_view_commands(console, queue, state);

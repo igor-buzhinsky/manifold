@@ -9,11 +9,12 @@ here doesn't break them, except a test that these files load without problems or
 - `items.json`: all kinds of items, with their names, values, weights and chances, see the Items section of
   [DEBUGGING.md](../DEBUGGING.md#items). Their icons are listed under `ITEM_ICONS` of `assets/asset_mapping.json`. An
   item with a wrong field is left out, with a warning.
-- `spells.json`: each spell by its key (`candlelight`, `levitate`, `waterbreathing`, `mass_heal`), which saves, the
-  `cast` command and `SPELL_SOUNDS` of `assets/asset_mapping.json` use, with its `name` as the screen shows it, its
-  `description` as the spellbook shows it and its `cost` in mana. A spell that lasts has its `duration` in seconds of
-  game time, and a spell with a strength, such as the hit points that `mass_heal` heals, has its `effect_strength`, a
-  positive whole number. Which of the two a spell has is in code (`spell_fields()` in `src/party/spells.hpp`), and a
+- `spells.json`: each spell by its key (`candlelight`, `levitate`, `waterbreathing`, `mass_heal`, `burning_hands`),
+  which saves, the `cast` and `learn` commands and `SPELL_SOUNDS` of `assets/asset_mapping.json` use, with its `name`
+  as the screen shows it, its `description` as the spellbook shows it, its `cost` in mana and `available_from_start`,
+  whether a new party knows it (`true`) or must learn it first (`false`, so far only with the `learn` command). A spell that lasts has its `duration` in seconds of
+  game time, and a spell with a strength, such as the hit points that `mass_heal` heals or the damage that
+  `burning_hands` deals, has its `effect_strength`, a positive whole number. Which of the two a spell has is in code (`spell_fields()` in `src/party/spells.hpp`), and a
   spell without one must leave its field out: Mass Heal takes effect at once, so it has no `duration`. The spellbook
   shows the duration, but not the strength: the description tells it with the placeholder `{effect_strength}`, e.g.
   `"Instantly heals {effect_strength} HP for all living party members."`, which a spell with a strength must have and

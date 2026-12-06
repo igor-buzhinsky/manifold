@@ -331,12 +331,26 @@ public:
     /// \throws std::out_of_range if there is no such character.
     void set_hp(std::size_t index, int hp);
 
-    /// Casts a spell for the party, if it has enough mana, see PartyMagic::cast(). A spell that is cast is added to
-    /// take_casts(). A spell that takes effect at once (without SpellFields::duration) does it here: Mass Heal heals
-    /// each living character by its SpellType::effect_strength, see heal_party().
+    /// Casts a spell for the party, if it knows it and has enough mana, see PartyMagic::cast(). A spell that is cast is
+    /// added to take_casts(). A spell that takes effect at once (without SpellFields::duration) does it here: Mass Heal
+    /// heals each living character by its SpellType::effect_strength, see heal_party(), and Burning Hands deals as
+    /// much damage to the monster of touched_monster(), see Monsters::hurt(), which disappears if it dies. Burning
+    /// Hands is cast, and costs its mana, also when no monster is within touch.
     ///
-    /// \return False, with nothing changed, if the party has less mana than the spell costs.
+    /// \return False, with nothing changed, if the party doesn't know the spell or has less mana than it costs.
     bool cast(Spell spell);
+
+    /// Lets the party know a spell, e.g. as a cheat, see PartyMagic::learn().
+    ///
+    /// \return False if it knows it already.
+    bool learn(Spell spell) { return magic_.learn(spell); }
+
+    /// The living monster that the center of the player's view points at within kActivationReach of the eyes, as for
+    /// activate(), if any: the nearest whose body the view meets, unless walls, slabs, doors that aren't passable or
+    /// chests are nearer.
+    ///
+    /// \return The index of the monster in monsters(), or nothing.
+    std::optional<std::size_t> touched_monster() const;
 
     /// Sets the party's mana, e.g. as a cheat. It is clamped to [0, PartyMagic::max_mana].
     void set_mana(float mana) { magic_.set_mana(mana); }
@@ -391,7 +405,10 @@ public:
     ///
     /// \param position The point between the player's feet.
     /// \param yaw      Direction to face, in radians counter-clockwise from +x, or none to keep it.
-    void teleport(const glm::vec3& position, std::optional<float> yaw = std::nullopt);
+    /// \param pitch    How far to look up, in radians, negative down, clamped as by Player::rotate(), or none to keep
+    ///                 it.
+    void teleport(const glm::vec3& position, std::optional<float> yaw = std::nullopt,
+                  std::optional<float> pitch = std::nullopt);
 
     /// Whether noclip is on: the player flies through obstacles and walls.
     bool noclip() const { return noclip_; }
@@ -500,7 +517,8 @@ public:
     bool levitating() const { return magic_.active(Spell::kLevitate); }
     /// The state of each door of World::doors(), in the same order.
     std::span<const DoorState> doors() const { return doors_; }
-    /// The monsters of the level, in the order of Level::monsters, see Monsters. None in a level without spawns.
+    /// The monsters of the level, in the order of Level::monsters, see Monsters, also the dead ones, which are gone
+    /// from the level, see Monster::alive(). None in a level without spawns.
     std::span<const Monster> monsters() const;
     /// The navigation mesh that the monsters walk on, or none in a level without monsters, which doesn't build one.
     const NavMesh* nav_mesh() const { return monsters_ ? &monsters_->nav_mesh() : nullptr; }
@@ -624,7 +642,8 @@ private:
     /// monster doesn't walk, see Monsters, so the player leaves it within (radius of the player + radius of the
     /// monster) / slide_off_speed, or half that where both move. Nothing happens with noclip or Levitate.
     ///
-    /// \param blockers What the player collides with, whose bodies are those of the monsters, in their order.
+    /// \param blockers What the player collides with, whose bodies are those of the living monsters, in the order of
+    ///                 Monsters::living().
     /// \return Whether the player stood on a monster.
     bool slide_off_monsters(float dt, const Blockers& blockers);
 

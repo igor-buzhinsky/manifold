@@ -66,17 +66,23 @@ TEST(GameDataTest, TheGameLoadsItsDataFilesWithoutWarnings) {
 
 TEST(GameDataTest, ReadsTheSpells) {
     Json json = shipped(kSpellsFileName);
-    json["levitate"] = {{"name", "Float"}, {"description", "Up."}, {"cost", 2.5}, {"duration", 30}};
+    json["levitate"] = {
+        {"name", "Float"}, {"description", "Up."}, {"cost", 2.5}, {"available_from_start", false}, {"duration", 30}};
     MagicConfig magic;
     parse_spells(json.dump(), "spells.json", magic);
-    EXPECT_EQ(magic.spell(Spell::kLevitate),
-              (SpellType{.name = "Float", .description = "Up.", .cost = 2.5f, .duration = 30.0f}));
+    EXPECT_EQ(
+        magic.spell(Spell::kLevitate),
+        (SpellType{
+            .name = "Float", .description = "Up.", .cost = 2.5f, .duration = 30.0f, .available_from_start = false}));
 }
 
 TEST(GameDataTest, ReadsTheEffectStrengthOfASpellThatTakesEffectAtOnce) {
     Json json = shipped(kSpellsFileName);
-    json["mass_heal"] = {
-        {"name", "Heal"}, {"description", "Heals {effect_strength}."}, {"cost", 3}, {"effect_strength", 7}};
+    json["mass_heal"] = {{"name", "Heal"},
+                         {"description", "Heals {effect_strength}."},
+                         {"cost", 3},
+                         {"available_from_start", true},
+                         {"effect_strength", 7}};
     MagicConfig magic;
     parse_spells(json.dump(), "spells.json", magic);
     EXPECT_EQ(
@@ -109,6 +115,28 @@ TEST(GameDataTest, SpellsHaveOnlyTheirFieldsAndTellTheirStrength) {
                          "spells.json: mass_heal description has a placeholder other than {effect_strength}"));
     EXPECT_TRUE(contains(problems([](Json& json) { json["levitate"]["description"] = "Up {effect_strength} m."; }),
                          "spells.json: levitate description has a placeholder, but the spell has no effect strength"));
+}
+
+TEST(GameDataTest, OnlyBurningHandsIsNotAvailableFromTheStart) {
+    const GameData data = load_game_data(MANIFOLD_DATA_DIR);
+    for (const Spell spell : kAllSpells) {
+        EXPECT_EQ(data.game.magic.spell(spell).available_from_start, spell != Spell::kBurningHands) << spell_key(spell);
+    }
+    EXPECT_EQ(data.game.magic.spell(Spell::kBurningHands).effect_strength, 35);
+    EXPECT_EQ(data.game.magic.spell(Spell::kBurningHands).cost, 10.0f);
+}
+
+TEST(GameDataTest, ASpellMustTellWhetherItIsAvailableFromTheStart) {
+    const auto problems = [](const std::function<void(Json&)>& change) {
+        Json json = shipped(kSpellsFileName);
+        change(json);
+        MagicConfig magic;
+        return problems_of([&] { parse_spells(json.dump(), "spells.json", magic); });
+    };
+    EXPECT_TRUE(contains(problems([](Json& json) { json["levitate"].erase("available_from_start"); }),
+                         "spells.json: levitate.available_from_start is missing"));
+    EXPECT_TRUE(contains(problems([](Json& json) { json["levitate"]["available_from_start"] = 1; }),
+                         "spells.json: levitate.available_from_start is 1, not true or false"));
 }
 
 TEST(GameDataTest, ListsEveryProblemOfTheSpells) {

@@ -163,6 +163,19 @@ public:
         out = value->get<std::string>();
     }
 
+    /// Reads the field `name` into `out`, if it is true or false.
+    void boolean(const char* name, bool& out) {
+        const Json* value = find(name);
+        if (value == nullptr) {
+            return;
+        }
+        if (!value->is_boolean()) {
+            wrong(name, *value, "true or false");
+            return;
+        }
+        out = value->get<bool>();
+    }
+
     /// Reads the field `name` into `out`, if it is an array of 3 numbers of 0 or more, a linear RGB color.
     void color(const char* name, glm::vec3& out) {
         const Json* value = find(name);
@@ -404,6 +417,7 @@ void parse_spells(std::string_view json, std::string_view source, MagicConfig& m
         reader.text("name", type.name);
         reader.text("description", type.description);
         reader.number("cost", type.cost, kNonNegative);
+        reader.boolean("available_from_start", type.available_from_start);
         const SpellFields fields = spell_fields(spell);
         if (fields.duration) {
             reader.number("duration", type.duration, kPositive);

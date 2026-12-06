@@ -155,7 +155,8 @@ Monsters, which only the debug levels have so far, walk up to the party, and eac
 it, at the same height, attacks it once every 2 seconds, taking 3 to 6 hit points from a random living character. The
 screen turns red for a moment then too. Walking away is faster than monsters walk, and a monster doesn't reach a party
 that stands on its head or flies above it, but it walks on the floor under water, so it reaches a party that swims in
-shallow water.
+shallow water. A monster that the party kills with Burning Hands (see [Spells](#spells)) is gone for good, also from
+saves.
 
 A character without hit points left is dead, and its portrait turns gray. Nothing brings it back to life yet. Once all characters are dead, the game is
 over, see the Game over menu above.
@@ -165,16 +166,21 @@ over, see the Game over menu above.
 The numbers of this section and of the chests below are those of the game's data files, which can change them, see
 [data/README.md](data/README.md).
 
+The party knows some spells from the start of a game: all of the table below but Burning Hands, which it must learn
+first, for now only with the `learn` command of the console, since it has no use yet outside the debug levels. Only the
+spells that the party knows are in the spellbook, and only they can be cast.
+
 The party shares its mana: 100 at the start of a game, which is also the most it can have. It regains 1 mana per second,
 also while spells are in effect, but not while the game is paused. Each spell costs mana when it is cast. Most spells
 then last for a while of game time: 2 minutes for Waterbreathing, 1 minute for the others. Casting a spell that is in
-effect starts that time again; the time that was left is not added. Mass Heal instead takes effect at once, and is
-never in effect. Casting a spell plays its sound. If the party has less mana than a spell costs, nothing happens,
+effect starts that time again; the time that was left is not added. Mass Heal and Burning Hands instead take effect at
+once, and are never in effect. Casting a spell plays its sound. If the party has less mana than a spell costs, nothing happens,
 without a sound.
 
 C opens the spellbook over the darkened game, which is paused while it is open. On the left it lists the spells,
 greyed out where the party has less mana than they cost; the list scrolls with the mouse wheel when it has more spells
-than fit. On the right it tells what the selected spell does, its cost and duration (none for Mass Heal), and how long
+than fit. On the right it tells what the selected spell does, its cost and duration (none for Mass Heal and Burning
+Hands), and how long
 it is still in effect, if it is; text that doesn't fit scrolls with the mouse wheel. Below are the party's mana,
 rounded down to whole points, and the Cast and Exit buttons.
 
@@ -189,13 +195,14 @@ rounded down to whole points, and the Cast and Exit buttons.
 | Levitate | 10 | No gravity: Page Up and Page Down fly up and down, and the party floats where it is. Walls, floors, ceilings and closed doors still stop it, unlike noclip. It makes no footsteps. Items can be dropped only with the feet on the floor: fly down onto it first. When the spell ends in the air, the party falls |
 | Waterbreathing | 10 | The party breathes under water and doesn't drown. It holds no breath there either, so when the spell ends under water, drowning starts at once. Above water, the breath comes back as usual |
 | Mass Heal | 20 | At once, each living character of the party gets 5 hit points back, up to its maximum. Dead characters stay dead. It can be cast also when no one is hurt, which only spends the mana |
+| Burning Hands | 10 | Not known from the start. At once, deals 35 damage to the monster that the center of the view points at, if it is within touch: up to 2 m from the eyes, as for opening doors, and not behind a wall or a closed door. A monster has 100 hit points, so three casts kill it. A hurt monster turns all white for 0.2 seconds, and a killed one disappears. The view straight ahead passes just over a monster's head, so look down a little to aim at it. Without a monster within touch, the spell is cast all the same, and only spends the mana |
 
 A new game starts without Candlelight. So that the party can see where it is, the first level always has a torch on
 one of the walls nearest to where the party starts, also if the room has other torches, unless every wall of the room
 already has one. The debug layout (`--layout debug`) has no rooms, and gets no such torch.
 
-Mana and the spells in effect stay as they are in the next level. The `cast` and `mana` commands of the console cast
-spells and set the mana, see the Console section of [DEBUGGING.md](DEBUGGING.md#console).
+Mana, the spells in effect and the spells the party knows stay as they are in the next level. The `cast`, `learn` and
+`mana` commands of the console cast spells, teach them to the party and set the mana, see the Console section of [DEBUGGING.md](DEBUGGING.md#console).
 
 ## Inventory
 

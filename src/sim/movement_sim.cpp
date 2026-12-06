@@ -119,6 +119,9 @@ float deepest_overlap(const Game& game) {
         }
     }
     for (const Monster& monster : game.monsters()) {
+        if (!monster.alive()) {
+            continue;
+        }
         keep(find_contact(body, monster.body()));
     }
     return deepest;
