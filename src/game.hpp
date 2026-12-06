@@ -351,8 +351,10 @@ public:
     ///
     /// A body is within the angle if the way from the eyes to the point of its axis where the view passes it (at the
     /// height where the view is above or below the axis, within the body's height) is within kTouchAimAngle of the view
-    /// direction, beyond the angle that the body's radius takes up seen from the eyes. It is hidden if something is
-    /// in the way from the eyes to that point before the body.
+    /// direction, beyond the angle that the body's radius takes up seen from the eyes (treating the body there as a
+    /// ball, which narrows the cone a little for bodies well above or below the eyes). It is hidden if something is in
+    /// the way from the eyes to that point before the body, unless the center of the view meets the body before
+    /// anything else.
     ///
     /// \return The index of the monster in monsters(), or nothing.
     std::optional<std::size_t> touched_monster() const;
