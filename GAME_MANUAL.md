@@ -174,15 +174,14 @@ The party shares its mana: 100 at the start of a game, which is also the most it
 also while spells are in effect, but not while the game is paused. Each spell costs mana when it is cast. Most spells
 then last for a while of game time: 2 minutes for Waterbreathing, 1 minute for the others. Casting a spell that is in
 effect starts that time again; the time that was left is not added. Mass Heal and Burning Hands instead take effect at
-once, and are never in effect. Casting a spell plays its sound. If the party has less mana than a spell costs, nothing happens,
-without a sound.
+once, and are never in effect. Casting a spell plays its sound. If the party has less mana than a spell costs, nothing
+happens, without a sound.
 
-C opens the spellbook over the darkened game, which is paused while it is open. On the left it lists the spells,
-greyed out where the party has less mana than they cost; the list scrolls with the mouse wheel when it has more spells
-than fit. On the right it tells what the selected spell does, its cost and duration (none for Mass Heal and Burning
-Hands), and how long
-it is still in effect, if it is; text that doesn't fit scrolls with the mouse wheel. Below are the party's mana,
-rounded down to whole points, and the Cast and Exit buttons.
+C opens the spellbook over the darkened game, which is paused while it is open. On the left it lists the spells that the
+party knows, greyed out where the party has less mana than they cost; the list scrolls with the mouse wheel when it has
+more spells than fit. On the right it tells what the selected spell does, its cost and duration (none for Mass Heal and
+Burning Hands), and how long it is still in effect, if it is; text that doesn't fit scrolls with the mouse wheel. Below
+are the party's mana, rounded down to whole points, and the Cast and Exit buttons.
 
 - A click on a spell, or Up and Down, selects it.
 - A double click on a spell, Enter or Space, or the Cast button casts the selected spell and closes the spellbook. The
@@ -202,7 +201,8 @@ one of the walls nearest to where the party starts, also if the room has other t
 already has one. The debug layout (`--layout debug`) has no rooms, and gets no such torch.
 
 Mana, the spells in effect and the spells the party knows stay as they are in the next level. The `cast`, `learn` and
-`mana` commands of the console cast spells, teach them to the party and set the mana, see the Console section of [DEBUGGING.md](DEBUGGING.md#console).
+`mana` commands of the console cast spells, teach them to the party and set the mana, see the Console section of
+[DEBUGGING.md](DEBUGGING.md#console).
 
 ## Inventory
 

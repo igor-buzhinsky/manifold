@@ -314,6 +314,7 @@ bool Monsters::hurt(std::size_t index, int damage) {
         return false;
     }
     remove_agent(index);
+    monster.velocity = glm::vec3(0.0f);
     return true;
 }
 

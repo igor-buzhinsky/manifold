@@ -1269,7 +1269,7 @@ Drawbacks:
 
 ## 2026-11-30: A spellbook on C instead of a key for each spell
 
-Status: **ACCEPTED**.
+Status: **ACCEPTED**. Since Burning Hands, the spellbook lists only the spells that the party knows.
 
 Decision: C opens a spellbook, a screen over the paused game, and the keys of the spells (C for Candlelight and L for
 Levitate) are gone. It lists all spells in short rows on the left, which scroll when there are more than fit, and shows
@@ -1334,7 +1334,7 @@ Drawbacks:
 
 ## 2026-12-01: Mass Heal, a spell that takes effect at once, with an effect strength in `spells.json`
 
-Status: **ACCEPTED**.
+Status: **ACCEPTED**. Burning Hands, added later, also has an `effect_strength` (its damage).
 
 Decision: a fourth spell, **Mass Heal** (cost 20), heals 5 hit points of each living character at once, up to its
 maximum. Dead characters stay dead, and the spell can be cast also when no one is hurt. Unlike the other spells, it
