@@ -26,7 +26,8 @@ Done so far (v0.1 to v0.4):
 - **A party** of three characters with hit points, shared mana and portraits from public-domain artworks in
   museum collections. Falls from high enough hurt them, and they drown if they stay under water too long.
 - **Items**: chests in levels hold gems, which the party takes into its shared inventory and can drop on the floor.
-- **Spells**, cast from a spellbook: Candlelight (a light around the party), Levitate, Waterbreathing and Mass Heal.
+- **Spells**, cast from a spellbook: Candlelight (a light around the party), Levitate, Waterbreathing and Mass Heal,
+  and Burning Hands, which hurts monsters and must be learned first, for now only with a console cheat.
 - **Saving**: the game saves itself at the start of each level, every 10 seconds and when it quits, and can go back
   to the start of the level.
 - **Sound**: footsteps that depend on the level's texture (grass, wood, metal or stone), doors, chests, portals,
@@ -36,7 +37,7 @@ Done so far (v0.1 to v0.4):
 
 Planned (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 
-- Monsters with navigation meshes and simple AI that fight the party, and a way to hit them (v0.5).
+- Monsters with navigation meshes and simple AI that fight the party (v0.5).
 - Characters who attack and cast spells one by one rather than as a whole party, equippable items such as swords
   and robes, a screen of character stats, and experience (v0.6).
 - Levels that grow harder as the game goes on, and spells that must be found (v0.7).

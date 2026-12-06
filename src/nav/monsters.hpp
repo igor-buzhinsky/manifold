@@ -39,6 +39,9 @@ NavAgent monster_agent(const MonsterConfig& config);
 /// Blockers, and a monster that ends up in the player's body after a frame, e.g. one under a player who jumped, or one
 /// that others pushed, is moved out of it, see move_out_of(). The player can push monsters out of the way slowly, see
 /// push().
+///
+/// Monsters lose hit points by hurt(), and one without any is dead: it leaves the crowd, and the other methods leave it
+/// alone, see Monster::alive().
 class Monsters {
 public:
     /// Builds the navigation mesh of `world`, and puts a monster of `config` at each of `spawns`, on the mesh near it.
@@ -53,7 +56,7 @@ public:
     Monsters(Monsters&&) = delete;
     Monsters& operator=(Monsters&&) = delete;
 
-    /// The monsters, in the order of their spawns.
+    /// The monsters, in the order of their spawns, also the dead ones.
     std::span<const Monster> monsters() const { return monsters_; }
     /// The navigation mesh that the monsters walk on.
     const NavMesh& nav_mesh() const { return *nav_mesh_; }

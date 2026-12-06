@@ -294,8 +294,12 @@ TEST(MonstersTest, AHurtMonsterLosesHitPointsAndShowsWhiteForAWhile) {
 TEST(MonstersTest, AMonsterWithoutHitPointsIsGone) {
     Monsters monsters(empty_world(), MonsterConfig{},
                       std::vector<MonsterSpawn>{{.position = {3.0f, 0.0f, 0.0f}}, {.position = {-3.0f, 0.0f, 0.0f}}});
+    // Walking, when it dies.
+    run(monsters, player_at({8.0f, 0.0f, 0.0f}), 0.5f);
+    ASSERT_GT(glm::length(monsters.monsters()[0].velocity), 0.1f);
     EXPECT_TRUE(monsters.hurt(0, 1000));
     const Monster& dead = monsters.monsters()[0];
+    EXPECT_EQ(dead.velocity, glm::vec3(0.0f));
     EXPECT_EQ(dead.hp, 0);
     EXPECT_FALSE(dead.alive());
     EXPECT_FALSE(monsters.hurt(0, 10));
