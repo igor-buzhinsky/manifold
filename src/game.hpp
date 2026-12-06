@@ -231,7 +231,7 @@ public:
     /// player who flies with noclip, nor a party that is all dead at the start of the frame, and their time between
     /// attacks doesn't pass then. (A monster whose turn comes after the party died in this frame still waits as after
     /// an attack, which changes nothing, since the game is then over.) While the monster AI is off, the monsters
-    /// neither move nor attack, see set_monster_ai().
+    /// neither walk nor attack, see set_monster_ai().
     /// The attack of the last frame with attacks that did the most damage is kept as last_monster_attack().
     ///
     /// If the player then touches the level exit, also with noclip, the next level starts, see next_level(), unless the

@@ -41,7 +41,7 @@ NavAgent monster_agent(const MonsterConfig& config);
 /// push().
 ///
 /// Monsters lose hit points by hurt(), and one without any is dead: it leaves the crowd, and the other methods leave it
-/// alone, see Monster::alive().
+/// alone, except for its hit flash, see Monster::alive() and Monster::shown().
 class Monsters {
 public:
     /// Builds the navigation mesh of `world`, and puts a monster of `config` at each of `spawns`, on the mesh near it.
