@@ -348,7 +348,8 @@ public:
 
     /// The living monster in front of the player that Burning Hands hurts, if any: the nearest of those whose bodies
     /// are within kActivationReach of the eyes, as for activate(), and within kTouchAimAngle of the center of the view,
-    /// and that walls, slabs, doors that aren't passable and chests don't hide.
+    /// and that walls, slabs, doors that aren't passable and chests don't hide. Ramps don't hide them, as they don't
+    /// stop activate(), see cast_ray().
     ///
     /// A body is within the angle if the way from the eyes to the point of its axis where the view passes it (at the
     /// height where the view is above or below the axis, within the body's height) is within kTouchAimAngle of the view
