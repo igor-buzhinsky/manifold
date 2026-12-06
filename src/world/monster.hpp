@@ -67,20 +67,23 @@ struct Monster {
     glm::vec3 velocity{0.0f};  ///< In metres per second.
     float radius = 0.0f;       ///< Radius of its body, in metres.
     float height = 0.0f;       ///< Height of its body, in metres.
-    /// Hit points, from 0 to `max_hp`. A monster without any is dead: it is gone from the level, see alive().
+    /// Hit points, from 0 to `max_hp`. A monster without any is dead, see alive().
     int hp = 0;
     int max_hp = 0;  ///< Hit points of the monster when unhurt.
     /// How long the monster must wait before it can attack again, in seconds, 0 if it can attack now, see
     /// Monsters::attack().
     float attack_cooldown = 0.0f;
     /// How long the monster is still drawn all white after it was hurt, in seconds of game time, from 0 to
-    /// kMonsterHitFlash, see Monsters::hurt().
+    /// kMonsterHitFlash, see Monsters::hurt(). Also after the hurt killed it, see shown().
     float hit_flash = 0.0f;
 
-    /// Whether the monster is alive, with hit points left. A dead monster is gone from the level: it isn't drawn,
-    /// doesn't move or attack, and nothing collides with it, but it keeps its place in Monsters::monsters(), so that
-    /// saves keep it dead.
+    /// Whether the monster is alive, with hit points left. A dead monster is gone from the level: it doesn't move or
+    /// attack, nothing collides with it, and it is drawn only while it flashes white after the hurt that killed it,
+    /// see shown(). It keeps its place in Monsters::monsters(), so that saves keep it dead.
     bool alive() const { return hp > 0; }
+
+    /// Whether the monster is drawn: while it is alive, and once dead, until its Monster::hit_flash ends.
+    bool shown() const { return alive() || hit_flash > 0.0f; }
 
     /// The monster's body, as an upright cylinder.
     VerticalCylinder body() const { return {.base = position, .radius = radius, .height = height}; }

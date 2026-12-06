@@ -698,12 +698,13 @@ struct SpriteInstance {
     float white = 0.0f;
 };
 
-/// The sprites of the living monsters: each as wide as its body and as high, all white while Monster::hit_flash lasts.
+/// The sprites of the monsters that are shown, see Monster::shown(): each as wide as its body and as high, all white
+/// while Monster::hit_flash lasts.
 std::vector<SpriteInstance> monster_sprites(std::span<const Monster> monsters) {
     std::vector<SpriteInstance> instances;
     instances.reserve(monsters.size());
     for (const Monster& monster : monsters) {
-        if (!monster.alive()) {
+        if (!monster.shown()) {
             continue;
         }
         const float width = 2.0f * monster.radius;

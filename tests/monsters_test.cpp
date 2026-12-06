@@ -301,6 +301,9 @@ TEST(MonstersTest, AMonsterWithoutHitPointsIsGone) {
     const Monster& dead = monsters.monsters()[0];
     EXPECT_EQ(dead.velocity, glm::vec3(0.0f));
     EXPECT_EQ(dead.hp, 0);
+    // Still drawn white until the flash ends.
+    EXPECT_TRUE(dead.shown());
+    EXPECT_FLOAT_EQ(dead.hit_flash, kMonsterHitFlash);
     EXPECT_FALSE(dead.alive());
     EXPECT_FALSE(monsters.hurt(0, 10));
     EXPECT_EQ(monsters.living(), std::vector<std::size_t>{1});
@@ -314,6 +317,7 @@ TEST(MonstersTest, AMonsterWithoutHitPointsIsGone) {
     monsters.push(player, {1.0f, 0.0f}, 1.0f);
     monsters.move_by(0, {1.0f, 0.0f});
     EXPECT_EQ(dead.position, where);
+    EXPECT_FALSE(dead.shown());
     EXPECT_LT(gap(monsters.monsters()[1], player), 0.2f);
     EXPECT_EQ(monsters.attack(kFrame, player_at(where)), std::vector<std::size_t>{});
 }
@@ -322,6 +326,7 @@ TEST(MonstersTest, AMonsterPlacedWithoutHitPointsIsGone) {
     Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {5.0f, 0.0f, 0.0f}}});
     monsters.place(0, {2.0f, 7.0f, 0.0f}, 0, 0.0f);
     EXPECT_FALSE(monsters.monsters()[0].alive());
+    EXPECT_FALSE(monsters.monsters()[0].shown());
     EXPECT_EQ(monsters.monsters()[0].position, glm::vec3(2.0f, 7.0f, 0.0f));
     EXPECT_TRUE(monsters.bodies().empty());
     run(monsters, player_at({-5.0f, 0.0f, 0.0f}), 1.0f);
@@ -331,6 +336,21 @@ TEST(MonstersTest, AMonsterPlacedWithoutHitPointsIsGone) {
     monsters.geometry_changed(world, {.min = {-10.0f, -10.0f}, .max = {10.0f, 10.0f}});
     EXPECT_FALSE(monsters.monsters()[0].alive());
     EXPECT_TRUE(monsters.living().empty());
+}
+
+TEST(MonstersTest, StoppedMonstersStandStillUntilTheNextUpdate) {
+    Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {6.0f, 0.0f, 0.0f}}});
+    const VerticalCylinder player = player_at({-6.0f, 0.0f, 0.0f});
+    run(monsters, player, 1.0f);
+    ASSERT_GT(glm::length(monsters.monsters()[0].velocity), 1.0f);
+    monsters.stop();
+    EXPECT_EQ(monsters.monsters()[0].velocity, glm::vec3(0.0f));
+    const glm::vec3 stopped = monsters.monsters()[0].position;
+    // A stopped monster isn't sent anywhere, so an update with the player where it is doesn't move it far.
+    monsters.update(kFrame, player_at(stopped + glm::vec3(0.0f, 3.0f, 0.0f)));
+    EXPECT_LT(glm::distance(monsters.monsters()[0].position, stopped), 0.05f);
+    run(monsters, player, 1.0f);
+    EXPECT_LT(monsters.monsters()[0].position.x, stopped.x - 1.0f);
 }
 
 TEST(MonstersTest, AMonsterAwayFromTheMeshStaysWhereItIs) {
@@ -894,6 +914,70 @@ TEST(GameBurningHandsTest, ALoadedGameKeepsDeadMonstersDeadAndTheLearnedSpells) 
         loaded.update({}, kFrame);
     }
     EXPECT_EQ(loaded.monsters()[0].position, where);
+}
+
+TEST(GameBurningHandsTest, AKilledMonsterFlashesWhiteWithoutAttackingAndThenIsGone) {
+    // Touching the player, ready to attack.
+    Game game = game_with_monsters_at({{1.05f, 0.0f, 0.0f}});
+    ASSERT_TRUE(game.learn(Spell::kBurningHands));
+    while (game.monsters()[0].alive()) {
+        ASSERT_TRUE(game.cast(Spell::kBurningHands));
+    }
+    const glm::vec3 where = game.monsters()[0].position;
+    EXPECT_TRUE(game.monsters()[0].shown());
+    game.update({}, 0.1f);
+    EXPECT_TRUE(game.monsters()[0].shown());
+    EXPECT_EQ(game.monsters()[0].position, where);
+    game.update({}, 0.12f);
+    EXPECT_FALSE(game.monsters()[0].shown());
+    EXPECT_FALSE(game.last_monster_attack().has_value());
+    EXPECT_EQ(game.party()[0].hp, game.party()[0].max_hp);
+}
+
+TEST(GameMonstersTest, WithoutMonsterAIMonstersStandStillAndDontAttack) {
+    Game game(config_with_monsters(3), 1, LayoutKind::kDebug);
+    EXPECT_TRUE(game.monster_ai());
+    for (int frame = 0; frame < 20; ++frame) {
+        game.update({}, kFrame);
+    }
+    game.set_monster_ai(false);
+    EXPECT_FALSE(game.monster_ai());
+    std::vector<glm::vec3> before;
+    for (const Monster& monster : game.monsters()) {
+        EXPECT_EQ(monster.velocity, glm::vec3(0.0f));
+        before.push_back(monster.position);
+    }
+    for (int frame = 0; frame < 100; ++frame) {
+        game.update({}, kFrame);
+    }
+    for (std::size_t i = 0; i < before.size(); ++i) {
+        EXPECT_EQ(game.monsters()[i].position, before[i]) << i;
+    }
+    game.set_monster_ai(true);
+    for (int frame = 0; frame < 100; ++frame) {
+        game.update({}, kFrame);
+    }
+    float moved = 0.0f;
+    for (std::size_t i = 0; i < before.size(); ++i) {
+        moved += glm::distance(game.monsters()[i].position, before[i]);
+    }
+    EXPECT_GT(moved, 3.0f);
+}
+
+TEST(GameMonstersTest, WithoutMonsterAIAMonsterTouchingThePlayerDoesntAttackButStillFlashes) {
+    Game game = game_with_monsters_at({{1.05f, 0.0f, 0.0f}});
+    game.set_monster_ai(false);
+    ASSERT_TRUE(game.learn(Spell::kBurningHands));
+    ASSERT_TRUE(game.cast(Spell::kBurningHands));
+    for (int frame = 0; frame < 100; ++frame) {
+        game.update({}, kFrame);
+    }
+    EXPECT_FALSE(game.last_monster_attack().has_value());
+    EXPECT_EQ(game.monsters()[0].hit_flash, 0.0f);
+    // Attacks at once when the AI is on again, as its time between attacks didn't pass.
+    game.set_monster_ai(true);
+    game.update({}, kFrame);
+    EXPECT_TRUE(game.last_monster_attack().has_value());
 }
 
 TEST(GameBurningHandsTest, ADoorClosesWhereAKilledMonsterStood) {

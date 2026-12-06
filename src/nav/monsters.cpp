@@ -282,6 +282,21 @@ void Monsters::fade_hit_flashes(float dt) {
     }
 }
 
+void Monsters::stop() {
+    for (std::size_t i = 0; i < monsters_.size(); ++i) {
+        if (agents_[i] >= 0) {
+            crowd_->resetMoveTarget(agents_[i]);
+            dtCrowdAgent* agent = crowd_->getEditableAgent(agents_[i]);
+            for (float* velocity : {agent->vel, agent->dvel, agent->nvel}) {
+                std::fill_n(velocity, 3, 0.0f);
+            }
+        }
+        approaching_[i] = false;
+        targets_[i].reset();
+        monsters_[i].velocity = glm::vec3(0.0f);
+    }
+}
+
 std::vector<std::size_t> Monsters::living() const {
     std::vector<std::size_t> indices;
     for (std::size_t i = 0; i < monsters_.size(); ++i) {

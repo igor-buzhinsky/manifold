@@ -167,6 +167,10 @@ void Game::update_monsters(float dt) {
     for (std::size_t i = 0; i < doors_.size(); ++i) {
         monsters_->set_door_passable(i, doors_[i].passable());
     }
+    if (!monster_ai_) {
+        monsters_->fade_hit_flashes(dt);
+        return;
+    }
     monsters_->update(dt, player_.body());
     if (noclip_) {
         return;
@@ -183,6 +187,13 @@ void Game::update_monsters(float dt) {
             last_monster_attack_ = MonsterAttack{.time = time_, .monster = monster, .hit = *hit};
         }
     }
+}
+
+void Game::set_monster_ai(bool on) {
+    if (!on && monsters_) {
+        monsters_->stop();
+    }
+    monster_ai_ = on;
 }
 
 std::vector<Character> Game::make_new_party(std::uint64_t seed) const {
