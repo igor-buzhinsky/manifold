@@ -410,7 +410,7 @@ void add_spell_commands(Console& console, Game& game) {
                 throw CommandError(
                     std::format("the party doesn't know {}: learn it with learn {}", type.name, spell_key(spell)));
             }
-            // Burning Hands hurts the monster that the player looks at.
+            // Burning Hands hurts the monster in front of the player, see Game::touched_monster().
             const std::optional<std::size_t> touched =
                 spell == Spell::kBurningHands ? game.touched_monster() : std::nullopt;
             if (!game.cast(spell)) {

@@ -606,20 +606,46 @@ std::optional<std::size_t> Game::touched_monster() const {
     if (!monsters_) {
         return std::nullopt;
     }
-    const Ray view{.origin = player_.eye_position(), .direction = player_.view_direction()};
-    const std::optional<RayHit> hit = cast_ray(level_.world, doors_, view, kActivationReach);
-    float nearest = hit ? hit->distance : kActivationReach;
+    const glm::vec3 eyes = player_.eye_position();
+    const glm::vec3 view = player_.view_direction();
+    // How much the view rises per metre horizontally. The pitch is at most Player::kMaxPitch, so the view is never
+    // vertical.
+    const float slope = view.z / std::max(glm::length(glm::vec2(view)), 1e-3f);
+    float nearest = kActivationReach;
     std::optional<std::size_t> touched;
     const std::span<const Monster> all = monsters();
     for (std::size_t i = 0; i < all.size(); ++i) {
         if (!all[i].alive()) {
             continue;
         }
-        const std::optional<float> distance = cast_ray(view, all[i].body(), nearest);
-        if (distance && (!touched || *distance < nearest)) {
-            touched = i;
-            nearest = *distance;
+        const VerticalCylinder body = all[i].body();
+        const float top = body.base.z + body.height;
+        // The distance from the eyes to the nearest point of the body.
+        const float horizontal = glm::length(glm::vec2(body.base) - glm::vec2(eyes));
+        const float distance =
+            std::hypot(std::max(horizontal - body.radius, 0.0f), eyes.z - std::clamp(eyes.z, body.base.z, top));
+        if (distance > nearest || (touched && distance == nearest)) {
+            continue;
         }
+        // The point of the axis where the view passes it, within the body's height.
+        const glm::vec3 aim{body.base.x, body.base.y, std::clamp(eyes.z + (slope * horizontal), body.base.z, top)};
+        const float length = glm::length(aim - eyes);
+        if (length > body.radius) {
+            const glm::vec3 way = (aim - eyes) / length;
+            const float angle =
+                std::acos(std::clamp(glm::dot(way, view), -1.0f, 1.0f)) - std::asin(body.radius / length);
+            if (angle > kTouchAimAngle) {
+                continue;
+            }
+            // Hidden if something is in the way before the body.
+            const Ray ray{.origin = eyes, .direction = way};
+            const float enter = cast_ray(ray, body, length).value_or(0.0f);
+            if (cast_ray(level_.world, doors_, ray, enter)) {
+                continue;
+            }
+        }
+        touched = i;
+        nearest = distance;
     }
     return touched;
 }
