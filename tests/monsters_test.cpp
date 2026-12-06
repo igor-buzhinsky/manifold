@@ -22,6 +22,7 @@
 #include "party/spells.hpp"
 #include "physics/collision.hpp"
 #include "save/saved_game.hpp"
+#include "world/door.hpp"
 #include "world/geometry.hpp"
 #include "world/monster.hpp"
 #include "world/obstacle.hpp"
@@ -996,6 +997,36 @@ TEST(GameMonstersTest, WithoutMonsterAITheTimeBetweenAttacksDoesntPass) {
         game.update({}, kFrame);
     }
     EXPECT_GT(game.last_monster_attack()->time, first);
+}
+
+TEST(GameBurningHandsTest, ADoorThatIsntOpenStopsIt) {
+    // The player in front of the closed door, looking at it, down. Behind it, within reach, one monster is where the
+    // center of the view would meet its body, and the other 20 degrees aside, where only the cone would find it.
+    for (const glm::vec3& monster : {glm::vec3(0.0f, 0.7f, 0.0f), glm::vec3(0.55f, 0.7f, 0.0f)}) {
+        Level level = make_door_level();
+        level.player_start = {0.0f, -0.8f, 0.0f};
+        level.monsters = {{.position = monster}};
+        Game game(GameConfig{}, std::move(level));
+        game.set_monster_ai(false);
+        look(game, -0.3f);
+        ASSERT_TRUE(game.learn(Spell::kBurningHands));
+        EXPECT_FALSE(game.touched_monster().has_value()) << monster.x;
+        ASSERT_TRUE(game.cast(Spell::kBurningHands));
+        EXPECT_EQ(game.monsters()[0].hp, MonsterConfig{}.max_hp) << monster.x;
+        // Nor while the door opens.
+        ASSERT_TRUE(game.set_door_open(0, true));
+        game.update({}, Door::kMoveTime / 2.0f);
+        ASSERT_FALSE(game.doors()[0].passable());
+        EXPECT_FALSE(game.touched_monster().has_value()) << monster.x;
+        // Once it is open, the spell goes through the doorway.
+        game.update({}, Door::kMoveTime);
+        ASSERT_TRUE(game.doors()[0].passable());
+        EXPECT_EQ(game.touched_monster(), std::optional<std::size_t>(0)) << monster.x;
+        // And not once it closes again.
+        ASSERT_TRUE(game.set_door_open(0, false));
+        game.update({}, Door::kMoveTime * 1.5f);
+        EXPECT_FALSE(game.touched_monster().has_value()) << monster.x;
+    }
 }
 
 TEST(GameBurningHandsTest, ADoorClosesWhereAKilledMonsterStood) {
