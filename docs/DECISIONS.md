@@ -1627,3 +1627,49 @@ Drawbacks:
   door with the voxel of the navigation mesh around it, or monsters would hit through closed doors.
 - The cooldown counts in whole frames, so attacks come up to a frame later than every 2 s.
 - Monsters walk on the floor under water, so they reach a player who swims in shallow water.
+
+## 2026-12-06: Burning Hands hurts the closest monster near the center of the view, and spells are learned
+
+Status: **ACCEPTED**.
+
+Decision: a fifth spell, **Burning Hands** (cost 10), deals its `effect_strength` (35) of damage at once to the closest
+living monster within the reach of activation (2 m from the eyes), as for doors and chests, either one that the center of
+the view meets before the world, or one whose body is within 15° of the center of the view (`Game::kTouchAimAngle`) and
+that nothing hides on the way from the eyes to its axis. Without such a monster, it is cast all the same and spends its
+mana. A hurt monster is drawn all white for 0.2 s of game time; a killed one is dead at once (it no longer moves,
+attacks, collides or can be hit), is drawn white for the same 0.2 s and then disappears, but keeps its place among the
+level's monsters with 0 hit points, so that saves keep it dead. Spells have `available_from_start` in
+`data/spells.json`, and the party knows only those of a new game; the spellbook lists, and casting allows, only spells
+that it knows. Burning Hands isn't available from the start, since only the debug levels have monsters; the `learn`
+console command teaches it, and saves keep the spells known in `known_spells`. The `monster_ai` console command stops
+the monsters from walking and attacking, to look at them.
+
+Gains:
+
+- The first way of hurting monsters, with the reach and the feel of activating things, and without aiming exactly: the
+  view straight ahead passes just over the head of a monster that stands close, since the eyes are higher than its top.
+- Of several monsters in front, the one nearest to the party is hurt, which is the one that would be touched.
+- Dead monsters keep their indices, so a save, which stores the monsters in the order of their spawns, needs no new
+  fields, and a dead one can't come back to life at its spawn after loading.
+- Learned spells prepare for spells that are found during the game, and saves made before them load with the four
+  spells that the party knew then.
+
+Rejected alternatives:
+
+- **Only the monster that the center of the view meets**: it misses a monster standing close while looking straight
+  ahead, and asks for precise aiming that a touch spell doesn't need.
+- **A projectile, or a cone of fire hitting all monsters in it**: more than a first damage spell needs, and a projectile
+  needs physics and drawing that the game doesn't have yet.
+- **Removing dead monsters from the list**: saves would have to tell which monsters are gone, or dead monsters would come
+  back at their spawns after loading.
+- **Refusing the cast without a monster within touch**: it would need a message telling why, and spending the mana keeps
+  the spell as simple as Mass Heal, which costs its mana also when no one is hurt.
+
+Drawbacks:
+
+- The cone treats a monster's body as a ball around one point of its axis, which narrows it a little for bodies well
+  above or below the eyes; a party standing on a monster can't burn it.
+- A monster whose axis is hidden is hit only if the center of the view meets it, not by the cone.
+- Spells can be learned only with the console so far, so Burning Hands is out of reach in normal play.
+- The save of a level's start keeps the spells known when the level started, so restarting the level forgets those
+  learned in it.
