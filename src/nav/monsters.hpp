@@ -65,11 +65,26 @@ public:
     /// \throws std::out_of_range if there is no such monster.
     bool stands_on_door(std::size_t index, std::size_t door) const;
 
-    /// The bodies of the monsters, in the order of monsters(), e.g. for move_and_slide().
+    /// The indices of the living monsters in monsters(), see Monster::alive(), in their order.
+    std::vector<std::size_t> living() const;
+
+    /// The bodies of the living monsters, in the order of living(), e.g. for move_and_slide(). Dead monsters have
+    /// none.
     std::vector<VerticalCylinder> bodies() const;
 
-    /// Moves the monsters for a frame of `dt` seconds towards `player`, see Monsters.
+    /// Moves the monsters for a frame of `dt` seconds towards `player`, see Monsters. Monster::hit_flash shrinks by
+    /// `dt`, down to 0.
     void update(float dt, const VerticalCylinder& player);
+
+    /// Deals `damage` to monster `index`, if it is alive: takes as many hit points, down to 0, and shows it all white
+    /// for kMonsterHitFlash, see Monster::hit_flash. A monster left without hit points dies: it leaves the crowd, and
+    /// is gone from the level, see Monster::alive().
+    ///
+    /// \param index  Index of the monster in monsters().
+    /// \param damage The damage, 0 or more.
+    /// \return Whether the monster died of it.
+    /// \throws std::out_of_range if there is no such monster.
+    bool hurt(std::size_t index, int damage);
 
     /// Moves each monster on the mesh whose body overlaps `player` out of it, straight away from the player, along the
     /// mesh, as far as the mesh allows. The crowd keeps the monsters apart, but doesn't know the player, so this is
@@ -119,7 +134,8 @@ public:
 
     /// Puts monster `index` at `position`, on the mesh near it, standing still, with `hp` hit points and
     /// `attack_cooldown`, e.g. as a save says. The hit points are clamped to [0, Monster::max_hp], and the cooldown to
-    /// [0, MonsterConfig::attack_interval].
+    /// [0, MonsterConfig::attack_interval]. A monster put without hit points is dead: it stays at `position`, out of
+    /// the crowd.
     ///
     /// \throws std::out_of_range if there is no such monster.
     void place(std::size_t index, const glm::vec3& position, int hp, float attack_cooldown);
@@ -127,6 +143,10 @@ public:
 private:
     /// Adds monster `index` to the crowd at `position`, and sets its Monster from the crowd.
     void add_agent(std::size_t index, const glm::vec3& position);
+    /// Shortens Monster::hit_flash of each monster by `dt` seconds, down to 0.
+    void fade_hit_flashes(float dt);
+    /// Takes monster `index` out of the crowd, if it is in it, so that it no longer moves.
+    void remove_agent(std::size_t index);
     /// Copies the positions and velocities of the crowd into monsters_.
     void read_crowd();
     /// Lets the crowd keep monster `index`, which has an agent, apart from the others, or not, see

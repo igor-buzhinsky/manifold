@@ -19,6 +19,7 @@
 #include "util/random.hpp"
 #include "world/chest.hpp"
 #include "world/door.hpp"
+#include "world/geometry.hpp"
 #include "world/obstacle.hpp"
 #include "world/world.hpp"
 
@@ -46,6 +47,54 @@ TEST(RaycastTest, MissesBesideAboveAndBeyondReach) {
 TEST(RaycastTest, StartsInsideAtDistanceZero) {
     const std::optional<float> hit =
         cast_ray({.origin = {5.0f, 0.5f, 2.0f}, .direction = {0.0f, 1.0f, 0.0f}}, kBlock, 1.0f);
+    ASSERT_TRUE(hit.has_value());
+    EXPECT_FLOAT_EQ(*hit, 0.0f);
+}
+
+// An upright cylinder of radius 0.5 m and 2 m high, standing on (5, 0, 1).
+constexpr VerticalCylinder kCylinder{.base = {5.0f, 0.0f, 1.0f}, .radius = 0.5f, .height = 2.0f};
+
+TEST(RaycastTest, HitsTheRoundSideOfACylinder) {
+    const glm::vec3 ahead{1.0f, 0.0f, 0.0f};
+    const std::optional<float> hit = cast_ray({.origin = {0.0f, 0.0f, 2.0f}, .direction = ahead}, kCylinder, 10.0f);
+    ASSERT_TRUE(hit.has_value());
+    EXPECT_FLOAT_EQ(*hit, 4.5f);
+    // Off its axis by 0.3 m, the side is sqrt(0.5^2 - 0.3^2) = 0.4 m before it.
+    const std::optional<float> aside = cast_ray({.origin = {0.0f, 0.3f, 2.0f}, .direction = ahead}, kCylinder, 10.0f);
+    ASSERT_TRUE(aside.has_value());
+    EXPECT_NEAR(*aside, 4.6f, 1e-5f);
+}
+
+TEST(RaycastTest, HitsTheTopAndBottomOfACylinder) {
+    const std::optional<float> down =
+        cast_ray({.origin = {5.2f, 0.0f, 4.0f}, .direction = {0.0f, 0.0f, -1.0f}}, kCylinder, 10.0f);
+    ASSERT_TRUE(down.has_value());
+    EXPECT_FLOAT_EQ(*down, 1.0f);
+    const std::optional<float> up =
+        cast_ray({.origin = {5.0f, 0.2f, 0.0f}, .direction = {0.0f, 0.0f, 1.0f}}, kCylinder, 10.0f);
+    ASSERT_TRUE(up.has_value());
+    EXPECT_FLOAT_EQ(*up, 1.0f);
+    // Down at 45 degrees onto the top, which it meets 0.5 m before the axis.
+    const float diagonal = std::numbers::sqrt2_v<float> / 2.0f;
+    const std::optional<float> slanted =
+        cast_ray({.origin = {3.5f, 0.0f, 4.0f}, .direction = {diagonal, 0.0f, -diagonal}}, kCylinder, 10.0f);
+    ASSERT_TRUE(slanted.has_value());
+    EXPECT_NEAR(*slanted, std::numbers::sqrt2_v<float>, 1e-5f);
+}
+
+TEST(RaycastTest, MissesACylinderBesideAboveBehindAndBeyondReach) {
+    const glm::vec3 ahead{1.0f, 0.0f, 0.0f};
+    EXPECT_FALSE(cast_ray({.origin = {0.0f, 0.6f, 2.0f}, .direction = ahead}, kCylinder, 10.0f));
+    EXPECT_FALSE(cast_ray({.origin = {0.0f, 0.0f, 3.5f}, .direction = ahead}, kCylinder, 10.0f));
+    EXPECT_FALSE(cast_ray({.origin = {0.0f, 0.0f, 0.5f}, .direction = ahead}, kCylinder, 10.0f));
+    EXPECT_FALSE(cast_ray({.origin = {0.0f, 0.0f, 2.0f}, .direction = -ahead}, kCylinder, 10.0f));
+    EXPECT_FALSE(cast_ray({.origin = {0.0f, 0.0f, 2.0f}, .direction = ahead}, kCylinder, 4.4f));
+    EXPECT_FALSE(cast_ray({.origin = {5.6f, 0.0f, 0.0f}, .direction = {0.0f, 0.0f, 1.0f}}, kCylinder, 10.0f));
+}
+
+TEST(RaycastTest, StartsInsideACylinderAtDistanceZero) {
+    const std::optional<float> hit =
+        cast_ray({.origin = {5.1f, 0.0f, 2.0f}, .direction = {0.0f, 1.0f, 0.0f}}, kCylinder, 1.0f);
     ASSERT_TRUE(hit.has_value());
     EXPECT_FLOAT_EQ(*hit, 0.0f);
 }

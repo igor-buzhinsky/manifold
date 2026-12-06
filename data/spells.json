@@ -3,24 +3,35 @@
     "name": "Candlelight",
     "description": "A warm light shines from the party's eyes and shows the way where no torch burns.",
     "cost": 5,
+    "available_from_start": true,
     "duration": 60
   },
   "levitate": {
     "name": "Levitate",
     "description": "The party floats free of gravity and can fly up and down. When the spell ends in the air, the party falls.",
     "cost": 10,
+    "available_from_start": true,
     "duration": 60
   },
   "waterbreathing": {
     "name": "Waterbreathing",
     "description": "The party breathes under water. It holds no breath there, so when the spell ends under water, drowning starts at once.",
     "cost": 10,
+    "available_from_start": true,
     "duration": 120
   },
   "mass_heal": {
     "name": "Mass Heal",
     "description": "Instantly heals {effect_strength} HP for all living party members.",
     "cost": 20,
+    "available_from_start": true,
     "effect_strength": 5
+  },
+  "burning_hands": {
+    "name": "Burning Hands",
+    "description": "Flames burst from the party's hands and deal {effect_strength} damage to the monster in front, if it is within touch.",
+    "cost": 10,
+    "available_from_start": false,
+    "effect_strength": 35
   }
 }

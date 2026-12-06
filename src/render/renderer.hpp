@@ -106,7 +106,8 @@ public:
     /// \param doors    How far each door of the world is open, see Game::doors(). Doors without a state are drawn
     ///                 closed.
     /// \param bags     The bags of the piles of items, see Game::bag_views().
-    /// \param monsters The monsters, see Game::monsters(): each as wide as its body and as high.
+    /// \param monsters The monsters, see Game::monsters(): each living one as wide as its body and as high, all white
+    ///                 while Monster::hit_flash lasts. Dead monsters aren't drawn.
     /// \param water    The height of the water surface, or nothing if the level has no water, see
     ///                 Level::water_level.
     /// \param torches_out The indices into World::torches() of the torches whose flames aren't drawn, see

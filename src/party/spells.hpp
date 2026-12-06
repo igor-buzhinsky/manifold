@@ -16,14 +16,16 @@ enum class Spell : std::uint8_t {
     kLevitate,        ///< No gravity: the player flies up and down, but still collides, see Game::update().
     kWaterbreathing,  ///< The party breathes under water and doesn't drown, see advance_breath().
     kMassHeal,        ///< At once, heals each living character of the party, see Game::cast() and heal_party().
+    /// At once, hurts the monster in front of the party, within touch, see Game::cast() and Game::touched_monster().
+    kBurningHands,
 };
 
 /// All spells, in the order of the enum.
-inline constexpr std::array<Spell, 4> kAllSpells{Spell::kCandlelight, Spell::kLevitate, Spell::kWaterbreathing,
-                                                 Spell::kMassHeal};
+inline constexpr std::array<Spell, 5> kAllSpells{Spell::kCandlelight, Spell::kLevitate, Spell::kWaterbreathing,
+                                                 Spell::kMassHeal, Spell::kBurningHands};
 
 /// The key of a spell, as saves store it, console commands take it and the spell file names it: `candlelight`,
-/// `levitate`, `waterbreathing` or `mass_heal`.
+/// `levitate`, `waterbreathing`, `mass_heal` or `burning_hands`.
 const char* spell_key(Spell spell);
 
 /// Which numbers of SpellType a spell has, besides its cost, and so which fields it has in the spell file. What a
@@ -32,7 +34,8 @@ struct SpellFields {
     /// Whether the spell lasts for SpellType::duration. Otherwise it takes effect at once when it is cast, is never in
     /// effect, see PartyMagic::spells, and its duration is 0.
     bool duration = false;
-    /// Whether the spell has a SpellType::effect_strength, a whole number, such as the hit points that it heals.
+    /// Whether the spell has a SpellType::effect_strength, a whole number, such as the hit points that it heals or the
+    /// damage that it deals.
     /// Otherwise its strength is 0.
     bool effect_strength = false;
 };
@@ -58,9 +61,11 @@ struct SpellType {
     /// How long it lasts after it is cast, in seconds of game time: positive for a spell with SpellFields::duration,
     /// and 0 for one that takes effect at once.
     float duration = 0.0f;
-    /// How strong its effect is, e.g. the hit points that Mass Heal heals: a positive whole number for a spell with
-    /// SpellFields::effect_strength, and 0 for others.
+    /// How strong its effect is, e.g. the hit points that Mass Heal heals or the damage that Burning Hands deals: a
+    /// positive whole number for a spell with SpellFields::effect_strength, and 0 for others.
     int effect_strength = 0;
+    /// Whether a new party knows the spell, see PartyMagic::known. Others must be learned, see PartyMagic::learn().
+    bool available_from_start = true;
 
     bool operator==(const SpellType&) const = default;
 };
@@ -102,6 +107,13 @@ struct MagicConfig {
          .description = "Instantly heals {effect_strength} HP for all living party members.",
          .cost = 20.0f,
          .effect_strength = 5},
+        {.name = "Burning Hands",
+         .description =
+             "Flames burst from the party's hands and deal {effect_strength} damage to the monster in front, "
+             "if it is within touch.",
+         .cost = 10.0f,
+         .effect_strength = 35,
+         .available_from_start = false},
     }};
 
     /// The settings of `spell`.
@@ -111,6 +123,10 @@ struct MagicConfig {
     bool operator==(const MagicConfig&) const = default;
 };
 
+/// The spells that a new party with the spells of `config` knows: those with SpellType::available_from_start, in the
+/// order of kAllSpells.
+std::vector<Spell> starting_spells(const MagicConfig& config);
+
 /// A spell that is in effect, one with SpellFields::duration.
 struct ActiveSpell {
     Spell spell = Spell::kCandlelight;
@@ -119,25 +135,36 @@ struct ActiveSpell {
     bool operator==(const ActiveSpell&) const = default;
 };
 
-/// The party's shared mana, and the spells in effect.
+/// The party's shared mana, the spells it knows, and the spells in effect.
 struct PartyMagic {
     float mana = kStartMana;      ///< From 0 to `max_mana`.
     float max_mana = kStartMana;  ///< Positive.
+    /// The spells that the party knows, and so can cast, each once, in the order of kAllSpells. By default, those that
+    /// are available from the start with the default MagicConfig, see starting_spells().
+    std::vector<Spell> known = starting_spells(MagicConfig{});
     /// The spells in effect, in the order they were first cast, each at most once. A spell without
     /// SpellFields::duration is never among them.
     std::vector<ActiveSpell> spells;
 
-    /// A party of a new game, with all mana of `config` and no spells in effect.
+    /// A party of a new game, with all mana of `config`, the spells of starting_spells() and no spells in effect.
     static PartyMagic fresh(const MagicConfig& config);
 
-    /// Casts a spell, if there is enough mana: takes its SpellType::cost, and lets it last for its
+    /// Whether the party knows `spell`, see `known`.
+    bool knows(Spell spell) const;
+
+    /// Lets the party know `spell`, e.g. as a cheat, keeping `known` in the order of kAllSpells.
+    ///
+    /// \return False, with nothing changed, if the party already knows it.
+    bool learn(Spell spell);
+
+    /// Casts a spell that the party knows, if there is enough mana: takes its SpellType::cost, and lets it last for its
     /// SpellType::duration if it has SpellFields::duration. A spell that is already in effect keeps its place in
     /// `spells`, and lasts for the duration from now: what was left of it is not added. A spell that takes effect at
     /// once only costs mana here: Game::cast() gives its effect.
     ///
     /// \param spell  The spell.
     /// \param config Costs and durations of the spells.
-    /// \return False, with nothing changed, if the party has less mana than the spell costs.
+    /// \return False, with nothing changed, if the party doesn't know the spell or has less mana than it costs.
     bool cast(Spell spell, const MagicConfig& config = {});
 
     /// Advances by `dt` seconds of game time: regains `regeneration` mana per second, up to `max_mana`, and ends the

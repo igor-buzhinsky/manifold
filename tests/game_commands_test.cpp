@@ -22,6 +22,7 @@
 #include "test_items.hpp"
 #include "util/log.hpp"
 #include "world/door.hpp"
+#include "world/player.hpp"
 
 namespace manifold {
 namespace {
@@ -88,7 +89,15 @@ TEST(GameCommandsTest, TeleportMovesThePlayerInDegrees) {
     EXPECT_FLOAT_EQ(fixture.game.player().yaw(), std::numbers::pi_v<float>);
     fixture.run("teleport 0 0 0");
     EXPECT_FLOAT_EQ(fixture.game.player().yaw(), std::numbers::pi_v<float>);
-    for (const char* command : {"teleport 1 2", "teleport 1 2 3 4 5", "teleport a 2 3"}) {
+    EXPECT_FLOAT_EQ(fixture.game.player().pitch(), 0.0f);
+    fixture.run("teleport 0 0 0 90 -30");
+    EXPECT_FLOAT_EQ(fixture.game.player().yaw(), std::numbers::pi_v<float> / 2.0f);
+    EXPECT_FLOAT_EQ(fixture.game.player().pitch(), -std::numbers::pi_v<float> / 6.0f);
+    fixture.run("teleport 0 0 0 90");
+    EXPECT_FLOAT_EQ(fixture.game.player().pitch(), -std::numbers::pi_v<float> / 6.0f);
+    fixture.run("teleport 0 0 0 90 80");
+    EXPECT_FLOAT_EQ(fixture.game.player().pitch(), Player::kMaxPitch);
+    for (const char* command : {"teleport 1 2", "teleport 1 2 3 4 5 6", "teleport 1 2 3 4 x", "teleport a 2 3"}) {
         fixture.queue.add(command, true);
         EXPECT_THROW(fixture.queue.run_frame(fixture.console), CommandError) << command;
     }
@@ -450,6 +459,46 @@ TEST(GameCommandsTest, CastCostsManaAndManaSetsIt) {
         << log;
     fixture.run("mana 0");
     EXPECT_FLOAT_EQ(fixture.game.magic().mana, 0.0f);
+}
+
+TEST(GameCommandsTest, LearnLetsThePartyCastASpellThatItDidntKnow) {
+    // A monster a little in front of the player, who looks down at it.
+    Level level = make_door_level();
+    level.monsters = {{.position = {0.0f, -0.9f, 0.0f}}};
+    Fixture fixture(Game(make_config(), std::move(level)));
+    fixture.game.update({.mouse_rotation = {0.0f, -0.3f}}, 0.0f);
+    ASSERT_FALSE(fixture.game.magic().knows(Spell::kBurningHands));
+    fixture.expect_error("cast burning_hands");
+    EXPECT_FLOAT_EQ(fixture.game.magic().mana, kStartMana);
+    testing::internal::CaptureStderr();
+    fixture.run("learn burning_hands; learn burning_hands; party");
+    std::string log = testing::internal::GetCapturedStderr();
+    EXPECT_NE(log.find("The party learned Burning Hands"), std::string::npos) << log;
+    EXPECT_NE(log.find("The party already knows Burning Hands"), std::string::npos) << log;
+    EXPECT_NE(log.find("known spells: Candlelight, Levitate, Waterbreathing, Mass Heal, Burning Hands"),
+              std::string::npos)
+        << log;
+    EXPECT_TRUE(fixture.game.magic().knows(Spell::kBurningHands));
+    testing::internal::CaptureStderr();
+    fixture.run("cast burning_hands");
+    log = testing::internal::GetCapturedStderr();
+    EXPECT_NE(log.find("Cast Burning Hands: mana 90.0/100, spells: none, hit points: "), std::string::npos) << log;
+    EXPECT_NE(log.find(", monster 0: 65/100 HP"), std::string::npos) << log;
+    // 35 damage three times kills it.
+    fixture.run("cast burning_hands");
+    testing::internal::CaptureStderr();
+    fixture.run("cast burning_hands; monster_info");
+    log = testing::internal::GetCapturedStderr();
+    EXPECT_NE(log.find("monster 0: killed"), std::string::npos) << log;
+    EXPECT_NE(log.find("Monster 0: dead"), std::string::npos) << log;
+    EXPECT_FALSE(fixture.game.monsters()[0].alive());
+    testing::internal::CaptureStderr();
+    fixture.run("cast burning_hands");
+    log = testing::internal::GetCapturedStderr();
+    EXPECT_NE(log.find("no monster within touch"), std::string::npos) << log;
+    for (const char* command : {"learn", "learn fireball", "learn levitate now"}) {
+        fixture.expect_error(command);
+    }
 }
 
 TEST(GameCommandsTest, ActivateActsLikeTheKey) {

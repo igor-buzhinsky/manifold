@@ -132,11 +132,39 @@ bool is_number_in(const nlohmann::json& value, double min, double max) {
     return std::isfinite(number) && number >= min && number <= max;
 }
 
-/// Reads the party's mana and the spells in effect from a save.
+/// Reads the key of a spell, see spell_key(), from a save.
+///
+/// \throws std::runtime_error if it is no key of a spell.
+Spell parse_saved_spell(const nlohmann::json& name) {
+    const std::optional<Spell> spell = name.is_string() ? parse_spell_key(name.get<std::string>()) : std::nullopt;
+    if (!spell) {
+        std::string names;
+        for (const Spell known : kAllSpells) {
+            names += std::string(names.empty() ? "" : " or ") + spell_key(known);
+        }
+        throw_invalid("spell", name, names.c_str());
+    }
+    return *spell;
+}
+
+/// Reads the party's mana, the spells it knows and the spells in effect from a save.
 ///
 /// \throws std::runtime_error if a field is missing or wrong.
 PartyMagic parse_magic(const nlohmann::json& object) {
     PartyMagic magic;
+    // Saves made before spells were learned have no known spells: the party knew the spells there were then.
+    magic.known.assign(kSpellsKnownInOldSaves.begin(), kSpellsKnownInOldSaves.end());
+    if (const auto known = object.find("known_spells"); known != object.end()) {
+        if (!known->is_array()) {
+            throw_invalid("known_spells", *known, "an array");
+        }
+        magic.known.clear();
+        for (const nlohmann::json& name : *known) {
+            if (!magic.learn(parse_saved_spell(name))) {
+                throw_invalid("known spell", name, "each spell at most once");
+            }
+        }
+    }
     const nlohmann::json& max_mana = field(object, "max_mana");
     if (!is_number_in(max_mana, 0.0, std::numeric_limits<float>::max()) || max_mana.get<double>() <= 0.0) {
         throw_invalid("max_mana", max_mana, "a positive number");
@@ -158,18 +186,11 @@ PartyMagic parse_magic(const nlohmann::json& object) {
             throw_invalid("spell in effect", active, "an object");
         }
         const nlohmann::json& name = field(active, "spell");
-        const std::optional<Spell> spell = name.is_string() ? parse_spell_key(name.get<std::string>()) : std::nullopt;
-        if (!spell) {
-            std::string names;
-            for (const Spell known : kAllSpells) {
-                names += std::string(names.empty() ? "" : " or ") + spell_key(known);
-            }
-            throw_invalid("spell", name, names.c_str());
-        }
-        if (!spell_fields(*spell).duration) {
+        const Spell spell = parse_saved_spell(name);
+        if (!spell_fields(spell).duration) {
             throw_invalid("spell", name, "a spell that lasts");
         }
-        if (magic.active(*spell)) {
+        if (magic.active(spell)) {
             throw_invalid("spell", name, "each spell at most once");
         }
         const nlohmann::json& remaining = field(active, "remaining");
@@ -177,7 +198,7 @@ PartyMagic parse_magic(const nlohmann::json& object) {
         if (!is_number_in(remaining, 0.0, std::numeric_limits<float>::max()) || remaining.get<double>() <= 0.0) {
             throw_invalid("remaining", remaining, "a positive number of seconds");
         }
-        magic.spells.push_back({.spell = *spell, .remaining = remaining.get<float>()});
+        magic.spells.push_back({.spell = spell, .remaining = remaining.get<float>()});
     }
     return magic;
 }
@@ -427,6 +448,11 @@ void add_party(nlohmann::ordered_json& json, const std::vector<Character>& chara
     json["party"] = std::move(party);
     json["mana"] = magic.mana;
     json["max_mana"] = magic.max_mana;
+    nlohmann::ordered_json known = nlohmann::ordered_json::array();
+    for (const Spell spell : magic.known) {
+        known.push_back(spell_key(spell));
+    }
+    json["known_spells"] = std::move(known);
     nlohmann::ordered_json spells = nlohmann::ordered_json::array();
     for (const ActiveSpell& active : magic.spells) {
         spells.push_back({{"spell", spell_key(active.spell)}, {"remaining", active.remaining}});

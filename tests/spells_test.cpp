@@ -1,5 +1,7 @@
 #include "party/spells.hpp"
 
+#include <vector>
+
 #include <gtest/gtest.h>
 
 namespace manifold {
@@ -45,6 +47,56 @@ TEST(SpellsTest, DefaultNamesCostsAndDurations) {
     }
     EXPECT_FLOAT_EQ(config.max_mana, 100.0f);
     EXPECT_FLOAT_EQ(config.mana_regeneration, 1.0f);
+}
+
+TEST(SpellsTest, BurningHandsTakesEffectAtOnceAndMustBeLearned) {
+    const MagicConfig config;
+    const SpellType& burning_hands = config.spell(Spell::kBurningHands);
+    EXPECT_STREQ(spell_key(Spell::kBurningHands), "burning_hands");
+    EXPECT_EQ(burning_hands.name, "Burning Hands");
+    EXPECT_FLOAT_EQ(burning_hands.cost, 10.0f);
+    EXPECT_EQ(burning_hands.effect_strength, 35);
+    EXPECT_FALSE(burning_hands.available_from_start);
+    EXPECT_FALSE(spell_fields(Spell::kBurningHands).duration);
+    EXPECT_TRUE(spell_fields(Spell::kBurningHands).effect_strength);
+    for (const Spell spell : kAllSpells) {
+        EXPECT_EQ(config.spell(spell).available_from_start, spell != Spell::kBurningHands) << spell_key(spell);
+    }
+}
+
+TEST(SpellsTest, ANewPartyKnowsTheSpellsAvailableFromTheStart) {
+    MagicConfig config;
+    EXPECT_EQ(starting_spells(config),
+              (std::vector<Spell>{Spell::kCandlelight, Spell::kLevitate, Spell::kWaterbreathing, Spell::kMassHeal}));
+    EXPECT_EQ(PartyMagic::fresh(config).known, starting_spells(config));
+    EXPECT_EQ(PartyMagic{}.known, starting_spells(config));
+    config.spell(Spell::kLevitate).available_from_start = false;
+    config.spell(Spell::kBurningHands).available_from_start = true;
+    EXPECT_EQ(PartyMagic::fresh(config).known, (std::vector<Spell>{Spell::kCandlelight, Spell::kWaterbreathing,
+                                                                   Spell::kMassHeal, Spell::kBurningHands}));
+}
+
+TEST(SpellsTest, LearnedSpellsAreKnownInTheOrderOfAllSpells) {
+    PartyMagic magic{.known = {}, .spells = {}};
+    EXPECT_FALSE(magic.knows(Spell::kMassHeal));
+    EXPECT_TRUE(magic.learn(Spell::kBurningHands));
+    EXPECT_TRUE(magic.learn(Spell::kLevitate));
+    EXPECT_TRUE(magic.learn(Spell::kMassHeal));
+    EXPECT_FALSE(magic.learn(Spell::kLevitate));
+    EXPECT_TRUE(magic.knows(Spell::kMassHeal));
+    EXPECT_FALSE(magic.knows(Spell::kCandlelight));
+    EXPECT_EQ(magic.known, (std::vector<Spell>{Spell::kLevitate, Spell::kMassHeal, Spell::kBurningHands}));
+}
+
+TEST(SpellsTest, ASpellThatThePartyDoesntKnowIsntCast) {
+    PartyMagic magic;
+    ASSERT_FALSE(magic.knows(Spell::kBurningHands));
+    EXPECT_FALSE(magic.cast(Spell::kBurningHands));
+    EXPECT_FLOAT_EQ(magic.mana, kStartMana);
+    ASSERT_TRUE(magic.learn(Spell::kBurningHands));
+    EXPECT_TRUE(magic.cast(Spell::kBurningHands));
+    EXPECT_FLOAT_EQ(magic.mana, kStartMana - 10.0f);
+    EXPECT_FALSE(magic.active(Spell::kBurningHands));
 }
 
 TEST(SpellsTest, CastingAndRegainingFollowTheConfig) {

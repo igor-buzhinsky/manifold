@@ -1,5 +1,6 @@
 #include "save/saved_game.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -36,10 +37,11 @@ std::vector<Character> make_party() {
             {.portrait = std::nullopt, .gender = Gender::kMale, .hp = 100, .max_hp = 100}};
 }
 
-/// Magic with some mana spent, and two spells in effect, Levitate cast first.
+/// Magic with some mana spent, two spells known, one of them learned, and two spells in effect, Levitate cast first.
 PartyMagic make_magic() {
     return {.mana = 42.5f,
             .max_mana = 120.0f,
+            .known = {Spell::kLevitate, Spell::kBurningHands},
             .spells = {{.spell = Spell::kLevitate, .remaining = 3.25f},
                        {.spell = Spell::kCandlelight, .remaining = 60.0f}}};
 }
@@ -219,6 +221,34 @@ TEST(SavedGameTest, JsonHasTheSpellsInEffectByName) {
     EXPECT_NE(json.find("\"mana\": 42.5"), std::string::npos) << json;
 }
 
+TEST(SavedGameTest, JsonHasTheKnownSpellsByName) {
+    const std::string json = save_to_json({.seed = 5,
+                                           .level_number = 1,
+                                           .layout = std::nullopt,
+                                           .time = 2.5,
+                                           .party = make_party(),
+                                           .magic = make_magic()});
+    EXPECT_NE(json.find(R"("known_spells": [
+    "levitate",
+    "burning_hands"
+  ])"),
+              std::string::npos)
+        << json;
+}
+
+TEST(SavedGameTest, SavesWithoutKnownSpellsKnowTheSpellsOfOlderSaves) {
+    const std::string fields = R"({"version": 6, "seed": 1, "level_number": 0, "time": 0, )"
+                               R"("party": [{"portrait": null, "gender": "male", "hp": 1, "max_hp": 2}], )"
+                               R"("mana": 0, "max_mana": 10, "spells": [])";
+    const std::vector<Spell> old(kSpellsKnownInOldSaves.begin(), kSpellsKnownInOldSaves.end());
+    EXPECT_EQ(parse_saved_game(fields + "}").magic.known, old);
+    EXPECT_EQ(std::ranges::find(old, Spell::kBurningHands), old.end());
+    // Read in the order of kAllSpells, whatever the order of the save.
+    EXPECT_EQ(parse_saved_game(fields + R"(, "known_spells": ["burning_hands", "candlelight"]})").magic.known,
+              (std::vector<Spell>{Spell::kCandlelight, Spell::kBurningHands}));
+    EXPECT_TRUE(parse_saved_game(fields + R"(, "known_spells": []})").magic.known.empty());
+}
+
 TEST(SavedGameTest, ParsingRejectsInvalidMagic) {
     const std::string fields = R"({"version": 6, "seed": 1, "level_number": 0, "time": 0, )"
                                R"("party": [{"portrait": null, "gender": "male", "hp": 1, "max_hp": 2}])";
@@ -248,6 +278,10 @@ TEST(SavedGameTest, ParsingRejectsInvalidMagic) {
         R"({"spell": "levitate", "remaining": 2}])",
         // Mass Heal takes effect at once, so it is never in effect.
         R"("mana": 1, "max_mana": 10, "spells": [{"spell": "mass_heal", "remaining": 1}])",
+        R"("mana": 1, "max_mana": 10, "spells": [], "known_spells": {})",
+        R"("mana": 1, "max_mana": 10, "spells": [], "known_spells": ["fireball"])",
+        R"("mana": 1, "max_mana": 10, "spells": [], "known_spells": [1])",
+        R"("mana": 1, "max_mana": 10, "spells": [], "known_spells": ["levitate", "levitate"])",
     };
     for (const char* magic : invalid_magic) {
         EXPECT_THROW(parse_saved_game(fields + ", " + magic + "}"), std::runtime_error) << magic;

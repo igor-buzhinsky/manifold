@@ -21,6 +21,8 @@ const char* spell_key(Spell spell) {
             return "waterbreathing";
         case Spell::kMassHeal:
             return "mass_heal";
+        case Spell::kBurningHands:
+            return "burning_hands";
     }
     return "unknown";
 }
@@ -32,6 +34,7 @@ SpellFields spell_fields(Spell spell) {
         case Spell::kWaterbreathing:
             return {.duration = true, .effect_strength = false};
         case Spell::kMassHeal:
+        case Spell::kBurningHands:
             return {.duration = false, .effect_strength = true};
     }
     return {};
@@ -64,14 +67,35 @@ std::optional<Spell> parse_spell_key(std::string_view key) {
     return std::nullopt;
 }
 
+std::vector<Spell> starting_spells(const MagicConfig& config) {
+    std::vector<Spell> spells;
+    for (const Spell spell : kAllSpells) {
+        if (config.spell(spell).available_from_start) {
+            spells.push_back(spell);
+        }
+    }
+    return spells;
+}
+
 PartyMagic PartyMagic::fresh(const MagicConfig& config) {
-    return {.mana = config.max_mana, .max_mana = config.max_mana, .spells = {}};
+    return {.mana = config.max_mana, .max_mana = config.max_mana, .known = starting_spells(config), .spells = {}};
+}
+
+bool PartyMagic::knows(Spell spell) const { return std::ranges::find(known, spell) != known.end(); }
+
+bool PartyMagic::learn(Spell spell) {
+    if (knows(spell)) {
+        return false;
+    }
+    // Spells are numbered in the order of kAllSpells.
+    known.insert(std::ranges::upper_bound(known, spell), spell);
+    return true;
 }
 
 bool PartyMagic::cast(Spell spell, const MagicConfig& config) {
     const SpellType& type = config.spell(spell);
     const float cost = type.cost;
-    if (mana < cost) {
+    if (!knows(spell) || mana < cost) {
         return false;
     }
     mana -= cost;
