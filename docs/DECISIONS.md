@@ -1639,8 +1639,8 @@ that nothing hides on the way from the eyes to its axis. Without such a monster,
 mana. A hurt monster is drawn all white for 0.2 s of game time; a killed one is dead at once (it no longer moves,
 attacks, collides or can be hit), is drawn white for the same 0.2 s and then disappears, but keeps its place among the
 level's monsters with 0 hit points, so that saves keep it dead. Spells have `available_from_start` in
-`data/spells.json`, and the party knows only those of a new game; the spellbook lists, and casting allows, only spells
-that it knows. Burning Hands isn't available from the start, since only the debug levels have monsters; the `learn`
+`data/spells.json`, and a new party knows only the spells with it; the spellbook lists, and casting allows, only spells
+that the party knows. Burning Hands isn't available from the start, since only the debug levels have monsters; the `learn`
 console command teaches it, and saves keep the spells known in `known_spells`. The `monster_ai` console command stops
 the monsters from walking and attacking, to look at them.
 

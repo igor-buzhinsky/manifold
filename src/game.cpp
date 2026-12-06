@@ -168,7 +168,8 @@ void Game::update_monsters(float dt) {
         monsters_->set_door_passable(i, doors_[i].passable());
     }
     if (!monster_ai_) {
-        // Standing still, they don't walk into the player, so they needn't be moved out of the player's body.
+        // Standing still, they don't walk into the player, so they needn't be moved out of the player's body. Without
+        // the crowd, monsters that the player pushes may overlap one another until the AI is on again.
         monsters_->fade_hit_flashes(dt);
         return;
     }
