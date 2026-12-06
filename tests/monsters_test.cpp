@@ -780,13 +780,49 @@ TEST(GameBurningHandsTest, HurtsTheMonsterInFrontWithinTouch) {
     EXPECT_EQ(game.monsters()[0].hit_flash, 0.0f);
 }
 
-TEST(GameBurningHandsTest, MissesAMonsterThatIsntInFrontOrWithinTouch) {
-    // Looking straight ahead, over its head.
-    Game over(GameConfig{}, open_level({1.5f, 0.0f, 0.0f}));
-    ASSERT_TRUE(over.learn(Spell::kBurningHands));
-    EXPECT_FALSE(over.touched_monster().has_value());
+/// A game in an empty level whose player stands at the origin facing +x, with monsters at `monsters`.
+Game game_with_monsters_at(const std::vector<glm::vec3>& monsters) {
+    Level level = open_level(monsters.at(0));
+    level.monsters.clear();
+    for (const glm::vec3& monster : monsters) {
+        level.monsters.push_back({.position = monster});
+    }
+    return {GameConfig{}, std::move(level)};
+}
+
+/// The point `distance` metres from the origin on the floor, `degrees` to the left of +x.
+glm::vec3 on_floor(float distance, float degrees) {
+    const float angle = degrees * std::numbers::pi_v<float> / 180.0f;
+    return {distance * std::cos(angle), distance * std::sin(angle), 0.0f};
+}
+
+TEST(GameBurningHandsTest, HitsAMonsterNearTheCenterOfTheView) {
+    // Looking straight ahead, over its head, which is just below the eyes.
+    EXPECT_EQ(game_with_monsters_at({{1.5f, 0.0f, 0.0f}}).touched_monster(), std::optional<std::size_t>(0));
+    // Beside the center: 10 degrees off, its body is within Game::kTouchAimAngle; 45 degrees off, it isn't.
+    EXPECT_EQ(game_with_monsters_at({on_floor(1.5f, 10.0f)}).touched_monster(), std::optional<std::size_t>(0));
+    EXPECT_EQ(game_with_monsters_at({on_floor(1.5f, -10.0f)}).touched_monster(), std::optional<std::size_t>(0));
+    EXPECT_FALSE(game_with_monsters_at({on_floor(1.5f, 45.0f)}).touched_monster().has_value());
+    EXPECT_FALSE(game_with_monsters_at({on_floor(1.5f, 180.0f)}).touched_monster().has_value());
+    // Looking up, high over it.
+    Game up = game_with_monsters_at({{1.5f, 0.0f, 0.0f}});
+    look(up, 0.6f);
+    EXPECT_FALSE(up.touched_monster().has_value());
+}
+
+TEST(GameBurningHandsTest, HitsTheClosestMonsterNearTheCenterOfTheView) {
+    // The first at the center, the second nearer, 20 degrees aside.
+    Game game = game_with_monsters_at({{1.8f, 0.0f, 0.0f}, on_floor(1.0f, 20.0f)});
+    EXPECT_EQ(game.touched_monster(), std::optional<std::size_t>(1));
+    ASSERT_TRUE(game.learn(Spell::kBurningHands));
+    ASSERT_TRUE(game.cast(Spell::kBurningHands));
+    EXPECT_EQ(game.monsters()[0].hp, MonsterConfig{}.max_hp);
+    EXPECT_LT(game.monsters()[1].hp, MonsterConfig{}.max_hp);
+}
+
+TEST(GameBurningHandsTest, MissesAMonsterThatIsntWithinTouchOrIsHidden) {
     // Beyond reach: its body begins 2.6 m ahead.
-    Game far(GameConfig{}, open_level({3.0f, 0.0f, 0.0f}));
+    Game far = game_with_monsters_at({{3.0f, 0.0f, 0.0f}});
     look(far, -0.1f);
     ASSERT_TRUE(far.learn(Spell::kBurningHands));
     EXPECT_FALSE(far.touched_monster().has_value());
@@ -795,12 +831,14 @@ TEST(GameBurningHandsTest, MissesAMonsterThatIsntInFrontOrWithinTouch) {
     EXPECT_EQ(far.monsters()[0].hp, MonsterConfig{}.max_hp);
     EXPECT_LT(far.magic().mana, far.magic().max_mana);
     EXPECT_EQ(far.monsters()[0].hit_flash, 0.0f);
-    // Behind a wall.
-    Level level = open_level({1.5f, 0.0f, 0.0f});
-    level.world.add_obstacle({.base_center = {0.8f, 0.0f, 0.0f}, .half_size = {0.05f, 3.0f}, .height = 3.0f});
-    Game walled(GameConfig{}, std::move(level));
-    look(walled, -0.3f);
-    EXPECT_FALSE(walled.touched_monster().has_value());
+    // Behind a wall, at the center of the view and beside it.
+    for (const glm::vec3& monster : {glm::vec3(1.5f, 0.0f, 0.0f), on_floor(1.5f, 10.0f)}) {
+        Level level = open_level(monster);
+        level.world.add_obstacle({.base_center = {0.8f, 0.0f, 0.0f}, .half_size = {0.05f, 3.0f}, .height = 3.0f});
+        Game walled(GameConfig{}, std::move(level));
+        look(walled, -0.3f);
+        EXPECT_FALSE(walled.touched_monster().has_value());
+    }
 }
 
 TEST(GameBurningHandsTest, AKilledMonsterIsGoneAndStaysGoneInASave) {

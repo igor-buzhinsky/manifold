@@ -345,9 +345,14 @@ public:
     /// \return False if it knows it already.
     bool learn(Spell spell) { return magic_.learn(spell); }
 
-    /// The living monster that the center of the player's view points at within kActivationReach of the eyes, as for
-    /// activate(), if any: the nearest whose body the view meets, unless walls, slabs, doors that aren't passable or
-    /// chests are nearer.
+    /// The living monster in front of the player that Burning Hands hurts, if any: the nearest of those whose bodies
+    /// are within kActivationReach of the eyes, as for activate(), and within kTouchAimAngle of the center of the view,
+    /// and that walls, slabs, doors that aren't passable and chests don't hide.
+    ///
+    /// A body is within the angle if the way from the eyes to the point of its axis where the view passes it (at the
+    /// height where the view is above or below the axis, within the body's height) is within kTouchAimAngle of the view
+    /// direction, beyond the angle that the body's radius takes up seen from the eyes. It is hidden if something is
+    /// in the way from the eyes to that point before the body.
     ///
     /// \return The index of the monster in monsters(), or nothing.
     std::optional<std::size_t> touched_monster() const;
@@ -574,6 +579,10 @@ public:
     static constexpr float kLedgeReach = 0.05f;
     /// How far from the eyes the player can activate things, in metres. For bags, horizontally, see activate().
     static constexpr float kActivationReach = 2.0f;
+    /// How far from the center of the view a monster can be for Burning Hands to hurt it, see touched_monster(), in
+    /// radians: 15 degrees, so that the spell needn't be aimed exactly, e.g. over the head of a monster that stands
+    /// close, whose top is just below the eyes.
+    static constexpr float kTouchAimAngle = 15.0f * std::numbers::pi_v<float> / 180.0f;
     /// The radius and the height of the probe that finds the floor where items are dropped, see drop_point(), in
     /// metres. Its flat bottom rests on the highest point under it, so a pile on a ramp of 45° is at most this high
     /// above it.
