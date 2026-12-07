@@ -308,9 +308,9 @@
   },
   "SPELL_SOUNDS": {
     "candlelight": "sounds/spells/opengameart-org-shimmer-glitter-magic/shimmer_1.ogg",
-    "levitate": "sounds/spells/opengameart-org-shimmer-glitter-magic/shimmer_1.ogg",
-    "waterbreathing": "sounds/spells/opengameart-org-shimmer-glitter-magic/shimmer_1.ogg",
-    "mass_heal": "sounds/spells/opengameart-org-shimmer-glitter-magic/shimmer_1.ogg",
-    "burning_hands": "sounds/spells/opengameart-org-shimmer-glitter-magic/shimmer_1.ogg"
+    "levitate": "sounds/spells/freesound-org/529411-levitate.ogg",
+    "waterbreathing": "sounds/spells/freesound-org/672392-waterbreathing.ogg",
+    "mass_heal": "sounds/spells/freesound-org/853303-mass-heal.ogg",
+    "burning_hands": "sounds/spells/freesound-org/563536-burning-hands.ogg"
   }
 }
