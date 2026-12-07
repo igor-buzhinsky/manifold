@@ -1,6 +1,7 @@
-# Builds the game with GCC and with Clang, with warnings as errors, and runs the unit tests; cross-builds it for Windows
-# with MinGW-w64, also with warnings as errors, and runs the unit tests under Wine; runs the checks of the `lint`
-# target, split among three jobs; and checks the Python scripts of scripts/. The runner is the Ubuntu release that
+# Builds the game with GCC and with Clang, with warnings as errors, and runs the unit tests; builds it with sanitizers
+# and runs the unit tests and the movement simulation; cross-builds it for Windows with MinGW-w64, also with warnings
+# as errors, and runs the unit tests under Wine; runs the checks of the `lint` target, split among three jobs; and
+# checks the Python scripts of scripts/. The runner is the Ubuntu release that
 # README.md documents, so the compilers and the clang-format and clang-tidy versions match a local setup. CMake is the
 # runner's own, which is newer than Ubuntu's. A pull request that changes only Markdown files doesn't run it, since
 # nothing it checks can change; pushes to main always run it. Pushing a tag vX.Y.Z also runs it, and once all checks
@@ -76,6 +77,38 @@ jobs:
         run: cmake --build build
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+  # Builds with AddressSanitizer and UndefinedBehaviorSanitizer (MANIFOLD_SANITIZE), and runs the tests and the
+  # movement simulation, which plays many levels, for memory errors and undefined behavior that the other builds may
+  # survive by chance. Clang, as in build-and-test; RelWithDebInfo, since optimizing makes the simulation several times
+  # faster, and lets the sanitizers see code as the release build runs it. Any finding stops the program with a stack
+  # trace, so that the step fails.
+  sanitizers:
+    name: Build and test with sanitizers (ASan, UBSan)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      CC: clang-21
+      CXX: clang++-21
+      # As in build-and-test: keeps Clang on the libstdc++ of GCC 15.
+      CFLAGS: --gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/15
+      CXXFLAGS: --gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/15
+      UBSAN_OPTIONS: print_stacktrace=1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false  # No step pushes, so the token needn't stay in .git/config.
+      - name: Install packages and configure
+        uses: ./.github/actions/prepare
+        with:
+          packages: ${{ env.APT_PACKAGES }} clang-21
+          cmake-args: -DMANIFOLD_WARNINGS_AS_ERRORS=ON -DMANIFOLD_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+      - name: Movement simulation
+        run: ./build/manifold_sim
 
   # Cross-builds for Windows x86_64 with cmake/mingw-w64.cmake, which makes Wine run the tests: CMake lists them right
   # after linking them, in the Build step, and runs them in the Test step, each test in a process of its own. Wine is
@@ -175,7 +208,7 @@ jobs:
   release-windows:
     name: Release archive (Windows x86_64)
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-and-test, windows, lint, python]
+    needs: [build-and-test, sanitizers, windows, lint, python]
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -213,7 +246,7 @@ jobs:
   release:
     name: Release (Linux x86_64, with the Windows archive)
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-and-test, windows, lint, python, release-windows]
+    needs: [build-and-test, sanitizers, windows, lint, python, release-windows]
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:

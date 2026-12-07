@@ -10,3 +10,5 @@ __pycache__/
 # The Windows build and its copy, as README.md makes them.
 /build-windows/
 /manifold-windows/
+# The build with sanitizers, as README.md makes it.
+/build-sanitize/

@@ -77,6 +77,12 @@ ctest --test-dir build-windows --output-on-failure > "$SCRATCH/windows-tests.txt
 
 CI runs the same build and tests for every change to code, so other changes can leave Windows to it.
 
+CI also builds with AddressSanitizer and UndefinedBehaviorSanitizer (`-DMANIFOLD_SANITIZE=ON`) and runs the tests
+and the movement simulation, which stop at the first memory error or undefined behavior. A change to indexing,
+buffers, pointers or integer arithmetic of sizes and hashes is worth that build locally too, in `build-sanitize` as
+in "Tests" of [README.md](README.md); the first build takes a few minutes. Since the tests don't open a window, the
+sanitizers see the rendering code only when the sanitized game runs, e.g. with `--exec "...; quit"`.
+
 - Python scripts in `scripts/` follow [docs/CODING_STYLE.md](docs/CODING_STYLE.md#python-scripts). After
   changing one, run the Python checks, which must pass:
 

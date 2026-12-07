@@ -14,6 +14,19 @@ endif()
 
 option(MANIFOLD_BUILD_TESTS "Build the unit tests" ON)
 
+# AddressSanitizer and UndefinedBehaviorSanitizer, which a CI job turns on, for out-of-bounds accesses, uses after
+# free, leaks, overflows of signed integers and other undefined behavior. Set before the libraries are added, so that
+# they are built with the sanitizers too, as ASan needs for its checks of std::vector and std::string to be reliable.
+# Any undefined behavior stops the program, so that a test that runs into it fails.
+option(MANIFOLD_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer (GCC or Clang, not MinGW)" OFF)
+if(MANIFOLD_SANITIZE)
+    if(MINGW OR NOT CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang)$")
+        message(FATAL_ERROR "MANIFOLD_SANITIZE needs GCC or Clang, and doesn't work with MinGW")
+    endif()
+    add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address,undefined)
+endif()
+
 include(cmake/dependencies.cmake)
 FetchContent_MakeAvailable(glm)
 
