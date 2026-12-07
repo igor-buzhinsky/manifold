@@ -229,9 +229,10 @@ Image fallback_texture() { return {.width = 1, .height = 1, .pixels = {128, 128,
 
 namespace {
 
-/// A pseudo-random number in [0, 1) for a pixel, for the grain of wood and metal.
+/// A pseudo-random number in [0, 1) for a pixel, for the grain of wood and metal. The hash is computed in unsigned
+/// arithmetic, which wraps around, since the products overflow an `int` (undefined behavior) already for x >= 30.
 float pixel_noise(int x, int y) {
-    auto hash = static_cast<std::uint32_t>((x * 73856093) ^ (y * 19349663));
+    auto hash = (static_cast<std::uint32_t>(x) * 73856093U) ^ (static_cast<std::uint32_t>(y) * 19349663U);
     hash ^= hash >> 13U;
     hash *= 0x5bd1e995U;
     hash ^= hash >> 15U;
