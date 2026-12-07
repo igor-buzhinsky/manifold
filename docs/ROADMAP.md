@@ -345,8 +345,8 @@ faster rendering, and Windows support. Done:
   them too; the tests use the defaults in code.
 - **Casting sounds**: `SPELL_SOUNDS` of the asset mapping gives each spell, by its key (`candlelight`, `levitate`),
   the sound that plays when it is cast (`Game::take_casts()`, `SpellSounds`), from the spellbook or with the `cast` command;
-  a cast that fails for want of mana is silent. For now all spells play "Shimmer glitter magic" (CC-BY 3.0) from
-  `assets/sounds/spells/`.
+  a cast that fails for want of mana is silent. Each spell has a sound of its own, from `assets/sounds/spells/`:
+  Candlelight plays "Shimmer glitter magic" (CC-BY 3.0), and the other spells play sounds from Freesound.
 - **Saving in the middle of a level** (see [DECISIONS.md](DECISIONS.md)): there are two saves. `save.json` holds the
   game as it is, written when a level starts, every 10 s of play (`autosave` and `autosave_interval` in
   `settings.json`) and when the game quits; `save_level_start.json` holds the start of the level, as the one save did
@@ -599,7 +599,7 @@ TODO:
   mode, which writes them to the player's `settings.json`.
 - A quick bar of chosen spells, each cast with a key, and a sign when a cast fails.
 - Attack spells, spell effects, projectiles that emit light (?).
-- Audio: ambient sound, a casting sound of its own for each spell.
+- Audio: ambient sound.
 - Visibility culling (rooms and portals) if levels get large.
 - **macOS support**: possible as long as the renderer runs on OpenGL 4.1 (Apple's newest, and
   deprecated, version). Needs testing on a Mac. If we move to OpenGL 4.5, macOS needs a separate 4.1

@@ -256,8 +256,14 @@ with its source, license, the files taken and how they were processed. A pack wh
   [Metropolitan Museum of Art](https://www.metmuseum.org/hubs/open-access) (Open Access, CC0 1.0) and the
   [Rijksmuseum](https://www.rijksmuseum.nl/) (public domain), cropped. The artist and title of each are in the
   README next to it, under `assets/portraits/`.
-- Spell sound: [Shimmer glitter magic](https://opengameart.org/content/shimmer-glitter-magic) by the Berklee
-  College of Music, CC-BY 3.0, converted to OGG Vorbis.
+- Sound of Candlelight: [Shimmer glitter magic](https://opengameart.org/content/shimmer-glitter-magic) by the
+  Berklee College of Music, CC-BY 3.0, converted to OGG Vorbis.
+- Sounds of the other spells, from Freesound, cut and scaled:
+  [Fire 3 - Rpg](https://freesound.org/people/colorsCrimsonTears/sounds/563536/) by colorsCrimsonTears (CC0 1.0),
+  [f_Synth_Wind_Whoosh_6.wav](https://freesound.org/people/cyclonek/sounds/529411/) by cyclonek (CC BY 4.0),
+  [Bubbles2_Zoom.wav](https://freesound.org/people/Greener_Sounds/sounds/672392/) by Greener_Sounds (CC0 1.0) and
+  [Magic Healing Spell SFX - Fantasy RPG Restore Effect](https://freesound.org/people/TommasoMotteran/sounds/853303/)
+  by Coghezzi (TommasoMotteran on Freesound, CC BY 4.0).
 - Gem icons: [Six grades of gems](https://opengameart.org/content/six-grades-of-gems) by
   [Hansjörg Malthaner](http://opengameart.org/users/varkalandar), CC-BY 3.0, recolored and scaled.
 - Bag of items on the floor: [Bag Icon](https://opengameart.org/content/bag-icon) by

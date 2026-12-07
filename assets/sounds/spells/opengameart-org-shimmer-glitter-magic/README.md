@@ -1,7 +1,7 @@
 # Shimmer glitter magic
 
 The sound [Shimmer glitter magic](https://opengameart.org/content/shimmer-glitter-magic) on OpenGameArt, used as the
-casting sound of spells.
+casting sound of Candlelight (the other spells have sounds from `../freesound-org/`).
 
 - **Author**: The Berklee College of Music, as the page states (submitted by qubodup).
 - **License**: [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/), as stated on the sound's page. OpenGameArt
