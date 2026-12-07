@@ -56,9 +56,10 @@ Planned (see [docs/ROADMAP.md](docs/ROADMAP.md)):
   that monsters walk on. Collision, level generation and the game's interface are own code.
 - **GoogleTest** for unit tests of the game logic, which is kept in a library without any window or OpenGL code.
 - **MinGW-w64** for the Windows build, cross-compiled on Linux, with **Wine** to run its tests.
-- **clang-format** and **clang-tidy** for style and lint; **GitHub Actions** builds with GCC and Clang and for
-  Windows, all with warnings as errors, runs the tests (the Windows ones under Wine), the lint and the Python checks,
-  and makes the releases.
+- **clang-format** and **clang-tidy** for style and lint; **AddressSanitizer** and **UndefinedBehaviorSanitizer**
+  for memory errors and undefined behavior; **GitHub Actions** builds with GCC and Clang and for Windows, all with
+  warnings as errors, runs the tests (the Windows ones under Wine, and once more with the sanitizers), the lint and
+  the Python checks, and makes the releases.
 
 The reasons for the main choices, and the alternatives that were rejected, are in
 [docs/DECISIONS.md](docs/DECISIONS.md).
@@ -186,16 +187,25 @@ ctest --test-dir build --output-on-failure
 ```
 
 Each test fails after 60 s. `./build/manifold_sim` plays many levels with random input and checks the player's
-movement after every frame, see [AGENTS.md](AGENTS.md); it isn't run in CI, since it takes about a minute.
+movement after every frame, see [AGENTS.md](AGENTS.md); CI runs it in the build with sanitizers.
 `scripts/scratch_build.py` builds a throwaway program against the game's library, for experiments.
 
-Pass `-DMANIFOLD_BUILD_TESTS=OFF` to the first `cmake` command to skip building the tests, or
-`-DMANIFOLD_WARNINGS_AS_ERRORS=ON` to fail on compiler warnings in Manifold's own code.
+Pass `-DMANIFOLD_BUILD_TESTS=OFF` to the first `cmake` command to skip building the tests,
+`-DMANIFOLD_WARNINGS_AS_ERRORS=ON` to fail on compiler warnings in Manifold's own code, or `-DMANIFOLD_SANITIZE=ON` to
+build with AddressSanitizer and UndefinedBehaviorSanitizer, which stop the program at a memory error (out-of-bounds
+access, use after free, leak) or undefined behavior (such as an overflow of a signed integer), with a stack trace.
+Use a build directory of its own for it, since every file is built anew:
 
-[CI](.github/workflows/ci.yml) builds with GCC and with Clang, with warnings as errors, runs the tests, cross-builds
-for Windows with warnings as errors and runs the tests under Wine, and runs the checks of the `lint` target (split
-among three jobs, with `scripts/lint_changed.py --all --shard K/3`) and the Python checks on each push to `main` and
-on each pull request that changes more than Markdown files.
+```sh
+cmake -S . -B build-sanitize -G Ninja -DMANIFOLD_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build-sanitize && ctest --test-dir build-sanitize --output-on-failure && ./build-sanitize/manifold_sim
+```
+
+[CI](.github/workflows/ci.yml) builds with GCC and with Clang, with warnings as errors, runs the tests, builds with
+Clang and the sanitizers and runs the tests and the movement simulation, cross-builds for Windows with warnings as
+errors and runs the tests under Wine, and runs the checks of the `lint` target (split among three jobs, with
+`scripts/lint_changed.py --all --shard K/3`) and the Python checks on each push to `main` and on each pull request
+that changes more than Markdown files.
 
 To make a release, raise the version in `project()` in [CMakeLists.txt](CMakeLists.txt), merge that into `main`,
 and push a tag of the same version, such as `v0.4.0`, on that commit:
