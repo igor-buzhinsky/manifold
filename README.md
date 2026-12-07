@@ -263,7 +263,7 @@ with its source, license, the files taken and how they were processed. A pack wh
   [f_Synth_Wind_Whoosh_6.wav](https://freesound.org/people/cyclonek/sounds/529411/) by cyclonek (CC BY 4.0),
   [Bubbles2_Zoom.wav](https://freesound.org/people/Greener_Sounds/sounds/672392/) by Greener_Sounds (CC0 1.0) and
   [Magic Healing Spell SFX - Fantasy RPG Restore Effect](https://freesound.org/people/TommasoMotteran/sounds/853303/)
-  by Coghezzi (TommasoMotteran on Freesound, CC BY 4.0).
+  by Coghezzi - Freesound.org (TommasoMotteran there), CC BY 4.0.
 - Gem icons: [Six grades of gems](https://opengameart.org/content/six-grades-of-gems) by
   [Hansjörg Malthaner](http://opengameart.org/users/varkalandar), CC-BY 3.0, recolored and scaled.
 - Bag of items on the floor: [Bag Icon](https://opengameart.org/content/bag-icon) by
