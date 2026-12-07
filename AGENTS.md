@@ -81,7 +81,9 @@ CI also builds with AddressSanitizer and UndefinedBehaviorSanitizer (`-DMANIFOLD
 and the movement simulation, which stop at the first memory error or undefined behavior. A change to indexing,
 buffers, pointers or integer arithmetic of sizes and hashes is worth that build locally too, in `build-sanitize` as
 in "Tests" of [README.md](README.md); the first build takes a few minutes. Since the tests don't open a window, the
-sanitizers see the rendering code only when the sanitized game runs, e.g. with `--exec "...; quit"`.
+sanitizers see the rendering code only when the sanitized game runs, e.g. with `--exec "...; quit"`. Run it with
+`ASAN_OPTIONS=detect_leaks=0`, since the system libraries that open the window (GTK, fontconfig and pango, which
+libdecor loads on Wayland) leak, which reports thousands of leaks at exit and makes it exit with 1.
 
 - Python scripts in `scripts/` follow [docs/CODING_STYLE.md](docs/CODING_STYLE.md#python-scripts). After
   changing one, run the Python checks, which must pass:

@@ -1,13 +1,12 @@
 # Builds the game with GCC and with Clang, with warnings as errors, and runs the unit tests; builds it with sanitizers
 # and runs the unit tests and the movement simulation; cross-builds it for Windows with MinGW-w64, also with warnings
 # as errors, and runs the unit tests under Wine; runs the checks of the `lint` target, split among three jobs; and
-# checks the Python scripts of scripts/. The runner is the Ubuntu release that
-# README.md documents, so the compilers and the clang-format and clang-tidy versions match a local setup. CMake is the
-# runner's own, which is newer than Ubuntu's. A pull request that changes only Markdown files doesn't run it, since
-# nothing it checks can change; pushes to main always run it. Pushing a tag vX.Y.Z also runs it, and once all checks
-# pass, the release job makes a draft GitHub release of that version with a Linux and a Windows build of the game. The
-# jobs that build install the packages and configure with .github/actions/prepare, which caches the downloaded packages
-# and libraries.
+# checks the Python scripts of scripts/. The runner is the Ubuntu release that README.md documents, so the compilers and
+# the clang-format and clang-tidy versions match a local setup. CMake is the runner's own, which is newer than Ubuntu's.
+# A pull request that changes only Markdown files doesn't run it, since nothing it checks can change; pushes to main
+# always run it. Pushing a tag vX.Y.Z also runs it, and once all checks pass, the release job makes a draft GitHub
+# release of that version with a Linux and a Windows build of the game. The jobs that build install the packages and
+# configure with .github/actions/prepare, which caches the downloaded packages and libraries.
 name: CI
 
 on:
@@ -81,8 +80,8 @@ jobs:
   # Builds with AddressSanitizer and UndefinedBehaviorSanitizer (MANIFOLD_SANITIZE), and runs the tests and the
   # movement simulation, which plays many levels, for memory errors and undefined behavior that the other builds may
   # survive by chance. Clang, as in build-and-test; RelWithDebInfo, since optimizing makes the simulation several times
-  # faster, and lets the sanitizers see code as the release build runs it. Any finding stops the program with a stack
-  # trace, so that the step fails.
+  # faster, and lets the sanitizers see code as the release build runs it. Any finding fails the step, with a stack
+  # trace, which UBSAN_OPTIONS asks for undefined behavior too.
   sanitizers:
     name: Build and test with sanitizers (ASan, UBSan)
     runs-on: ubuntu-26.04
