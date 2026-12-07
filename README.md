@@ -58,8 +58,8 @@ Planned (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 - **MinGW-w64** for the Windows build, cross-compiled on Linux, with **Wine** to run its tests.
 - **clang-format** and **clang-tidy** for style and lint; **AddressSanitizer** and **UndefinedBehaviorSanitizer**
   for memory errors and undefined behavior; **GitHub Actions** builds with GCC and Clang and for Windows, all with
-  warnings as errors, runs the tests (the Windows ones under Wine, and once more with the sanitizers), the lint and
-  the Python checks, and makes the releases.
+  warnings as errors, runs the tests (the Windows ones under Wine), runs the tests and the movement simulation once
+  more with the sanitizers, runs the lint and the Python checks, and makes the releases.
 
 The reasons for the main choices, and the alternatives that were rejected, are in
 [docs/DECISIONS.md](docs/DECISIONS.md).
@@ -192,13 +192,17 @@ movement after every frame, see [AGENTS.md](AGENTS.md); CI runs it in the build 
 
 Pass `-DMANIFOLD_BUILD_TESTS=OFF` to the first `cmake` command to skip building the tests,
 `-DMANIFOLD_WARNINGS_AS_ERRORS=ON` to fail on compiler warnings in Manifold's own code, or `-DMANIFOLD_SANITIZE=ON` to
-build with AddressSanitizer and UndefinedBehaviorSanitizer, which stop the program at a memory error (out-of-bounds
-access, use after free, leak) or undefined behavior (such as an overflow of a signed integer), with a stack trace.
-Use a build directory of its own for it, since every file is built anew:
+build with AddressSanitizer and UndefinedBehaviorSanitizer (with GCC or Clang). These stop the program at a memory
+error (out-of-bounds access, use after free) or undefined behavior (such as an overflow of a signed integer), and
+report leaks when it exits, which then exits with 1. Make that build in a directory of its own, so that switching
+doesn't rebuild everything in `build/`. `UBSAN_OPTIONS=print_stacktrace=1` adds a stack trace to the reports of
+undefined behavior, which otherwise name only the file and line:
 
 ```sh
 cmake -S . -B build-sanitize -G Ninja -DMANIFOLD_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
-cmake --build build-sanitize && ctest --test-dir build-sanitize --output-on-failure && ./build-sanitize/manifold_sim
+cmake --build build-sanitize
+export UBSAN_OPTIONS=print_stacktrace=1
+ctest --test-dir build-sanitize --output-on-failure && ./build-sanitize/manifold_sim
 ```
 
 [CI](.github/workflows/ci.yml) builds with GCC and with Clang, with warnings as errors, runs the tests, builds with
