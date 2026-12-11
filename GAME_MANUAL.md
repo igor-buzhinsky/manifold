@@ -153,7 +153,7 @@ more than the hit points left.
 
 Monsters, which only the debug levels have so far, walk up to the party, and each one that is close enough to touch
 it, at the same height, attacks it once every 2 seconds, taking 3 to 6 hit points from a random living character. The
-screen turns red for a moment then too. Walking away is faster than monsters walk, and a monster doesn't reach a party
+screen turns red for a moment then too, with the sound of a strike. Walking away is faster than monsters walk, and a monster doesn't reach a party
 that stands on its head or flies above it, but it walks on the floor under water, so it reaches a party that swims in
 shallow water. A monster that the party kills with Burning Hands (see [Spells](#spells)) is gone, also from the saves
 made later. Restart last level brings it back, since it loads the save of the start of the level.
@@ -194,7 +194,7 @@ are the party's mana, rounded down to whole points, and the Cast and Exit button
 | Levitate | 10 | No gravity: Page Up and Page Down fly up and down, and the party floats where it is. Walls, floors, ceilings and closed doors still stop it, unlike noclip. It makes no footsteps. Items can be dropped only with the feet on the floor: fly down onto it first. When the spell ends in the air, the party falls |
 | Waterbreathing | 10 | The party breathes under water and doesn't drown. It holds no breath there either, so when the spell ends under water, drowning starts at once. Above water, the breath comes back as usual |
 | Mass Heal | 20 | At once, each living character of the party gets 5 hit points back, up to its maximum. Dead characters stay dead. It can be cast also when no one is hurt, which only spends the mana |
-| Burning Hands | 10 | Not known from the start. At once, deals 35 damage to a monster in front of the party, within touch: up to 2 m from the eyes, as for opening doors, near the center of the view (up to 15° from it, so the spell needn't be aimed exactly), and not behind a wall or a closed door (ramps don't stop it, as they don't stop activating things). Of several such monsters, it hurts the closest. A monster has 100 hit points, so three casts kill it. A hurt monster turns all white for 0.2 seconds. So does a killed one, which then disappears; while it flashes, it no longer moves, attacks or stands in the way. Without a monster within touch, the spell is cast all the same, and only spends the mana |
+| Burning Hands | 10 | Not known from the start. At once, deals 35 damage to a monster in front of the party, within touch: up to 2 m from the eyes, as for opening doors, near the center of the view (up to 15° from it, so the spell needn't be aimed exactly), and not behind a wall or a closed door (ramps don't stop it, as they don't stop activating things). Of several such monsters, it hurts the closest. A monster has 100 hit points, so three casts kill it. A hurt monster roars and turns all white for 0.2 seconds. So does a killed one, which then disappears; while it flashes, it no longer moves, attacks or stands in the way. Without a monster within touch, the spell is cast all the same, and only spends the mana |
 
 A new game starts without Candlelight. So that the party can see where it is, the first level always has a torch on
 one of the walls nearest to where the party starts, also if the room has other torches, unless every wall of the room

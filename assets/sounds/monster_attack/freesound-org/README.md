@@ -8,9 +8,9 @@ the party (`MONSTER_ATTACK_SOUNDS`).
   sound's page. Credit is not required. Freesound gives no license file with the download.
 - **File taken**: `568170__merrick079__sword-sound-1.wav`, 0.72 s, stereo, 192 kHz, 24 bits. It is not kept here.
 - **Processing**: cut from 0.03 s, where the strike starts, to 0.5 s, after which the ringing is below -60 dB, with a
-  fade out over the last 0.07 s. Scaled by +2.9 dB, so that its loudest sample is at -3 dBFS, as in the spell sounds,
-  and resampled to 48 kHz, since 192 kHz would only make the file larger. Encoded as OGG Vorbis
-  (`568170-sword-sound-1.ogg`), without the original's metadata:
+  fade out over the last 0.07 s. Scaled by +2.9 dB, so that its loudest sample is at -3 dBFS, as in the spell sounds
+  (it stays quieter on average than they are), and resampled to 48 kHz, since 192 kHz would only make the file larger.
+  Encoded as OGG Vorbis (`568170-sword-sound-1.ogg`), without the original's metadata:
 
 ```sh
 ffmpeg -i 568170__merrick079__sword-sound-1.wav \
