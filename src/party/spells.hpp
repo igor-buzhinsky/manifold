@@ -113,6 +113,7 @@ struct MagicConfig {
              "if it is within touch.",
          .cost = 10.0f,
          .effect_strength = 35,
+         // Unlike in data/spells.json, so that the tests have a spell to learn.
          .available_from_start = false},
     }};
 

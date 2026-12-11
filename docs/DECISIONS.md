@@ -1637,7 +1637,7 @@ Drawbacks:
 
 ## 2026-12-06: Burning Hands hurts the closest monster near the center of the view, and spells are learned
 
-Status: **ACCEPTED**.
+Status: **ACCEPTED**. Since 2026-12-11, Burning Hands is available from the start, as room levels have monsters too.
 
 Decision: a fifth spell, **Burning Hands** (cost 10), deals its `effect_strength` (35) of damage at once to the closest
 living monster within the reach of activation (2 m from the eyes), as for doors and chests, either one that the center of
@@ -1647,9 +1647,10 @@ mana. A hurt monster is drawn all white for 0.2 s of game time; a killed one is 
 attacks, collides or can be hit), is drawn white for the same 0.2 s and then disappears, but keeps its place among the
 level's monsters with 0 hit points, so that saves keep it dead. Spells have `available_from_start` in
 `data/spells.json`, and a new party knows only the spells with it; the spellbook lists, and casting allows, only spells
-that the party knows. Burning Hands isn't available from the start, since only the debug levels have monsters; the `learn`
-console command teaches it, and saves keep the spells known in `known_spells`. The `monster_ai` console command stops
-the monsters from walking and attacking, to look at them.
+that the party knows. Burning Hands isn't available from the start, since only the debug levels have monsters (since
+2026-12-11, when room levels got monsters, it is); the `learn` console command teaches it, and saves keep the spells
+known in `known_spells`. The `monster_ai` console command stops the monsters from walking and attacking, to look at
+them.
 
 Gains:
 

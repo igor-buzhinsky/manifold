@@ -536,7 +536,8 @@ Done:
 - **Burning Hands and learned spells**: spells have `available_from_start` in `data/spells.json`, and the party knows
   only those of a new game (`PartyMagic::known`, `starting_spells()`); the spellbook lists, and `Game::cast()` casts,
   only spells that it knows. The `learn` console command teaches it others, and saves keep them in `known_spells` (saves
-  without it know the four spells there were before). Burning Hands, not available from the start, costs 10 mana and
+  without it know the four spells there were before). Burning Hands (available from the start since 2026-12-11, when
+  room levels got monsters) costs 10 mana and
   deals its `effect_strength` (35) of damage at once to the nearest living monster within the reach of activation (2
   m) that the center of the view meets before a wall, a closed door or a chest, or whose body is within 15° of the
   center of the view (`Game::kTouchAimAngle`) with nothing of those in the way to its axis (`Game::touched_monster()`,
