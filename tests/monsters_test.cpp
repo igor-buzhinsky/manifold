@@ -1078,6 +1078,7 @@ TEST(GameMonstersTest, InGodModeAttacksHurtNoOneButAreKept) {
     }
     // The same attacks as without god mode, which flash red and sound.
     ASSERT_TRUE(game.last_monster_attack().has_value());
+    ASSERT_TRUE(mortal.last_monster_attack().has_value());
     EXPECT_EQ(game.last_monster_attack()->hit, mortal.last_monster_attack()->hit);
     const std::vector<std::size_t> attacks = game.take_monster_attacks();
     EXPECT_FALSE(attacks.empty());

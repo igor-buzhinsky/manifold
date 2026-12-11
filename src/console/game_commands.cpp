@@ -412,7 +412,8 @@ std::string describe_burned(const Game& game, std::optional<std::size_t> touched
 void add_spell_commands(Console& console, Game& game) {
     const std::string cast_usage = "cast " + spell_names();
     console.add(
-        "cast", cast_usage, "Casts a spell, as the spellbook does, if the party knows it and has enough mana for it.",
+        "cast", cast_usage,
+        "Casts a spell, as the spellbook does, if the party knows it and has enough mana for it (unless in god mode).",
         [&game, cast_usage](std::span<const std::string> arguments) {
             expect_count(arguments, 1, cast_usage);
             const Spell spell = parse_spell_argument(arguments[0]);

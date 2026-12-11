@@ -335,12 +335,11 @@ public:
     void set_hp(std::size_t index, int hp);
 
     /// Casts a spell for the party, if it knows it and has enough mana, see PartyMagic::cast(), or, in god mode, for
-    /// free, see god_mode(). A spell that is cast is
-    /// added to take_casts(). A spell that takes effect at once (without SpellFields::duration) does it here: Mass Heal
-    /// heals each living character by its SpellType::effect_strength, see heal_party(), and Burning Hands deals as
-    /// much damage to the monster of touched_monster(), see Monsters::hurt(), which disappears if it dies; the monster
-    /// is added to take_monster_hurts(). Burning Hands is cast, and costs its mana, also when no monster is within
-    /// touch.
+    /// free, see god_mode(). A spell that is cast is added to take_casts(). A spell that takes effect at once (without
+    /// SpellFields::duration) does it here: Mass Heal heals each living character by its SpellType::effect_strength,
+    /// see heal_party(), and Burning Hands deals as much damage to the monster of touched_monster(), see
+    /// Monsters::hurt(), which disappears if it dies; the monster is added to take_monster_hurts(). Burning Hands is
+    /// cast, and costs its mana, also when no monster is within touch.
     ///
     /// \return False, with nothing changed, if the party doesn't know the spell or, outside god mode, has less mana
     ///         than it costs.
@@ -451,9 +450,11 @@ public:
     /// it stays as it is in other levels, in a new game and after loading a save, which doesn't keep it.
     bool god_mode() const { return god_mode_; }
     /// Turns god mode on or off, a cheat. While it is on, landings, attacks of monsters and drowning still deal their
-    /// damage, drawn as without god mode, so that last_fall_impact(), last_monster_attack() and take_monster_attacks()
-    /// are the same and the screen flashes red, but no character loses hit points; the party still loses its breath
-    /// under water, see breath(). cast() needs no mana and takes none, see PartyMagic::cast().
+    /// damage to the party as it is, and last_fall_impact(), last_monster_attack() and take_monster_attacks() tell it,
+    /// so that the screen flashes red, but no character loses hit points; the party still loses its breath under
+    /// water, see breath(). So the damage is drawn as without god mode until a character would have died without it,
+    /// after which the living characters, among whom damage is drawn, differ. cast() needs no mana and takes none, see
+    /// PartyMagic::cast().
     void set_god_mode(bool on) { god_mode_ = on; }
 
     const Level& level() const { return level_; }
@@ -709,8 +710,8 @@ private:
     std::pair<float, float> wading_speeds() const;
 
     /// Calls `hurt` with the characters of the party for it to hurt, and returns what it returns. In god mode, see
-    /// god_mode(), it gets a copy of them instead, whose damage is dropped, so that it draws the same random numbers
-    /// and tells the same damage as without god mode.
+    /// god_mode(), it gets a copy of them instead, whose damage is dropped, so that it draws the random numbers and
+    /// tells the damage of the party as it is, as without god mode.
     template <typename Hurt>
     auto hurt_party(Hurt hurt) {
         if (!god_mode_) {
