@@ -117,10 +117,10 @@ TEST(GameDataTest, SpellsHaveOnlyTheirFieldsAndTellTheirStrength) {
                          "spells.json: levitate description has a placeholder, but the spell has no effect strength"));
 }
 
-TEST(GameDataTest, OnlyBurningHandsIsNotAvailableFromTheStart) {
+TEST(GameDataTest, AllSpellsAreAvailableFromTheStart) {
     const GameData data = load_game_data(MANIFOLD_DATA_DIR);
     for (const Spell spell : kAllSpells) {
-        EXPECT_EQ(data.game.magic.spell(spell).available_from_start, spell != Spell::kBurningHands) << spell_key(spell);
+        EXPECT_TRUE(data.game.magic.spell(spell).available_from_start) << spell_key(spell);
     }
     EXPECT_EQ(data.game.magic.spell(Spell::kBurningHands).effect_strength, 35);
     EXPECT_EQ(data.game.magic.spell(Spell::kBurningHands).cost, 10.0f);

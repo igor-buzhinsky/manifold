@@ -27,7 +27,7 @@ Done so far (v0.1 to v0.4):
   museum collections. Falls from high enough hurt them, and they drown if they stay under water too long.
 - **Items**: chests in levels hold gems, which the party takes into its shared inventory and can drop on the floor.
 - **Spells**, cast from a spellbook: Candlelight (a light around the party), Levitate, Waterbreathing and Mass Heal,
-  and Burning Hands, which hurts monsters and must be learned first, for now only with a console cheat.
+  and Burning Hands, which hurts monsters.
 - **Saving**: the game saves itself at the start of each level, every 10 seconds and when it quits, and can go back
   to the start of the level.
 - **Sound**: footsteps that depend on the level's texture (grass, wood, metal or stone), doors, chests, portals,

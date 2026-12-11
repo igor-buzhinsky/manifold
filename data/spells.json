@@ -31,7 +31,7 @@
     "name": "Burning Hands",
     "description": "Flames burst from the party's hands and deal {effect_strength} damage to the monster in front, if it is within touch.",
     "cost": 10,
-    "available_from_start": false,
+    "available_from_start": true,
     "effect_strength": 35
   }
 }

@@ -167,9 +167,9 @@ over, see the Game over menu above.
 The numbers of this section and of the chests below are those of the game's data files, which can change them, see
 [data/README.md](data/README.md).
 
-The party knows some spells from the start of a game: all of the table below but Burning Hands, which it must learn
-first, for now only with the `learn` command of the console, since it has no use yet outside the debug levels. Only the
-spells that the party knows are in the spellbook, and only they can be cast.
+A new party knows all spells of the table below. Only the spells that the party knows are in the spellbook, and only
+they can be cast. A party of a game saved before Burning Hands was known from the start learns it only with the `learn`
+command of the console.
 
 The party shares its mana: 100 at the start of a game, which is also the most it can have. It regains 1 mana per second,
 also while spells are in effect, but not while the game is paused. Each spell costs mana when it is cast. Most spells
