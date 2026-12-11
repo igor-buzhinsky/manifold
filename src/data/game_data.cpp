@@ -327,6 +327,8 @@ void read_rooms(FieldReader& reader, RoomLayoutConfig& rooms) {
     reader.number("max_door_chance", rooms.max_door_chance, kFraction);
     reader.number("chest_chance", rooms.chest_chance, kFraction);
     reader.order("min_room_size", rooms.min_room_size, "max_room_size", rooms.max_room_size);
+    reader.number("monster_count", rooms.monster_count, kSmallCount);
+    reader.number("monster_min_start_distance", rooms.monster_min_start_distance, kNonNegative);
     reader.order("min_holes", rooms.min_holes, "max_holes", rooms.max_holes);
     reader.order("min_ramps", rooms.min_ramps, "max_ramps", rooms.max_ramps);
     reader.order("min_ramps", rooms.min_ramps, "min_holes", rooms.min_holes);

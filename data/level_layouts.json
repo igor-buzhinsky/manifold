@@ -21,7 +21,9 @@
     "torch_height": 1.6,
     "min_door_chance": 0.1,
     "max_door_chance": 1.0,
-    "chest_chance": 0.2
+    "chest_chance": 0.2,
+    "monster_count": 10,
+    "monster_min_start_distance": 8.0
   },
   "debug": {
     "probability": 0.0,

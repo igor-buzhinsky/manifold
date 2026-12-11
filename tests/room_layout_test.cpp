@@ -15,6 +15,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -29,6 +30,7 @@
 #include "world/chest.hpp"
 #include "world/door.hpp"
 #include "world/geometry.hpp"
+#include "world/monster.hpp"
 #include "world/obstacle.hpp"
 #include "world/torch.hpp"
 #include "world/world.hpp"
@@ -1087,16 +1089,18 @@ struct ChestTile {
 };
 
 /// Finds the layer and the tile of a chest, for a level generated with make_config().
-ChestTile chest_tile(const LayeredPlan& plan, const Chest& chest) {
+ChestTile tile_at(const LayeredPlan& plan, const glm::vec3& point) {
     const RoomLayoutConfig config = make_config();
     const float tile = config.tile_size;
     const glm::vec2 grid_min =
         -glm::vec2(static_cast<float>(plan.layers[0].width), static_cast<float>(plan.layers[0].height)) * tile / 2.0f;
-    const glm::vec2 position = (glm::vec2(chest.base_center) - grid_min) / tile;
-    return {.layer = static_cast<int>(std::round(chest.base_center.z / (config.height + config.slab_thickness))),
+    const glm::vec2 position = (glm::vec2(point) - grid_min) / tile;
+    return {.layer = static_cast<int>(std::round(point.z / (config.height + config.slab_thickness))),
             .x = static_cast<int>(std::floor(position.x)),
             .y = static_cast<int>(std::floor(position.y))};
 }
+
+ChestTile chest_tile(const LayeredPlan& plan, const Chest& chest) { return tile_at(plan, chest.base_center); }
 
 /// Checks whether a room of the plan can get a chest: it is no corridor and not the room where the player starts.
 bool can_have_chest(const LayeredPlan& plan, int layer, int room) {
@@ -1212,6 +1216,122 @@ TEST(RoomLayoutTest, InfoListsChests) {
                                           layer, x, y)),
               std::string::npos)
         << level.info;
+}
+
+/// The centers of the tiles where a monster may stand, see RoomLayout, as tiles of tile_at(): those of rooms other than
+/// the start room, at least `min_start_distance` from `start`, without a hole in their floor or ceiling, the exit or
+/// one of `chests`.
+std::set<std::tuple<int, int, int>> monster_tiles(const LayeredPlan& plan, const glm::vec3& start,
+                                                  float min_start_distance, std::span<const Chest> chests) {
+    const RoomLayoutConfig config = make_config();
+    std::set<std::tuple<int, int, int>> chest_tiles;
+    for (const Chest& chest : chests) {
+        const auto [layer, x, y] = chest_tile(plan, chest);
+        chest_tiles.emplace(layer, x, y);
+    }
+    const glm::vec2 grid_min =
+        -glm::vec2(static_cast<float>(plan.layers[0].width), static_cast<float>(plan.layers[0].height)) *
+        config.tile_size / 2.0f;
+    std::set<std::tuple<int, int, int>> tiles;
+    for (std::size_t index = 0; index < plan.layers.size(); ++index) {
+        const RoomPlan& layer = plan.layers[index];
+        const auto number = static_cast<int>(index);
+        const int start_room = layer.room_at(plan.start_x, plan.start_y);
+        for (int y = 0; y < layer.height; ++y) {
+            for (int x = 0; x < layer.width; ++x) {
+                const int room = layer.room_at(x, y);
+                const glm::vec3 center{
+                    grid_min + ((glm::vec2(static_cast<float>(x), static_cast<float>(y)) + 0.5f) * config.tile_size),
+                    static_cast<float>(number) * (config.height + config.slab_thickness)};
+                const bool start_room_tile = number == plan.start_layer && room == start_room;
+                const bool exit = number == plan.exit_layer && x == plan.exit_x && y == plan.exit_y;
+                const bool hole = plan.is_hole(number, x, y) || plan.is_hole(number - 1, x, y);
+                if (layer.tile(x, y) == Tile::kFloor && room >= 0 && !start_room_tile && !exit && !hole &&
+                    !chest_tiles.contains({number, x, y}) && glm::distance(center, start) >= min_start_distance) {
+                    tiles.emplace(number, x, y);
+                }
+            }
+        }
+    }
+    return tiles;
+}
+
+TEST(RoomLayoutTest, MonstersStandInTheCentersOfTilesOfRoomsAwayFromTheStart) {
+    RoomLayoutConfig config = make_config();
+    config.chest_chance = 1.0f;
+    config.monster_count = 20;
+    const float layer_step = config.height + config.slab_thickness;
+    std::set<std::tuple<int, int, int>> first_tiles;
+    for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
+        const LayeredPlan plan = make_layered_plan(seed);
+        const Level level = generate(seed, config);
+        const std::set<std::tuple<int, int, int>> allowed =
+            monster_tiles(plan, level.player_start, config.monster_min_start_distance, level.world.chests());
+        ASSERT_EQ(level.monsters.size(), 20U) << "seed " << seed;
+        std::set<std::tuple<int, int, int>> taken;
+        for (const MonsterSpawn& monster : level.monsters) {
+            const auto [layer, x, y] = tile_at(plan, monster.position);
+            EXPECT_TRUE(allowed.contains({layer, x, y})) << "seed " << seed;
+            EXPECT_TRUE(taken.emplace(layer, x, y).second) << "seed " << seed;
+            EXPECT_NEAR(monster.position.z, static_cast<float>(layer) * layer_step, 1e-4f);
+            const glm::vec2 in_tile =
+                (glm::vec2(monster.position) - glm::vec2(level.world.bounds().x_min, level.world.bounds().y_min)) /
+                config.tile_size;
+            EXPECT_NEAR(in_tile.x - std::floor(in_tile.x), 0.5f, 1e-4f);
+            EXPECT_NEAR(in_tile.y - std::floor(in_tile.y), 0.5f, 1e-4f);
+        }
+        const auto [layer, x, y] = tile_at(plan, level.monsters[0].position);
+        first_tiles.emplace(layer, x, y);
+    }
+    // The tiles are chosen at random.
+    EXPECT_GT(first_tiles.size(), 15U);
+}
+
+TEST(RoomLayoutTest, WithManyMonstersEachTileWhereOneMayStandHasOne) {
+    RoomLayoutConfig config = make_config();
+    config.monster_count = 10000;
+    config.monster_min_start_distance = 12.0f;
+    for (std::uint64_t seed = 0; seed < 5; ++seed) {
+        const LayeredPlan plan = make_layered_plan(seed);
+        const Level level = generate(seed, config);
+        std::set<std::tuple<int, int, int>> taken;
+        for (const MonsterSpawn& monster : level.monsters) {
+            const auto [layer, x, y] = tile_at(plan, monster.position);
+            taken.emplace(layer, x, y);
+        }
+        EXPECT_EQ(taken, monster_tiles(plan, level.player_start, 12.0f, level.world.chests())) << "seed " << seed;
+        EXPECT_EQ(taken.size(), level.monsters.size()) << "seed " << seed;
+    }
+}
+
+TEST(RoomLayoutTest, MonstersChangeNothingElseInTheLevel) {
+    RoomLayoutConfig none = make_config();
+    none.chest_chance = 0.5f;
+    RoomLayoutConfig many = none;
+    many.monster_count = 30;
+    for (std::uint64_t seed = 0; seed < 5; ++seed) {
+        const Level bare = generate(seed, none);
+        const Level full = generate(seed, many);
+        EXPECT_TRUE(bare.monsters.empty());
+        EXPECT_EQ(full.monsters.size(), 30U);
+        EXPECT_EQ(bare.world.obstacles().size(), full.world.obstacles().size());
+        ASSERT_EQ(bare.world.torches().size(), full.world.torches().size());
+        for (std::size_t i = 0; i < bare.world.torches().size(); ++i) {
+            EXPECT_EQ(bare.world.torches()[i].mount, full.world.torches()[i].mount);
+        }
+        ASSERT_EQ(bare.world.doors().size(), full.world.doors().size());
+        for (std::size_t i = 0; i < bare.world.doors().size(); ++i) {
+            EXPECT_EQ(bare.world.doors()[i].base_center, full.world.doors()[i].base_center);
+        }
+        ASSERT_EQ(bare.world.chests().size(), full.world.chests().size());
+        for (std::size_t i = 0; i < bare.world.chests().size(); ++i) {
+            EXPECT_EQ(bare.world.chests()[i].base_center, full.world.chests()[i].base_center);
+        }
+        EXPECT_EQ(bare.player_start, full.player_start);
+        EXPECT_EQ(bare.world.exit()->floor_point, full.world.exit()->floor_point);
+        EXPECT_NE(bare.info.find("Monsters: 0\n"), std::string::npos) << bare.info;
+        EXPECT_NE(full.info.find("Monsters: 30\n"), std::string::npos) << full.info;
+    }
 }
 
 TEST(RoomLayoutTest, ThrowsOnInvalidChestChance) {
