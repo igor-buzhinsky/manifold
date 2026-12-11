@@ -104,7 +104,7 @@ def parse_arguments() -> argparse.Namespace:
     return parser.parse_args(arguments)
 
 
-def body_top(scene: bpy.types.Scene, body: bpy.types.Object) -> float:
+def body_top(body: bpy.types.Object) -> float:
     """The height of the highest point of ``body`` above the ground at the current frame, with its animation."""
     evaluated = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
     mesh = evaluated.to_mesh()
@@ -220,12 +220,16 @@ def covered_box(path: Path, width: int, height: int) -> tuple[int, int, int, int
     return columns[0], columns[-1], rows[0], rows[-1]
 
 
-def sprite_size(scene: bpy.types.Scene, camera: bpy.types.Object, recipe: Recipe, body_height: int) -> tuple[int, int]:
+def sprite_size(
+    scene: bpy.types.Scene, camera: bpy.types.Object, recipe: Recipe, body_height: int, scale: float
+) -> tuple[int, int]:
     """The width and the height of the sprites: the smallest that hold every frame, see the module's description.
 
     Renders every frame into a larger picture to find out. What a frame shows below the ground is left out.
+
+    :param scale: Pixels per unit of the model.
+    :raises SystemExit: if a frame is too large for that picture.
     """
-    scale = body_height / body_top(scene, bpy.data.objects[recipe.body])
     probe_width = 2 * round(0.5 * PROBE_WIDTH * body_height)
     probe_height = round(PROBE_HEIGHT * body_height)
     frame_picture(scene, camera, probe_width, probe_height, 0.0, scale)
@@ -251,7 +255,8 @@ def sprite_size(scene: bpy.types.Scene, camera: bpy.types.Object, recipe: Recipe
 def main() -> None:
     """Renders the sprites and writes the JSON file.
 
-    :raises SystemExit: if the arguments are wrong, or the model doesn't fit the recipe.
+    :raises SystemExit: if the arguments are wrong, the model doesn't fit the recipe, or a frame is too large, see
+        sprite_size().
     """
     arguments = parse_arguments()
     recipe = RECIPES[arguments.recipe]
@@ -260,8 +265,8 @@ def main() -> None:
         sys.exit("The model has no scene")
     camera = set_up_scene(scene, recipe)
     scene.frame_set(recipe.animations[0].frames[0])
-    scale = arguments.body_height / body_top(scene, bpy.data.objects[recipe.body])
-    width, height = sprite_size(scene, camera, recipe, arguments.body_height)
+    scale = arguments.body_height / body_top(bpy.data.objects[recipe.body])
+    width, height = sprite_size(scene, camera, recipe, arguments.body_height, scale)
     frame_picture(scene, camera, width, height, 0.0, scale)
     output_dir: Path = arguments.output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)

@@ -73,7 +73,8 @@ SpriteFrame parse_frame(const nlohmann::json& object, std::string_view animation
         throw std::runtime_error(std::format("{} has the sprite {}, not a path", what, sprite.dump()));
     }
     const nlohmann::json& duration = object["duration"];
-    if (!duration.is_number() || !(duration.get<double>() > 0.0) ||
+    // As a float, so that a number too small for one isn't taken for more than 0.
+    if (!duration.is_number() || !(duration.get<float>() > 0.0f) ||
         !(duration.get<double>() <= std::numeric_limits<float>::max())) {
         throw std::runtime_error(
             std::format("{} has the duration {}, not a number of seconds above 0", what, duration.dump()));

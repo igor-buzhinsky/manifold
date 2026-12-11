@@ -1,15 +1,20 @@
 #include "world/monster_sprites.hpp"
 
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <limits>
 #include <numbers>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <gtest/gtest.h>
+#include <stb_image_write.h>
 
 #include "render/monster_art.hpp"
 #include "render/texture_image.hpp"
@@ -85,6 +90,10 @@ TEST(MonsterSpritesTest, WrongFilesGiveNothingWithAWarning) {
         parse_error(sprites_json(R"({"loop": true, "looks": [[{"sprite": "a.png", "duration": 0}]]})", kWalk, kAttack))
             .find("a frame of the animation stand has the duration 0"),
         std::string::npos);
+    EXPECT_NE(parse_error(sprites_json(R"({"loop": true, "looks": [[{"sprite": "a.png", "duration": 1e-60}]]})", kWalk,
+                                       kAttack))
+                  .find("has the duration 1e-60"),
+              std::string::npos);
     EXPECT_NE(parse_error(sprites_json(R"({"loop": true, "looks": [[{"sprite": 5, "duration": 1}]]})", kWalk, kAttack))
                   .find("has the sprite 5, not a path"),
               std::string::npos);
@@ -110,6 +119,61 @@ TEST(MonsterSpritesTest, AMissingFileGivesThePlaceholderWithAWarning) {
     ASSERT_EQ(views.size(), 1U);
     EXPECT_EQ(views[0].image, 0U);
     EXPECT_FLOAT_EQ(views[0].pixel_size * static_cast<float>(kMonsterPlaceholderSize), 1.6f);
+}
+
+/// Writes the file of sprites of sprites_json() and a PNG of `width` x `height` pixels for each of `sizes`, named
+/// after the sprites of kStand, kWalk and kAttack in the order of MonsterSprites::files, into an empty directory.
+///
+/// \return The JSON file.
+std::filesystem::path write_art(const std::string& name, const std::vector<std::pair<int, int>>& sizes) {
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / ("manifold_MonsterSpritesTest_" + name);
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const std::vector<std::string> names{"stand.png",  "front_1.png", "front_2.png",
+                                         "back_1.png", "back_2.png",  "hit.png"};
+    for (std::size_t i = 0; i < sizes.size(); ++i) {
+        const auto [width, height] = sizes[i];
+        const std::vector<std::uint8_t> pixels(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4,
+                                               200);
+        // stb's fopen() takes the path in the code page on Windows, which is fine for the ASCII names of the tests.
+        EXPECT_NE(stbi_write_png((dir / names.at(i)).string().c_str(), width, height, 4, pixels.data(), width * 4), 0);
+    }
+    std::ofstream(dir / "sprites.json") << sprites_json(kStand, kWalk, kAttack);
+    return dir / "sprites.json";
+}
+
+TEST(MonsterSpritesTest, ArtLoadsThePicturesOfItsSprites) {
+    const std::filesystem::path path = write_art("loads", std::vector<std::pair<int, int>>(6, {5, 3}));
+    testing::internal::CaptureStderr();
+    const MonsterArt art = load_monster_art(path);
+    const std::string log = testing::internal::GetCapturedStderr();
+    EXPECT_EQ(log.find("[warning]"), std::string::npos) << log;
+    EXPECT_EQ(art.sprites, load_monster_sprites(path));
+    ASSERT_EQ(art.images.size(), 6U);
+    for (const Image& image : art.images) {
+        EXPECT_EQ(image.width, 5);
+        EXPECT_EQ(image.height, 3);
+    }
+    std::filesystem::remove_all(path.parent_path());
+}
+
+TEST(MonsterSpritesTest, ArtWithAMissingOrDifferentPictureIsThePlaceholder) {
+    // The last picture is missing, or the fourth is larger than the others.
+    const std::vector<std::vector<std::pair<int, int>>> cases{std::vector<std::pair<int, int>>(5, {5, 3}),
+                                                              {{5, 3}, {5, 3}, {5, 3}, {6, 3}, {5, 3}, {5, 3}}};
+    for (std::size_t i = 0; i < cases.size(); ++i) {
+        const std::filesystem::path path = write_art("unusable", cases[i]);
+        testing::internal::CaptureStderr();
+        const MonsterArt art = load_monster_art(path);
+        const std::string log = testing::internal::GetCapturedStderr();
+        EXPECT_NE(log.find(i == 0 ? "[warning] Can't load " : "back_1.png is 6x3 pixels, but the first one is 5x3"),
+                  std::string::npos)
+            << log;
+        EXPECT_NE(log.find("so monsters are red squares"), std::string::npos) << log;
+        EXPECT_EQ(art.sprites, placeholder_monster_sprites(kMonsterPlaceholderSize));
+        EXPECT_EQ(art.images.size(), 1U);
+        std::filesystem::remove_all(path.parent_path());
+    }
 }
 
 TEST(MonsterSpritesTest, TheLookIsTheOneNearestToWhereTheViewerIs) {

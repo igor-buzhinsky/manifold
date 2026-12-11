@@ -90,8 +90,8 @@ public:
     /// Animates the living monsters for a frame of `dt` seconds: Monster::walking follows the monster's speed, see
     /// kMonsterWalkSpeed, Monster::animation_time grows by `dt`, from 0 when the monster starts to walk or to stand,
     /// Monster::attack_time grows by `dt`, and Monster::facing turns the way the monster walks, or, if it stands within
-    /// kMonsterFacePlayerGap of `player`, towards them. update() does it too; this is for frames without it, e.g.
-    /// while the monster AI is off.
+    /// kMonsterFacePlayerGap of `player`, at about their height, towards them. update() does it too; this is for frames
+    /// without it, e.g. while the monster AI is off.
     void animate(float dt, const VerticalCylinder& player);
 
     /// Deals `damage` to monster `index`, if it is alive: takes as many hit points, down to 0, and shows it all white
@@ -161,9 +161,9 @@ public:
     void geometry_changed(const World& world, const Box2& area);
 
     /// Puts monster `index` at MonsterPlacement::position, on the mesh near it, standing still, as `placement` says,
-    /// e.g. as a save does. Its animations start again. The hit points are clamped to [0, Monster::max_hp], and the
-    /// cooldown to [0, MonsterConfig::attack_interval]. A monster put without hit points is dead: it stays at the
-    /// position, out of the crowd.
+    /// e.g. as a save does. Its animations start again, and its facing is brought into (-pi, pi]. The hit points are
+    /// clamped to [0, Monster::max_hp], and the cooldown to [0, MonsterConfig::attack_interval]. A monster put without
+    /// hit points is dead: it stays at the position, out of the crowd.
     ///
     /// \throws std::out_of_range if there is no such monster.
     void place(std::size_t index, const MonsterPlacement& placement);

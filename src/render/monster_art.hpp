@@ -24,9 +24,8 @@ MonsterArt placeholder_monster_art();
 /// Loads the animations of a monster from their JSON file, see load_monster_sprites(), and their pictures.
 ///
 /// \param path The JSON file, or nothing if there is none.
-/// \return The art, or placeholder_monster_art(), after logging a warning, if there is no file, it can't be used, one
-/// of
-///         its pictures can't be loaded, or the pictures differ in size.
+/// \return The art, or placeholder_monster_art(), after logging a warning, if there is no file, it can't be used,
+///         one of its pictures can't be loaded, or the pictures differ in size.
 MonsterArt load_monster_art(const std::optional<std::filesystem::path>& path);
 
 }  // namespace manifold

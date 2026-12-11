@@ -271,6 +271,7 @@ void Monsters::animate(float dt, const VerticalCylinder& player) {
         if (walking) {
             monster.facing = std::atan2(monster.velocity.y, monster.velocity.x);
         } else if (glm::length(to_player) - player.radius - monster.radius < kMonsterFacePlayerGap &&
+                   std::abs(player.base.z - monster.position.z) < monster.height &&
                    (to_player.x != 0.0f || to_player.y != 0.0f)) {
             monster.facing = std::atan2(to_player.y, to_player.x);
         }
@@ -471,10 +472,15 @@ void Monsters::geometry_changed(const World& world, const Box2& area) {
             continue;
         }
         if (const std::optional<glm::vec3> point = nav_mesh_->nearest_point(monsters_[i].position, extents)) {
+            // The monster goes on with what it did: place() would start its animations again.
+            const Monster before = monsters_[i];
             place(i, {.position = *point,
-                      .hp = monsters_[i].hp,
-                      .attack_cooldown = monsters_[i].attack_cooldown,
-                      .facing = monsters_[i].facing});
+                      .hp = before.hp,
+                      .attack_cooldown = before.attack_cooldown,
+                      .facing = before.facing});
+            monsters_[i].walking = before.walking;
+            monsters_[i].animation_time = before.animation_time;
+            monsters_[i].attack_time = before.attack_time;
         }
     }
 }
@@ -497,7 +503,8 @@ void Monsters::place(std::size_t index, const MonsterPlacement& placement) {
     monster.hp = std::clamp(placement.hp, 0, monster.max_hp);
     monster.attack_cooldown = std::clamp(placement.attack_cooldown, 0.0f, config_.attack_interval);
     monster.hit_flash = 0.0f;
-    monster.facing = placement.facing;
+    // Into (-pi, pi], whatever a save says.
+    monster.facing = std::atan2(std::sin(placement.facing), std::cos(placement.facing));
     monster.walking = false;
     monster.animation_time = 0.0f;
     monster.attack_time = std::numeric_limits<float>::infinity();
