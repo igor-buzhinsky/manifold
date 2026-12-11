@@ -354,6 +354,11 @@ TileData build_tile_data(const World& world, const NavAgent& agent, const WorldB
     // several times faster, as the high walls of room levels have most of the triangles' voxels.
     for (const std::size_t index : obstacles) {
         const Obstacle& obstacle = world.obstacles()[index];
+        // Recast leaves out faces below the heightfield, and rasterized_top() would put them at its bottom. (The floor
+        // of the level, a metre above, leaves no room for a body there, but the mesh shouldn't depend on that.)
+        if (obstacle.base_center.z + obstacle.height < heightfield->bmin[1]) {
+            continue;
+        }
         const int top = rasterized_top(*heightfield, obstacle.base_center.z + obstacle.height);
         fill_solid(
             context, *heightfield, obstacle.footprint(), obstacle.base_center.z, [top](float) { return top; },
