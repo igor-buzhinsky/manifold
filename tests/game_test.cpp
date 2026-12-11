@@ -437,6 +437,7 @@ TEST(GameTest, InGodModeAHighFallHurtsNoOneButFlashesAsWithout) {
     Game mortal(make_config(), 1, LayoutKind::kDebug);
     drop(mortal, 10.0f);
     ASSERT_TRUE(game.last_fall_impact().has_value());
+    ASSERT_TRUE(mortal.last_fall_impact().has_value());
     EXPECT_EQ(game.last_fall_impact()->damage, mortal.last_fall_impact()->damage);
     EXPECT_GT(game.last_fall_impact()->damage, 0);
 }

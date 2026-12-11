@@ -501,7 +501,9 @@ void Game::update(const PlayerInput& input, float dt) {
     }
     const int drowning = advance_breath(breath_, drowning_config_, eyes_under_water() && !noclip_, dt,
                                         magic_.active(Spell::kWaterbreathing));
-    hurt_party([drowning](std::span<Character> party) { apply_drowning_damage(party, drowning); });
+    if (drowning > 0) {
+        hurt_party([drowning](std::span<Character> party) { apply_drowning_damage(party, drowning); });
+    }
     const bool activate_pressed = input.activate && !activate_held_;
     activate_held_ = input.activate;
     if (activate_pressed) {

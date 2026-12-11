@@ -29,12 +29,12 @@ using CastsFree = std::function<bool()>;
 ///
 /// On the left is a list of the spells, one short row each, which scrolls when it has more spells than fit: the mouse
 /// wheel scrolls it, and the keys scroll to the selected spell. A spell that costs more mana than the party has is
-/// greyed out, but can still be selected, unless spells cost no mana, as in god mode, which still shows their cost. On
-/// the right are the selected spell's name, its spell_description(), its cost and duration (none for a spell that takes
-/// effect at once, see SpellFields::duration), and how long it is still in effect, if it is, as lines of text that are
-/// as high as the list. If they need more lines, the mouse wheel scrolls them by a line per step, with a scroll bar on
-/// their right, and they scroll back to the top when another spell is selected. Below them are the party's mana, and
-/// the Cast and Exit buttons.
+/// greyed out, but can still be selected; while spells cost no mana, as in god mode, none is greyed out, though their
+/// cost is still shown. On the right are the selected spell's name, its spell_description(), its cost and duration
+/// (none for a spell that takes effect at once, see SpellFields::duration), and how long it is still in effect, if it
+/// is, as lines of text that are as high as the list. If they need more lines, the mouse wheel scrolls them by a line
+/// per step, with a scroll bar on their right, and they scroll back to the top when another spell is selected. Below
+/// them are the party's mana, and the Cast and Exit buttons.
 ///
 /// - A click on a spell selects it, unlike a click on a menu item, which chooses it.
 /// - A double click on a spell, Enter, or the Cast button casts the selected spell and closes the screen. The Cast

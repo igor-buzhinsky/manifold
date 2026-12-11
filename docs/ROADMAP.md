@@ -547,8 +547,8 @@ Done:
 - **Monster AI switch**: the `monster_ai` console command stops the monsters where they stand (`Monsters::stop()`) and
   keeps them from walking and attacking until it is turned on again (`Game::set_monster_ai()`).
 - **God mode**: the `god` console command keeps the party from losing hit points and spells from costing mana
-  (`Game::set_god_mode()`). Damage is still drawn, on a copy of the party (`Game::hurt_party()`), so the red flashes,
-  the sounds of attacks and the random numbers stay as without it.
+  (`Game::set_god_mode()`). Damage is still drawn, on a copy of the party (`Game::hurt_party()`), so the red flashes
+  and the sounds of attacks stay, and so do the random numbers, until a character would have died without god mode.
 
 TODO:
 - Monsters in room levels. Building the mesh of a room level takes about 8 s in a Debug build (about a second in a
