@@ -1713,7 +1713,7 @@ Rejected alternatives:
 - **The `bpy` package from PyPI in the scripts' Poetry project**: a large download bound to one version of Python; the
   installed Blender runs the same script, and only someone who renders sprites again needs it.
 - **Keeping the model in the repository**: 2 MB that the game doesn't use; its README tells the commit to download.
-- **Sprites no wider than the body**: the skeleton holds its sword and shield out to 2 m, so it would have to be
+- **Sprites no wider than the body**: the skeleton reaches up to 1.7 m from its axis with its sword, so it would have to be
   rendered at less than half its size, or without them.
 - **Rendering large sprites and scaling them down when loading**, as for the bags: averaging keeps thin bones from
   flickering between frames, but blurs their colors into the background and makes the files many times larger. It

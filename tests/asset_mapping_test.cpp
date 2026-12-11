@@ -219,7 +219,8 @@ bool is_usable(AssetKey key, const std::filesystem::path& path) {
         case AssetType::kMonsterSprites: {
             // All its pictures load, and have the same size.
             const std::optional<MonsterSprites> sprites = load_monster_sprites(path);
-            return sprites && load_monster_art(path).images.size() == sprites->files.size();
+            const MonsterArt art = load_monster_art(path);
+            return sprites && art.sprites == *sprites && art.images.size() == sprites->files.size();
         }
     }
     return false;

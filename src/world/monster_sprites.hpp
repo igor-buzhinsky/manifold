@@ -29,7 +29,8 @@ struct MonsterAnimation {
     /// The frames of the animation as seen from each direction, at least one, each with at least one frame: look 0
     /// shows the monster from the front, and each next one from as much further around it, counterclockwise as seen
     /// from above, so that the looks are evenly spread around the monster. With 8 looks, look 2 shows the monster's
-    /// left side and look 4 its back. An animation with one look shows the front from everywhere.
+    /// left side and look 4 its back. An animation with one look shows the front from everywhere. The looks should
+    /// take the same time, since duration() is that of look 0.
     std::vector<std::vector<SpriteFrame>> looks;
 
     /// How long look 0 takes to play once, in seconds.

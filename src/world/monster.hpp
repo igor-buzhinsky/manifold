@@ -56,15 +56,17 @@ inline constexpr float kMonsterResumeGap = 0.05f;
 /// How long a monster is drawn all white after it was hurt, in seconds of game time, see Monster::hit_flash.
 inline constexpr float kMonsterHitFlash = 0.2f;
 
-/// How fast a monster must move, horizontally, to count as walking rather than standing, in metres per second, see
-/// Monster::walking: it starts to walk above kMonsterWalkSpeed and stands again below kMonsterStandSpeed, which is
-/// lower, so that a monster that moves about that fast doesn't switch in turns. Both are well below
-/// MonsterConfig::speed, and above the speeds at which the crowd nudges monsters that stand.
+/// How fast a monster that stands must move, horizontally, to count as walking, in metres per second, see
+/// Monster::walking: well below MonsterConfig::speed, and above the speeds at which the crowd nudges monsters that
+/// stand.
 inline constexpr float kMonsterWalkSpeed = 0.4f;
+
+/// Below which speed a monster that walks counts as standing again, in metres per second: lower than
+/// kMonsterWalkSpeed, so that a monster that moves about that fast doesn't switch in turns.
 inline constexpr float kMonsterStandSpeed = 0.2f;
 
-/// How near the player, in metres of the gap between their bodies, a monster that stands turns to face them, see
-/// Monster::facing.
+/// How near the player, in metres of the gap between their bodies, horizontally, a monster that stands turns to face
+/// them, if their feet are less than its height apart in height, see Monster::facing.
 inline constexpr float kMonsterFacePlayerGap = 2.0f;
 
 /// Where a monster stands at the start of a level, see Level::monsters.
