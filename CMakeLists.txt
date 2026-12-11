@@ -145,10 +145,10 @@ add_library(manifold_core STATIC
     src/render/camera.cpp
     src/render/lighting.cpp
     src/render/marker.cpp
+    src/render/monster_art.cpp
     src/render/shadow_map.cpp
     src/render/stb_image.cpp
     src/render/stb_image_write.cpp
-    src/render/monster_art.cpp
     src/render/texture_image.cpp
     src/render/viewport.cpp
     src/render/water.cpp

@@ -100,8 +100,10 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument(
         "--body-height", type=int, default=102, help="height of the standing model in pixels (default: %(default)s)"
     )
-    arguments = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
-    return parser.parse_args(arguments)
+    arguments = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [])
+    if arguments.body_height < 1:
+        parser.error("--body-height must be at least 1")
+    return arguments
 
 
 def body_top(body: bpy.types.Object) -> float:
@@ -255,8 +257,8 @@ def sprite_size(
 def main() -> None:
     """Renders the sprites and writes the JSON file.
 
-    :raises SystemExit: if the arguments are wrong, the model doesn't fit the recipe, or a frame is too large, see
-        sprite_size().
+    :raises SystemExit: if the arguments are wrong, the file has no scene, the model doesn't fit the recipe, or a frame
+        is too large, see sprite_size().
     """
     arguments = parse_arguments()
     recipe = RECIPES[arguments.recipe]

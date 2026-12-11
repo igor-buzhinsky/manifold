@@ -1687,7 +1687,7 @@ the walls, and the weapons reach beside and above the body, so the pictures are 
 body's cylinder. The script writes a JSON file that lists, for each animation and direction, the sprites with their
 durations in seconds; the asset mapping names that file under `MONSTER_SPRITES`, and the sprites are in the repository,
 but the model isn't. A monster keeps the direction it faces (`Monster::facing`, also in saves): the way it walks, or
-towards the player when it attacks or stands within 2 m of them, and the look nearest to the side that the camera sees
+towards the player when it attacks or stands within 2 m of them at about its height, and the look nearest to the side that the camera sees
 is drawn. Whether it walks or stands follows its speed, with two thresholds (0.4 and 0.2 m/s). The swing of an attack
 starts when the attack hurts, and a hurt monster still flashes white. The sprites are licensed under CC-BY-SA 3.0, the
 license of the repository of the model's version that is used.
@@ -1713,8 +1713,8 @@ Rejected alternatives:
 - **The `bpy` package from PyPI in the scripts' Poetry project**: a large download bound to one version of Python; the
   installed Blender runs the same script, and only someone who renders sprites again needs it.
 - **Keeping the model in the repository**: 2 MB that the game doesn't use; its README tells the commit to download.
-- **Sprites no wider than the body**: the skeleton reaches up to 1.7 m from its axis with its sword, so it would have to be
-  rendered at less than half its size, or without them.
+- **Sprites no wider than the body**: the skeleton reaches up to 1.7 m from its axis with its sword, so it would have
+  to be rendered at a quarter of its size, or without its sword and shield.
 - **Rendering large sprites and scaling them down when loading**, as for the bags: averaging keeps thin bones from
   flickering between frames, but blurs their colors into the background and makes the files many times larger. It
   stays possible if the thin parts look bad.

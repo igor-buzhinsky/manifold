@@ -153,17 +153,17 @@ public:
     /// Builds the navigation mesh again where the geometry of the world changed, e.g. where an obstacle disappeared,
     /// see NavMesh::rebuild(). The monsters search their paths again. A monster whose polygon is gone, or that stood
     /// away from the mesh, is put at the nearest point of the mesh within kMonsterDropHeight below or above it,
-    /// standing still, e.g. on the floor under an obstacle that disappeared below it; one that is still away from the
-    /// mesh stays where it is.
+    /// standing still, e.g. on the floor under an obstacle that disappeared below it, with its white flash and the
+    /// animation of its attack as they were; one that is still away from the mesh stays where it is.
     ///
     /// \param world The world as it is now, with the same bounds and doors.
     /// \param area  Where it changed.
     void geometry_changed(const World& world, const Box2& area);
 
     /// Puts monster `index` at MonsterPlacement::position, on the mesh near it, standing still, as `placement` says,
-    /// e.g. as a save does. Its animations start again, and its facing is brought into (-pi, pi]. The hit points are
-    /// clamped to [0, Monster::max_hp], and the cooldown to [0, MonsterConfig::attack_interval]. A monster put without
-    /// hit points is dead: it stays at the position, out of the crowd.
+    /// e.g. as a save does. Its animations start again, and a facing outside [-pi, pi] is brought into it. The hit
+    /// points are clamped to [0, Monster::max_hp], and the cooldown to [0, MonsterConfig::attack_interval]. A monster
+    /// put without hit points is dead: it stays at the position, out of the crowd.
     ///
     /// \throws std::out_of_range if there is no such monster.
     void place(std::size_t index, const MonsterPlacement& placement);
