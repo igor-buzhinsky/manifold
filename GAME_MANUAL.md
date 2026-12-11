@@ -151,7 +151,7 @@ makes the same fall gentler. Flying down with Levitate doesn't hurt, but a fall 
 screen turns red for a moment when a landing hurts, the more the worse the damage, counted in full also when it is
 more than the hit points left.
 
-Monsters, which only the debug levels have so far, walk up to the party, and each one that is close enough to touch
+Monsters, ten in each level, walk up to the party from anywhere in the level, and each one that is close enough to touch
 it, at the same height, attacks it once every 2 seconds, taking 3 to 6 hit points from a random living character. The
 screen turns red for a moment then too, with the sound of a strike. Walking away is faster than monsters walk, and a
 monster doesn't reach a party that stands on its head or flies above it, but it walks on the floor under water, so it

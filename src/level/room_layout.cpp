@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include <glm/geometric.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
@@ -22,6 +23,7 @@
 #include "util/random.hpp"
 #include "world/chest.hpp"
 #include "world/door.hpp"
+#include "world/monster.hpp"
 #include "world/torch.hpp"
 #include "world/world.hpp"
 
@@ -871,6 +873,45 @@ std::vector<PlacedChest> add_chests(World& world, const LayeredPlan& plan, const
     return chests;
 }
 
+/// Puts the monsters on tiles of rooms, see RoomLayout. `chests` are the chests of the level, see add_chests(), and
+/// `start` is where the player starts.
+///
+/// \return The monsters, fewer than RoomLayoutConfig::monster_count if there aren't enough tiles for them.
+std::vector<MonsterSpawn> place_monsters(const LayeredPlan& plan, const GridPlacement& grid,
+                                         const RoomLayoutConfig& config, const std::vector<PlacedChest>& chests,
+                                         const glm::vec3& start, LevelRng& rng) {
+    std::vector<glm::vec3> tiles;
+    for (std::size_t index = 0; index < plan.layers.size(); ++index) {
+        const RoomPlan& layer = plan.layers[index];
+        const auto layer_number = static_cast<int>(index);
+        for (std::size_t room_index = 0; room_index < layer.rooms.size(); ++room_index) {
+            if (layer_number == plan.start_layer &&
+                std::cmp_equal(room_index, layer.room_at(plan.start_x, plan.start_y))) {
+                continue;
+            }
+            for_each_inside_tile(layer.rooms[room_index], [&](int x, int y) {
+                const bool exit = layer_number == plan.exit_layer && x == plan.exit_x && y == plan.exit_y;
+                const auto chest_here = [&](const PlacedChest& chest) {
+                    return chest.layer == layer_number && chest.tile.x == x && chest.tile.y == y;
+                };
+                const glm::vec3 center = grid.tile_center(x, y, grid.floor_z[index]);
+                if (!exit && !find_hole(plan, layer_number, x, y) && !std::ranges::any_of(chests, chest_here) &&
+                    glm::distance(center, start) >= config.monster_min_start_distance) {
+                    tiles.push_back(center);
+                }
+            });
+        }
+    }
+    std::vector<MonsterSpawn> spawns;
+    while (std::cmp_less(spawns.size(), config.monster_count) && !tiles.empty()) {
+        const std::size_t chosen = random_index(rng, tiles.size());
+        spawns.push_back({.position = tiles[chosen]});
+        tiles[chosen] = tiles.back();
+        tiles.pop_back();
+    }
+    return spawns;
+}
+
 /// How far below its ceiling the cut of the `cutaway` console command shows a layer best: low enough to
 /// leave out the ceiling, high enough to keep almost all of the walls.
 constexpr float kCutBelowCeiling = 0.1f;
@@ -885,8 +926,9 @@ constexpr float kCutBelowCeiling = 0.1f;
 /// \param doors  The number of doors and the number of openings, see add_doors().
 /// \param look   What the doors are made of.
 /// \param chests The chests, see add_chests().
+/// \param monsters How many monsters there are.
 std::string describe(const LayeredPlan& plan, const GridPlacement& grid, float height, std::pair<int, int> doors,
-                     DoorLook look, const std::vector<PlacedChest>& chests) {
+                     DoorLook look, const std::vector<PlacedChest>& chests, std::size_t monsters) {
     constexpr std::array<const char*, 4> kDirections{"+x", "+y", "-x", "-y"};
     const TileBox box = used_tiles(plan);
     std::string floors;
@@ -905,11 +947,11 @@ std::string describe(const LayeredPlan& plan, const GridPlacement& grid, float h
         "Floors of the layers at z = {}. To see a layer from above: cutaway {}.\n"
         "The plan shows tiles x = {} to {} from left to right, y = {} down to {} from top to bottom.\n"
         "Start: layer {}, tile ({}, {}), facing {}.\nExit: layer {}, tile ({}, {}).\nDoors of {} in {} of {} "
-        "openings.\nChests: {}{}\n{}",
+        "openings.\nChests: {}{}\nMonsters: {}\n{}",
         grid.tile, grid.x_min, grid.tile, grid.x_min + grid.tile, grid.tile, grid.y_min, grid.tile,
         grid.y_min + grid.tile, grid.tile, floors, cuts, box.x_min, box.x_max, box.y_max, box.y_min, plan.start_layer,
         plan.start_x, plan.start_y, kDirections.at(static_cast<std::size_t>(plan.start_direction)), plan.exit_layer,
-        plan.exit_x, plan.exit_y, door_look_name(look), doors.first, doors.second, chests.size(), chest_list,
+        plan.exit_x, plan.exit_y, door_look_name(look), doors.first, doors.second, chests.size(), chest_list, monsters,
         draw_plan(plan));
 }
 
@@ -956,20 +998,22 @@ Level RoomLayout::generate(float clearance, LevelRng& rng) const {
     build_ramps(world, plan, grid);
     std::vector<Torch> free_start_torches = add_torches(world, plan, grid, config_, chances_, rng);
     const std::pair<int, int> doors = add_doors(world, plan, grid, config_, rng);
-    // Chests come last, so they don't change the other random choices of a seed.
+    // Chests and then monsters come last, so they don't change the other random choices of a seed.
     const std::vector<PlacedChest> chests = add_chests(world, plan, grid, config_, chances_, rng);
-    std::string info = describe(plan, grid, config_.height, doors, world.door_look(), chests);
+    const glm::vec3 start =
+        grid.tile_center(plan.start_x, plan.start_y, grid.floor_z.at(static_cast<std::size_t>(plan.start_layer)));
+    std::vector<MonsterSpawn> monsters = place_monsters(plan, grid, config_, chests, start, rng);
+    std::string info = describe(plan, grid, config_.height, doors, world.door_look(), chests, monsters.size());
     world.set_exit({.floor_point = grid.tile_center(plan.exit_x, plan.exit_y,
                                                     grid.floor_z.at(static_cast<std::size_t>(plan.exit_layer)))});
 
-    const glm::vec3 start =
-        grid.tile_center(plan.start_x, plan.start_y, grid.floor_z.at(static_cast<std::size_t>(plan.start_layer)));
     return {.layout = LayoutKind::kRooms,
             .world = std::move(world),
             .player_start = start,
             .player_yaw = static_cast<float>(plan.start_direction) * std::numbers::pi_v<float> / 2.0f,
             .info = std::move(info),
-            .free_start_torches = std::move(free_start_torches)};
+            .free_start_torches = std::move(free_start_torches),
+            .monsters = std::move(monsters)};
 }
 
 }  // namespace manifold

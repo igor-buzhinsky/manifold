@@ -42,6 +42,11 @@ struct RoomLayoutConfig {
     /// Chance that a room gets a small chest, in [0, 1]. Only rooms at least 2 tiles wide and deep, other than the
     /// one where the player starts, can get one.
     float chest_chance = 0.2f;
+    /// How many monsters to place, see RoomLayout. 0 by default, so that tests get no monsters unless they ask for
+    /// them.
+    int monster_count = 0;
+    /// How far from the start the monsters stand at least, in metres.
+    float monster_min_start_distance = 8.0f;
 };
 
 /// What a tile of the room grid contains.
@@ -224,10 +229,13 @@ std::vector<TileRect> cover_with_rectangles(int width, int height, const std::fu
 /// it, facing into the room, see Chest::at_wall(). All such sides have the same chance, so corner tiles, with two of
 /// them, are chosen twice as often. Its tile is not part of a hole in its floor or ceiling (where a ramp may be),
 /// doesn't share a side with an opening, and is not the tile of the exit. A room without such a tile gets no chest.
-/// Each chest is golden or wooden, see choose_chest_look(). The player starts in the center of a random tile, facing a
+/// Each chest is golden or wooden, see choose_chest_look(). Up to `monster_count` monsters stand in the centers of
+/// tiles of rooms other than the one where the player starts, at least `monster_min_start_distance` from the start, one
+/// per tile, on tiles that are not part of a hole in their floor or ceiling, nor the tile of the exit or of a chest,
+/// all such tiles with the same chance. The player starts in the center of a random tile, facing a
 /// random direction, and the exit is in the center of a random tile of another layer, see plan_layers(). The level info
 /// tells how tiles map to world coordinates, where the player starts and where the exit is, how many openings have
-/// doors, where the chests are, and draws the plan, see draw_plan().
+/// doors, where the chests are, how many monsters there are, and draws the plan, see draw_plan().
 class RoomLayout final : public LevelLayout {
 public:
     /// A layout with the settings `config`, whose torches and chests are chosen with `chances`.

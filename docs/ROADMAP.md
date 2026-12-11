@@ -503,9 +503,11 @@ Done:
   takes about 0.2 s to build in a Debug build (6 s before). Doors are built open, and the polygons of a door that isn't
   passable are left out of paths; each door knows its own polygons, so that one that opens or closes changes only
   theirs. Paths are searched and straightened with Detour.
-- **Monsters**, for now only in the debug layout: `monster_count` of them (5 in `data/level_layouts.json`) stand at
-  random places on the floor, at least 8 m from the start. `Monsters` (`src/nav/monsters.hpp`) moves them as a
-  DetourCrowd along the mesh towards the player, keeping apart from each other, until the gap between their bodies is
+- **Monsters**: `monster_count` of them (`data/level_layouts.json`) stand on each level, at least
+  `monster_min_start_distance` (8 m) from the start: 10 in the centers of random tiles of rooms other than the start
+  room, one per tile, away from holes, the exit and chests, and 5 at random places on the floor in the debug layout.
+  `Monsters` (`src/nav/monsters.hpp`) moves them as a DetourCrowd along the mesh towards the player, keeping apart
+  from each other, until the gap between their bodies is
   `approach_distance` (0.05 m, about touching); then they stand until it grows by 0.05 m. Within 2 m of the player,
   each walks to its own point beside the player, if it can walk straight there, which follows the player closely, and
   no longer keeps apart from the others, only out of them, so that they gather around the player and come up again
@@ -554,7 +556,9 @@ Done:
   and the sounds of attacks stay, and so do the random numbers, until a character would have died without god mode.
 
 TODO:
-- Monsters in room levels.
+- Monsters that wake: dormant until they hear the player nearby or see them, alerting dormant monsters near them,
+  and dormant again once the player is far away for a while, so that the monsters of a large room level don't all
+  chase the player at once; then more monsters in room levels, facing random directions at the start.
 - Non-swimming monsters, which don't enter water, and swimming ones, which are placed only in water and don't leave it,
   instead of monsters that walk on the floor under water.
 - Simple monster AI.

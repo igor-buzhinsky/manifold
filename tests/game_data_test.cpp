@@ -176,6 +176,8 @@ TEST(GameDataTest, ReadsTheLevelLayouts) {
     json["debug"]["torches_per_chest"] = 0;
     json["debug"]["monster_count"] = 7;
     json["debug"]["monster_clearance"] = 0.75;
+    json["rooms"]["monster_count"] = 12;
+    json["rooms"]["monster_min_start_distance"] = 5.5;
     LevelConfig level;
     parse_level_layouts(json.dump(), "level_layouts.json", level);
     EXPECT_FLOAT_EQ(level.rooms_probability, 0.75f);
@@ -186,6 +188,8 @@ TEST(GameDataTest, ReadsTheLevelLayouts) {
     EXPECT_EQ(level.debug.monster_count, 7);
     EXPECT_FLOAT_EQ(level.debug.monster_clearance, 0.75f);
     EXPECT_FLOAT_EQ(level.debug.monster_min_start_distance, 8.0f);
+    EXPECT_EQ(level.rooms.monster_count, 12);
+    EXPECT_FLOAT_EQ(level.rooms.monster_min_start_distance, 5.5f);
 }
 
 TEST(GameDataTest, ListsEveryProblemOfTheLevelLayouts) {
