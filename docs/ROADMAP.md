@@ -500,7 +500,7 @@ Done:
   into tiles of 6.4 m, built on as many threads as the machine has, and `rebuild()` builds the tiles of an area again,
   for obstacles that will disappear later, e.g. when a lever is pulled. Obstacles aren't rasterized as triangles: their
   voxels are filled directly, and Recast is compiled with optimization also in Debug builds, so the mesh of a room level
-  takes about 0.2 s to build in a Debug build (6 s before). Doors are built open, and the polygons of a door that isn't
+  takes about 0.2 s to build in a Debug build (6 to 8 s before). Doors are built open, and the polygons of a door that isn't
   passable are left out of paths; each door knows its own polygons, so that one that opens or closes changes only
   theirs. Paths are searched and straightened with Detour.
 - **Monsters**: `monster_count` of them (`data/level_layouts.json`) stand on each level, at least

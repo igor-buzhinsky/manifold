@@ -131,7 +131,8 @@ private:
 
     /// Builds the tiles of `range` from `world`, replacing the old ones, if any. The tiles are built on as many threads
     /// as the machine has, and then added to the mesh in order, so the mesh is the same however many there are. If
-    /// building one fails, none is replaced.
+    /// building one fails, none is replaced; if Detour fails to add one, e.g. out of memory, the mesh is left partly
+    /// rebuilt, without the polygons of the doors found again.
     void build_tiles(const World& world, const TileRange& range);
     /// Finds the polygons of each door, see polygon_door(), for door_polygons_ and polygon_doors_, after tiles were
     /// built.

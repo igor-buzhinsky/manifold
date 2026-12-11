@@ -1470,11 +1470,11 @@ Rejected alternatives:
 
 Drawbacks:
 
-- A level's mesh takes time to build: 0.2 s for a debug level and 8 s for a room level in a Debug build, about ten times
-  less in a Release build. For now, only levels with monsters build one, and only the debug layout has monsters.
-  (Since 2026-12-11, about 0.01 s for a debug level and 0.2 s for a room level in a Debug build on 16 threads: Recast
-  is compiled with `-O2` also in Debug builds, obstacles aren't rasterized, which took most of the time for the high
-  walls of room levels, and the tiles are built in parallel. Room levels have monsters too.)
+- A level's mesh takes time to build: 0.2 s for a debug level and 6 to 8 s for a room level in a Debug build, about ten
+  times less in a Release build. Only levels with monsters build one, which were only those of the debug layout until
+  2026-12-11, when room levels got monsters too. (Since 2026-12-11, about 0.01 s for a debug level and 0.2 s for a room
+  level in a Debug build on 16 threads: Recast is compiled with `-O2` also in Debug builds, obstacles aren't
+  rasterized, which took most of the time for the high walls of room levels, and the tiles are built in parallel.)
 - The mesh is made of voxels of 0.1 m, so monsters may come up to that much closer to an obstacle than their radius,
   and stand up to 5 cm above the floor. (Since 2026-12-11, all voxels that an obstacle touches are filled, so the mesh
   keeps about the radius from obstacles, or up to a voxel more.)

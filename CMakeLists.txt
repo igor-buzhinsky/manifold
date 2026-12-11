@@ -95,8 +95,8 @@ add_library(recastnavigation STATIC
 )
 target_include_directories(recastnavigation SYSTEM PUBLIC
     ${RECAST_DIR}/Recast/Include ${RECAST_DIR}/Detour/Include ${RECAST_DIR}/DetourCrowd/Include)
-# Optimized also in Debug builds, where building the navigation mesh of a room level would otherwise take seconds. The
-# later -O2 wins over the -O0 of the build type; we don't step through Recast in a debugger.
+# Optimized also in Debug builds, where building the navigation mesh of a room level would otherwise take seconds. Debug
+# builds don't optimize, and -O2 here does for Recast only; we don't step through Recast in a debugger.
 target_compile_options(recastnavigation PRIVATE $<$<AND:$<CONFIG:Debug>,$<CXX_COMPILER_ID:GNU,Clang>>:-O2>)
 # DetourCrowd's proximity grid hashes cells by multiplying their coordinates in int (hashPos2() of
 # DetourProximityGrid.cpp), which overflows for places some 60 m from the origin, as on room levels. With -fwrapv, the
