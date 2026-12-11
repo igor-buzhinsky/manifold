@@ -366,6 +366,10 @@ SavedMonster parse_monster(const nlohmann::json& object) {
     if (object.contains("attack_cooldown")) {
         monster.attack_cooldown = parse_float(object, "attack_cooldown", 0.0f);
     }
+    // Saves made before monsters had pictures don't tell where they face.
+    if (object.contains("facing")) {
+        monster.facing = parse_float(object, "facing");
+    }
     return monster;
 }
 
@@ -495,7 +499,8 @@ nlohmann::ordered_json progress_to_json(const LevelProgress& progress) {
     for (const SavedMonster& monster : progress.monsters) {
         monsters.push_back({{"position", {monster.position.x, monster.position.y, monster.position.z}},
                             {"hp", monster.hp},
-                            {"attack_cooldown", monster.attack_cooldown}});
+                            {"attack_cooldown", monster.attack_cooldown},
+                            {"facing", monster.facing}});
     }
     json["monsters"] = std::move(monsters);
     return json;

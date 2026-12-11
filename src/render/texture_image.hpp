@@ -71,8 +71,9 @@ Image make_door_texture(DoorLook look);
 /// Side of the picture of make_monster_placeholder(), in pixels.
 inline constexpr int kMonsterPlaceholderSize = 16;
 
-/// The picture of a monster until monsters have pictures of their own: an opaque dark red square with a black border of
-/// one pixel, kMonsterPlaceholderSize pixels square, which the renderer stretches to the monster's size. Made in code.
+/// The picture of a monster whose sprites can't be loaded, see placeholder_monster_art(): an opaque dark red square
+/// with a black border of one pixel, kMonsterPlaceholderSize pixels square, which the renderer draws as high as the
+/// monster's body. Made in code.
 Image make_monster_placeholder();
 
 }  // namespace manifold

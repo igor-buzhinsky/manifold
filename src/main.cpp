@@ -60,6 +60,7 @@
 #include "render/image_renderer.hpp"
 #include "render/lighting.hpp"
 #include "render/marker.hpp"
+#include "render/monster_art.hpp"
 #include "render/overlay_renderer.hpp"
 #include "render/renderer.hpp"
 #include "render/screenshot.hpp"
@@ -403,12 +404,12 @@ private:
 
 /// Makes the renderer of the game's current level and sets the level's ambient light in `view`.
 void start_level(std::optional<manifold::Renderer>& renderer, const manifold::Game& game, manifold::ViewSettings& view,
-                 const manifold::AssetMapping& assets) {
+                 const manifold::AssetMapping& assets, const manifold::MonsterArt& monsters) {
     const manifold::Image texture = load_texture_of_level(game, assets);
     view.level_ambient =
         manifold::level_ambient(game.seed(), manifold::mean_linear_color(texture), view.lights.level_ambient_luminance);
     view.lights.ambient = view.level_ambient;
-    renderer.emplace(game.world(), texture, load_bag_sprites(assets, game.item_pile_config()));
+    renderer.emplace(game.world(), texture, load_bag_sprites(assets, game.item_pile_config()), monsters);
 }
 
 /// The images of the portraits of the party, which are loaded again whenever the party gets other portraits, and draws
@@ -705,6 +706,7 @@ public:
                  std::optional<SavePaths> save_paths, bool saving, std::optional<double> autosave_interval, bool defer)
         : assets_(&assets),
           exit_sounds_(assets, manifold::AssetKey::kExitSounds),
+          monster_art_(manifold::load_monster_art(assets.path(manifold::AssetKey::kMonsterSprites, 0))),
           save_paths_(std::move(save_paths)),
           saving_(saving),
           autosave_interval_(autosave_interval) {
@@ -852,7 +854,7 @@ private:
     /// game as `saving` says, if saving is on.
     void set_up(manifold::Game& game, manifold::ViewSettings& view, Saving saving = Saving::kNow) {
         log_game(game);
-        start_level(renderer_, game, view, *assets_);
+        start_level(renderer_, game, view, *assets_, monster_art_);
         const std::optional<manifold::LevelExit>& exit = game.world().exit();
         exit_sound_ = exit ? std::optional(exit->sound) : std::nullopt;
         level_starts_ = game.level_starts();
@@ -892,6 +894,9 @@ private:
 
     const manifold::AssetMapping* assets_;
     manifold::SoundSet exit_sounds_;  ///< The sounds of exits, loaded once for all levels.
+    /// The pictures of monsters, from the first file of manifold::AssetKey::kMonsterSprites, loaded once for all
+    /// levels. If it can't be used, monsters are red squares, after a warning.
+    manifold::MonsterArt monster_art_;
     std::optional<SavePaths> save_paths_;
     bool saving_;                              ///< Whether the game is saved, if there is a directory for saves.
     std::optional<double> autosave_interval_;  ///< See the constructor.

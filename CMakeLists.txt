@@ -148,6 +148,7 @@ add_library(manifold_core STATIC
     src/render/shadow_map.cpp
     src/render/stb_image.cpp
     src/render/stb_image_write.cpp
+    src/render/monster_art.cpp
     src/render/texture_image.cpp
     src/render/viewport.cpp
     src/render/water.cpp
@@ -183,6 +184,7 @@ add_library(manifold_core STATIC
     src/world/door.cpp
     src/world/geometry.cpp
     src/world/item_pile.cpp
+    src/world/monster_sprites.cpp
     src/world/obstacle.cpp
     src/world/player.cpp
     src/world/spatial_grid.cpp
@@ -299,6 +301,7 @@ if(MANIFOLD_BUILD_TESTS)
         tests/marker_test.cpp
         tests/menu_screen_test.cpp
         tests/monster_attack_test.cpp
+        tests/monster_sprites_test.cpp
         tests/monsters_test.cpp
         tests/mouse_look_test.cpp
         tests/movement_sim_test.cpp

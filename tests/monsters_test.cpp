@@ -94,6 +94,36 @@ TEST(MonstersTest, MonstersApproachThePlayerAndStopNearThem) {
     }
 }
 
+TEST(MonstersTest, AMonsterFacesTheWayItWalksAndThenThePlayer) {
+    Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {0.0f, 8.0f, 0.0f}}});
+    const Monster& monster = monsters.monsters()[0];
+    EXPECT_FALSE(monster.walking);
+    // Far from the player, it stands as it was put.
+    monsters.animate(1.0f, player_at({0.0f, 0.0f, 0.0f}));
+    EXPECT_EQ(monster.facing, 0.0f);
+    EXPECT_FLOAT_EQ(monster.animation_time, 1.0f);
+    // It walks towards -y, and its walk starts when it has sped up.
+    const VerticalCylinder player = player_at({0.0f, 0.0f, 0.0f});
+    run(monsters, player, 1.0f);
+    EXPECT_TRUE(monster.walking);
+    EXPECT_NEAR(monster.facing, -std::numbers::pi_v<float> / 2.0f, 0.05f);
+    EXPECT_GT(monster.animation_time, 0.5f);
+    EXPECT_LT(monster.animation_time, 1.0f);
+    // It stops at the player, and stands from then on. A player who steps around it, slowly enough for the monster not
+    // to follow, is faced.
+    run(monsters, player, 9.0f);
+    EXPECT_FALSE(monster.walking);
+    EXPECT_GT(monster.animation_time, 1.0f);
+    EXPECT_NEAR(monster.facing, -std::numbers::pi_v<float> / 2.0f, 0.05f);
+    const VerticalCylinder beside = player_at(monster.position + glm::vec3(1.0f, 0.0f, 0.0f));
+    monsters.animate(kFrame, beside);
+    EXPECT_NEAR(monster.facing, 0.0f, 1e-4f);
+    // A dead monster no longer turns.
+    monsters.hurt(0, 1000);
+    monsters.animate(kFrame, player_at(monster.position + glm::vec3(0.0f, 1.0f, 0.0f)));
+    EXPECT_NEAR(monster.facing, 0.0f, 1e-4f);
+}
+
 TEST(MonstersTest, AMonsterFollowsAPlayerWhoStepsBack) {
     const MonsterConfig config;
     Monsters monsters(empty_world(), config, std::vector<MonsterSpawn>{{.position = {6.0f, 0.0f, 0.0f}}});
@@ -266,15 +296,17 @@ TEST(MonstersTest, AMonsterInADoorwayStandsOnTheDoor) {
 TEST(MonstersTest, APlacedMonsterStandsStillWithItsHitPoints) {
     Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {5.0f, 0.0f, 0.0f}}});
     run(monsters, player_at({-5.0f, 0.0f, 0.0f}), 1.0f);
-    monsters.place(0, {2.0f, 7.0f, 0.0f}, 40, 0.0f);
+    monsters.place(0, {.position = {2.0f, 7.0f, 0.0f}, .hp = 40, .facing = 1.5f});
+    EXPECT_EQ(monsters.monsters()[0].facing, 1.5f);
+    EXPECT_FALSE(monsters.monsters()[0].walking);
     EXPECT_LT(glm::distance(monsters.monsters()[0].position, glm::vec3(2.0f, 7.0f, 0.0f)), 0.1f);
     EXPECT_EQ(monsters.monsters()[0].velocity, glm::vec3(0.0f));
     EXPECT_EQ(monsters.monsters()[0].hp, 40);
-    monsters.place(0, {2.0f, 7.0f, 0.0f}, 1000, 0.0f);
+    monsters.place(0, {.position = {2.0f, 7.0f, 0.0f}, .hp = 1000, .facing = 0.0f});
     EXPECT_EQ(monsters.monsters()[0].hp, MonsterConfig{}.max_hp);
-    monsters.place(0, {2.0f, 7.0f, 0.0f}, -5, 0.0f);
+    monsters.place(0, {.position = {2.0f, 7.0f, 0.0f}, .hp = -5, .facing = 0.0f});
     EXPECT_EQ(monsters.monsters()[0].hp, 0);
-    EXPECT_THROW(monsters.place(1, {0.0f, 0.0f, 0.0f}, 10, 0.0f), std::out_of_range);
+    EXPECT_THROW(monsters.place(1, {.position = {0.0f, 0.0f, 0.0f}, .hp = 10, .facing = 0.0f}), std::out_of_range);
 }
 
 TEST(MonstersTest, AHurtMonsterLosesHitPointsAndShowsWhiteForAWhile) {
@@ -325,7 +357,7 @@ TEST(MonstersTest, AMonsterWithoutHitPointsIsGone) {
 
 TEST(MonstersTest, AMonsterPlacedWithoutHitPointsIsGone) {
     Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {5.0f, 0.0f, 0.0f}}});
-    monsters.place(0, {2.0f, 7.0f, 0.0f}, 0, 0.0f);
+    monsters.place(0, {.position = {2.0f, 7.0f, 0.0f}, .hp = 0, .facing = 0.0f});
     EXPECT_FALSE(monsters.monsters()[0].alive());
     EXPECT_FALSE(monsters.monsters()[0].shown());
     EXPECT_EQ(monsters.monsters()[0].position, glm::vec3(2.0f, 7.0f, 0.0f));
@@ -497,6 +529,8 @@ TEST(GameMonstersTest, ASaveKeepsWhereTheMonstersAre) {
     for (std::size_t i = 0; i < 2; ++i) {
         EXPECT_EQ(save.progress->monsters[i].position, game.monsters()[i].position);
         EXPECT_EQ(save.progress->monsters[i].hp, game.monsters()[i].hp);
+        EXPECT_EQ(save.progress->monsters[i].facing, game.monsters()[i].facing);
+        EXPECT_NE(game.monsters()[i].facing, 0.0f);
     }
     EXPECT_EQ(parse_saved_game(save_to_json(save)), save);
 
@@ -504,6 +538,7 @@ TEST(GameMonstersTest, ASaveKeepsWhereTheMonstersAre) {
     loaded.load(save);
     for (std::size_t i = 0; i < 2; ++i) {
         EXPECT_LT(glm::distance(loaded.monsters()[i].position, game.monsters()[i].position), 0.01f);
+        EXPECT_EQ(loaded.monsters()[i].facing, game.monsters()[i].facing);
     }
 }
 

@@ -11,6 +11,7 @@
 #include <utility>
 
 #include <glm/geometric.hpp>
+#include <glm/trigonometric.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
@@ -180,9 +181,10 @@ std::string describe_monsters(const Game& game) {
         }
         text += std::format(
             "\nMonster {}: at ({:.2f}, {:.2f}, {:.2f}), {:.2f} m from the player, speed {:.2f} m/s, "
-            "{}/{} HP, can attack in {:.2f} s",
+            "{} facing {:.0f} deg, {}/{} HP, can attack in {:.2f} s",
             i, monster.position.x, monster.position.y, monster.position.z, glm::distance(monster.position, player),
-            glm::length(monster.velocity), monster.hp, monster.max_hp, monster.attack_cooldown);
+            glm::length(monster.velocity), monster.walking ? "walking" : "standing", glm::degrees(monster.facing),
+            monster.hp, monster.max_hp, monster.attack_cooldown);
     }
     return text;
 }

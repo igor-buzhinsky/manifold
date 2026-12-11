@@ -1673,3 +1673,67 @@ Drawbacks:
 - Spells can be learned only with the console so far, so Burning Hands is out of reach in normal play.
 - The save of a level's start keeps the spells known when the level started, so restarting the level forgets those
   learned in it.
+
+## 2026-12-11: Monsters are sprites rendered from 3D models in 8 directions, with animations listed in JSON
+
+Status: **ACCEPTED**.
+
+Decision: monsters are drawn as upright billboards with pictures rendered ahead of time from Blender models, first the
+skeleton of Flare for all monsters. `scripts/render_monster_sprites.py` runs inside Blender without its window and
+renders the frames of standing, walking and attacking at eye level, without perspective, with even light, standing and
+walking from 8 directions and the attack from the front. It renders them as small as they are drawn, without
+smoothing: the standing model is 102 pixels high, which are the 1.6 m of a monster's body at the 64 pixels per metre of
+the walls, and the weapons reach beside and above the body, so the pictures are wider (214 x 114 pixels) than the
+body's cylinder. The script writes a JSON file that lists, for each animation and direction, the sprites with their
+durations in seconds; the asset mapping names that file under `MONSTER_SPRITES`, and the sprites are in the repository,
+but the model isn't. A monster keeps the direction it faces (`Monster::facing`, also in saves): the way it walks, or
+towards the player when it attacks or stands within 2 m of them, and the look nearest to the side that the camera sees
+is drawn. Whether it walks or stands follows its speed, with two thresholds (0.4 and 0.2 m/s). The swing of an attack
+starts when the attack hurts, and a hurt monster still flashes white. The sprites are licensed under CC-BY-SA 3.0, the
+license of the repository of the model's version that is used.
+
+Gains:
+
+- Side and back views, any number of frames, and the same light, scale and blockiness for every monster, from models
+  that exist with their animations; the other models of Flare go through the same script.
+- The sprites are made again by one command, so the height in pixels, the light or the choice of frames can change
+  later without drawing anything.
+- No 3D models, skeletons or animation code in the game: a monster is one quad, lit like the bags, and its pictures are
+  one array texture.
+- The JSON file keeps frames and timings out of the code, so they can be tuned, and other monsters added, without
+  building the game.
+- Rendering at the size that is drawn keeps the files small (0.9 MB for 100 sprites) and needs no scaling when they
+  are loaded.
+
+Rejected alternatives:
+
+- **3D models drawn in the game**: needs loading of models, skinning and animation blending, and the smooth models
+  wouldn't fit the blocky look without more work.
+- **Ready 2D sprites**: the free packs that fit the look have a view from above, a front view only, or no animation.
+- **The `bpy` package from PyPI in the scripts' Poetry project**: a large download bound to one version of Python; the
+  installed Blender runs the same script, and only someone who renders sprites again needs it.
+- **Keeping the model in the repository**: 2 MB that the game doesn't use; its README tells the commit to download.
+- **Sprites no wider than the body**: the skeleton holds its sword and shield out to 2 m, so it would have to be
+  rendered at less than half its size, or without them.
+- **Rendering large sprites and scaling them down when loading**, as for the bags: averaging keeps thin bones from
+  flickering between frames, but blurs their colors into the background and makes the files many times larger. It
+  stays possible if the thin parts look bad.
+- **Sprite sheets**: fewer files, but the frames of a sheet bleed into each other in mipmaps, and single files map
+  straight to the layers of an array texture.
+- **Listing every sprite in the asset mapping**: 100 more lines there, and the frames would still need their order,
+  directions and durations elsewhere.
+- **A CC-BY 3.0 version of the sprites**: the original model is CC-BY 3.0, but the updated version with its materials
+  and the wood texture is only offered under the repository's CC-BY-SA 3.0.
+
+Drawbacks:
+
+- The sprites are the first share-alike assets: they and what is made from them stay under CC-BY-SA 3.0, unlike the
+  other assets.
+- The weapons reach beyond the body, so they can show through a wall or a door beside the monster, and Burning Hands
+  and collisions follow the cylinder, not the picture.
+- Monsters turn at once, between 8 looks, and walk at one pace whatever their speed, so their feet slide a little when
+  they start and stop.
+- The attack is seen from the front from everywhere, and its swing begins when the damage is dealt.
+- Thin parts of 1 pixel, such as ribs and the sword, can flicker between frames and disappear at a distance.
+- All monsters start a level facing +x.
+- Rendering again needs Blender (tried with 5.3), and another version may give slightly other pixels.

@@ -24,6 +24,9 @@ enum class AssetType : std::uint8_t {
     kLevelTexture,  ///< A PNG file of at most kMaxTextureSize pixels in each dimension, see load_level_texture().
     kPortrait,      ///< A PNG file, see load_image().
     kSprite,        ///< A PNG file with a transparent background, drawn as a billboard in the world, see load_image().
+    /// A JSON file of the animations of a monster, which names the PNG files of its sprites, see
+    /// load_monster_sprites().
+    kMonsterSprites,
 };
 
 /// The keys of the asset mapping: what the game uses assets for. Each key has a list of files, see AssetMapping.
@@ -49,10 +52,11 @@ enum class AssetKey : std::uint8_t {
     kFemalePortraits,      ///< Portraits of female characters.
     kAnyPortraits,         ///< Portraits of characters of either gender, e.g. a skeleton.
     kItemPileSprites,      ///< Bags that show piles of items on the floor, see ItemPile. The first is used.
+    kMonsterSprites,       ///< The animations of monsters, see MonsterSprites. The first is used, for all monsters.
 };
 
 /// All keys of the asset mapping, in the order of AssetKey.
-inline constexpr std::array<AssetKey, 21> kAssetKeys{
+inline constexpr std::array<AssetKey, 22> kAssetKeys{
     AssetKey::kDoorOpenSounds,      AssetKey::kDoorCloseSounds,    AssetKey::kChestOpenSounds,
     AssetKey::kPileOpenSounds,      AssetKey::kExitSounds,         AssetKey::kItemMoveSounds,
     AssetKey::kUnderwaterSounds,    AssetKey::kSurfacingSounds,    AssetKey::kSplashSounds,
@@ -60,6 +64,7 @@ inline constexpr std::array<AssetKey, 21> kAssetKeys{
     AssetKey::kStoneFootstepSounds, AssetKey::kGrassLevelTextures, AssetKey::kWoodLevelTextures,
     AssetKey::kMetalLevelTextures,  AssetKey::kStoneLevelTextures, AssetKey::kMalePortraits,
     AssetKey::kFemalePortraits,     AssetKey::kAnyPortraits,       AssetKey::kItemPileSprites,
+    AssetKey::kMonsterSprites,
 };
 
 /// The name of a key in the asset mapping file, e.g. `DOOR_OPEN_SOUNDS`, `FOOTSTEP_SOUNDS_GRASS`,
@@ -115,6 +120,9 @@ inline constexpr std::string_view kAssetMappingFileName = "asset_mapping.json";
 /// The file is an object whose fields are keys, named by asset_key_name(), and whose values are a path or an array of
 /// paths, e.g. `{"DOOR_OPEN_SOUNDS": ["sounds/door_open/a.ogg", "sounds/door_open/b.ogg"],
 /// "EXIT_SOUNDS": "sounds/portal/c.ogg"}`. Relative paths are relative to the directory of the assets.
+///
+/// The files of AssetKey::kMonsterSprites are JSON files that name the PNG files of their sprites themselves, see
+/// parse_monster_sprites().
 ///
 /// The order of the files counts: an AssetIndex is a position in the list of its key. A file that is missing, can't be
 /// read or isn't of the key's AssetType keeps its position, but gives no sound or a default texture, after a warning.

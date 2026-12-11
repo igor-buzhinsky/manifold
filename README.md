@@ -241,13 +241,16 @@ pyrefly, which are installed with [Poetry](https://python-poetry.org/) 2.0 or ne
 with the packages that some scripts need, such as Pillow: run `poetry install` once in `scripts/`, then
 `poetry run black .`, `poetry run ruff check .` and `poetry run pyrefly check` there. A script that needs such a
 package is run with `poetry run python NAME.py` from `scripts/`; see the
-[Python scripts](docs/CODING_STYLE.md#python-scripts) section of the coding style.
+[Python scripts](docs/CODING_STYLE.md#python-scripts) section of the coding style. `render_monster_sprites.py`, which
+renders the sprites of monsters from a Blender model, runs inside [Blender](https://www.blender.org/) instead (tried
+with 5.3), which is needed only to render them again: the sprites are in the repository.
 
 See [docs/CODING_STYLE.md](docs/CODING_STYLE.md) for all conventions, including doc comments.
 
 ## Credits
 
-Third-party assets in `assets/`, each listed in `assets/asset_mapping.json`. Each pack's directory has a `README.md`
+Third-party assets in `assets/`, each listed in `assets/asset_mapping.json`, the sprites of monsters by the file of
+their animations. Each pack's directory has a `README.md`
 with its source, license, the files taken and how they were processed. A pack whose files are in several groups, such as `assets/textures/stone/` and
 `assets/textures/wood/`, has a directory in each.
 
@@ -282,6 +285,10 @@ with its source, license, the files taken and how they were processed. A pack wh
   [Hansjörg Malthaner](http://opengameart.org/users/varkalandar), CC-BY 3.0, recolored and scaled.
 - Bag of items on the floor: [Bag Icon](https://opengameart.org/content/bag-icon) by
   [Flowly](https://opengameart.org/users/flowly), CC0 1.0, cropped.
+- Monsters: sprites rendered from the model of the skeleton of [Flare](https://flarerpg.org/),
+  [Skeleton Warrior](https://opengameart.org/content/skeleton-warrior) by Clint Bellanger (CC-BY 3.0), as updated in
+  [flare-game-art-src](https://github.com/flareteam/flare-game-art-src) (CC-BY-SA 3.0). The sprites are licensed under
+  CC-BY-SA 3.0.
 
 ## License
 

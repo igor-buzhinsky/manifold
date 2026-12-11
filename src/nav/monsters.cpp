@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <numbers>
 #include <optional>
@@ -253,6 +254,27 @@ void Monsters::update(float dt, const VerticalCylinder& player) {
     }
     crowd_->update(dt, nullptr);
     read_crowd();
+    animate(dt, player);
+}
+
+void Monsters::animate(float dt, const VerticalCylinder& player) {
+    for (Monster& monster : monsters_) {
+        if (!monster.alive()) {
+            continue;
+        }
+        monster.attack_time += dt;
+        const float speed = glm::length(glm::vec2(monster.velocity));
+        const bool walking = speed > (monster.walking ? kMonsterStandSpeed : kMonsterWalkSpeed);
+        monster.animation_time = walking == monster.walking ? monster.animation_time + dt : 0.0f;
+        monster.walking = walking;
+        const glm::vec2 to_player(player.base - monster.position);
+        if (walking) {
+            monster.facing = std::atan2(monster.velocity.y, monster.velocity.x);
+        } else if (glm::length(to_player) - player.radius - monster.radius < kMonsterFacePlayerGap &&
+                   (to_player.x != 0.0f || to_player.y != 0.0f)) {
+            monster.facing = std::atan2(to_player.y, to_player.x);
+        }
+    }
 }
 
 void Monsters::move_out_of(const VerticalCylinder& player) {
@@ -362,6 +384,10 @@ std::vector<std::size_t> Monsters::attack(float dt, const VerticalCylinder& play
         if (monster.hp > 0 && monster.attack_cooldown <= 0.0f &&
             within_attack_reach(monster.body(), player, config_.attack_reach)) {
             monster.attack_cooldown = config_.attack_interval;
+            monster.attack_time = 0.0f;
+            if (const glm::vec2 to_player(player.base - monster.position); to_player.x != 0.0f || to_player.y != 0.0f) {
+                monster.facing = std::atan2(to_player.y, to_player.x);
+            }
             attackers.push_back(i);
         }
     }
@@ -445,7 +471,10 @@ void Monsters::geometry_changed(const World& world, const Box2& area) {
             continue;
         }
         if (const std::optional<glm::vec3> point = nav_mesh_->nearest_point(monsters_[i].position, extents)) {
-            place(i, *point, monsters_[i].hp, monsters_[i].attack_cooldown);
+            place(i, {.position = *point,
+                      .hp = monsters_[i].hp,
+                      .attack_cooldown = monsters_[i].attack_cooldown,
+                      .facing = monsters_[i].facing});
         }
     }
 }
@@ -462,11 +491,16 @@ bool Monsters::stands_on_door(std::size_t index, std::size_t door) const {
     return nav_mesh_->polygon_door(crowd_agent->corridor.getFirstPoly()) == door;
 }
 
-void Monsters::place(std::size_t index, const glm::vec3& position, int hp, float attack_cooldown) {
+void Monsters::place(std::size_t index, const MonsterPlacement& placement) {
     Monster& monster = monsters_.at(index);
-    monster.hp = std::clamp(hp, 0, monster.max_hp);
-    monster.attack_cooldown = std::clamp(attack_cooldown, 0.0f, config_.attack_interval);
+    const glm::vec3 position = placement.position;
+    monster.hp = std::clamp(placement.hp, 0, monster.max_hp);
+    monster.attack_cooldown = std::clamp(placement.attack_cooldown, 0.0f, config_.attack_interval);
     monster.hit_flash = 0.0f;
+    monster.facing = placement.facing;
+    monster.walking = false;
+    monster.animation_time = 0.0f;
+    monster.attack_time = std::numeric_limits<float>::infinity();
     remove_agent(index);
     if (monster.alive()) {
         add_agent(index, position);

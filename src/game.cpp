@@ -171,6 +171,7 @@ void Game::update_monsters(float dt) {
         // Standing still, they don't walk into the player, so they needn't be moved out of the player's body. Without
         // the crowd, monsters that the player pushes may overlap one another until the AI is on again.
         monsters_->fade_hit_flashes(dt);
+        monsters_->animate(dt, player_.body());
         return;
     }
     monsters_->update(dt, player_.body());
@@ -341,7 +342,10 @@ void Game::load(const SavedGame& save) {
     // spawns, and saved ones beyond the level's are left out.
     for (std::size_t i = 0; i < std::min(progress.monsters.size(), this->monsters().size()); ++i) {
         const SavedMonster& monster = progress.monsters[i];
-        monsters_->place(i, monster.position, monster.hp, monster.attack_cooldown);
+        monsters_->place(i, {.position = monster.position,
+                             .hp = monster.hp,
+                             .attack_cooldown = monster.attack_cooldown,
+                             .facing = monster.facing});
     }
 }
 
@@ -382,8 +386,10 @@ SavedGame Game::progress_save() const {
         }
     }
     for (const Monster& monster : monsters()) {
-        progress.monsters.push_back(
-            {.position = monster.position, .hp = monster.hp, .attack_cooldown = monster.attack_cooldown});
+        progress.monsters.push_back({.position = monster.position,
+                                     .hp = monster.hp,
+                                     .attack_cooldown = monster.attack_cooldown,
+                                     .facing = monster.facing});
     }
     save.progress = std::move(progress);
     return save;
