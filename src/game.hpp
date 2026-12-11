@@ -227,7 +227,8 @@ public:
     ///
     /// Then the monsters move towards the player, see Monsters. They can't walk through doors that aren't passable.
     /// Then each monster that reaches the player attacks, at most once per MonsterConfig::attack_interval, see
-    /// Monsters::attack(), and hurts a random living character, see apply_monster_attack(). Monsters don't attack a
+    /// Monsters::attack(), and hurts a random living character, see apply_monster_attack(), which adds the monster to
+    /// take_monster_attacks(). Monsters don't attack a
     /// player who flies with noclip, nor a party that is all dead at the start of the frame, and their time between
     /// attacks doesn't pass then. (A monster whose turn comes after the party died in this frame still waits as after
     /// an attack, which changes nothing, since the game is then over.) While the monster AI is off, the monsters
@@ -335,8 +336,8 @@ public:
     /// Casts a spell for the party, if it knows it and has enough mana, see PartyMagic::cast(). A spell that is cast is
     /// added to take_casts(). A spell that takes effect at once (without SpellFields::duration) does it here: Mass Heal
     /// heals each living character by its SpellType::effect_strength, see heal_party(), and Burning Hands deals as
-    /// much damage to the monster of touched_monster(), see Monsters::hurt(), which disappears if it dies. Burning
-    /// Hands is cast, and costs its mana, also when no monster is within touch.
+    /// much damage to the monster of touched_monster(), see Monsters::hurt(), which disappears if it dies, and adds it
+    /// to take_monster_hurts(). Burning Hands is cast, and costs its mana, also when no monster is within touch.
     ///
     /// \return False, with nothing changed, if the party doesn't know the spell or has less mana than it costs.
     bool cast(Spell spell);
@@ -407,6 +408,16 @@ public:
     /// The spells that were cast since the last call by cast(), in the order they were cast, e.g. to play
     /// their sounds. Casts that failed for want of mana are not among them. Clears the list.
     std::vector<Spell> take_casts() { return std::exchange(casts_, {}); }
+
+    /// The monsters whose attacks hurt the party since the last call, as indices into monsters(), in the order they
+    /// attacked, e.g. to play their sounds. A monster that attacked twice is listed twice. Clears the list. The attacks
+    /// of a level are dropped when the next level starts.
+    std::vector<std::size_t> take_monster_attacks() { return std::exchange(monster_attacks_, {}); }
+
+    /// The monsters that were hurt since the last call, e.g. by Burning Hands, as indices into monsters(), in the order
+    /// they were hurt, also those that died of it, e.g. to play their sounds. Clears the list. The hurts of a level are
+    /// dropped when the next level starts.
+    std::vector<std::size_t> take_monster_hurts() { return std::exchange(monster_hurts_, {}); }
 
     /// Moves the player, e.g. to test a level, without checking for obstacles.
     ///
@@ -755,6 +766,8 @@ private:
     std::vector<std::size_t> chest_activations_;  ///< See take_chest_activations().
     std::vector<std::size_t> pile_activations_;   ///< See take_pile_activations().
     std::vector<Spell> casts_;                    ///< See take_casts().
+    std::vector<std::size_t> monster_attacks_;    ///< See take_monster_attacks().
+    std::vector<std::size_t> monster_hurts_;      ///< See take_monster_hurts().
     int footsteps_ = 0;                           ///< See take_footsteps().
     int surfacings_ = 0;                          ///< See take_surfacings().
     int splashes_ = 0;                            ///< See take_splashes().

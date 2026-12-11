@@ -286,6 +286,42 @@ void play_spell_sounds(manifold::Game& game, const manifold::SpellSounds& sounds
     }
 }
 
+/// The sounds of monsters, loaded once for all levels. All monsters have the same sounds for now.
+class MonsterSounds {
+public:
+    explicit MonsterSounds(const manifold::AssetMapping& assets)
+        : attack_(assets, manifold::AssetKey::kMonsterAttackSounds),
+          hurt_(assets, manifold::AssetKey::kMonsterHurtSounds),
+          random_(random_seed()) {}
+
+    /// Plays a sound for each attack of a monster that hurt the party since the last call, see
+    /// manifold::Game::take_monster_attacks(), and for each monster that was hurt, see
+    /// manifold::Game::take_monster_hurts(). Two in a row of a kind sound different, if the kind has more than one
+    /// sound.
+    void play(manifold::Game& game, manifold::AudioOutput& audio) {
+        play_each(game.take_monster_attacks().size(), attack_, previous_attack_, audio);
+        play_each(game.take_monster_hurts().size(), hurt_, previous_hurt_, audio);
+    }
+
+private:
+    /// Plays `count` random sounds of `set`, each another than the one before, which `previous` keeps.
+    void play_each(std::size_t count, const manifold::SoundSet& set, manifold::AssetIndex& previous,
+                   manifold::AudioOutput& audio) {
+        for (std::size_t i = 0; i < count; ++i) {
+            previous = set.pick_other(previous, random_());
+            if (const manifold::Sound* sound = set.get(previous)) {
+                audio.play(*sound);
+            }
+        }
+    }
+
+    manifold::SoundSet attack_;
+    manifold::AssetIndex previous_attack_ = 0;  ///< The index of the attack sound played last.
+    manifold::SoundSet hurt_;
+    manifold::AssetIndex previous_hurt_ = 0;  ///< The index of the hurt sound played last.
+    manifold::Rng random_;                    ///< Picks the sounds. It doesn't depend on the seed.
+};
+
 /// The sounds that the screens of the interface ask for, see manifold::UiSound, loaded once.
 class UiSounds {
 public:
@@ -1728,6 +1764,7 @@ void run(const Options& options) {
     manifold::AudioOutput audio;
     ObjectSounds object_sounds(assets);
     const manifold::SpellSounds spell_sounds(assets);
+    MonsterSounds monster_sounds(assets);
     FootstepSounds footsteps(assets);
     UiSounds ui_sounds(assets);
     WaterSounds water_sounds(assets);
@@ -1801,6 +1838,7 @@ void run(const Options& options) {
         close_old_level_screens(ui, game);
         follow_objects(game, ui, object_sounds, audio);
         play_spell_sounds(game, spell_sounds, audio);
+        monster_sounds.play(game, audio);
         footsteps.play(game, audio);
         ui_sounds.play(ui.screens, audio);
         water_sounds.play(game, frame_time, audio);

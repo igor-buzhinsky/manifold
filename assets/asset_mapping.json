@@ -39,6 +39,12 @@
     "sounds/splashes/freesound-org/524524-splash-04.ogg",
     "sounds/splashes/freesound-org/524524-splash-05.ogg"
   ],
+  "MONSTER_ATTACK_SOUNDS": [
+    "sounds/monster_attack/freesound-org/568170-sword-sound-1.ogg"
+  ],
+  "MONSTER_HURT_SOUNDS": [
+    "sounds/monster_hurt/opengameart-org-retro-monster-roar/skeleton-roar.ogg"
+  ],
   "FOOTSTEP_SOUNDS_GRASS": [
     "sounds/footsteps/grass/freesound-org/673305-step-01.ogg",
     "sounds/footsteps/grass/freesound-org/673305-step-02.ogg",

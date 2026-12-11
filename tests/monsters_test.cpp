@@ -851,11 +851,27 @@ TEST(GameBurningHandsTest, HurtsTheMonsterInFrontWithinTouch) {
     EXPECT_FLOAT_EQ(game.monsters()[0].hit_flash, kMonsterHitFlash);
     EXPECT_FLOAT_EQ(game.magic().mana, game.magic().max_mana - config.spell(Spell::kBurningHands).cost);
     EXPECT_EQ(game.take_casts(), std::vector<Spell>{Spell::kBurningHands});
+    EXPECT_EQ(game.take_monster_hurts(), std::vector<std::size_t>{0});
+    EXPECT_TRUE(game.take_monster_hurts().empty());
     // White for kMonsterHitFlash of game time.
     game.update({}, 0.1f);
     EXPECT_GT(game.monsters()[0].hit_flash, 0.0f);
     game.update({}, 0.12f);
     EXPECT_EQ(game.monsters()[0].hit_flash, 0.0f);
+}
+
+TEST(GameBurningHandsTest, ListsEachHurtUntilTheMonsterDies) {
+    Game game = game_with_monster_in_front();
+    const int damage = game.magic_config().spell(Spell::kBurningHands).effect_strength;
+    const int casts = (MonsterConfig{}.max_hp + damage - 1) / damage;
+    for (int cast = 0; cast < casts; ++cast) {
+        ASSERT_TRUE(game.cast(Spell::kBurningHands));
+    }
+    EXPECT_FALSE(game.monsters()[0].alive());
+    EXPECT_EQ(game.take_monster_hurts(), std::vector<std::size_t>(static_cast<std::size_t>(casts), 0));
+    // Burning Hands is still cast, but hurts nothing.
+    ASSERT_TRUE(game.cast(Spell::kBurningHands));
+    EXPECT_TRUE(game.take_monster_hurts().empty());
 }
 
 /// A game in an empty level whose player stands at the origin facing +x, with monsters at `monsters`.

@@ -20,6 +20,8 @@ one file can be listed under several keys:
 | `UNDERWATER_SOUNDS` | OGG sound played over and over, quietly, while the player's eyes are under water; the first is used. Its end should join its start without a seam |
 | `SURFACING_SOUNDS` | OGG sounds of the player's eyes coming up out of the water after at least 0.5 s under it; a random one plays each time, another than the one before if there are several |
 | `SPLASH_SOUNDS` | OGG splashes of wading, in place of footsteps in water above the ankles, and of strokes of swimming with the head above water; a random one plays each time, another than the one before if there are several |
+| `MONSTER_ATTACK_SOUNDS` | OGG sounds of a monster's attack that hurts the party, for all monsters; a random one plays for each attack, another than the one before if there are several |
+| `MONSTER_HURT_SOUNDS` | OGG sounds of a monster that is hurt, e.g. by Burning Hands, also by the hurt that kills it, for all monsters; a random one plays for each hurt, another than the one before if there are several. It plays along with the sound of the spell |
 | `FOOTSTEP_SOUNDS_GRASS`, `_WOOD`, `_METAL`, `_STONE` | OGG footsteps in levels of each texture kind |
 | `LEVEL_TEXTURES_GRASS`, `_WOOD`, `_METAL`, `_STONE` | PNG textures of levels, at most 128 × 128 pixels, by what they show; a level gets one of all of them |
 | `PORTRAITS_MALE`, `PORTRAITS_FEMALE`, `PORTRAITS_ANY` | PNG portraits of men, women and anyone (e.g. a skeleton), whose gender is then random |
