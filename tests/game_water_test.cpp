@@ -569,6 +569,15 @@ TEST(GameWaterTest, WaterbreathingStopsDrowningButLeavesNoBreathWhenItEnds) {
     EXPECT_LT(hps_of(game)[0], hurt[0]);
 }
 
+TEST(GameWaterTest, InGodModeThePartyLosesItsBreathButDoesntDrown) {
+    Game game = make_game(10.0f);
+    game.set_god_mode(true);
+    run(game, {}, 100.0f);
+    EXPECT_FLOAT_EQ(game.breath().air, 0.0f);
+    EXPECT_NEAR(game.breath().drowning_time, 40.0f, 0.02f);
+    EXPECT_EQ(hps_of(game), (std::vector<int>{100, 100, 100}));
+}
+
 TEST(GameWaterTest, NoclipNeedsNoAir) {
     Game game = make_game(10.0f);
     game.set_noclip(true);

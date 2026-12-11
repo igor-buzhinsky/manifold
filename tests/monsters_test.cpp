@@ -19,6 +19,7 @@
 #include "door_level.hpp"
 #include "game.hpp"
 #include "level/level.hpp"
+#include "party/party.hpp"
 #include "party/spells.hpp"
 #include "physics/collision.hpp"
 #include "save/saved_game.hpp"
@@ -1062,6 +1063,25 @@ TEST(GameMonstersTest, WithoutMonsterAIAMonsterTouchingThePlayerDoesntAttackButS
     }
     EXPECT_FALSE(game.last_monster_attack().has_value());
     EXPECT_EQ(game.monsters()[0].hit_flash, 0.0f);
+}
+
+TEST(GameMonstersTest, InGodModeAttacksHurtNoOneButAreKept) {
+    Game game = game_with_monsters_at({{1.05f, 0.0f, 0.0f}});
+    game.set_god_mode(true);
+    Game mortal = game_with_monsters_at({{1.05f, 0.0f, 0.0f}});
+    for (int frame = 0; frame < 300; ++frame) {
+        game.update({}, kFrame);
+        mortal.update({}, kFrame);
+    }
+    for (const Character& character : game.party()) {
+        EXPECT_EQ(character.hp, character.max_hp);
+    }
+    // The same attacks as without god mode, which flash red and sound.
+    ASSERT_TRUE(game.last_monster_attack().has_value());
+    EXPECT_EQ(game.last_monster_attack()->hit, mortal.last_monster_attack()->hit);
+    const std::vector<std::size_t> attacks = game.take_monster_attacks();
+    EXPECT_FALSE(attacks.empty());
+    EXPECT_EQ(attacks, mortal.take_monster_attacks());
 }
 
 TEST(GameMonstersTest, WithoutMonsterAITheTimeBetweenAttacksDoesntPass) {

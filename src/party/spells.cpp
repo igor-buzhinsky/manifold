@@ -92,9 +92,9 @@ bool PartyMagic::learn(Spell spell) {
     return true;
 }
 
-bool PartyMagic::cast(Spell spell, const MagicConfig& config) {
+bool PartyMagic::cast(Spell spell, const MagicConfig& config, bool free) {
     const SpellType& type = config.spell(spell);
-    const float cost = type.cost;
+    const float cost = free ? 0.0f : type.cost;
     if (!knows(spell) || mana < cost) {
         return false;
     }

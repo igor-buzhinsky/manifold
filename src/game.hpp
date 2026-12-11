@@ -237,6 +237,8 @@ public:
     /// If the player then touches the level exit, also with noclip, the next level starts, see next_level(), unless the
     /// whole party is dead, also by a landing, a monster's attack or drowning in this frame.
     ///
+    /// In god mode, landings, attacks and drowning take no hit points, see set_god_mode().
+    ///
     /// \param input What the player wants to do.
     /// \param dt    Duration of the frame in seconds.
     /// \throws std::runtime_error if the next level can't be generated.
@@ -332,14 +334,16 @@ public:
     /// \throws std::out_of_range if there is no such character.
     void set_hp(std::size_t index, int hp);
 
-    /// Casts a spell for the party, if it knows it and has enough mana, see PartyMagic::cast(). A spell that is cast is
+    /// Casts a spell for the party, if it knows it and has enough mana, see PartyMagic::cast(), or, in god mode, for
+    /// free, see god_mode(). A spell that is cast is
     /// added to take_casts(). A spell that takes effect at once (without SpellFields::duration) does it here: Mass Heal
     /// heals each living character by its SpellType::effect_strength, see heal_party(), and Burning Hands deals as
     /// much damage to the monster of touched_monster(), see Monsters::hurt(), which disappears if it dies; the monster
     /// is added to take_monster_hurts(). Burning Hands is cast, and costs its mana, also when no monster is within
     /// touch.
     ///
-    /// \return False, with nothing changed, if the party doesn't know the spell or has less mana than it costs.
+    /// \return False, with nothing changed, if the party doesn't know the spell or, outside god mode, has less mana
+    ///         than it costs.
     bool cast(Spell spell);
 
     /// Lets the party know a spell, e.g. as a cheat, see PartyMagic::learn().
@@ -442,6 +446,15 @@ public:
     /// Monsters::stop()), don't attack and their time between attacks doesn't pass, but the player still collides with
     /// them and pushes them, and they still flash white when hurt.
     void set_monster_ai(bool on);
+
+    /// Whether god mode is on: the party takes no damage, and spells cost no mana, see set_god_mode(). Off at first;
+    /// it stays as it is in other levels, in a new game and after loading a save, which doesn't keep it.
+    bool god_mode() const { return god_mode_; }
+    /// Turns god mode on or off, a cheat. While it is on, landings, attacks of monsters and drowning still deal their
+    /// damage, drawn as without god mode, so that last_fall_impact(), last_monster_attack() and take_monster_attacks()
+    /// are the same and the screen flashes red, but no character loses hit points; the party still loses its breath
+    /// under water, see breath(). cast() needs no mana and takes none, see PartyMagic::cast().
+    void set_god_mode(bool on) { god_mode_ = on; }
 
     const Level& level() const { return level_; }
     const World& world() const { return level_.world; }
@@ -695,6 +708,18 @@ private:
     /// of dry ground.
     std::pair<float, float> wading_speeds() const;
 
+    /// Calls `hurt` with the characters of the party for it to hurt, and returns what it returns. In god mode, see
+    /// god_mode(), it gets a copy of them instead, whose damage is dropped, so that it draws the same random numbers
+    /// and tells the same damage as without god mode.
+    template <typename Hurt>
+    auto hurt_party(Hurt hurt) {
+        if (!god_mode_) {
+            return hurt(std::span<Character>(party_));
+        }
+        std::vector<Character> copy = party_;
+        return hurt(std::span<Character>(copy));
+    }
+
     /// Hurts the party by a landing at `impact_speed`, in metres per second, positive downwards, see update(). Without
     /// a landing in the frame, `impact_speed` is 0, which doesn't hurt.
     void land(float impact_speed);
@@ -741,6 +766,7 @@ private:
     std::optional<MonsterAttack> last_monster_attack_;  ///< See last_monster_attack().
     bool noclip_ = false;
     bool monster_ai_ = true;      ///< See monster_ai().
+    bool god_mode_ = false;       ///< See god_mode().
     bool rise_held_ = false;      ///< Whether input.rise was positive in the previous frame.
     bool activate_held_ = false;  ///< Whether input.activate was true in the previous frame.
     double time_ = 0.0;

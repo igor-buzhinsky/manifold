@@ -214,7 +214,7 @@ void add_teleport_command(Console& console, Game& game) {
 }
 
 /// Adds the commands that inspect and move the player and the camera: level_info, monster_info, player_info, camera,
-/// teleport, walk, run, next_level, load, water, noclip and monster_ai.
+/// teleport, walk, run, next_level, load, water, noclip, monster_ai and god.
 void add_player_commands(Console& console, CommandQueue& queue, Game& game, ConsoleState& state) {
     add_walk_commands(console, state);
     add_water_command(console, game);
@@ -304,6 +304,11 @@ void add_player_commands(Console& console, CommandQueue& queue, Game& game, Cons
         console, "monster_ai", "Monster AI",
         "Lets the monsters walk towards the player and attack, or makes them stand still and not attack (a cheat).",
         [&game] { return game.monster_ai(); }, [&game](bool on) { game.set_monster_ai(on); });
+    add_switch(
+        console, "god", "God mode",
+        "Lets the party take no damage and cast spells without mana, or not (a cheat). It still flashes red when hurt "
+        "and loses its breath under water.",
+        [&game] { return game.god_mode(); }, [&game](bool on) { game.set_god_mode(on); });
 }
 
 /// What a door is doing, for the log: open, closed, opening or closing.

@@ -516,6 +516,19 @@ TEST(GameCommandsTest, MonsterAITurnsOffAndOn) {
     fixture.expect_error("monster_ai on off");
 }
 
+TEST(GameCommandsTest, GodModeTurnsOnAndOff) {
+    Fixture fixture;
+    EXPECT_FALSE(fixture.game.god_mode());
+    fixture.run("god");
+    EXPECT_TRUE(fixture.game.god_mode());
+    fixture.run("god off");
+    EXPECT_FALSE(fixture.game.god_mode());
+    fixture.run("god on");
+    EXPECT_TRUE(fixture.game.god_mode());
+    fixture.expect_error("god maybe");
+    fixture.expect_error("god on off");
+}
+
 TEST(GameCommandsTest, ActivateActsLikeTheKey) {
     Fixture fixture(Game(make_config(), make_door_level()));
     fixture.run("activate");

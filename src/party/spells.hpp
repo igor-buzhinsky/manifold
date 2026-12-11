@@ -164,8 +164,11 @@ struct PartyMagic {
     ///
     /// \param spell  The spell.
     /// \param config Costs and durations of the spells.
-    /// \return False, with nothing changed, if the party doesn't know the spell or has less mana than it costs.
-    bool cast(Spell spell, const MagicConfig& config = {});
+    /// \param free   Whether the spell costs nothing, so that it needs no mana and takes none, as in god mode, see
+    ///               Game::god_mode().
+    /// \return False, with nothing changed, if the party doesn't know the spell or, unless `free`, has less mana than
+    ///         it costs.
+    bool cast(Spell spell, const MagicConfig& config = {}, bool free = false);
 
     /// Advances by `dt` seconds of game time: regains `regeneration` mana per second, up to `max_mana`, and ends the
     /// spells that have no time left.

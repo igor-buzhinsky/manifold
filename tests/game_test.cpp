@@ -428,6 +428,19 @@ TEST(GameTest, AHighFallHurtsEachCharacterByItsOwnDamage) {
     EXPECT_FALSE(game.last_fall_impact().has_value());
 }
 
+TEST(GameTest, InGodModeAHighFallHurtsNoOneButFlashesAsWithout) {
+    Game game(make_config(), 1, LayoutKind::kDebug);
+    game.set_god_mode(true);
+    drop(game, 10.0f);
+    EXPECT_EQ(hps_of(game), (std::vector<int>{100, 100, 100}));
+    // The same impact as without god mode, which the red flash shows.
+    Game mortal(make_config(), 1, LayoutKind::kDebug);
+    drop(mortal, 10.0f);
+    ASSERT_TRUE(game.last_fall_impact().has_value());
+    EXPECT_EQ(game.last_fall_impact()->damage, mortal.last_fall_impact()->damage);
+    EXPECT_GT(game.last_fall_impact()->damage, 0);
+}
+
 TEST(GameTest, AFallThatKillsEveryoneDefeatsTheParty) {
     Game game(make_config(), 1, LayoutKind::kDebug);
     game.set_hp(1, 0);
@@ -1171,6 +1184,23 @@ TEST(GameTest, CastSpellsLastAsTheMagicAdvances) {
     EXPECT_FALSE(game.cast(Spell::kCandlelight));
     game.set_mana(1000.0f);
     EXPECT_FLOAT_EQ(game.magic().mana, 100.0f);
+}
+
+TEST(GameTest, InGodModeSpellsCostNoMana) {
+    Game game(make_config(), 1, LayoutKind::kDebug);
+    EXPECT_FALSE(game.god_mode());
+    game.set_god_mode(true);
+    game.set_mana(0.0f);
+    ASSERT_TRUE(game.cast(Spell::kCandlelight));
+    EXPECT_FLOAT_EQ(game.magic().mana, 0.0f);
+    EXPECT_TRUE(game.magic().active(Spell::kCandlelight));
+    // It stays on in the next level, and in a new game.
+    game.next_level();
+    game.new_game(2, LayoutKind::kDebug);
+    EXPECT_TRUE(game.god_mode());
+    game.set_god_mode(false);
+    game.set_mana(0.0f);
+    EXPECT_FALSE(game.cast(Spell::kCandlelight));
 }
 
 TEST(GameTest, MassHealHealsTheLivingCharactersAtOnce) {

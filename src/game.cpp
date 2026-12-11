@@ -183,7 +183,9 @@ void Game::update_monsters(float dt) {
         return;
     }
     for (const std::size_t monster : monsters_->attack(dt, player_.body())) {
-        const std::optional<MonsterHit> hit = apply_monster_attack(party_, monster_config_, attack_random_);
+        const std::optional<MonsterHit> hit = hurt_party([this](std::span<Character> party) {
+            return apply_monster_attack(party, monster_config_, attack_random_);
+        });
         if (hit) {
             monster_attacks_.push_back(monster);
         }
@@ -434,7 +436,7 @@ void Game::start_level(Level level, std::unique_ptr<Monsters> monsters, std::uin
 }
 
 bool Game::cast(Spell spell) {
-    if (!magic_.cast(spell, magic_config_)) {
+    if (!magic_.cast(spell, magic_config_, god_mode_)) {
         return false;
     }
     // The effects of spells that take effect at once. Those of spells that last are where they matter.
@@ -497,8 +499,9 @@ void Game::update(const PlayerInput& input, float dt) {
         }
         time_under_water_ = 0.0f;
     }
-    apply_drowning_damage(party_, advance_breath(breath_, drowning_config_, eyes_under_water() && !noclip_, dt,
-                                                 magic_.active(Spell::kWaterbreathing)));
+    const int drowning = advance_breath(breath_, drowning_config_, eyes_under_water() && !noclip_, dt,
+                                        magic_.active(Spell::kWaterbreathing));
+    hurt_party([drowning](std::span<Character> party) { apply_drowning_damage(party, drowning); });
     const bool activate_pressed = input.activate && !activate_held_;
     activate_held_ = input.activate;
     if (activate_pressed) {
@@ -1034,7 +1037,9 @@ std::vector<std::size_t> Game::torches_out() const {
 bool Game::eyes_under_water() const { return level_.water_level && player_.eye_position().z < *level_.water_level; }
 
 void Game::land(float impact_speed) {
-    const int damage = apply_fall_damage(party_, fall_damage_config_, impact_speed, fall_random_);
+    const int damage = hurt_party([this, impact_speed](std::span<Character> party) {
+        return apply_fall_damage(party, fall_damage_config_, impact_speed, fall_random_);
+    });
     if (damage > 0) {
         last_fall_impact_ = FallImpact{.time = time_, .speed = impact_speed, .damage = damage};
     }
