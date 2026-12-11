@@ -101,7 +101,9 @@ libdecor loads on Wayland) leak, which reports thousands of leaks at exit and ma
   which files were taken, how they were processed), and list it in the Credits section of
   [README.md](README.md). Only add assets whose license allows redistributing the files in this repo. List each
   sound, texture, portrait and icon file under its keys in `assets/asset_mapping.json`, which a test checks; the game
-  uses no file that isn't listed there.
+  uses no file that isn't listed there. The sprites of monsters are listed in the JSON file of their animations, which
+  `scripts/render_monster_sprites.py` writes when it renders them from a Blender model (see the `README.md` of the
+  pack for the command), and that file is listed under `MONSTER_SPRITES`.
 - Add or update unit tests in `tests/` for new logic. Code that needs a window or OpenGL is kept out of
   `manifold_core`, so that everything else can be tested.
 - A bug fix comes with a test that fails without the fix. Check that it does before committing: stash the fix

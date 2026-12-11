@@ -12,10 +12,12 @@
 
 #include "audio/sound.hpp"
 #include "level/texture_kind.hpp"
+#include "render/monster_art.hpp"
 #include "render/texture_image.hpp"
 #include "util/asset_files.hpp"
 #include "util/asset_index.hpp"
 #include "util/random.hpp"
+#include "world/monster_sprites.hpp"
 
 namespace manifold {
 namespace {
@@ -56,6 +58,8 @@ TEST(AssetMappingTest, EachTextureKindHasItsFootstepsAndTextures) {
     EXPECT_EQ(asset_key_type(AssetKey::kAnyPortraits), AssetType::kPortrait);
     EXPECT_EQ(asset_key_type(AssetKey::kItemPileSprites), AssetType::kSprite);
     EXPECT_EQ(asset_key_name(AssetKey::kItemPileSprites), "ITEM_PILE_SPRITES");
+    EXPECT_EQ(asset_key_type(AssetKey::kMonsterSprites), AssetType::kMonsterSprites);
+    EXPECT_EQ(asset_key_name(AssetKey::kMonsterSprites), "MONSTER_SPRITES");
 }
 
 TEST(AssetMappingTest, ChoiceIsAnIndexOfTheFilesAndReachesEach) {
@@ -212,6 +216,11 @@ bool is_usable(AssetKey key, const std::filesystem::path& path) {
         case AssetType::kPortrait:
         case AssetType::kSprite:
             return load_image(path).has_value();
+        case AssetType::kMonsterSprites: {
+            // All its pictures load, and have the same size.
+            const std::optional<MonsterSprites> sprites = load_monster_sprites(path);
+            return sprites && load_monster_art(path).images.size() == sprites->files.size();
+        }
     }
     return false;
 }
@@ -254,6 +263,14 @@ TEST(GameAssetMappingTest, EverySoundAndImageOfTheAssetsIsMapped) {
     for (const AssetKey key : kAssetKeys) {
         for (const std::filesystem::path& path : mapping.paths(key)) {
             mapped.insert(path.lexically_normal());
+            // The sprites of monsters are mapped by their file of animations.
+            if (asset_key_type(key) == AssetType::kMonsterSprites) {
+                const std::optional<MonsterSprites> sprites = load_monster_sprites(path);
+                ASSERT_TRUE(sprites.has_value()) << path;
+                for (const std::filesystem::path& sprite : sprites->files) {
+                    mapped.insert(sprite.lexically_normal());
+                }
+            }
         }
     }
     for (const auto& [item, path] : mapping.item_icons()) {

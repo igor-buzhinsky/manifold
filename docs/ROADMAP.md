@@ -517,9 +517,17 @@ Done:
   horizontally, at heights that overlap, attacks at most once per `attack_interval` (2 s), and hurts a random living
   character by `min_damage` to `max_damage` (3 to 6) hit points, uniformly at random. The picture flashes red as for a
   landing. Monsters don't attack a player who flies with noclip. Saves keep the time until each monster's next attack.
-- Monsters are drawn as upright dark red rectangles as wide and high as their bodies, sprites with a placeholder
-  picture until they have pictures of their own. Saves keep where they are and their hit points. The console commands
-  `monster_info` and `navmesh` show them and their navigation mesh.
+- Saves keep where the monsters are and their hit points. The console commands `monster_info` and `navmesh` show them
+  and their navigation mesh.
+- **Monster sprites** (see [DECISIONS.md](DECISIONS.md)): all monsters are skeletons, upright billboards with pictures
+  rendered from the Blender model of the skeleton of Flare (CC-BY-SA 3.0) by `scripts/render_monster_sprites.py`, at
+  the texel density of the walls: 102 pixels for the 1.6 m of a monster's body, with the weapons reaching beside and
+  above it. A JSON file beside the sprites (`MONSTER_SPRITES` of the asset mapping, `MonsterSprites` in
+  `src/world/monster_sprites.hpp`) lists the frames of standing, walking and attacking with their durations, the first
+  two as seen from 8 directions and the attack from the front. A monster faces the way it walks, or the player when it
+  attacks or stands within 2 m of them (`Monster::facing`, which saves keep), and the look nearest to the side that
+  the camera sees is drawn (`monster_look()`). It walks above 0.4 m/s and stands again below 0.2 m/s, and the swing of
+  an attack starts when the attack hurts. If the sprites can't be loaded, monsters are dark red squares.
 - **Burning Hands and learned spells**: spells have `available_from_start` in `data/spells.json`, and the party knows
   only those of a new game (`PartyMagic::known`, `starting_spells()`); the spellbook lists, and `Game::cast()` casts,
   only spells that it knows. The `learn` console command teaches it others, and saves keep them in `known_spells` (saves
@@ -535,7 +543,6 @@ Done:
   keeps them from walking and attacking until it is turned on again (`Game::set_monster_ai()`).
 
 TODO:
-- Billboard sprites with pictures of monsters instead of the placeholder rectangles.
 - Monsters in room levels. Building the mesh of a room level takes about 8 s in a Debug build (about a second in a
   Release build), so it may need to be faster first, e.g. by building only the tiles near the player.
 - Non-swimming monsters, which don't enter water, and swimming ones, which are placed only in water and don't leave it,
@@ -578,6 +585,12 @@ TODO:
     `src/world/geometry.cpp`, which decides whether a block of a debug level fits), whose last bits can differ between C
     libraries. Before saves move between platforms, compare the levels of many seeds on each platform, and make
     generation independent of such differences where they show, e.g. by deciding on the tile grid.
+- Monster looks
+  - **Animations of being hurt and of dying**: the skeleton's model has them (frames 23 to 28), but a hurt monster
+    only flashes white, and a dead one disappears after the flash.
+  - **Kinds of monsters** with pictures, sizes and strengths of their own, from the other models of Flare (zombie,
+    goblin, minotaur, ...) and elsewhere, and recolored versions of one kind, by parameters of its JSON file.
+  - **An attack that hurts in the middle of its swing**, not at its start, and is seen from all sides.
 - 3D objects
   - **Static 3D props** loaded from glTF, with simple collision shapes (boxes, cylinders, hulls): furniture and
     decoration such as tables, crates, pillars and statues, and models for braziers, crystals and items, made in

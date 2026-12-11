@@ -1,0 +1,283 @@
+r"""Renders the sprites of a monster from its Blender model, and writes the JSON file of its animations.
+
+The model stands at the origin of its scene, on the ground at height 0, and its animations are ranges of frames of
+the scene, as the recipe of the model says, see RECIPES. Each frame of an animation is rendered from the height of the
+model's middle, without perspective, from each of the animation's directions: direction 0 looks at the front of the
+model, and each next one is 45 degrees further around it, counterclockwise as seen from above, so direction 2 shows
+its left side and direction 4 its back. The model is lit evenly from all sides, and a little more from the camera, since
+the game lights the sprites itself.
+
+All sprites of a model have the same size: the smallest that holds every frame, with the model's axis in the middle
+and the ground at the bottom edge. They are PNG files ``ANIMATION_DIRECTION_FRAME.png`` with a transparent background,
+without smoothing of the edges, so that they are as blocky as the textures of levels: the standing model is
+``--body-height`` pixels high, 102 by default, which are 1.6 m at 64 pixels per metre. The file ``NAME.json`` lists
+them: ``body_height`` and, under ``animations``, for each animation its ``looks``, one per direction, each a list of
+frames with their ``sprite`` and ``duration`` in seconds, and whether it is played over and over (``loop``).
+
+Runs inside Blender (tried with 5.3), which has the ``bpy`` module, not with ``poetry run``. The model isn't part of
+this repository; the ``README.md`` beside the sprites tells where it comes from.
+
+Usage::
+
+    blender -b --disable-autoexec MODEL.blend --python scripts/render_monster_sprites.py -- RECIPE OUTPUT_DIR \
+        [--body-height PIXELS]
+
+For example::
+
+    blender -b --disable-autoexec ~/Downloads/skeleton.blend --python scripts/render_monster_sprites.py -- \
+        flare-skeleton assets/sprites/monsters/github-com-flare-game-art-src-skeleton
+"""
+
+import argparse
+import json
+import math
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+import bpy
+
+DIRECTIONS = 8  # Directions that a model is rendered from, evenly around it.
+CAMERA_DISTANCE = 20.0  # From the model's axis to the camera, in the model's units: beyond all it holds out.
+AMBIENT_LIGHT = 0.35  # Strength of the even light from all sides.
+CAMERA_LIGHT = 1.2  # Strength of the light that shines from the camera, a little from above.
+CAMERA_LIGHT_PITCH = math.radians(25)  # How steeply the camera's light shines down.
+MARGIN = 1  # Transparent pixels left around the frames at the sides and the top.
+# Size of the pictures that are rendered to find how much room the frames need, in body heights of the model.
+PROBE_WIDTH = 3.0
+PROBE_HEIGHT = 2.0
+
+
+@dataclass(frozen=True)
+class Animation:
+    """One animation of a model."""
+
+    name: str  # Name of the animation in the JSON file, which starts the names of its sprites.
+    frames: tuple[int, ...]  # The frames of the scene that it shows, in the order they are played.
+    duration: float  # How long each frame is shown, in seconds.
+    loop: bool  # Whether the animation is played over and over.
+    directions: int  # From how many directions it is rendered: DIRECTIONS or 1, which is the front.
+
+
+@dataclass(frozen=True)
+class Recipe:
+    """How the sprites of one model are made."""
+
+    name: str  # Name of the JSON file, without its extension.
+    body: str  # Name of the object whose height at the first frame of the first animation is the body's height.
+    hidden: tuple[str, ...]  # Names of the objects that aren't rendered, e.g. the ground that takes the shadow.
+    animations: tuple[Animation, ...]
+
+
+RECIPES = {
+    # "Skeleton Warrior" by Clint Bellanger, as updated in flareteam/flare-game-art-src: stance in frames 1-4, played
+    # back and forth, run in 5-12 and swing in 13-16.
+    "flare-skeleton": Recipe(
+        name="skeleton",
+        body="Skeleton",
+        hidden=("ShadowPlane",),
+        animations=(
+            Animation("stand", (1, 2, 3, 4, 3, 2), duration=0.2, loop=True, directions=DIRECTIONS),
+            Animation("walk", (5, 6, 7, 8, 9, 10, 11, 12), duration=0.1, loop=True, directions=DIRECTIONS),
+            Animation("attack", (13, 14, 15, 16), duration=0.1, loop=False, directions=1),
+        ),
+    ),
+}
+
+
+def parse_arguments() -> argparse.Namespace:
+    """Reads the arguments after the ``--`` of Blender's command line.
+
+    :raises SystemExit: if the arguments are wrong.
+    """
+    parser = argparse.ArgumentParser(
+        prog="blender -b MODEL.blend --python render_monster_sprites.py --",
+        description=(__doc__ or "").split("\n\n")[0],
+    )
+    parser.add_argument("recipe", choices=sorted(RECIPES), help="which model the file holds")
+    parser.add_argument("output_dir", type=Path, help="where the sprites and the JSON file are written")
+    parser.add_argument(
+        "--body-height", type=int, default=102, help="height of the standing model in pixels (default: %(default)s)"
+    )
+    arguments = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    return parser.parse_args(arguments)
+
+
+def body_top(scene: bpy.types.Scene, body: bpy.types.Object) -> float:
+    """The height of the highest point of ``body`` above the ground at the current frame, with its animation."""
+    evaluated = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    mesh = evaluated.to_mesh()
+    assert mesh is not None, f"{body.name} has no mesh"
+    top = max((evaluated.matrix_world @ vertex.co).z for vertex in mesh.vertices)
+    evaluated.to_mesh_clear()
+    return top
+
+
+def set_up_lighting(scene: bpy.types.Scene, camera: bpy.types.Object) -> None:
+    """Replaces the lights of the scene by an even light from all sides and a light that follows the camera."""
+    for light in [o for o in scene.objects if o.type == "LIGHT"]:
+        bpy.data.objects.remove(light)
+    world = bpy.data.worlds.new("SpriteWorld")
+    world.use_nodes = True
+    assert world.node_tree is not None
+    background = world.node_tree.nodes["Background"]
+    color = background.inputs["Color"]
+    strength = background.inputs["Strength"]
+    assert isinstance(color, bpy.types.NodeSocketColor)
+    assert isinstance(strength, bpy.types.NodeSocketFloat)
+    color.default_value = (1.0, 1.0, 1.0, 1.0)  # pyrefly: ignore[bad-assignment]
+    strength.default_value = AMBIENT_LIGHT
+    scene.world = world
+    light = bpy.data.lights.new("SpriteSun", "SUN")
+    assert isinstance(light, bpy.types.SunLight)
+    light.energy = CAMERA_LIGHT
+    sun = bpy.data.objects.new("SpriteSun", light)
+    scene.collection.objects.link(sun)
+    # A sun shines along its -Z, as a camera looks, so it shines as the camera looks, turned down.
+    sun.parent = camera
+    sun.rotation_euler = (-CAMERA_LIGHT_PITCH, 0.0, 0.0)
+
+
+def set_up_scene(scene: bpy.types.Scene, recipe: Recipe) -> bpy.types.Object:
+    """Prepares the scene for rendering sprites.
+
+    :returns: The camera, which looks without perspective.
+    :raises SystemExit: if the scene lacks an object of the recipe.
+    """
+    for name in (recipe.body, *recipe.hidden):
+        if name not in bpy.data.objects:
+            sys.exit(f"The model has no object {name}, which the recipe {recipe.name} needs")
+    for name in recipe.hidden:
+        bpy.data.objects[name].hide_render = True
+    lens = bpy.data.cameras.new("SpriteCamera")
+    lens.type = "ORTHO"
+    lens.clip_end = 2.0 * CAMERA_DISTANCE
+    camera = bpy.data.objects.new("SpriteCamera", lens)
+    scene.collection.objects.link(camera)
+    scene.camera = camera
+    set_up_lighting(scene, camera)
+    render = scene.render
+    render.engine = "BLENDER_EEVEE"
+    render.film_transparent = True
+    render.filter_size = 0.01  # No smoothing: each pixel shows what is at its middle.
+    render.resolution_percentage = 100
+    render.image_settings.file_format = "PNG"
+    render.image_settings.color_mode = "RGBA"
+    render.image_settings.color_depth = "8"
+    render.image_settings.compression = 100
+    # The types of fake-bpy-module don't know the names of the color management of Blender's own configuration, nor
+    # that a color can be set from a tuple, hence the comments for pyrefly here and in set_up_lighting().
+    scene.view_settings.view_transform = "Standard"  # pyrefly: ignore[bad-assignment]
+    scene.view_settings.look = "None"  # pyrefly: ignore[bad-assignment]
+    scene.view_settings.exposure = 0.0
+    scene.view_settings.gamma = 1.0
+    return camera
+
+
+def frame_picture(
+    scene: bpy.types.Scene, camera: bpy.types.Object, width: int, height: int, bottom: float, scale: float
+) -> None:
+    """Sets the picture that is rendered: ``width`` x ``height`` pixels, with the model's axis in the middle.
+
+    :param bottom: Height of the bottom edge of the picture above the ground, in the model's units.
+    :param scale: Pixels per unit of the model.
+    """
+    scene.render.resolution_x = width
+    scene.render.resolution_y = height
+    lens = camera.data
+    assert isinstance(lens, bpy.types.Camera)
+    lens.ortho_scale = max(width, height) / scale  # The length of the longer side.
+    camera["middle"] = bottom + 0.5 * height / scale
+
+
+def render_frame(scene: bpy.types.Scene, camera: bpy.types.Object, frame: int, direction: int, path: Path) -> None:
+    """Renders ``frame`` of the scene from ``direction`` into the PNG file ``path``, see frame_picture()."""
+    angle = 2.0 * math.pi * direction / DIRECTIONS
+    # The front of the model looks along -Y.
+    camera.location = (CAMERA_DISTANCE * math.sin(angle), -CAMERA_DISTANCE * math.cos(angle), camera["middle"])
+    camera.rotation_euler = (0.5 * math.pi, 0.0, angle)
+    scene.frame_set(frame)
+    scene.render.filepath = str(path)
+    bpy.ops.render.render(write_still=True)
+
+
+def covered_box(path: Path, width: int, height: int) -> tuple[int, int, int, int] | None:
+    """The pixels of the picture ``path``, of ``width`` x ``height`` pixels, that aren't fully transparent.
+
+    :returns: Their least and greatest column, from the left, and their least and greatest row, from the bottom, or
+        nothing if the picture is empty.
+    """
+    image = bpy.data.images.load(str(path))
+    pixels = [0.0] * (width * height * 4)
+    image.pixels.foreach_get(pixels)
+    alpha = pixels[3::4]
+    bpy.data.images.remove(image)
+    columns = [x for x in range(width) if any(alpha[y * width + x] > 0.0 for y in range(height))]
+    rows = [y for y in range(height) if any(alpha[y * width + x] > 0.0 for x in range(width))]
+    if not columns:
+        return None
+    return columns[0], columns[-1], rows[0], rows[-1]
+
+
+def sprite_size(scene: bpy.types.Scene, camera: bpy.types.Object, recipe: Recipe, body_height: int) -> tuple[int, int]:
+    """The width and the height of the sprites: the smallest that hold every frame, see the module's description.
+
+    Renders every frame into a larger picture to find out. What a frame shows below the ground is left out.
+    """
+    scale = body_height / body_top(scene, bpy.data.objects[recipe.body])
+    probe_width = 2 * round(0.5 * PROBE_WIDTH * body_height)
+    probe_height = round(PROBE_HEIGHT * body_height)
+    frame_picture(scene, camera, probe_width, probe_height, 0.0, scale)
+    half_width = 0
+    height = 0
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "probe.png"
+        for animation in recipe.animations:
+            for direction in range(animation.directions):
+                for frame in sorted(set(animation.frames)):
+                    render_frame(scene, camera, frame, direction, path)
+                    box = covered_box(path, probe_width, probe_height)
+                    if box is None:
+                        continue
+                    left, right, _, top = box
+                    if left == 0 or right == probe_width - 1 or top == probe_height - 1:
+                        sys.exit(f"Frame {frame} of {animation.name} doesn't fit into the probe picture")
+                    half_width = max(half_width, probe_width // 2 - left, right + 1 - probe_width // 2)
+                    height = max(height, top + 1)
+    return 2 * (half_width + MARGIN), height + MARGIN
+
+
+def main() -> None:
+    """Renders the sprites and writes the JSON file.
+
+    :raises SystemExit: if the arguments are wrong, or the model doesn't fit the recipe.
+    """
+    arguments = parse_arguments()
+    recipe = RECIPES[arguments.recipe]
+    scene = bpy.context.scene
+    if scene is None:
+        sys.exit("The model has no scene")
+    camera = set_up_scene(scene, recipe)
+    scene.frame_set(recipe.animations[0].frames[0])
+    scale = arguments.body_height / body_top(scene, bpy.data.objects[recipe.body])
+    width, height = sprite_size(scene, camera, recipe, arguments.body_height)
+    frame_picture(scene, camera, width, height, 0.0, scale)
+    output_dir: Path = arguments.output_dir.resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    animations = {}
+    for animation in recipe.animations:
+        looks = []
+        for direction in range(animation.directions):
+            names = {frame: f"{animation.name}_{direction}_{frame}.png" for frame in sorted(set(animation.frames))}
+            for frame, name in names.items():
+                render_frame(scene, camera, frame, direction, output_dir / name)
+            looks.append([{"sprite": names[frame], "duration": animation.duration} for frame in animation.frames])
+        animations[animation.name] = {"loop": animation.loop, "looks": looks}
+    description = {"body_height": arguments.body_height, "animations": animations}
+    (output_dir / f"{recipe.name}.json").write_text(json.dumps(description, indent=2) + "\n", encoding="utf-8")
+    print(f"Wrote sprites of {width} x {height} pixels and {recipe.name}.json to {output_dir}")
+
+
+if __name__ == "__main__":
+    main()

@@ -14,6 +14,7 @@ requires-poetry = ">=2.0"
 black = "^26.10"
 ruff = "^0.17.5"
 pyrefly = "^1.4"
+fake-bpy-module = "*"
 
 [tool.black]
 line-length = 120

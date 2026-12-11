@@ -20,6 +20,14 @@ namespace manifold {
 /// The size of the bodies of monsters of `config`, for their navigation mesh.
 NavAgent monster_agent(const MonsterConfig& config);
 
+/// Where and how a monster is put, see Monsters::place().
+struct MonsterPlacement {
+    glm::vec3 position{0.0f};      ///< The point between its feet, see Monster::position.
+    int hp = 0;                    ///< Its hit points, see Monster::hp.
+    float attack_cooldown = 0.0f;  ///< See Monster::attack_cooldown.
+    float facing = 0.0f;           ///< Where it faces, see Monster::facing.
+};
+
 /// The monsters of a level, with the navigation mesh they walk on.
 ///
 /// The monsters are a crowd of Detour: each follows its path along the mesh (see NavMesh), keeping clear of the
@@ -76,8 +84,15 @@ public:
     std::vector<VerticalCylinder> bodies() const;
 
     /// Moves the monsters for a frame of `dt` seconds towards `player`, see Monsters. Monster::hit_flash shrinks by
-    /// `dt`, down to 0.
+    /// `dt`, down to 0, and the monsters are animated, see animate().
     void update(float dt, const VerticalCylinder& player);
+
+    /// Animates the living monsters for a frame of `dt` seconds: Monster::walking follows the monster's speed, see
+    /// kMonsterWalkSpeed, Monster::animation_time grows by `dt`, from 0 when the monster starts to walk or to stand,
+    /// Monster::attack_time grows by `dt`, and Monster::facing turns the way the monster walks, or, if it stands within
+    /// kMonsterFacePlayerGap of `player`, towards them. update() does it too; this is for frames without it, e.g.
+    /// while the monster AI is off.
+    void animate(float dt, const VerticalCylinder& player);
 
     /// Deals `damage` to monster `index`, if it is alive: takes as many hit points, down to 0, and shows it all white
     /// for kMonsterHitFlash, see Monster::hit_flash. A monster left without hit points dies: it leaves the crowd at
@@ -117,7 +132,8 @@ public:
     /// Lets the monsters attack the player for a frame of `dt` seconds: each monster's Monster::attack_cooldown first
     /// shrinks by `dt`, down to 0, and then each living monster (with hit points left) whose cooldown is 0 and that
     /// reaches `player`, see within_attack_reach() and MonsterConfig::attack_reach, attacks: its cooldown becomes
-    /// MonsterConfig::attack_interval. What an attack does is up to the caller, see apply_monster_attack().
+    /// MonsterConfig::attack_interval, it turns to face the player, and Monster::attack_time starts at 0, which shows
+    /// the animation of the attack. What an attack does is up to the caller, see apply_monster_attack().
     ///
     /// \return The indices of the monsters that attack, in the order of monsters().
     std::vector<std::size_t> attack(float dt, const VerticalCylinder& player);
@@ -144,13 +160,13 @@ public:
     /// \param area  Where it changed.
     void geometry_changed(const World& world, const Box2& area);
 
-    /// Puts monster `index` at `position`, on the mesh near it, standing still, with `hp` hit points and
-    /// `attack_cooldown`, e.g. as a save says. The hit points are clamped to [0, Monster::max_hp], and the cooldown to
-    /// [0, MonsterConfig::attack_interval]. A monster put without hit points is dead: it stays at `position`, out of
-    /// the crowd.
+    /// Puts monster `index` at MonsterPlacement::position, on the mesh near it, standing still, as `placement` says,
+    /// e.g. as a save does. Its animations start again. The hit points are clamped to [0, Monster::max_hp], and the
+    /// cooldown to [0, MonsterConfig::attack_interval]. A monster put without hit points is dead: it stays at the
+    /// position, out of the crowd.
     ///
     /// \throws std::out_of_range if there is no such monster.
-    void place(std::size_t index, const glm::vec3& position, int hp, float attack_cooldown);
+    void place(std::size_t index, const MonsterPlacement& placement);
 
 private:
     /// Adds monster `index` to the crowd at `position`, and sets its Monster from the crowd.

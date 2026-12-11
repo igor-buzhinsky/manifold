@@ -119,7 +119,9 @@ Helper scripts in `scripts/` are written in Python 3.11+. Most need only the sta
 packages that some need, such as Pillow, and the development tools (black, ruff and pyrefly) are set up as a Poetry
 project in `scripts/pyproject.toml`. A script that imports a third-party package is run with
 `poetry run python NAME.py` from `scripts/` (`poetry -C scripts run` would also run it there, so relative paths in its
-arguments would be wrong), and its docstring says so.
+arguments would be wrong), and its docstring says so. `render_monster_sprites.py` runs inside Blender, with Blender's
+own Python and its `bpy` module; the package `fake-bpy-module` of the development tools only gives the type checker
+the types of `bpy`.
 
 ```sh
 cd scripts

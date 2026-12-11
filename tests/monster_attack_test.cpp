@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <set>
 #include <utility>
@@ -111,6 +112,11 @@ TEST(MonsterAttackTest, AMonsterAttacksAtOnceAndThenOncePerInterval) {
     const VerticalCylinder player = player_at({0.0f, 0.0f, 0.0f});
     EXPECT_EQ(monsters.attack(kFrame, player), std::vector<std::size_t>{0});
     EXPECT_FLOAT_EQ(monsters.monsters()[0].attack_cooldown, config.attack_interval);
+    // It turns to the player, at -x of it, and the animation of its attack starts, and goes on with the time.
+    EXPECT_FLOAT_EQ(monsters.monsters()[0].facing, std::numbers::pi_v<float>);
+    EXPECT_EQ(monsters.monsters()[0].attack_time, 0.0f);
+    monsters.animate(0.25f, player);
+    EXPECT_FLOAT_EQ(monsters.monsters()[0].attack_time, 0.25f);
     const int frames = static_cast<int>(std::lround(config.attack_interval / kFrame));
     for (int frame = 1; frame < frames; ++frame) {
         ASSERT_TRUE(monsters.attack(kFrame, player).empty()) << frame;
@@ -126,7 +132,7 @@ TEST(MonsterAttackTest, AMonsterAttacksAtOnceAndThenOncePerInterval) {
 
 TEST(MonsterAttackTest, ADeadMonsterDoesntAttack) {
     Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {1.05f, 0.0f, 0.0f}}});
-    monsters.place(0, {1.05f, 0.0f, 0.0f}, 0, 0.0f);
+    monsters.place(0, {.position = {1.05f, 0.0f, 0.0f}, .hp = 0, .facing = 0.0f});
     EXPECT_TRUE(monsters.attack(kFrame, player_at({0.0f, 0.0f, 0.0f})).empty());
 }
 

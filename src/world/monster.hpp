@@ -1,5 +1,7 @@
 #pragma once
 
+#include <limits>
+
 #include <glm/vec3.hpp>
 
 #include "world/geometry.hpp"
@@ -54,6 +56,17 @@ inline constexpr float kMonsterResumeGap = 0.05f;
 /// How long a monster is drawn all white after it was hurt, in seconds of game time, see Monster::hit_flash.
 inline constexpr float kMonsterHitFlash = 0.2f;
 
+/// How fast a monster must move, horizontally, to count as walking rather than standing, in metres per second, see
+/// Monster::walking: it starts to walk above kMonsterWalkSpeed and stands again below kMonsterStandSpeed, which is
+/// lower, so that a monster that moves about that fast doesn't switch in turns. Both are well below
+/// MonsterConfig::speed, and above the speeds at which the crowd nudges monsters that stand.
+inline constexpr float kMonsterWalkSpeed = 0.4f;
+inline constexpr float kMonsterStandSpeed = 0.2f;
+
+/// How near the player, in metres of the gap between their bodies, a monster that stands turns to face them, see
+/// Monster::facing.
+inline constexpr float kMonsterFacePlayerGap = 2.0f;
+
 /// Where a monster stands at the start of a level, see Level::monsters.
 struct MonsterSpawn {
     glm::vec3 position{0.0f};  ///< The point between its feet, on a floor.
@@ -76,6 +89,17 @@ struct Monster {
     /// How long the monster is still drawn all white after it was hurt, in seconds of game time, from 0 to
     /// kMonsterHitFlash, see Monsters::hurt(). Also after the hurt killed it, see shown().
     float hit_flash = 0.0f;
+    /// Where the monster faces, as an angle in radians from the X axis towards the Y axis, in (-pi, pi]: the way it
+    /// walks, or, when it attacks or stands within kMonsterFacePlayerGap of the player, towards the player, see
+    /// Monsters::animate(). It tells which side of the monster is seen, see monster_look().
+    float facing = 0.0f;
+    /// Whether the monster walks rather than stands, see kMonsterWalkSpeed, which tells its animation.
+    bool walking = false;
+    /// How long the monster has walked, or stood, in seconds, see `walking`: the time in that animation.
+    float animation_time = 0.0f;
+    /// How long ago the monster's last attack began, in seconds, infinite if it never attacked: the time in the
+    /// animation of the attack, which is shown until it ends, see monster_views(). Not kept in saves.
+    float attack_time = std::numeric_limits<float>::infinity();
 
     /// Whether the monster is alive, with hit points left. A dead monster is gone from the level: it doesn't move or
     /// attack, nothing collides with it, and it is drawn only while it flashes white after the hurt that killed it,

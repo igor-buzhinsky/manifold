@@ -63,6 +63,7 @@ struct SavedMonster {
     int hp = 0;                ///< Its hit points, 0 or more, see Monster::hp.
     /// How long until it can attack again, in seconds, 0 or more, see Monster::attack_cooldown.
     float attack_cooldown = 0.0f;
+    float facing = 0.0f;  ///< Where it faces, in radians, see Monster::facing.
 
     bool operator==(const SavedMonster&) const = default;
 };
@@ -147,8 +148,8 @@ inline constexpr std::array<Spell, 4> kSpellsKnownInOldSaves{Spell::kCandlelight
 /// `on_ground`), `doors` (an array with an object of `openness` and `target` for each door), `chests` (an array with an
 /// array of stacks of items for each chest, as in `inventory`), `piles` (an array with an object for each pile of items
 /// on the floor: its `center` [x, y, z] and its `items`, stacks as in `inventory`), `breath` (an object with `air` and
-/// `drowning_time`, see Breath) and `monsters` (an array with an object of `position` [x, y, z], `hp` and
-/// `attack_cooldown` for each monster).
+/// `drowning_time`, see Breath) and `monsters` (an array with an object of `position` [x, y, z], `hp`,
+/// `attack_cooldown` and `facing` for each monster).
 std::string save_to_json(const SavedGame& save);
 
 /// Reads a save written by save_to_json().
@@ -170,8 +171,9 @@ std::string save_to_json(const SavedGame& save);
 ///         DrowningConfig::breath. `piles` may be missing, in saves made before items could be dropped, which have
 ///         none, and so may `monsters`, in saves made before levels had monsters; a monster must have a finite
 ///         `position`, an `hp` of 0 or more and an `attack_cooldown` of 0 or more, which may be missing, in saves made
-///         before monsters attacked, and is then 0. Game::load() cuts it to MonsterConfig::attack_interval. Unknown
-///         fields are ignored.
+///         before monsters attacked, and is then 0, and a finite `facing`, which may be missing, in saves made before
+///         monsters had pictures, and is then 0. Game::load() cuts the cooldown to MonsterConfig::attack_interval.
+///         Unknown fields are ignored.
 SavedGame parse_saved_game(std::string_view json);
 
 /// Writes a save file, replacing the old one.

@@ -307,7 +307,7 @@ LevelProgress make_progress() {
             .chests = {{{.key = "pebble", .count = 1}, {.key = "gold_bar", .count = 2}}, {}},
             .piles = {{.center = {2.5f, -1.0f, 0.5f}, .items = {{.key = "ruby", .count = 4}}}},
             .breath = {.air = 0.0f, .drowning_time = 12.5f},
-            .monsters = {{.position = {3.5f, 4.25f, 0.05f}, .hp = 60, .attack_cooldown = 1.25f},
+            .monsters = {{.position = {3.5f, 4.25f, 0.05f}, .hp = 60, .attack_cooldown = 1.25f, .facing = -2.5f},
                          {.position = {-1.0f, 2.0f, 3.3f}, .hp = 0}}};
 }
 
@@ -411,6 +411,19 @@ TEST(SavedGameTest, MonstersWithoutACooldownCanAttackAtOnce) {
     ASSERT_TRUE(parsed.progress.has_value());
     EXPECT_EQ(parsed.progress->monsters.at(0).attack_cooldown, 0.0f);
     save.progress->monsters[0].attack_cooldown = 0.0f;
+    EXPECT_EQ(parsed, save);
+}
+
+TEST(SavedGameTest, MonstersWithoutAFacingFaceTheXAxis) {
+    // Saves made before monsters had pictures have no `facing`.
+    SavedGame save = make_level_start();
+    save.progress = make_progress();
+    nlohmann::json object = nlohmann::json::parse(save_to_json(save));
+    ASSERT_EQ(object["progress"]["monsters"][0].erase("facing"), 1U);
+    const SavedGame parsed = parse_saved_game(object.dump());
+    ASSERT_TRUE(parsed.progress.has_value());
+    EXPECT_EQ(parsed.progress->monsters.at(0).facing, 0.0f);
+    save.progress->monsters[0].facing = 0.0f;
     EXPECT_EQ(parsed, save);
 }
 
