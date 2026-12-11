@@ -160,6 +160,16 @@ TEST(SpellsTest, CastingTakesManaAndFailsWithoutEnough) {
     EXPECT_FLOAT_EQ(magic.mana, 0.0f);
 }
 
+TEST(SpellsTest, AFreeCastNeedsNoManaAndTakesNone) {
+    PartyMagic magic;
+    magic.mana = 0.0f;
+    EXPECT_TRUE(magic.cast(Spell::kLevitate, {}, true));
+    EXPECT_FLOAT_EQ(magic.mana, 0.0f);
+    EXPECT_TRUE(magic.active(Spell::kLevitate));
+    // It still needs the spell to be known.
+    EXPECT_FALSE(magic.cast(Spell::kBurningHands, {}, true));
+}
+
 TEST(SpellsTest, CastingAgainRestartsTheDurationInPlace) {
     PartyMagic magic;
     magic.cast(Spell::kLevitate);

@@ -38,8 +38,10 @@ struct DetailLine {
     glm::vec4 color;
 };
 
-/// The lines of the text about `spell`, wrapped to `width` interface pixels.
-std::vector<DetailLine> make_detail_lines(Spell spell, const SpellType& type, const PartyMagic& magic, float width) {
+/// The lines of the text about `spell`, wrapped to `width` interface pixels. The cost is greyed out unless the party
+/// `affords` the spell.
+std::vector<DetailLine> make_detail_lines(Spell spell, const SpellType& type, const PartyMagic& magic, bool affords,
+                                          float width) {
     std::vector<DetailLine> lines;
     lines.push_back({.text = type.name, .color = kUiTitleColor});
     lines.push_back({.text = "", .color = kUiTextColor});
@@ -48,7 +50,7 @@ std::vector<DetailLine> make_detail_lines(Spell spell, const SpellType& type, co
     }
     lines.push_back({.text = "", .color = kUiTextColor});
     lines.push_back({.text = "Cost: " + format_spell_amount(type.cost) + " mana",
-                     .color = magic.mana >= type.cost ? kUiTextColor : kUiDisabledTextColor});
+                     .color = affords ? kUiTextColor : kUiDisabledTextColor});
     if (spell_fields(spell).duration) {
         lines.push_back({.text = "Duration: " + format_spell_amount(type.duration) + " s", .color = kUiTextColor});
     }
@@ -73,8 +75,8 @@ constexpr float kDetailsTextWidth =
 }  // namespace
 
 SpellbookScreen::SpellbookScreen(const MagicConfig& config, const PartyMagic& magic, CastSpell cast,
-                                 std::vector<Spell> spells)
-    : config_(&config), magic_(&magic), cast_(std::move(cast)), spells_(std::move(spells)) {
+                                 std::vector<Spell> spells, CastsFree free)
+    : config_(&config), magic_(&magic), cast_(std::move(cast)), free_(std::move(free)), spells_(std::move(spells)) {
     if (!spells_.empty()) {
         selection_ = 0;
     }
@@ -89,8 +91,10 @@ std::optional<Spell> SpellbookScreen::selected_spell() const {
 
 bool SpellbookScreen::can_cast() const {
     const std::optional<Spell> spell = selected_spell();
-    return spell && magic_->mana >= config_->spell(*spell).cost;
+    return spell && affords(config_->spell(*spell));
 }
+
+bool SpellbookScreen::affords(const SpellType& type) const { return (free_ && free_()) || magic_->mana >= type.cost; }
 
 float SpellbookScreen::list_height(float scale) {
     const auto rows = static_cast<float>(kVisibleRows);
@@ -152,7 +156,8 @@ std::string SpellbookScreen::mana_text() const {
 std::vector<std::string> SpellbookScreen::details_lines() const {
     std::vector<std::string> texts;
     if (const std::optional<Spell> spell = selected_spell()) {
-        for (DetailLine& line : make_detail_lines(*spell, config_->spell(*spell), *magic_, kDetailsTextWidth)) {
+        for (DetailLine& line : make_detail_lines(*spell, config_->spell(*spell), *magic_,
+                                                  affords(config_->spell(*spell)), kDetailsTextWidth)) {
             texts.push_back(std::move(line.text));
         }
     }
@@ -292,7 +297,8 @@ void SpellbookScreen::add_details(OverlayMesh& mesh, const PixelSize& picture) c
     }
     const Rect area = details_area(picture);
     const float scale = ui_scale(picture);
-    const std::vector<DetailLine> lines = make_detail_lines(*spell, config_->spell(*spell), *magic_, kDetailsTextWidth);
+    const std::vector<DetailLine> lines =
+        make_detail_lines(*spell, config_->spell(*spell), *magic_, affords(config_->spell(*spell)), kDetailsTextWidth);
     const std::size_t first = details_first_line();
     const std::size_t visible = visible_details_lines();
     for (std::size_t i = first; i < std::min(lines.size(), first + visible); ++i) {
@@ -337,7 +343,7 @@ void SpellbookScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
         const float text_y =
             rect.top_left.y + floor_to_scale((rect.size.y - (kTextLetterHeight * scale)) / 2.0f, scale);
         mesh.add_text({rect.top_left.x + (kLabelPadding * scale), text_y}, type.name, scale,
-                      magic_->mana >= type.cost ? kUiTextColor : kUiDisabledTextColor);
+                      affords(type) ? kUiTextColor : kUiDisabledTextColor);
     }
 
     // The scroll bar of the list, as high as the list, also when all spells fit, as in ItemGrid.

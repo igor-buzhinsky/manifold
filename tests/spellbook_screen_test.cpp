@@ -27,19 +27,20 @@ struct Spellbook {
     MagicConfig config;
     PartyMagic magic = PartyMagic::fresh(config);
     std::vector<Spell> cast;
+    bool free = false;  ///< Whether spells cost no mana, as in god mode.
     std::unique_ptr<SpellbookScreen> screen;
 
     explicit Spellbook(std::vector<Spell> spells = {kAllSpells.begin(), kAllSpells.end()}) {
         screen = std::make_unique<SpellbookScreen>(
             config, magic,
             [this](Spell spell) {
-                if (!magic.cast(spell, config)) {
+                if (!magic.cast(spell, config, free)) {
                     return false;
                 }
                 cast.push_back(spell);
                 return true;
             },
-            std::move(spells));
+            std::move(spells), [this] { return free; });
     }
 };
 
@@ -99,6 +100,20 @@ TEST(SpellbookScreenTest, NothingIsCastWithoutEnoughMana) {
     press(*book.screen, row, 1);
     EXPECT_EQ(press(*book.screen, row, 2), std::nullopt);
     EXPECT_TRUE(book.cast.empty());
+    EXPECT_FLOAT_EQ(book.magic.mana, 4.0f);
+}
+
+TEST(SpellbookScreenTest, FreeSpellsAreCastWithoutEnoughManaAndStillShowTheirCost) {
+    Spellbook book;
+    book.magic.set_mana(4.0f);  // Candlelight costs 5.
+    ASSERT_FALSE(book.screen->can_cast());
+    // As when god mode is turned on while the spellbook is open.
+    book.free = true;
+    EXPECT_TRUE(book.screen->can_cast());
+    const std::vector<std::string> lines = book.screen->details_lines();
+    EXPECT_EQ(lines[lines.size() - 2], "Cost: 5 mana");
+    EXPECT_EQ(book.screen->handle(NavKey::kConfirm, kPicture), UiCommand::kResume);
+    EXPECT_EQ(book.cast, (std::vector<Spell>{Spell::kCandlelight}));
     EXPECT_FLOAT_EQ(book.magic.mana, 4.0f);
 }
 
