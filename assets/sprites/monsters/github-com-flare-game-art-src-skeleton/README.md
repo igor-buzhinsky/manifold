@@ -7,7 +7,7 @@ The sprites of the monsters, rendered from the Blender model of the skeleton of 
 - **Authors**: the model, [Skeleton Warrior](https://opengameart.org/content/skeleton-warrior), is by
   [Clint Bellanger](https://opengameart.org/users/clint-bellanger). The version used here, with new materials, was
   committed to `flare-game-art-src` by Justin Jacobs. Its shield uses the texture `wood.png` of that repository, which
-  the repository's [`CREDITS.txt`](https://github.com/flareteam/flare-game-art-src/blob/8830c68b420b631e09a459e5b0bf87c0e068a558/CREDITS.txt) doesn't credit on its own.
+  the repository's [`CREDITS.txt`][credits] doesn't credit on its own.
 - **License**: the sprites are licensed under
   [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), the license of the repository (`LICENSE.txt`), and
   stay under it: they are an adaptation of its files, so whoever passes them on or changes them must keep this license
@@ -56,3 +56,5 @@ the time that each is shown; it is the file named under `MONSTER_SPRITES` of `as
 Direction 0 shows the skeleton from the front, and each next one from 45 degrees further around it, counterclockwise
 as seen from above: 2 shows its left side and 4 its back. The model has more animations (cast, block, hit and die,
 shoot), which aren't rendered yet.
+
+[credits]: https://github.com/flareteam/flare-game-art-src/blob/8830c68b420b631e09a459e5b0bf87c0e068a558/CREDITS.txt
