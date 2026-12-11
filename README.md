@@ -269,6 +269,10 @@ with its source, license, the files taken and how they were processed. A pack wh
   adviseme333, from Freesound, CC0 1.0, cut to 2.55 s.
 - Splashes: [Water Splash in Lake 05](https://freesound.org/people/vero.marengere/sounds/524524/) by vero.marengere,
   from Freesound, CC0 1.0, cut into 5 splashes.
+- Sound of a monster's attack: [Sword sound 1.wav](https://freesound.org/people/Merrick079/sounds/568170/) by
+  Merrick079, from Freesound, CC0 1.0, cut and scaled.
+- Sound of a hurt monster: [Retro Monster Roar](https://opengameart.org/content/retro-monster-roar) by greg300, from
+  OpenGameArt, CC0, faded out and scaled.
 - Portraits: paintings, prints and photographs from the
   [Metropolitan Museum of Art](https://www.metmuseum.org/hubs/open-access) (Open Access, CC0 1.0) and the
   [Rijksmuseum](https://www.rijksmuseum.nl/) (public domain), cropped. The artist and title of each are in the

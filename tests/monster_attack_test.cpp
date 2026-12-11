@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <memory>
 #include <numbers>
 #include <optional>
@@ -160,13 +161,16 @@ TEST(GameMonsterAttackTest, AMonsterThatComesUpToThePlayerHurtsThePartyOncePerIn
     Game game(config, open_level({3.0f, 0.0f, 0.0f}));
     const int start_hp = party_hp(game);
     std::vector<MonsterAttack> attacks;
+    std::vector<std::size_t> listed;
     for (int frame = 0; frame < 500; ++frame) {
         game.update({}, kFrame);
         const std::optional<MonsterAttack>& attack = game.last_monster_attack();
         if (attack && (attacks.empty() || attack->time != attacks.back().time)) {
             attacks.push_back(*attack);
         }
+        std::ranges::copy(game.take_monster_attacks(), std::back_inserter(listed));
     }
+    EXPECT_EQ(listed, std::vector<std::size_t>(attacks.size(), 0));
     // The monster walks up within about a second, and then attacks every 2 s until the end, at 10 s.
     ASSERT_GE(attacks.size(), 4U);
     ASSERT_LE(attacks.size(), 5U);
@@ -197,6 +201,8 @@ TEST(GameMonsterAttackTest, MonstersDontAttackANoclipPlayerNorADeadParty) {
     }
     EXPECT_FALSE(noclip.last_monster_attack().has_value());
     EXPECT_FALSE(dead.last_monster_attack().has_value());
+    EXPECT_TRUE(noclip.take_monster_attacks().empty());
+    EXPECT_TRUE(dead.take_monster_attacks().empty());
     EXPECT_EQ(party_hp(noclip), 300);
 }
 

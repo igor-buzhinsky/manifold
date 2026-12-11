@@ -184,6 +184,9 @@ void Game::update_monsters(float dt) {
     }
     for (const std::size_t monster : monsters_->attack(dt, player_.body())) {
         const std::optional<MonsterHit> hit = apply_monster_attack(party_, monster_config_, attack_random_);
+        if (hit) {
+            monster_attacks_.push_back(monster);
+        }
         // Of several attacks in a frame, the one that did the most damage.
         if (hit && (!last_monster_attack_ || last_monster_attack_->time != time_ ||
                     hit->damage > last_monster_attack_->hit.damage)) {
@@ -414,6 +417,8 @@ void Game::start_level(Level level, std::unique_ptr<Monsters> monsters, std::uin
     doors_.assign(level_.world.doors().size(), DoorState{});
     door_moves_.clear();
     chest_activations_.clear();
+    monster_attacks_.clear();
+    monster_hurts_.clear();
     footsteps_ = 0;
     surfacings_ = 0;
     splashes_ = 0;
@@ -444,6 +449,7 @@ bool Game::cast(Spell spell) {
         case Spell::kBurningHands:
             if (const std::optional<std::size_t> monster = touched_monster()) {
                 monsters_->hurt(*monster, magic_config_.spell(spell).effect_strength);
+                monster_hurts_.push_back(*monster);
             }
             break;
     }

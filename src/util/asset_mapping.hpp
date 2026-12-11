@@ -40,6 +40,8 @@ enum class AssetKey : std::uint8_t {
     kUnderwaterSounds,     ///< Played over and over while the player's eyes are under water. The first is used.
     kSurfacingSounds,      ///< The player's eyes come up out of the water, see Game::take_surfacings().
     kSplashSounds,         ///< Wading or swimming at the surface, see Game::take_splashes().
+    kMonsterAttackSounds,  ///< A monster's attack hurts the party, see Game::take_monster_attacks(). For all monsters.
+    kMonsterHurtSounds,    ///< A monster is hurt, see Game::take_monster_hurts(). For all monsters.
     kGrassFootstepSounds,  ///< Footsteps in levels of TextureKind::kGrass.
     kWoodFootstepSounds,   ///< Footsteps in levels of TextureKind::kWood.
     kMetalFootstepSounds,  ///< Footsteps in levels of TextureKind::kMetal.
@@ -56,15 +58,15 @@ enum class AssetKey : std::uint8_t {
 };
 
 /// All keys of the asset mapping, in the order of AssetKey.
-inline constexpr std::array<AssetKey, 22> kAssetKeys{
-    AssetKey::kDoorOpenSounds,      AssetKey::kDoorCloseSounds,    AssetKey::kChestOpenSounds,
-    AssetKey::kPileOpenSounds,      AssetKey::kExitSounds,         AssetKey::kItemMoveSounds,
-    AssetKey::kUnderwaterSounds,    AssetKey::kSurfacingSounds,    AssetKey::kSplashSounds,
-    AssetKey::kGrassFootstepSounds, AssetKey::kWoodFootstepSounds, AssetKey::kMetalFootstepSounds,
-    AssetKey::kStoneFootstepSounds, AssetKey::kGrassLevelTextures, AssetKey::kWoodLevelTextures,
-    AssetKey::kMetalLevelTextures,  AssetKey::kStoneLevelTextures, AssetKey::kMalePortraits,
-    AssetKey::kFemalePortraits,     AssetKey::kAnyPortraits,       AssetKey::kItemPileSprites,
-    AssetKey::kMonsterSprites,
+inline constexpr std::array<AssetKey, 24> kAssetKeys{
+    AssetKey::kDoorOpenSounds,      AssetKey::kDoorCloseSounds,     AssetKey::kChestOpenSounds,
+    AssetKey::kPileOpenSounds,      AssetKey::kExitSounds,          AssetKey::kItemMoveSounds,
+    AssetKey::kUnderwaterSounds,    AssetKey::kSurfacingSounds,     AssetKey::kSplashSounds,
+    AssetKey::kMonsterAttackSounds, AssetKey::kMonsterHurtSounds,   AssetKey::kGrassFootstepSounds,
+    AssetKey::kWoodFootstepSounds,  AssetKey::kMetalFootstepSounds, AssetKey::kStoneFootstepSounds,
+    AssetKey::kGrassLevelTextures,  AssetKey::kWoodLevelTextures,   AssetKey::kMetalLevelTextures,
+    AssetKey::kStoneLevelTextures,  AssetKey::kMalePortraits,       AssetKey::kFemalePortraits,
+    AssetKey::kAnyPortraits,        AssetKey::kItemPileSprites,     AssetKey::kMonsterSprites,
 };
 
 /// The name of a key in the asset mapping file, e.g. `DOOR_OPEN_SOUNDS`, `FOOTSTEP_SOUNDS_GRASS`,
