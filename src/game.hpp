@@ -227,13 +227,12 @@ public:
     ///
     /// Then the monsters move towards the player, see Monsters. They can't walk through doors that aren't passable.
     /// Then each monster that reaches the player attacks, at most once per MonsterConfig::attack_interval, see
-    /// Monsters::attack(), and hurts a random living character, see apply_monster_attack(), which adds the monster to
-    /// take_monster_attacks(). Monsters don't attack a
-    /// player who flies with noclip, nor a party that is all dead at the start of the frame, and their time between
-    /// attacks doesn't pass then. (A monster whose turn comes after the party died in this frame still waits as after
-    /// an attack, which changes nothing, since the game is then over.) While the monster AI is off, the monsters
-    /// neither walk nor attack, see set_monster_ai().
-    /// The attack of the last frame with attacks that did the most damage is kept as last_monster_attack().
+    /// Monsters::attack(), and hurts a random living character, see apply_monster_attack(); each attack that hurts is
+    /// added to take_monster_attacks(). Monsters don't attack a player who flies with noclip, nor a party that is all
+    /// dead at the start of the frame, and their time between attacks doesn't pass then. (A monster whose turn comes
+    /// after the party died in this frame still waits as after an attack, which changes nothing, since the game is then
+    /// over.) While the monster AI is off, the monsters neither walk nor attack, see set_monster_ai(). The attack of
+    /// the last frame with attacks that did the most damage is kept as last_monster_attack().
     ///
     /// If the player then touches the level exit, also with noclip, the next level starts, see next_level(), unless the
     /// whole party is dead, also by a landing, a monster's attack or drowning in this frame.
@@ -336,8 +335,9 @@ public:
     /// Casts a spell for the party, if it knows it and has enough mana, see PartyMagic::cast(). A spell that is cast is
     /// added to take_casts(). A spell that takes effect at once (without SpellFields::duration) does it here: Mass Heal
     /// heals each living character by its SpellType::effect_strength, see heal_party(), and Burning Hands deals as
-    /// much damage to the monster of touched_monster(), see Monsters::hurt(), which disappears if it dies, and adds it
-    /// to take_monster_hurts(). Burning Hands is cast, and costs its mana, also when no monster is within touch.
+    /// much damage to the monster of touched_monster(), see Monsters::hurt(), which disappears if it dies; the monster
+    /// is added to take_monster_hurts(). Burning Hands is cast, and costs its mana, also when no monster is within
+    /// touch.
     ///
     /// \return False, with nothing changed, if the party doesn't know the spell or has less mana than it costs.
     bool cast(Spell spell);
