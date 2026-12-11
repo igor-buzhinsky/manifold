@@ -91,7 +91,7 @@ struct Monster {
     /// How long the monster is still drawn all white after it was hurt, in seconds of game time, from 0 to
     /// kMonsterHitFlash, see Monsters::hurt(). Also after the hurt killed it, see shown().
     float hit_flash = 0.0f;
-    /// Where the monster faces, as an angle in radians from the X axis towards the Y axis, in (-pi, pi]: the way it
+    /// Where the monster faces, as an angle in radians from the X axis towards the Y axis, in [-pi, pi]: the way it
     /// walks, or, when it attacks or stands within kMonsterFacePlayerGap of the player, towards the player, see
     /// Monsters::animate(). It tells which side of the monster is seen, see monster_look().
     float facing = 0.0f;

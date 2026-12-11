@@ -472,14 +472,14 @@ void Monsters::geometry_changed(const World& world, const Box2& area) {
             continue;
         }
         if (const std::optional<glm::vec3> point = nav_mesh_->nearest_point(monsters_[i].position, extents)) {
-            // The monster goes on with what it did: place() would start its animations again.
+            // The monster keeps its white flash and the swing of its attack, which place() would end. It stands still
+            // there, so a walk starts again once it has sped up.
             const Monster before = monsters_[i];
             place(i, {.position = *point,
                       .hp = before.hp,
                       .attack_cooldown = before.attack_cooldown,
                       .facing = before.facing});
-            monsters_[i].walking = before.walking;
-            monsters_[i].animation_time = before.animation_time;
+            monsters_[i].hit_flash = before.hit_flash;
             monsters_[i].attack_time = before.attack_time;
         }
     }
@@ -503,8 +503,10 @@ void Monsters::place(std::size_t index, const MonsterPlacement& placement) {
     monster.hp = std::clamp(placement.hp, 0, monster.max_hp);
     monster.attack_cooldown = std::clamp(placement.attack_cooldown, 0.0f, config_.attack_interval);
     monster.hit_flash = 0.0f;
-    // Into (-pi, pi], whatever a save says.
-    monster.facing = std::atan2(std::sin(placement.facing), std::cos(placement.facing));
+    // Into [-pi, pi], whatever a save says. A facing within it stays as it is, to the last bit.
+    monster.facing = std::abs(placement.facing) <= std::numbers::pi_v<float>
+                         ? placement.facing
+                         : std::atan2(std::sin(placement.facing), std::cos(placement.facing));
     monster.walking = false;
     monster.animation_time = 0.0f;
     monster.attack_time = std::numeric_limits<float>::infinity();

@@ -525,7 +525,7 @@ Done:
   above it. A JSON file beside the sprites (`MONSTER_SPRITES` of the asset mapping, `MonsterSprites` in
   `src/world/monster_sprites.hpp`) lists the frames of standing, walking and attacking with their durations, the first
   two as seen from 8 directions and the attack from the front. A monster faces the way it walks, or the player when it
-  attacks or stands within 2 m of them (`Monster::facing`, which saves keep), and the look nearest to the side that
+  attacks or stands within 2 m of them at about its height (`Monster::facing`, which saves keep), and the look nearest to the side that
   the camera sees is drawn (`monster_look()`). It walks above 0.4 m/s and stands again below 0.2 m/s, and the swing of
   an attack starts when the attack hurts. If the sprites can't be loaded, monsters are dark red squares.
 - **Burning Hands and learned spells**: spells have `available_from_start` in `data/spells.json`, and the party knows

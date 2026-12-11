@@ -94,6 +94,10 @@ TEST(MonsterSpritesTest, WrongFilesGiveNothingWithAWarning) {
                                        kAttack))
                   .find("has the duration 1e-60"),
               std::string::npos);
+    EXPECT_NE(parse_error(
+                  sprites_json(R"({"loop": true, "looks": [[{"sprite": "a.png", "duration": 1e39}]]})", kWalk, kAttack))
+                  .find("has the duration 1e+39"),
+              std::string::npos);
     EXPECT_NE(parse_error(sprites_json(R"({"loop": true, "looks": [[{"sprite": 5, "duration": 1}]]})", kWalk, kAttack))
                   .find("has the sprite 5, not a path"),
               std::string::npos);

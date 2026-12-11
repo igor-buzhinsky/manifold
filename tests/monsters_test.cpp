@@ -254,9 +254,20 @@ TEST(MonstersTest, AMonsterOnAnObstacleThatDisappearsLandsOnTheFloorBelow) {
     Monsters monsters(world, MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {5.0f, 0.0f, 3.0f}}});
     const VerticalCylinder player = player_at({-5.0f, 0.0f, 0.0f});
     run(monsters, player, 1.0f);
-    ASSERT_NEAR(monsters.monsters()[0].position.z, 3.0f, 0.1f);
+    const Monster& monster = monsters.monsters()[0];
+    ASSERT_NEAR(monster.position.z, 3.0f, 0.1f);
+    // It was just hurt, and attacks someone beside it.
+    monsters.hurt(0, 10);
+    ASSERT_EQ(monsters.attack(kFrame, player_at(monster.position + glm::vec3(1.05f, 0.0f, 0.0f))).size(), 1U);
+    const float facing = monster.facing;
     monsters.geometry_changed(empty_world(), {.min = {3.0f, -2.0f}, .max = {7.0f, 2.0f}});
-    EXPECT_NEAR(monsters.monsters()[0].position.z, 0.0f, 0.1f);
+    EXPECT_NEAR(monster.position.z, 0.0f, 0.1f);
+    // It still flashes white and swings, facing as before, with the hit points it had.
+    EXPECT_EQ(monster.hit_flash, kMonsterHitFlash);
+    EXPECT_EQ(monster.attack_time, 0.0f);
+    EXPECT_EQ(monster.facing, facing);
+    EXPECT_EQ(monster.hp, MonsterConfig{}.max_hp - 10);
+    EXPECT_FALSE(monster.walking);
     run(monsters, player, 8.0f);
     EXPECT_LT(gap(monsters.monsters()[0], player), MonsterConfig{}.approach_distance + 0.05f);
 }
@@ -300,7 +311,12 @@ TEST(MonstersTest, APlacedMonsterStandsStillWithItsHitPoints) {
     Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {5.0f, 0.0f, 0.0f}}});
     run(monsters, player_at({-5.0f, 0.0f, 0.0f}), 1.0f);
     monsters.place(0, {.position = {2.0f, 7.0f, 0.0f}, .hp = 40, .facing = 1.5f});
-    EXPECT_FLOAT_EQ(monsters.monsters()[0].facing, 1.5f);
+    EXPECT_EQ(monsters.monsters()[0].facing, 1.5f);
+    // A facing within a half turn stays as it is, to the last bit, so that saving and loading doesn't change it.
+    for (const float facing : {-std::numbers::pi_v<float>, -3.0f, -0.1f, 0.7f, 2.9f, std::numbers::pi_v<float>}) {
+        monsters.place(0, {.position = {2.0f, 7.0f, 0.0f}, .hp = 40, .facing = facing});
+        EXPECT_EQ(monsters.monsters()[0].facing, facing);
+    }
     // A facing beyond a half turn, as a save may have, is the same angle within it.
     monsters.place(0, {.position = {2.0f, 7.0f, 0.0f}, .hp = 40, .facing = 1.5f + (4.0f * std::numbers::pi_v<float>)});
     EXPECT_NEAR(monsters.monsters()[0].facing, 1.5f, 1e-4f);
