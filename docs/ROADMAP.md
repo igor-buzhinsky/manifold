@@ -497,9 +497,12 @@ Done:
 - **Navigation meshes** (see [DECISIONS.md](DECISIONS.md)): `NavMesh` (`src/nav/nav_mesh.hpp`) builds a navigation mesh
   of a level with Recast, from its 3D geometry: the floor, the obstacles and the ramps, whose insides are filled, so
   that it works for every layout and for floors above each other, without the grid of the room layout. It is split
-  into tiles of 6.4 m, and `rebuild()` builds the tiles of an area again, for obstacles that will disappear later, e.g.
-  when a lever is pulled. Doors are built open, and the polygons of a door that isn't passable are left out of paths.
-  Paths are searched and straightened with Detour.
+  into tiles of 6.4 m, built on as many threads as the machine has, and `rebuild()` builds the tiles of an area again,
+  for obstacles that will disappear later, e.g. when a lever is pulled. Obstacles aren't rasterized as triangles: their
+  voxels are filled directly, and Recast is compiled with optimization also in Debug builds, so the mesh of a room level
+  takes about 0.2 s to build in a Debug build (6 s before). Doors are built open, and the polygons of a door that isn't
+  passable are left out of paths; each door knows its own polygons, so that one that opens or closes changes only
+  theirs. Paths are searched and straightened with Detour.
 - **Monsters**, for now only in the debug layout: `monster_count` of them (5 in `data/level_layouts.json`) stand at
   random places on the floor, at least 8 m from the start. `Monsters` (`src/nav/monsters.hpp`) moves them as a
   DetourCrowd along the mesh towards the player, keeping apart from each other, until the gap between their bodies is
@@ -551,8 +554,7 @@ Done:
   and the sounds of attacks stay, and so do the random numbers, until a character would have died without god mode.
 
 TODO:
-- Monsters in room levels. Building the mesh of a room level takes about 8 s in a Debug build (about a second in a
-  Release build), so it may need to be faster first, e.g. by building only the tiles near the player.
+- Monsters in room levels.
 - Non-swimming monsters, which don't enter water, and swimming ones, which are placed only in water and don't leave it,
   instead of monsters that walk on the floor under water.
 - Simple monster AI.

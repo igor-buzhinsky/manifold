@@ -239,6 +239,20 @@ TEST(MonstersTest, MonstersFollowTheGeometryWhenItChanges) {
     EXPECT_LT(gap(monsters.monsters()[0], player), MonsterConfig{}.approach_distance + 0.05f);
 }
 
+TEST(MonstersTest, MonstersWalkFarFromTheOrigin) {
+    // As on a room level, which reaches 80 m from the origin. DetourCrowd hashes the cells of positions there with
+    // products that overflow an int, which the build with sanitizers checks.
+    const World world({.x_min = -100.0f, .x_max = -60.0f, .y_min = -100.0f, .y_max = -60.0f, .height = 10.0f});
+    Monsters monsters(
+        world, MonsterConfig{},
+        std::vector<MonsterSpawn>{{.position = {-90.0f, -90.0f, 0.0f}}, {.position = {-70.0f, -90.0f, 0.0f}}});
+    const VerticalCylinder player = player_at({-80.0f, -80.0f, 0.0f});
+    run(monsters, player, 12.0f);
+    for (const Monster& monster : monsters.monsters()) {
+        EXPECT_LT(gap(monster, player), MonsterConfig{}.approach_distance + 0.05f);
+    }
+}
+
 /// A level with a wall along x at y = 0 across the whole level, with a door 2 m wide in the middle.
 World world_with_door() {
     World world = empty_world();

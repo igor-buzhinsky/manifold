@@ -95,6 +95,13 @@ add_library(recastnavigation STATIC
 )
 target_include_directories(recastnavigation SYSTEM PUBLIC
     ${RECAST_DIR}/Recast/Include ${RECAST_DIR}/Detour/Include ${RECAST_DIR}/DetourCrowd/Include)
+# Optimized also in Debug builds, where building the navigation mesh of a room level would otherwise take seconds. The
+# later -O2 wins over the -O0 of the build type; we don't step through Recast in a debugger.
+target_compile_options(recastnavigation PRIVATE $<$<AND:$<CONFIG:Debug>,$<CXX_COMPILER_ID:GNU,Clang>>:-O2>)
+# DetourCrowd's proximity grid hashes cells by multiplying their coordinates in int (hashPos2() of
+# DetourProximityGrid.cpp), which overflows for places some 60 m from the origin, as on room levels. With -fwrapv, the
+# overflow wraps around, as the hash intends, rather than being undefined behavior.
+target_compile_options(recastnavigation PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-fwrapv>)
 
 # glad loads OpenGL functions. It is generated code kept in the repo, see external/glad/README.md.
 add_library(glad STATIC external/glad/src/gl.c)
@@ -192,7 +199,10 @@ add_library(manifold_core STATIC
     src/world/world.cpp
 )
 target_include_directories(manifold_core PUBLIC src)
-target_link_libraries(manifold_core PUBLIC glm::glm stb stb_vorbis PRIVATE nlohmann_json::nlohmann_json recastnavigation)
+# Threads build the tiles of navigation meshes in parallel, see src/nav/nav_mesh.hpp.
+find_package(Threads REQUIRED)
+target_link_libraries(manifold_core PUBLIC glm::glm stb stb_vorbis Threads::Threads
+    PRIVATE nlohmann_json::nlohmann_json recastnavigation)
 target_compile_options(manifold_core PRIVATE ${MANIFOLD_WARNINGS})
 
 add_executable(manifold

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <unordered_map>
 #include <vector>
 
 #include <glm/vec3.hpp>
@@ -39,8 +40,10 @@ using NavEdge = std::array<glm::vec3, 2>;
 /// every layout, also for floors above each other, joined by ramps. Each obstacle and ramp is a solid, and whatever
 /// is flat enough on top of one is a floor too, if there is room above it. The level bounds are walls.
 ///
-/// The level is split into square tiles of kNavTileSize, each built on its own, so that a change of the geometry in a
-/// small area only builds the tiles there again, see rebuild().
+/// The level is split into square tiles of kNavTileSize, each built on its own, on several threads at once, and a
+/// change of the geometry in a small area only builds the tiles there again, see rebuild(). Obstacles aren't
+/// rasterized as triangles: Recast's voxels are filled where they stand, which is much faster for the high walls of
+/// room levels.
 ///
 /// Doors are built open: only their frames are obstacles. The polygons in the opening of each door, and up to a radius
 /// of the body away from its blocker on both sides, are the door's, see set_door_passable(), and paths don't go
@@ -84,7 +87,8 @@ public:
     /// \throws std::out_of_range if there is no such door.
     bool in_door_zone(std::size_t index, const glm::vec3& point) const;
     /// The door whose polygon the polygon `polygon` of the Detour mesh is, as a polygon whose center is in the door's
-    /// zone (see in_door_zone()) is, or nothing for a polygon of the floor or one that doesn't exist.
+    /// zone (see in_door_zone()), or up to about half a voxel outside it, is, or nothing for a polygon of the floor or
+    /// one that doesn't exist. Of doors whose zones overlap, the first one has the polygon.
     std::optional<std::size_t> polygon_door(std::uint32_t polygon) const;
 
     /// The point of a polygon that a body can walk on nearest to `point`, within `half_extents` of it along each axis.
@@ -116,18 +120,33 @@ public:
     const dtQueryFilter& filter() const { return *filter_; }
 
 private:
-    /// Builds the tile at column `x` and row `y` from `world`, replacing the old one, if any. Columns go along +x from
-    /// x_min, and rows along -y from y_max, as Detour's tiles go along its own x and z.
-    void build_tile(const World& world, int x, int y);
-    /// The door in whose zone `center` is, see in_door_zone(), or nothing.
-    std::optional<std::size_t> door_of_center(const glm::vec3& center) const;
-    /// Sets the flags of the polygons of all doors, as door_passable_ says.
-    void update_door_flags();
+    /// Columns and rows of tiles, both ends included. Columns go along +x from x_min, and rows along -y from y_max, as
+    /// Detour's tiles go along its own x and z.
+    struct TileRange {
+        int first_column = 0;
+        int last_column = 0;
+        int first_row = 0;
+        int last_row = 0;
+    };
+
+    /// Builds the tiles of `range` from `world`, replacing the old ones, if any. The tiles are built on as many threads
+    /// as the machine has, and then added to the mesh in order, so the mesh is the same however many there are. If
+    /// building one fails, none is replaced.
+    void build_tiles(const World& world, const TileRange& range);
+    /// Finds the polygons of each door, see polygon_door(), for door_polygons_ and polygon_doors_, after tiles were
+    /// built.
+    void find_door_polygons();
+    /// Sets the flags of the polygons of door `index`, as door_passable_ says.
+    void set_door_flags(std::size_t index);
 
     NavAgent agent_;
     WorldBounds bounds_;
     std::vector<Door> doors_;
     std::vector<bool> door_passable_;
+    /// The polygons of each door, see polygon_door(), and the door of each of them, so that a door that opens or
+    /// closes changes the flags of its own polygons only.
+    std::vector<std::vector<std::uint32_t>> door_polygons_;
+    std::unordered_map<std::uint32_t, std::size_t> polygon_doors_;
     int tile_columns_ = 0;
     int tile_rows_ = 0;
     std::unique_ptr<dtNavMesh, void (*)(dtNavMesh*)> mesh_;
