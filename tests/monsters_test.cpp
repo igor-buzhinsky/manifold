@@ -874,6 +874,20 @@ TEST(GameBurningHandsTest, ListsEachHurtUntilTheMonsterDies) {
     EXPECT_TRUE(game.take_monster_hurts().empty());
 }
 
+TEST(GameBurningHandsTest, TheNextLevelDropsTheAttacksAndHurtsOfTheLevelBefore) {
+    // A monster close enough to attack at once, which Burning Hands hurts.
+    Game game(GameConfig{}, open_level({1.05f, 0.0f, 0.0f}));
+    look(game, -0.3f);
+    ASSERT_TRUE(game.learn(Spell::kBurningHands));
+    game.update({}, kFrame);
+    ASSERT_TRUE(game.last_monster_attack().has_value());
+    ASSERT_TRUE(game.cast(Spell::kBurningHands));
+    ASSERT_LT(game.monsters()[0].hp, MonsterConfig{}.max_hp);
+    game.next_level();
+    EXPECT_TRUE(game.take_monster_attacks().empty());
+    EXPECT_TRUE(game.take_monster_hurts().empty());
+}
+
 /// A game in an empty level whose player stands at the origin facing +x, with monsters at `monsters`.
 Game game_with_monsters_at(const std::vector<glm::vec3>& monsters) {
     Level level = open_level(monsters.at(0));
