@@ -1,10 +1,12 @@
 #include "nav/nav_mesh.hpp"
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <numbers>
 #include <optional>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 #include <glm/geometric.hpp>
@@ -188,6 +190,108 @@ TEST(NavMeshTest, PathsDontGoThroughADoorThatIsntPassable) {
     ASSERT_TRUE(again.has_value());
     EXPECT_NEAR(path_length(*again), 6.0f, 0.01f);
     EXPECT_THROW(mesh.set_door_passable(1, false), std::out_of_range);
+}
+
+TEST(NavMeshTest, PathsStopOutsideTheZoneOfADoorThatIsntPassableOnBothSides) {
+    // A wall along x at y = 0 with a door 2 m wide in the middle.
+    World world = empty_world();
+    for (const float x : {-5.5f, 5.5f}) {
+        world.add_obstacle({.base_center = {x, 0.0f, 0.0f}, .half_size = {4.5f, 0.2f}, .height = 3.0f});
+    }
+    world.add_door({.base_center = {0.0f, 0.0f, 0.0f}, .width = 2.0f, .height = 3.0f, .yaw = 0.0f, .sounds = {}});
+    // The edges of the zone, half the door's thickness, the radius and a voxel from its middle, lie on the centers of
+    // voxels for a radius of 0.4 m, at 0.55 m, and on their borders for 0.35 m, at 0.5 m.
+    for (const float radius : {0.4f, 0.35f}) {
+        NavMesh mesh(world, NavAgent{.radius = radius});
+        mesh.set_door_passable(0, false);
+        for (const float side : {-1.0f, 1.0f}) {
+            const std::optional<std::vector<glm::vec3>> path =
+                mesh.find_path({3.0f, 5.0f * side, 0.0f}, {0.0f, -5.0f * side, 0.0f});
+            ASSERT_TRUE(path.has_value());
+            EXPECT_FALSE(mesh.in_door_zone(0, path->back()))
+                << "radius " << radius << ", side " << side << ", y " << path->back().y;
+        }
+    }
+}
+
+/// How far from the side of a block with the half size `half_size` along `direction`, a unit vector from its center,
+/// the path from 6 m beyond that side to just beside it ends: where the mesh stops before the side.
+float gap_beside(const NavMesh& mesh, const glm::vec2& center, const glm::vec2& direction, float half_size) {
+    const std::optional<std::vector<glm::vec3>> path = mesh.find_path(
+        {center + ((half_size + 6.0f) * direction), 0.0f}, {center + ((half_size + 0.1f) * direction), 0.0f});
+    return path ? glm::dot(glm::vec2(path->back()) - center, direction) - half_size : -1.0f;
+}
+
+TEST(NavMeshTest, EachDoorLetsPathsThroughItselfOnly) {
+    // A wall along x at y = 0 across the whole level, with doors 2 m wide at x = -4 and 4.
+    World world = empty_world();
+    for (const float x : {-7.5f, 0.0f, 7.5f}) {
+        const float half_length = x == 0.0f ? 3.0f : 2.5f;
+        world.add_obstacle({.base_center = {x, 0.0f, 0.0f}, .half_size = {half_length, 0.2f}, .height = 3.0f});
+    }
+    for (const float x : {-4.0f, 4.0f}) {
+        world.add_door({.base_center = {x, 0.0f, 0.0f}, .width = 2.0f, .height = 3.0f, .yaw = 0.0f, .sounds = {}});
+    }
+    NavMesh mesh(world, NavAgent{});
+    const glm::vec3 from{-4.0f, -3.0f, 0.0f};
+    const glm::vec3 to{-4.0f, 3.0f, 0.0f};
+    mesh.set_door_passable(0, false);
+    // Through the other door, 8 m away along the wall.
+    const std::optional<std::vector<glm::vec3>> around = mesh.find_path(from, to);
+    ASSERT_TRUE(around.has_value());
+    EXPECT_LT(horizontal_distance(around->back(), to), 0.01f);
+    EXPECT_GT(path_length(*around), 16.0f);
+    mesh.set_door_passable(1, false);
+    const std::optional<std::vector<glm::vec3>> closed = mesh.find_path(from, to);
+    ASSERT_TRUE(closed.has_value());
+    EXPECT_GT(horizontal_distance(closed->back(), to), 2.0f);
+    mesh.set_door_passable(0, true);
+    const std::optional<std::vector<glm::vec3>> through = mesh.find_path(from, to);
+    ASSERT_TRUE(through.has_value());
+    EXPECT_NEAR(path_length(*through), 6.0f, 0.01f);
+    // So after building the tiles of a door again.
+    mesh.rebuild(world, {.min = {-5.0f, -1.0f}, .max = {-3.0f, 1.0f}});
+    mesh.set_door_passable(0, false);
+    mesh.set_door_passable(1, true);
+    const std::optional<std::vector<glm::vec3>> rebuilt = mesh.find_path(from, to);
+    ASSERT_TRUE(rebuilt.has_value());
+    EXPECT_GT(path_length(*rebuilt), 16.0f);
+}
+
+TEST(NavMeshTest, TheMeshKeepsTheRadiusFromEachSideOfABlock) {
+    // A block 2 m wide, whose sides lie on the borders of voxels.
+    World world = empty_world();
+    world.add_obstacle({.base_center = {0.0f, 0.0f, 0.0f}, .half_size = {1.0f, 1.0f}, .height = 3.0f});
+    const NavMesh mesh(world, NavAgent{});
+    for (const glm::vec2& direction :
+         {glm::vec2(1.0f, 0.0f), glm::vec2(-1.0f, 0.0f), glm::vec2(0.0f, 1.0f), glm::vec2(0.0f, -1.0f)}) {
+        const float gap = gap_beside(mesh, {0.0f, 0.0f}, direction, 1.0f);
+        // Up to a voxel more, and the simplification of the contours.
+        EXPECT_GE(gap, NavAgent{}.radius - 0.01f) << direction.x << ", " << direction.y;
+        EXPECT_LE(gap, NavAgent{}.radius + 0.15f) << direction.x << ", " << direction.y;
+    }
+}
+
+TEST(NavMeshTest, ATurnedBlockIsSolidWithAFloorOnTop) {
+    World world = empty_world();
+    const float yaw = 0.5f;
+    world.add_obstacle({.base_center = {0.0f, 0.0f, 0.0f}, .half_size = {2.0f, 1.5f}, .height = 1.0f, .yaw = yaw});
+    const NavMesh mesh(world, NavAgent{});
+    const glm::vec2 u{std::cos(yaw), std::sin(yaw)};
+    const glm::vec2 v{-u.y, u.x};
+    for (const auto& [direction, half_size] :
+         {std::pair{u, 2.0f}, std::pair{-u, 2.0f}, std::pair{v, 1.5f}, std::pair{-v, 1.5f}}) {
+        const float gap = gap_beside(mesh, {0.0f, 0.0f}, direction, half_size);
+        EXPECT_GE(gap, NavAgent{}.radius - 0.01f) << direction.x << ", " << direction.y;
+        EXPECT_LE(gap, NavAgent{}.radius + 0.2f) << direction.x << ", " << direction.y;
+    }
+    // Its top is a floor, and inside it there is none.
+    const std::optional<glm::vec3> top = mesh.nearest_point({0.5f, 0.5f, 1.0f}, {0.01f, 0.01f, 0.1f});
+    ASSERT_TRUE(top.has_value());
+    EXPECT_LT(horizontal_distance(*top, {0.5f, 0.5f, 0.0f}), 0.01f);
+    EXPECT_NEAR(top->z, 1.0f, 0.1f);
+    const std::optional<glm::vec3> inside = mesh.nearest_point({0.5f, 0.5f, 0.0f}, {0.01f, 0.01f, 0.1f});
+    EXPECT_TRUE(!inside.has_value() || horizontal_distance(*inside, {0.5f, 0.5f, 0.0f}) > 0.5f);
 }
 
 TEST(NavMeshTest, RebuildingFollowsAChangeOfTheGeometry) {

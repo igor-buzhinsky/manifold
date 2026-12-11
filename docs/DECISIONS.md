@@ -1434,12 +1434,15 @@ Drawbacks:
 
 ## 2026-12-04: Monsters navigate on a Recast/Detour navigation mesh built from the 3D geometry
 
-Status: **ACCEPTED**.
+Status: **ACCEPTED**. Since 2026-12-11, obstacles aren't rasterized as triangles but their voxels are filled directly,
+the tiles are built on several threads, and Recast is compiled with optimization also in Debug builds, see the
+drawbacks.
 
 Decision: monsters find their way with **Recast/Detour** (v1.6.0, zlib license), built from source by CMake. Recast
 builds a navigation mesh of each level that has monsters, from the level as it is in 3D: its floor, obstacles and ramps,
-as triangles, with the voxels inside each solid filled, since Recast builds from surfaces only. The mesh is split into
-tiles of 6.4 m, so that a change of the geometry in an area only builds the tiles there again
+as triangles, with the voxels inside each solid filled, since Recast builds from surfaces only. (Since 2026-12-11,
+obstacles, which are blocks, are only filled, up to the top their top face would have, which is a floor.) The mesh is
+split into tiles of 6.4 m, so that a change of the geometry in an area only builds the tiles there again
 (`NavMesh::rebuild()`, `Monsters::geometry_changed()`), for obstacles that will disappear later. Doors are built open,
 and the polygons in and next to each door get a flag that leaves them out of paths while the door isn't passable; a door
 doesn't close while a monster stands there. **DetourCrowd** moves the monsters along their paths, keeps them apart and
@@ -1463,14 +1466,18 @@ Rejected alternatives:
 - **Our own navigation mesh or path following without DetourCrowd**: monsters that chase the same player would walk
   into each other; DetourCrowd keeps them apart at the cost of a little more code that we don't own.
 - **Rebuilding the whole mesh when the geometry changes**: simpler, but a room level takes seconds, too long during
-  play.
+  play. (Since 2026-12-11, about 0.2 s in a Debug build, still too long for a frame.)
 
 Drawbacks:
 
 - A level's mesh takes time to build: 0.2 s for a debug level and 8 s for a room level in a Debug build, about ten times
   less in a Release build. For now, only levels with monsters build one, and only the debug layout has monsters.
+  (Since 2026-12-11, about 0.01 s for a debug level and 0.2 s for a room level in a Debug build on 16 threads: Recast
+  is compiled with `-O2` also in Debug builds, obstacles aren't rasterized, which took most of the time for the high
+  walls of room levels, and the tiles are built in parallel.)
 - The mesh is made of voxels of 0.1 m, so monsters may come up to that much closer to an obstacle than their radius,
-  and stand up to 5 cm above the floor.
+  and stand up to 5 cm above the floor. (Since 2026-12-11, all voxels that an obstacle touches are filled, so the mesh
+  keeps about the radius from obstacles, or up to a voxel more.)
 - One mesh is for one size of body. Monsters of other sizes, or that fly or swim, will need meshes or ways of their own.
 - DetourCrowd's steering depends on floating-point rounding, so monsters may move a little differently on another
   platform. Level generation doesn't depend on it, so seeds still give the same levels.
