@@ -32,11 +32,12 @@ loudest sample is at -3 dBFS, as in `shimmer_1.ogg`, or less where that would ma
 `shimmer_1.ogg` (-19 dB). It is encoded as OGG Vorbis, without the original's metadata.
 
 - **Burning Hands**: the whole sound, 1.96 s, with a fade in over 5 ms and a fade out over the last 30 ms. It is
-  scaled by -8.5 dB, since it is loud throughout (-7.5 dB on average), and resampled to 48 kHz, since 96 kHz would
-  only double the size of the file. Unlike the others, at -16 dB on average, it is louder than `shimmer_1.ogg`
-  (-19 dB), since most of it is a low rumble, which sounds quieter: as scaled, it is as loud to the ear as Levitate,
-  -17.6 LUFS against -18.0 (EBU R128 loudness, as `ffmpeg -af ebur128` measures it), about the average of the spell
-  sounds, which range from -21.7 (Waterbreathing) to -15.5 LUFS (`shimmer_1.ogg`).
+  scaled by -7.5 dB, since it is loud throughout (-7.5 dB on average), and resampled to 48 kHz, since 96 kHz would
+  only double the size of the file. Unlike the others, at -15 dB on average, it is louder than `shimmer_1.ogg`
+  (-19 dB), since most of it is a low rumble, which sounds quieter: as scaled, it is at -16.6 LUFS (EBU R128
+  loudness, as `ffmpeg -af ebur128` measures it), as loud to the ear as Mass Heal (-16.4) and the roar of the monster
+  it hurts, which plays along with it (`../../monster_hurt/`, -16.5), within the range of the spell sounds, from -21.7
+  (Waterbreathing) to -15.5 LUFS (`shimmer_1.ogg`).
 - **Levitate**: 2.4 s, cut from 0.6 s to 3.0 s of the original, with a fade out over the last 0.3 s. It is scaled
   by +1.0 dB.
 - **Waterbreathing**: the first 2.0 s, with a fade in over 5 ms and a fade out over the last 0.7 s. It is made
@@ -48,7 +49,7 @@ To recreate the files, run these commands from the repo root, with the originals
 ```sh
 D=assets/sounds/spells/freesound-org
 ffmpeg -i "$ORIGINALS"/563536__colorscrimsontears__fire-3-rpg.wav \
-    -af "afade=t=in:d=0.005,afade=t=out:st=1.929:d=0.03,volume=-8.5dB,aresample=48000" \
+    -af "afade=t=in:d=0.005,afade=t=out:st=1.929:d=0.03,volume=-7.5dB,aresample=48000" \
     -map_metadata -1 -c:a libvorbis -q:a 6 $D/563536-burning-hands.ogg
 ffmpeg -i "$ORIGINALS"/529411__cyclonek__f_synth_wind_whoosh_6.wav \
     -af "atrim=start=0.6:end=3.0,asetpts=PTS-STARTPTS,afade=t=out:st=2.1:d=0.3,volume=1.0dB" \
