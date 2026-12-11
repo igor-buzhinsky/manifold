@@ -7,13 +7,13 @@ The sprites of the monsters, rendered from the Blender model of the skeleton of 
 - **Authors**: the model, [Skeleton Warrior](https://opengameart.org/content/skeleton-warrior), is by
   [Clint Bellanger](https://opengameart.org/users/clint-bellanger). The version used here, with new materials, was
   committed to `flare-game-art-src` by Justin Jacobs. Its shield uses the texture `wood.png` of that repository, which
-  `CREDITS.txt` doesn't credit on its own.
+  the repository's [`CREDITS.txt`](https://github.com/flareteam/flare-game-art-src/blob/8830c68b420b631e09a459e5b0bf87c0e068a558/CREDITS.txt) doesn't credit on its own.
 - **License**: the sprites are licensed under
   [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), the license of the repository (`LICENSE.txt`), and
   stay under it: they are an adaptation of its files, so whoever passes them on or changes them must keep this license
-  and these credits. `CREDITS.txt` of the repository gives the model itself (`art_src_hd/characters/skeleton/*`) as
-  CC-BY 3.0, as its page on OpenGameArt does. Both files are copied here as they are at the commit below. The rest of
-  Manifold has other licenses, see the [README](../../../../README.md#license).
+  and these credits. `LICENSE.txt` is copied here as it is at the commit below. `CREDITS.txt` of the repository, which
+  credits all its files and isn't copied, gives the model itself as CC-BY 3.0, as its page on OpenGameArt does; its
+  entry is quoted below. The rest of Manifold has other licenses, see the [README](../../../../README.md#license).
 - **Files taken**, at commit `8830c68b420b631e09a459e5b0bf87c0e068a558`, none of them kept here:
   `art_src_hd/characters/skeleton/skeleton.blend`, which holds the skeleton with a sword and a shield, and
   `art_src_hd/textures/wood.png`, which it reads from `../../textures/`. They are stored with Git LFS, so they are
@@ -29,6 +29,17 @@ blender -b --disable-autoexec art_src_hd/characters/skeleton/skeleton.blend \
     --python scripts/render_monster_sprites.py -- \
     flare-skeleton assets/sprites/monsters/github-com-flare-game-art-src-skeleton
 mogrify -strip assets/sprites/monsters/github-com-flare-game-art-src-skeleton/*.png
+```
+
+## Credit in the repository
+
+The entry of the model in `CREDITS.txt` of `flare-game-art-src`, at the commit above:
+
+```
+File: art_src_hd/characters/skeleton/*
+Author: Clint Bellanger
+License: CC-BY 3.0
+Source: https://opengameart.org/content/skeleton-warrior
 ```
 
 ## Files
