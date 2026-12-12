@@ -724,8 +724,9 @@ private:
     /// GameConfig::run_speed and walk_speed to 0 at WaterMovementConfig::max_run_depth. With noclip or Levitate, those
     /// of dry ground.
     std::pair<float, float> wading_speeds() const;
-    /// How water slows down walking, of the player and of monsters, relative to the speed on dry ground: to the
-    /// swimming speed of the player at WaterMovementConfig::swim_depth, see wading_speeds().
+    /// How water slows down walking, of the player and of monsters, relative to the speed on dry ground: by the ratio
+    /// of WaterMovementConfig::swim_speed to GameConfig::walk_speed at WaterMovementConfig::swim_depth, see
+    /// wading_speeds().
     WadingSlowdown wading_slowdown() const;
 
     /// Calls `hurt` with the characters of the party for it to hurt, and returns what it returns. In god mode, see
