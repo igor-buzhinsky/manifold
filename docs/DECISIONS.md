@@ -1843,7 +1843,8 @@ the crowd before each update (`Monsters::set_water()`).
 Gains:
 
 - The water slows everyone alike, as a fraction of their own speed, so monsters with other speeds, which will come,
-  need nothing of their own, and the player stays faster than a monster in water as on dry ground.
+  need nothing of their own, and a monster slower than the player on dry ground stays slower in water, if it is no
+  taller than the player (the depth is a part of the walker's height, so a taller monster is slowed less).
 - No new constants: tuning the player's swimming tunes the monsters too.
 
 Rejected alternatives:
