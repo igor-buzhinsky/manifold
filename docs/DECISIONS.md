@@ -1488,7 +1488,8 @@ Drawbacks:
 
 Status: **ACCEPTED**. Since 2026-12-05, monsters stop next to the player rather than 0.5 m away, and the crowd doesn't
 keep them apart near the player, see "Monsters near the player walk to a point beside them" below. Since 2026-12-12,
-the player is 1.7 m tall, and monsters are 1.7 m tall, so standing on a monster needs 3.4 m.
+the player is 1.7 m tall, and skeletons are 1.7 m tall, so standing on one needs 3.4 m; zombies, also since
+2026-12-12, are 1.47 m tall, so standing on one needs 3.17 m, see "Types of monsters" below.
 
 Decision: the player collides with the bodies of the monsters, as upright cylinders, in `move_and_slide()`
 (`Blockers::bodies`). The contact with another body pushes sideways, or up onto it where that is shorter, never down. A
@@ -1692,8 +1693,8 @@ Drawbacks:
 
 Status: **ACCEPTED**. Since 2026-12-12, monsters start a level facing random directions, see the drawbacks, and are
 1.7 m tall, 109 pixels, stretched vertically, in pictures of 214 x 123 pixels, see "Monsters are 1.7 m tall" below.
-Zombies of Flare joined the skeletons as a second type of monsters, with their own sprites, see "Types of monsters"
-below.
+Zombies of Flare joined the skeletons as a second type of monsters, with their own sprites, without heads, 1.47 m and
+94 pixels tall, see "Types of monsters" below.
 
 Decision: monsters are drawn as upright billboards with pictures rendered ahead of time from Blender models, first the
 skeleton of Flare for all monsters. `scripts/render_monster_sprites.py` runs inside Blender without its window and
@@ -1900,7 +1901,9 @@ Drawbacks:
 
 ## 2026-12-12: Monsters are 1.7 m tall, stretched vertically, with frames lifted onto the ground
 
-Status: **ACCEPTED**.
+Status: **ACCEPTED**. Since types of monsters, also on 2026-12-12, each type has its own height, the skeleton's in
+`monsters.types.skeleton.height`, and `monsters.height` is the height that the navigation mesh is made for; the
+headless zombie is 1.47 m tall, see "Types of monsters" below.
 
 Decision: the skeleton is rendered 109 pixels high, the 1.7 m of a monster's body (`monsters.height`) at the 64 pixels
 per metre of the walls, by stretching the model vertically by 1.0686 (109 / 102) when rendering
