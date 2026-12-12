@@ -100,8 +100,11 @@ struct MovementSimReport {
 /// the player swims instead, and holds the key to swim up or down, see Game::update(). Half of the first levels get
 /// water up to 2.5 m above the start, deeper than levels have, so that the player swims there. Each time, the door
 /// nearest to the player, if one is within 4 m, starts to open or close with a chance of 50%, unless the game refuses.
-/// A level whose exit is reached is followed by the next one, as in the game. The random choices depend only on the
-/// seed, so a run can be repeated. It checks the invariants of MovementViolation.
+/// A level whose exit is reached is followed by the next one, as in the game. The monsters hear the player across the
+/// level, rather than within MonsterConfig::hear_distance, so that they wake and come to the player, as long as a
+/// path search reaches them, and each level gets 3 awake monsters 3 m around the player at its start, where there is
+/// floor, so that the movement is checked among monsters in every level. The random choices depend only on the seed, so
+/// a run can be repeated. It checks the invariants of MovementViolation.
 ///
 /// \throws std::invalid_argument if `config.seeds` is not positive, `config.dt` is not above 0 and at most half of the
 ///         0.7 s between new keys (so that a jump is a new press), or `config.seconds` gives no frame or more than

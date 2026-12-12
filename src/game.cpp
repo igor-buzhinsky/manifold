@@ -364,26 +364,28 @@ void Game::load(const SavedGame& save) {
                              .facing = monster.facing,
                              .awake = monster.awake});
     }
+    std::size_t left_out = 0;
     for (const SavedMonster& monster : progress.added_monsters) {
-        const std::optional<std::size_t> index = add_monster({.position = monster.position});
-        if (!index) {
-            log_warning("The save has more added monsters than the level has room for; the others are left out");
-            break;
+        if (!add_monster({.position = monster.position,
+                          .hp = monster.hp,
+                          .attack_cooldown = monster.attack_cooldown,
+                          .facing = monster.facing,
+                          .awake = monster.awake})) {
+            ++left_out;
         }
-        monsters_->place(*index, {.position = monster.position,
-                                  .hp = monster.hp,
-                                  .attack_cooldown = monster.attack_cooldown,
-                                  .facing = monster.facing,
-                                  .awake = monster.awake});
+    }
+    if (left_out > 0) {
+        log_warning("The save has {} living added monsters more than the level has room for; they are left out",
+                    left_out);
     }
 }
 
-std::optional<std::size_t> Game::add_monster(const MonsterSpawn& spawn) {
+std::optional<std::size_t> Game::add_monster(const MonsterPlacement& placement) {
     if (!monsters_) {
         monsters_ = std::make_unique<Monsters>(level_.world, monster_config_, std::span<const MonsterSpawn>());
     }
     try {
-        return monsters_->add(spawn);
+        return monsters_->add(placement);
     } catch (const std::length_error&) {
         return std::nullopt;
     }
@@ -399,7 +401,8 @@ std::optional<std::size_t> Game::spawn_monster(const glm::vec3& position, bool a
     }
     const glm::vec2 to_player = glm::vec2(player_.position()) - glm::vec2(*point);
     const float facing = to_player == glm::vec2(0.0f) ? 0.0f : std::atan2(to_player.y, to_player.x);
-    return add_monster({.position = *point, .facing = facing, .awake = awake});
+    return add_monster(
+        {.position = *point, .hp = monster_config_.max_hp, .attack_cooldown = 0.0f, .facing = facing, .awake = awake});
 }
 
 SavedGame Game::level_start_save() const {

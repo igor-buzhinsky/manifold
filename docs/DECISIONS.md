@@ -1768,8 +1768,8 @@ Gains:
 - Hearing along the mesh keeps a monster behind a wall from waking when the way around is long, and closed doors keep
   out both sound and sight, so doors matter.
 - Groups wake together, and hurting one monster brings its neighbours.
-- Dormant monsters don't search paths to the player: 4 times a second, each within 40 m of the player casts a ray, and
-  each within 12 m searches a short path.
+- Dormant monsters cost little: 4 times a second, each within 40 m of the player casts a ray, and each within 12 m
+  searches a path, which is short unless a closed door cuts the way to the player, see the drawbacks.
 
 Rejected alternatives:
 
@@ -1787,6 +1787,7 @@ Drawbacks:
 
 - Monsters see in all directions, also through each other and over ramps, which don't stop rays.
 - A monster stays awake until the player has been away for long, also if it lost sight of them nearby.
-- Hearing and alerts take a path search each, up to 4 times a second per monster near the player, which a very dense
-  level may feel.
+- Hearing and alerts take a path search each, up to 4 times a second per dormant monster within 12 m of the player.
+  Where a closed door cuts the way to the player, the search covers all that the monster can reach, up to 4096 nodes
+  of the mesh, which a level dense with monsters may feel.
 - The crowd has room for 32 living monsters more than a level starts with, so later spawning is limited.

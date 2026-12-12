@@ -109,7 +109,8 @@ World empty_world() {
 
 TEST(MonsterAttackTest, AMonsterAttacksAtOnceAndThenOncePerInterval) {
     const MonsterConfig config;
-    Monsters monsters(empty_world(), config, std::vector<MonsterSpawn>{{.position = {1.05f, 0.0f, 0.0f}}});
+    Monsters monsters(empty_world(), config,
+                      std::vector<MonsterSpawn>{{.position = {1.05f, 0.0f, 0.0f}, .awake = true}});
     const VerticalCylinder player = player_at({0.0f, 0.0f, 0.0f});
     EXPECT_EQ(monsters.attack(kFrame, player), std::vector<std::size_t>{0});
     EXPECT_FLOAT_EQ(monsters.monsters()[0].attack_cooldown, config.attack_interval);
@@ -132,7 +133,8 @@ TEST(MonsterAttackTest, AMonsterAttacksAtOnceAndThenOncePerInterval) {
 }
 
 TEST(MonsterAttackTest, ADeadMonsterDoesntAttack) {
-    Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {1.05f, 0.0f, 0.0f}}});
+    Monsters monsters(empty_world(), MonsterConfig{},
+                      std::vector<MonsterSpawn>{{.position = {1.05f, 0.0f, 0.0f}, .awake = true}});
     monsters.place(0, {.position = {1.05f, 0.0f, 0.0f}, .hp = 0, .facing = 0.0f});
     EXPECT_TRUE(monsters.attack(kFrame, player_at({0.0f, 0.0f, 0.0f})).empty());
 }

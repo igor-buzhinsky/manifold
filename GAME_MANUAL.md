@@ -156,10 +156,10 @@ the way to it isn't more than twice as long, e.g. around a wall, and they see it
 door is in the way. A monster that notices the party, or that the party hurts, wakes those within 6 m of it, which wake
 others in turn. Awake monsters walk up to the party, and become dormant again where they are once the party has been
 more than 60 m away for 30 seconds. Each one that is close enough to touch the party, at the same height, attacks it
-once every 2 seconds, taking 3 to 6 hit points from a random living character. The
-screen turns red for a moment then too, with the sound of a strike. Walking away is faster than monsters walk, and a
-monster doesn't reach a party that stands on its head or flies above it, but it walks on the floor under water, so it
-reaches a party that swims in shallow water. A monster that the party kills with Burning Hands (see [Spells](#spells))
+once every 2 seconds, taking 3 to 6 hit points from a random living character. The screen turns red for a moment then
+too, with the sound of a strike. Walking away is faster than monsters walk, and a monster doesn't reach a party that
+stands on its head or flies above it, but it walks on the floor under water, so it reaches a party that swims in
+shallow water. A monster that the party kills with Burning Hands (see [Spells](#spells))
 is gone, also from the saves made later. Restart last level brings it back, since it loads the save of the start of
 the level.
 

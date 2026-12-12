@@ -133,22 +133,25 @@ Monsters::Monsters(const World& world, const MonsterConfig& config, std::span<co
     }
     *crowd_->getEditableFilter(0) = nav_mesh_->filter();
     for (const MonsterSpawn& spawn : spawns) {
-        add_monster(spawn);
+        add_monster({.position = spawn.position,
+                     .hp = config.max_hp,
+                     .attack_cooldown = 0.0f,
+                     .facing = spawn.facing,
+                     .awake = spawn.awake});
     }
 }
 
-std::size_t Monsters::add(const MonsterSpawn& spawn) {
-    const std::size_t living_count = living().size();
-    if (living_count >= spawn_count_ + kMaxAddedMonsters) {
+std::size_t Monsters::add(const MonsterPlacement& placement) {
+    if (placement.hp > 0 && living().size() >= spawn_count_ + kMaxAddedMonsters) {
         throw std::length_error("the crowd of monsters is full");
     }
-    add_monster(spawn);
+    add_monster(placement);
     return monsters_.size() - 1;
 }
 
-void Monsters::add_monster(const MonsterSpawn& spawn) {
+void Monsters::add_monster(const MonsterPlacement& placement) {
     const std::size_t index = monsters_.size();
-    monsters_.push_back({.position = spawn.position,
+    monsters_.push_back({.position = placement.position,
                          .velocity = glm::vec3(0.0f),
                          .radius = config_.radius,
                          .height = config_.height,
@@ -157,11 +160,7 @@ void Monsters::add_monster(const MonsterSpawn& spawn) {
     agents_.push_back(-1);
     approaching_.push_back(false);
     targets_.emplace_back();
-    place(index, {.position = spawn.position,
-                  .hp = config_.max_hp,
-                  .attack_cooldown = 0.0f,
-                  .facing = spawn.facing,
-                  .awake = spawn.awake});
+    place(index, placement);
 }
 
 Monsters::~Monsters() = default;
@@ -208,6 +207,8 @@ void Monsters::read_crowd() {
 
 void Monsters::update(float dt, const VerticalCylinder& player, const SightTest& sees) {
     fade_hit_flashes(dt);
+    positions_before_update_.resize(monsters_.size());
+    std::ranges::transform(monsters_, positions_before_update_.begin(), &Monster::position);
     // The point of the mesh nearest to the player's feet, where the monsters go, also far below a player who swims or
     // flies.
     const dtNavMeshQuery* query = crowd_->getNavMeshQuery();
@@ -404,7 +405,19 @@ void Monsters::move_out_of(const VerticalCylinder& player) {
                 break;  // Stuck at the edge.
             }
         }
+        // Pressed into the player at the edge of the mesh, e.g. at a wall, a monster that the crowd moved into the
+        // player goes back to where it stood before, which the player's own move kept clear.
+        const std::optional<Contact> left = find_contact(monster.body(), player);
+        if (left && i < positions_before_update_.size()) {
+            const glm::vec3 earlier = positions_before_update_[i];
+            const std::optional<Contact> before = find_contact(
+                VerticalCylinder{.base = earlier, .radius = monster.radius, .height = monster.height}, player);
+            if (!before || before->depth < left->depth) {
+                move_along_mesh(i, earlier);
+            }
+        }
     }
+    positions_before_update_.clear();
 }
 
 void Monsters::fade_hit_flashes(float dt) {
@@ -492,7 +505,7 @@ std::vector<std::size_t> Monsters::attack(float dt, const VerticalCylinder& play
     for (std::size_t i = 0; i < monsters_.size(); ++i) {
         Monster& monster = monsters_[i];
         monster.attack_cooldown = std::max(monster.attack_cooldown - dt, 0.0f);
-        if (monster.hp > 0 && monster.attack_cooldown <= 0.0f &&
+        if (monster.hp > 0 && monster.awake && monster.attack_cooldown <= 0.0f &&
             within_attack_reach(monster.body(), player, config_.attack_reach)) {
             monster.attack_cooldown = config_.attack_interval;
             monster.attack_time = 0.0f;

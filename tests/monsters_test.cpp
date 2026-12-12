@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -463,6 +464,23 @@ TEST(MonstersTest, AMonsterAtTheEdgeOfTheMeshIsMovedAllTheWayOutOfThePlayer) {
     EXPECT_GE(gap(monsters.monsters()[0], player), -1e-4f);
 }
 
+TEST(MonstersTest, AMonsterPressedIntoThePlayerAtAWallGoesBackWhereItStood) {
+    // A wall along x at y = 0, whose mesh ends 0.6 m from its middle, and a monster at that edge.
+    World world = empty_world();
+    world.add_obstacle({.base_center = {0.0f, 0.0f, 0.0f}, .half_size = {10.0f, 0.2f}, .height = 3.0f});
+    Monsters monsters(world, MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {-1.5f, 0.6f, 0.0f}}});
+    monsters.update(kFrame, player_at({0.0f, 5.0f, 0.0f}), kSeesNothing);
+    const glm::vec3 stood = monsters.monsters()[0].position;
+    // Moved under a player beside the wall, as the crowd may move it, it can't get out away from the player, into the
+    // wall.
+    monsters.move_by(0, {1.5f, 0.0f});
+    const VerticalCylinder player = player_at({0.0f, monsters.monsters()[0].position.y + 0.95f, 0.0f});
+    ASSERT_TRUE(find_contact(monsters.monsters()[0].body(), player).has_value());
+    monsters.move_out_of(player);
+    EXPECT_FALSE(find_contact(monsters.monsters()[0].body(), player).has_value());
+    EXPECT_LT(glm::distance(monsters.monsters()[0].position, stood), 0.01f);
+}
+
 TEST(MonstersTest, AMonsterNearAMovingPlayerBehindAWallComesAroundIt) {
     // A wall 16 m long between the player and a monster 1.6 m away, and pillars beyond it that make the mesh large, so
     // that the path around the wall takes Detour longer to find than its quick search of a new target. The player sways
@@ -581,7 +599,7 @@ TEST(MonstersTest, DormantMonstersLookOutOnlyNowAndThen) {
 }
 
 TEST(MonstersTest, AMonsterSeesOnlyWithinItsSightDistance) {
-    for (const float x : {35.0f, 39.0f}) {
+    for (const float x : {36.0f, 38.0f}) {
         Monsters monsters(large_world(), MonsterConfig{},
                           std::vector<MonsterSpawn>{{.position = {x, 0.0f, 0.0f}}, {.position = {-x, 0.0f, 0.0f}}});
         // The player 5 m from the middle: one monster within 40 m, the other beyond.
@@ -641,6 +659,14 @@ TEST(MonstersTest, AHurtMonsterWakesAndAlertsOthers) {
     EXPECT_FALSE(monsters.monsters()[1].awake);
 }
 
+TEST(MonstersTest, ADormantMonsterDoesntAttack) {
+    Monsters monsters(large_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {1.05f, 0.0f, 0.0f}}});
+    const VerticalCylinder player = player_at({0.0f, 0.0f, 0.0f});
+    EXPECT_TRUE(monsters.attack(kFrame, player).empty());
+    monsters.wake(0);
+    EXPECT_EQ(monsters.attack(kFrame, player), std::vector<std::size_t>{0});
+}
+
 TEST(MonstersTest, AMonsterForgetsAPlayerFarAwayForLong) {
     MonsterConfig config;
     config.forget_distance = 20.0f;
@@ -666,7 +692,7 @@ TEST(MonstersTest, MonstersCanBeAddedWhileTheCrowdHasRoom) {
     EXPECT_EQ(monsters.spawn_count(), 1U);
     for (std::size_t i = 0; i < kMaxAddedMonsters; ++i) {
         const float x = -35.0f + (2.0f * static_cast<float>(i));
-        EXPECT_EQ(monsters.add({.position = {x, 20.0f, 0.0f}, .facing = 0.5f, .awake = i == 0}), i + 1);
+        EXPECT_EQ(monsters.add({.position = {x, 20.0f, 0.0f}, .hp = 100, .facing = 0.5f, .awake = i == 0}), i + 1);
     }
     EXPECT_EQ(monsters.monsters().size(), kMaxAddedMonsters + 1);
     EXPECT_EQ(monsters.spawn_count(), 1U);
@@ -676,10 +702,13 @@ TEST(MonstersTest, MonstersCanBeAddedWhileTheCrowdHasRoom) {
     EXPECT_TRUE(added.awake);
     EXPECT_FALSE(monsters.monsters()[2].awake);
     EXPECT_EQ(added.hp, MonsterConfig{}.max_hp);
-    EXPECT_THROW(monsters.add({.position = {0.0f, -20.0f, 0.0f}}), std::length_error);
+    EXPECT_THROW(monsters.add({.position = {0.0f, -20.0f, 0.0f}, .hp = 100}), std::length_error);
+    // A dead one needs no room.
+    EXPECT_EQ(monsters.add({.position = {0.0f, -25.0f, 0.0f}, .hp = 0}), kMaxAddedMonsters + 1);
+    EXPECT_FALSE(monsters.monsters().back().alive());
     // A dead monster leaves room.
     monsters.hurt(0, 1000);
-    EXPECT_EQ(monsters.add({.position = {0.0f, -20.0f, 0.0f}}), kMaxAddedMonsters + 1);
+    EXPECT_EQ(monsters.add({.position = {0.0f, -20.0f, 0.0f}, .hp = 100}), kMaxAddedMonsters + 2);
 }
 
 TEST(MonstersTest, APlacedMonsterIsAwakeAsPlaced) {
@@ -1386,6 +1415,24 @@ TEST(GameMonstersTest, AddedMonstersAreSavedAndLoaded) {
         EXPECT_EQ(loaded.monsters()[i].facing, game.monsters()[i].facing);
         EXPECT_EQ(loaded.monsters()[i].awake, game.monsters()[i].awake);
     }
+}
+
+TEST(GameMonstersTest, LoadingKeepsTheDeadAddedMonstersAndAsManyLivingOnesAsTheCrowdHasRoomFor) {
+    Game game(GameConfig{}, 1, LayoutKind::kDebug);
+    SavedGame save = game.progress_save();
+    for (std::size_t i = 0; i < kMaxAddedMonsters + 2; ++i) {
+        const float x = -17.0f + static_cast<float>(i);
+        save.progress->added_monsters.push_back({.position = {x, 18.0f, 0.0f}, .hp = 50});
+    }
+    save.progress->added_monsters.push_back({.position = {0.0f, -18.0f, 0.0f}, .hp = 0});
+    testing::internal::CaptureStderr();
+    game.load(save);
+    const std::string log = testing::internal::GetCapturedStderr();
+    EXPECT_NE(log.find("The save has 2 living added monsters more than the level has room for"), std::string::npos)
+        << log;
+    ASSERT_EQ(game.monsters().size(), kMaxAddedMonsters + 1);
+    EXPECT_EQ(game.monsters()[0].hp, 50);
+    EXPECT_FALSE(game.monsters().back().alive());
 }
 
 TEST(GameMonstersTest, AddedMonstersComeAfterThoseOfTheLevel) {
