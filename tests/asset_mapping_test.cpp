@@ -11,6 +11,7 @@
 #include <gtest/gtest.h>
 
 #include "audio/sound.hpp"
+#include "data/game_data.hpp"
 #include "level/texture_kind.hpp"
 #include "render/monster_art.hpp"
 #include "render/texture_image.hpp"
@@ -290,15 +291,19 @@ TEST(GameAssetMappingTest, EveryKeyHasFilesAndAllCanBeUsed) {
         log = testing::internal::GetCapturedStderr();
         EXPECT_EQ(log.find("[warning]"), std::string::npos) << log;
     }
-    // The sprites of each type are drawn at the 64 pixels per metre of the walls, with the default heights of the
-    // types.
+    // The sprites of each type are drawn at the 64 pixels per metre of the walls, with the heights of the types in the
+    // data files and in code.
+    testing::internal::CaptureStderr();
+    const MonsterConfig shipped = load_game_data(MANIFOLD_DATA_DIR).game.monsters;
+    testing::internal::GetCapturedStderr();
     for (const MonsterType type : kMonsterTypes) {
         const std::optional<std::filesystem::path> path = mapping.monster_sprites(monster_type_name(type));
         ASSERT_TRUE(path.has_value());
         const std::optional<MonsterSprites> sprites = load_monster_sprites(*path);
         ASSERT_TRUE(sprites.has_value());
-        EXPECT_NEAR(static_cast<float>(sprites->body_height) / MonsterConfig{}.stats(type).height, 64.0f, 1.0f)
-            << monster_type_name(type);
+        const auto body_height = static_cast<float>(sprites->body_height);
+        EXPECT_NEAR(body_height / shipped.stats(type).height, 64.0f, 1.0f) << monster_type_name(type);
+        EXPECT_NEAR(body_height / MonsterConfig{}.stats(type).height, 64.0f, 1.0f) << monster_type_name(type);
     }
     testing::internal::CaptureStderr();
     load_monster_arts(mapping);

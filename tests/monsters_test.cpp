@@ -629,6 +629,7 @@ TEST(MonstersTest, ADormantMonsterStandsUntilItSeesThePlayer) {
     Monsters monsters(large_world(), MonsterConfig{},
                       std::vector<MonsterSpawn>{{.position = {20.0f, 0.0f, 0.0f}, .facing = 1.0f}});
     const VerticalCylinder player = player_at({0.0f, 0.0f, 0.0f});
+    const float height = MonsterConfig{}.stats(MonsterType::kSkeleton).height;
     ASSERT_FALSE(monsters.monsters()[0].awake);
     EXPECT_EQ(monsters.monsters()[0].facing, 1.0f);
     const glm::vec3 start = monsters.monsters()[0].position;
@@ -643,10 +644,27 @@ TEST(MonstersTest, ADormantMonsterStandsUntilItSeesThePlayer) {
         return true;
     });
     ASSERT_EQ(looks.size(), 1U);
-    EXPECT_EQ(looks[0].first, start + glm::vec3(0.0f, 0.0f, kMonsterEyeHeight * MonsterConfig{}.height));
+    EXPECT_EQ(looks[0].first, start + glm::vec3(0.0f, 0.0f, kMonsterEyeHeight * height));
     EXPECT_EQ(looks[0].second, eyes_of(player));
     EXPECT_TRUE(monsters.monsters()[0].awake);
     EXPECT_LT(monsters.monsters()[0].position.x, 19.0f);
+}
+
+TEST(MonstersTest, AMonsterLooksFromTheEyesOfItsOwnHeight) {
+    const MonsterConfig config;
+    const float height = config.stats(MonsterType::kZombie).height;
+    ASSERT_LT(height, config.height);
+    Monsters monsters(large_world(), config,
+                      std::vector<MonsterSpawn>{{.type = MonsterType::kZombie, .position = {20.0f, 0.0f, 0.0f}}});
+    EXPECT_EQ(monsters.monsters()[0].height, height);
+    const glm::vec3 start = monsters.monsters()[0].position;
+    std::vector<glm::vec3> eyes;
+    run_seeing(monsters, player_at({0.0f, 0.0f, 0.0f}), 1.0f, [&eyes](const glm::vec3& from, const glm::vec3&) {
+        eyes.push_back(from);
+        return false;
+    });
+    ASSERT_FALSE(eyes.empty());
+    EXPECT_EQ(eyes.front(), start + glm::vec3(0.0f, 0.0f, kMonsterEyeHeight * height));
 }
 
 TEST(MonstersTest, DormantMonstersLookOutOnlyNowAndThen) {
@@ -966,7 +984,8 @@ TEST(GameMonstersTest, TheWaterOfTheLevelSlowsMonstersDownAsItSlowsThePlayer) {
     // Half the height of the monster deep at its feet, which are a little above the floor, on the mesh. Walking slows
     // down to the swimming speed at WaterMovementConfig::swim_depth, so here by a part of that.
     const float depth = 0.5f;
-    game.set_water_level(game.monsters()[0].position.z + (depth * config.monsters.height));
+    game.set_water_level(game.monsters()[0].position.z +
+                         (depth * config.monsters.stats(MonsterType::kSkeleton).height));
     const float slowest = config.water.swim_speed / config.walk_speed;
     const float expected = config.monsters.stats(MonsterType::kSkeleton).speed *
                            (1.0f + ((slowest - 1.0f) * depth / config.water.swim_depth));
@@ -1570,6 +1589,7 @@ TEST(GameMonstersTest, MonstersOfSavesWithoutTypesAreOfTheirSpawnsOrSkeletons) {
     loaded.load(save);
     EXPECT_EQ(loaded.monsters()[0].type, MonsterType::kZombie);
     EXPECT_EQ(loaded.monsters()[0].max_hp, MonsterConfig{}.stats(MonsterType::kZombie).max_hp);
+    EXPECT_EQ(loaded.monsters()[0].height, MonsterConfig{}.stats(MonsterType::kZombie).height);
 }
 
 TEST(GameMonstersTest, LoadingKeepsTheDeadAddedMonstersAndAsManyLivingOnesAsTheCrowdHasRoomFor) {
