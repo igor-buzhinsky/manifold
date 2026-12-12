@@ -44,23 +44,37 @@
   "monsters": {
     "radius": 0.4,
     "height": 1.7,
-    "speed": 2.0,
-    "acceleration": 8.0,
-    "max_hp": 100,
     "approach_distance": 0.05,
     "push_speed": 0.2,
     "slide_off_speed": 1.0,
     "max_climb": 0.25,
     "max_slope": 45,
     "attack_reach": 0.15,
-    "attack_interval": 2.0,
-    "min_damage": 3,
-    "max_damage": 6,
     "hear_distance": 12.0,
     "sight_distance": 40.0,
     "forget_distance": 60.0,
     "forget_time": 30.0,
-    "alert_distance": 6.0
+    "alert_distance": 6.0,
+    "types": {
+      "skeleton": {
+        "height": 1.7,
+        "speed": 2.0,
+        "acceleration": 8.0,
+        "max_hp": 100,
+        "attack_interval": 2.0,
+        "min_damage": 3,
+        "max_damage": 6
+      },
+      "zombie": {
+        "height": 1.47,
+        "speed": 1.4,
+        "acceleration": 8.0,
+        "max_hp": 150,
+        "attack_interval": 2.5,
+        "min_damage": 3,
+        "max_damage": 5
+      }
+    }
   },
   "level_objects": {
     "torch_flames": {

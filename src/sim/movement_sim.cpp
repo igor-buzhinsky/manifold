@@ -220,14 +220,15 @@ void heal_party_fully(Game& game) {
     }
 }
 
-/// Adds kSimMonsters awake monsters around the player, kSimMonsterDistance from them, where there is floor, see
-/// Game::spawn_monster(), so that the player's movement is checked among monsters in every level, also in one whose
-/// own monsters can't reach the player, e.g. behind closed doors.
+/// Adds kSimMonsters awake monsters around the player, kSimMonsterDistance from them, where there is floor, of each
+/// type in turn, see Game::spawn_monster(), so that the player's movement is checked among monsters in every level,
+/// also in one whose own monsters can't reach the player, e.g. behind closed doors.
 void add_monsters_near_player(Game& game) {
     for (int i = 0; i < kSimMonsters; ++i) {
         const float angle = 2.0f * std::numbers::pi_v<float> * static_cast<float>(i) / static_cast<float>(kSimMonsters);
         const glm::vec3 offset = kSimMonsterDistance * glm::vec3(std::cos(angle), std::sin(angle), 0.0f);
-        game.spawn_monster(game.player().position() + offset, true);
+        const MonsterType type = kMonsterTypes.at(static_cast<std::size_t>(i) % kMonsterTypeCount);
+        game.spawn_monster(type, game.player().position() + offset, true);
     }
 }
 

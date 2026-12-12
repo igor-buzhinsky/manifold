@@ -289,8 +289,9 @@ with its source, license, the files taken and how they were processed. A pack wh
   [Hansjörg Malthaner](http://opengameart.org/users/varkalandar), CC-BY 3.0, recolored and scaled.
 - Bag of items on the floor: [Bag Icon](https://opengameart.org/content/bag-icon) by
   [Flowly](https://opengameart.org/users/flowly), CC0 1.0, cropped.
-- Monsters: sprites rendered from the model of the skeleton of [Flare](https://flarerpg.org/),
-  [Skeleton Warrior](https://opengameart.org/content/skeleton-warrior) by Clint Bellanger (CC-BY 3.0), as updated in
+- Monsters: sprites rendered from the models of the skeleton and the zombie of [Flare](https://flarerpg.org/),
+  [Skeleton Warrior](https://opengameart.org/content/skeleton-warrior) and
+  [Zombie](https://opengameart.org/content/zombie-0) by Clint Bellanger (CC-BY 3.0), as updated in
   [flare-game-art-src](https://github.com/flareteam/flare-game-art-src) (CC-BY-SA 3.0). The sprites are licensed under
   CC-BY-SA 3.0.
 

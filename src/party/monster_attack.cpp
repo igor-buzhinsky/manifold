@@ -12,7 +12,7 @@
 
 namespace manifold {
 
-std::optional<MonsterHit> apply_monster_attack(std::span<Character> party, const MonsterConfig& config, Rng& rng) {
+std::optional<MonsterHit> apply_monster_attack(std::span<Character> party, const MonsterStats& stats, Rng& rng) {
     std::vector<std::size_t> living;
     for (std::size_t i = 0; i < party.size(); ++i) {
         if (!party[i].dead()) {
@@ -23,7 +23,7 @@ std::optional<MonsterHit> apply_monster_attack(std::span<Character> party, const
         return std::nullopt;
     }
     const std::size_t index = living[random_index(rng, living.size())];
-    const int damage = random_int(rng, config.min_damage, config.max_damage);
+    const int damage = random_int(rng, stats.min_damage, stats.max_damage);
     Character& character = party[index];
     character.hp -= std::min(damage, character.hp);
     return MonsterHit{.character = index, .damage = damage};

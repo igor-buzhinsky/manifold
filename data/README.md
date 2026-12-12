@@ -26,12 +26,13 @@ here doesn't break them, except a test that these files load without problems or
   when `--layout debug` asks for it, see [README.md](../README.md)), and the fields of `RoomLayoutConfig` and
   `DebugLayoutConfig` (`src/level/room_layout.hpp`, `src/level/debug_layout.hpp`) by their names, which those structs
   explain, such as the size of the grid, the number of layers (`layer_count`), the number of holes and ramps between
-  layers, the chances of torches, doors and chests, how many monsters each layout has (`monster_count`) and how far
-  from the start they stand at least (`monster_min_start_distance`, in metres), for the room layout how many monsters
-  a group has (`monster_group_min` to `monster_group_max`) and how much likelier a group is in a part of the level
-  with the exit, a golden chest or a wooden chest (`monster_exit_weight`, `monster_golden_chest_weight`,
-  `monster_wooden_chest_weight`), and, for the debug layout, how much room around each monster stays free
-  (`monster_clearance`, in metres).
+  layers, the chances of torches, doors and chests, how many monsters each layout has (`monster_count` of the room
+  layout, all skeletons, and `monster_counts` of the debug layout, an object with the number of each type of monsters,
+  `skeleton` and `zombie`) and how far from the start they stand at least (`monster_min_start_distance`, in metres), for
+  the room layout how many monsters a group has (`monster_group_min` to `monster_group_max`) and how much likelier a
+  group is in a part of the level with the exit, a golden chest or a wooden chest (`monster_exit_weight`,
+  `monster_golden_chest_weight`, `monster_wooden_chest_weight`), and, for the debug layout, how much room around each
+  monster stays free (`monster_clearance`, in metres).
 - `constants.json`: the other constants, in groups:
   - `player`: the `radius` and `height` of the player's body in metres, how far the eyes, where the camera is, are
     below the top of the head (`eye_depth`, in metres, at most the `height`), `walk_speed` and `run_speed` in metres
@@ -73,22 +74,29 @@ here doesn't break them, except a test that these files load without problems or
     and how much lower than the player's feet the floor of a drop may be (`max_drop_depth`, in metres, at least
     `drop_distance` and the player's `radius` together: a drop down a ramp of 45° is up to 1 m lower, one over a hole
     far more).
-  - `monsters`: what monsters are like (`MonsterConfig` in `src/world/monster.hpp`): the `radius` and `height` (at least
-    0.15 m) of their bodies in metres, their fastest `speed` in metres per second and their `acceleration` in metres
-    per second squared, their `max_hp`, how close they come to the player (`approach_distance`, the gap between their bodies in
-    metres, about touching), how fast the player pushes one out of the way (`push_speed`, in metres per second) and slides off one
-    they stand on (`slide_off_speed`, in metres per second, above 0), and the highest step (`max_climb`, in metres)
-    and steepest slope (`max_slope`, in degrees, above 0 and up to 89) that they walk on, which shape their navigation
-    mesh, and how they attack the party: how far apart the bodies of a monster and the player may be for it to attack
-    (`attack_reach`, in metres, at least `approach_distance` and 0.05 m together, so that a monster that stopped near
-    the player reaches them, and below about 0.2 m, since nothing between the bodies stops an attack, so that monsters
-    don't reach through closed doors), the least time between two attacks of a monster (`attack_interval`, in seconds, above
-    0), and the least and the most hit points that an attack takes from a random living character (`min_damage` and
-    `max_damage`, integers of 1 or more), and when they wake (see `Monsters` in `src/nav/monsters.hpp`): how far a
-    dormant monster hears the player (`hear_distance`, in metres, with a path at most twice as long) and sees them
-    (`sight_distance`, in metres), how far a waking monster wakes others (`alert_distance`, in metres, heard as the
-    player is), and how far (`forget_distance`, in metres, at least `hear_distance` and `sight_distance`) and how long
-    (`forget_time`, in seconds) the player must be away for an awake monster to become dormant again.
+  - `monsters`: what monsters are like (`MonsterConfig` in `src/world/monster.hpp`), all types of them alike, since
+    their navigation mesh is made for one body: the `radius` of their bodies and the `height` (at least 0.15 m) of the
+    body that their navigation mesh is made for, the headroom they need, in metres, how close they come to the player
+    (`approach_distance`, the gap between their bodies in metres, about touching), how fast the player pushes one out of
+    the way (`push_speed`, in metres per second) and slides off one they stand on (`slide_off_speed`, in metres per
+    second, above 0), and the highest step (`max_climb`, in metres) and steepest slope (`max_slope`, in degrees, above 0
+    and up to 89) that they walk on, which shape their navigation mesh, how far apart the bodies of a monster and the
+    player may be for it to attack the party (`attack_reach`, in metres, at least `approach_distance` and 0.05 m
+    together, so that a monster that stopped near the player reaches them, and below about 0.2 m, since nothing between
+    the bodies stops an attack, so that monsters don't reach through closed doors), and when they wake (see `Monsters`
+    in `src/nav/monsters.hpp`): how far a dormant monster hears the player (`hear_distance`, in metres, with a path at
+    most twice as long) and sees them (`sight_distance`, in metres), how far a waking monster wakes others
+    (`alert_distance`, in metres, heard as the player is), and how far (`forget_distance`, in metres, at least
+    `hear_distance` and `sight_distance`) and how long (`forget_time`, in seconds) the player must be away for an awake
+    monster to become dormant again. What differs between the types of monsters is in `types`, an object with one object
+    for each type, `skeleton` and `zombie` (`MonsterStats`): the `height` of their bodies in metres (at least 0.15 m,
+    and at most the `height` of the navigation mesh), which should fit the `body_height` of their sprites, so that these
+    have 64 pixels per metre, their fastest `speed` in metres per second and their `acceleration` in metres per second
+    squared, their `max_hp`, the least time between two attacks of a monster (`attack_interval`, in seconds, above 0),
+    and the least and the most hit points that an attack takes from a random living character (`min_damage` and
+    `max_damage`, integers of 1 or more). A zombie is lower than a skeleton, without a head (1.47 m, not 1.7 m), slower
+    (1.4 m/s, not 2 m/s), has more hit points (150, not 100), and deals 3 to 5 damage every 2.5 s rather than 3 to 6
+    every 2 s.
   - `lighting`: the `candlelight` (`color` as linear RGB, `intensity` at 1 m, `range` in metres), the `intensity` and
     `range` of each `torch` and of the `exit`, the `fade_distance` over which lights fade out before they are left out,
     and the `level_ambient_luminance` of the ambient light of the levels that have it. The debug overlay changes the

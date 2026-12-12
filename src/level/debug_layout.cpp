@@ -219,16 +219,18 @@ std::vector<MonsterSpawn> place_monsters(const DebugLayoutConfig& config, const 
                !std::ranges::any_of(world.obstacles(), blocks) && !std::ranges::any_of(world.ramps(), ramp_blocks) &&
                !std::ranges::any_of(spawns, too_near);
     };
-    for (int i = 0; i < config.monster_count; ++i) {
-        for (int attempt = 0; attempt < config.max_attempts_per_block; ++attempt) {
-            if (config.x_max - config.x_min < 2.0f * clearance || config.y_max - config.y_min < 2.0f * clearance) {
-                break;
-            }
-            const glm::vec2 point{random_float(rng, config.x_min + clearance, config.x_max - clearance),
-                                  random_float(rng, config.y_min + clearance, config.y_max - clearance)};
-            if (fits(point)) {
-                spawns.push_back({.position = {point, 0.0f}});
-                break;
+    for (const MonsterType type : kMonsterTypes) {
+        for (int i = 0; i < config.monster_counts.at(monster_type_index(type)); ++i) {
+            for (int attempt = 0; attempt < config.max_attempts_per_block; ++attempt) {
+                if (config.x_max - config.x_min < 2.0f * clearance || config.y_max - config.y_min < 2.0f * clearance) {
+                    break;
+                }
+                const glm::vec2 point{random_float(rng, config.x_min + clearance, config.x_max - clearance),
+                                      random_float(rng, config.y_min + clearance, config.y_max - clearance)};
+                if (fits(point)) {
+                    spawns.push_back({.type = type, .position = {point, 0.0f}});
+                    break;
+                }
             }
         }
     }
@@ -265,8 +267,8 @@ std::string describe(const World& world, std::span<const MonsterSpawn> monsters)
                             degrees(chest.yaw));
     }
     for (const MonsterSpawn& monster : monsters) {
-        info += std::format("{:13} at ({:6.2f}, {:6.2f}, {:4.2f})\n", "Monster", monster.position.x, monster.position.y,
-                            monster.position.z);
+        info += std::format("{:13} at ({:6.2f}, {:6.2f}, {:4.2f}), {}\n", "Monster", monster.position.x,
+                            monster.position.y, monster.position.z, monster_type_name(monster.type));
     }
     return info;
 }

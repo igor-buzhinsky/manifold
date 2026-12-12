@@ -1488,7 +1488,8 @@ Drawbacks:
 
 Status: **ACCEPTED**. Since 2026-12-05, monsters stop next to the player rather than 0.5 m away, and the crowd doesn't
 keep them apart near the player, see "Monsters near the player walk to a point beside them" below. Since 2026-12-12,
-the player is 1.7 m tall, and monsters are 1.7 m tall, so standing on a monster needs 3.4 m.
+the player is 1.7 m tall, and skeletons are 1.7 m tall, so standing on one needs 3.4 m; zombies, also since
+2026-12-12, are 1.47 m tall, so standing on one needs 3.17 m, see "Types of monsters" below.
 
 Decision: the player collides with the bodies of the monsters, as upright cylinders, in `move_and_slide()`
 (`Blockers::bodies`). The contact with another body pushes sideways, or up onto it where that is shorter, never down. A
@@ -1604,7 +1605,8 @@ Drawbacks:
 
 ## 2026-12-05: Monsters attack the party when their bodies touch, with a cooldown per monster
 
-Status: **ACCEPTED**.
+Status: **ACCEPTED**. Since 2026-12-12, `attack_interval`, `min_damage` and `max_damage` are of each type of monsters:
+the values below are a skeleton's, and a zombie attacks every 2.5 s for 3 to 5, see "Types of monsters" below.
 
 Decision: a monster attacks when the horizontal gap between its body and the player's is at most `attack_reach`
 (0.15 m) and their heights overlap by more than touching. Each monster attacks at most once per `attack_interval`
@@ -1691,6 +1693,8 @@ Drawbacks:
 
 Status: **ACCEPTED**. Since 2026-12-12, monsters start a level facing random directions, see the drawbacks, and are
 1.7 m tall, 109 pixels, stretched vertically, in pictures of 214 x 123 pixels, see "Monsters are 1.7 m tall" below.
+Zombies of Flare joined the skeletons as a second type of monsters, with their own sprites, without heads, 1.47 m and
+94 pixels tall, see "Types of monsters" below.
 
 Decision: monsters are drawn as upright billboards with pictures rendered ahead of time from Blender models, first the
 skeleton of Flare for all monsters. `scripts/render_monster_sprites.py` runs inside Blender without its window and
@@ -1713,7 +1717,7 @@ Gains:
 - The sprites are made again by one command, so the height in pixels, the light or the choice of frames can change
   later without drawing anything.
 - No 3D models, skeletons or animation code in the game: a monster is one quad, lit like the bags, and its pictures are
-  one array texture.
+  one array texture (one per type of monsters since 2026-12-12).
 - The JSON file keeps frames and timings out of the code, so they can be tuned, and other monsters added, without
   building the game.
 - Rendering at the size that is drawn keeps the files small (0.9 MB for 100 sprites) and needs no scaling when they
@@ -1839,9 +1843,10 @@ Drawbacks:
 
 ## 2026-12-12: Water slows monsters down in the proportion that it slows the player's walking
 
-Status: **ACCEPTED**.
+Status: **ACCEPTED**. Since monsters have types (see "Types of monsters" below), the speed is that of each type,
+`MonsterStats::speed`, which this factor slows down alike: zombies are the first monsters of another speed.
 
-Decision: a monster's fastest speed is `MonsterConfig::speed` times a factor of the depth of the water at its feet, as a
+Decision: a monster's fastest speed is its speed on dry ground times a factor of the depth of the water at its feet, as a
 part of its height, the same factor that slows the player's walking (`WadingSlowdown`): from 1 on dry ground down to
 `swim_speed / walk_speed` (1.2 / 2.5 = 0.48) at `swim_depth` (80%) and deeper. The monsters set it for each agent of
 the crowd before each update (`Monsters::set_water()`).
@@ -1896,7 +1901,9 @@ Drawbacks:
 
 ## 2026-12-12: Monsters are 1.7 m tall, stretched vertically, with frames lifted onto the ground
 
-Status: **ACCEPTED**.
+Status: **ACCEPTED**. Since types of monsters, also on 2026-12-12, each type has its own height, the skeleton's in
+`monsters.types.skeleton.height`, and `monsters.height` is the height that the navigation mesh is made for; the
+headless zombie is 1.47 m tall, see "Types of monsters" below.
 
 Decision: the skeleton is rendered 109 pixels high, the 1.7 m of a monster's body (`monsters.height`) at the 64 pixels
 per metre of the walls, by stretching the model vertically by 1.0686 (109 / 102) when rendering
@@ -1925,3 +1932,57 @@ Drawbacks:
   directions its feet float a pixel above the floor (frames 6, 8 and 10 of the walk from 2 to 4 directions).
 - Taller monsters need more room for a player who stands on them (3.4 m), and Burning Hands reaches a monster 1.5 m
   away from a view about 4° higher; dropping off a line of monsters in a narrow passage takes 2.04 s instead of 1.70 s.
+
+## 2026-12-12: Types of monsters share their navigation mesh and senses, and differ in their stats, heights and sprites
+
+Status: **ACCEPTED**.
+
+Decision: monsters have a type (`MonsterType`): skeletons, as before, and zombies, rendered from the zombie of Flare
+with red blood and without its head, whose face has no features, with its neck closed by the material of its wounds.
+What differs between types is in `MonsterStats`, by type under `monsters.types` of `data/constants.json`: the height of
+the body, speed, acceleration, hit points, time between attacks and damage. A zombie walks at 1.4 m/s rather than 2 m/s,
+has 150 hit points rather than 100, and deals 3 to 5 damage every 2.5 s rather than 3 to 6 every 2 s, so it is easy to
+outrun and slow to kill, but hurts less. Its body is 1.47 m tall, up to its neck, rather than 1.7 m, for collisions, its
+eyes and the water that slows it down, and its sprites give the 94 pixels up to its neck as `body_height`, so that they
+are drawn at the same 64 pixels per metre. The radius of the body, the height that the navigation mesh is made for
+(`monsters.height`, 1.7 m, at least that of each type), the steps and slopes they walk on, the reach of attacks,
+hearing, sight and forgetting stay shared, in `monsters`. Each type has its own sprites, under its name in
+`MONSTER_SPRITES` of the asset mapping, and the renderer draws each type from its own array texture. For now, only the
+debug layout has zombies, with `monster_counts` by type (3 skeletons and 3 zombies); room levels keep 30 skeletons.
+Saves write each monster's type; in older saves, a monster of the level gets the type of its spawn, and an added monster
+is a skeleton. So an older save of the debug layout, which had 5 skeletons, loads its fourth and fifth monsters as
+zombies, with a zombie's hit points, as the level's spawns are now 3 skeletons and 3 zombies.
+
+Gains:
+
+- One navigation mesh and one crowd serve all monsters, since they have one body, and the separation, the pushing and
+  the attacks that depend on the bodies stay as they were tested.
+- The differences that make types play differently (speed, toughness, damage) are tuned in the data files without
+  building the game.
+- Another type no wider or taller than the others needs only its sprites, its stats and a name.
+- A headless zombie is as tall as it looks: the player doesn't stand on, or burn, the air above its neck.
+
+Rejected alternatives:
+
+- **A full `MonsterConfig` per type**, with its own body and senses: bodies of other widths, or that need more
+  headroom, need a navigation mesh, and a crowd, for each size, which isn't worth it while both types are humans.
+- **A navigation mesh for 1.47 m bodies too**: it would let zombies walk where only they fit, under overhangs lower
+  than 1.7 m, which levels hardly have, at the cost of a second mesh and crowd.
+- **The same height of 1.7 m for all bodies**: a zombie's body would reach 0.23 m above its neck, where the player
+  would stand on or burn nothing that is seen.
+- **Types as data only**, named in the data files without an enum in code: saves, the console and the asset mapping
+  would need to check names against the data files, and code that treats a type specially, such as which types room
+  levels place, would compare strings.
+- **One array texture for the sprites of all types**: the layers of an array texture have one size, and the zombie's
+  pictures (104 x 124 pixels) are smaller than the skeleton's (214 x 123), so they would be padded to the largest.
+- **The dark zombie of Flare, with green blood**: the file has it selected, but Flare's ordinary zombie is the
+  red-blooded one; the dark one may become a recolored type later.
+
+Drawbacks:
+
+- A type can't be wider or taller than the mesh is made for, e.g. a giant, until meshes for more sizes are built, and
+  a lower type, e.g. a zombie or a rat, keeps out of places that are too low for a 1.7 m monster.
+- The height of a type and the `body_height` of its sprites must fit together, for the same pixels per metre, which
+  a test checks for the defaults.
+- Monsters are drawn in one draw call per type, and copied by type every frame, which is cheap for tens of monsters.
+- All types have the same sounds, and a zombie hears and sees as far as a skeleton.

@@ -820,7 +820,8 @@ GLuint create_shadow_framebuffer(GLuint shadow_maps) {
 
 }  // namespace
 
-Renderer::Renderer(const World& world, const Image& texture, std::span<const Image> bags, const MonsterArt& monsters)
+Renderer::Renderer(const World& world, const Image& texture, std::span<const Image> bags,
+                   std::span<const MonsterArt> monsters)
     : program_(link_program(kVertexShader, lit_fragment_shader(kFragmentShaderStart, kFragmentShaderEnd).c_str())),
       texture_(upload_texture(texture)),
       flame_program_(link_program(kFlameVertexShader, with_water(kFlameFragmentShader).c_str())),
@@ -839,14 +840,16 @@ Renderer::Renderer(const World& world, const Image& texture, std::span<const Ima
       marker_program_(link_program(kMarkerVertexShader, kMarkerFragmentShader)),
       sprite_program_(link_program(kSpriteVertexShader,
                                    lit_fragment_shader(kSpriteFragmentShaderStart, kSpriteFragmentShaderEnd).c_str())),
-      monster_texture_(upload_sprite_textures(monsters.images)),
-      monster_sprites_(monsters.sprites),
-      monster_layers_(monsters.images.size()),
-      monster_width_(monsters.images.empty() ? 1 : monsters.images.front().width),
-      monster_height_(monsters.images.empty() ? 1 : monsters.images.front().height),
       water_program_(link_program(kWaterVertexShader,
                                   lit_fragment_shader(kWaterFragmentShaderStart, kWaterFragmentShaderEnd).c_str())),
       bounds_(world.bounds()) {
+    for (const MonsterArt& art : monsters) {
+        monster_textures_.push_back({.texture = upload_sprite_textures(art.images),
+                                     .sprites = art.sprites,
+                                     .layers = art.images.size(),
+                                     .width = art.images.empty() ? 1 : art.images.front().width,
+                                     .height = art.images.empty() ? 1 : art.images.front().height});
+    }
     for (const Image& bag : bags) {
         bag_textures_.push_back(upload_sprite_textures(std::span(&bag, 1)));
         bag_aspects_.push_back(bag.height > 0 ? static_cast<float>(bag.width) / static_cast<float>(bag.height) : 1.0f);
@@ -966,7 +969,9 @@ Renderer::Renderer(const World& world, const Image& texture, std::span<const Ima
 
 Renderer::~Renderer() {
     glDeleteTextures(static_cast<GLsizei>(bag_textures_.size()), bag_textures_.data());
-    glDeleteTextures(1, &monster_texture_);
+    for (const MonsterTexture& monster : monster_textures_) {
+        glDeleteTextures(1, &monster.texture);
+    }
     glDeleteBuffers(1, &sprite_buffer_);
     glDeleteVertexArrays(1, &sprite_vertex_array_);
     glDeleteProgram(sprite_program_);
@@ -1178,11 +1183,22 @@ void Renderer::draw_sprites(const Camera& camera, const glm::mat4& view_projecti
         const glm::vec3 facing = glm::cross(right, upright);
         glUniform3fv(glGetUniformLocation(sprite_program_, "u_normal"), 1, glm::value_ptr(facing));
         glUniform3fv(glGetUniformLocation(sprite_program_, "u_up"), 1, glm::value_ptr(upright));
-        const std::vector<SpriteInstance> instances =
-            monster_sprites(monster_views(monsters, monster_sprites_, camera.position), monster_width_, monster_height_,
-                            monster_layers_);
-        if (!instances.empty()) {
-            draw(monster_texture_, instances);
+        // Each type of monsters has its own pictures, so they are drawn by type.
+        std::vector<Monster> of_type;
+        for (std::size_t type = 0; type < monster_textures_.size(); ++type) {
+            of_type.clear();
+            for (const Monster& monster : monsters) {
+                if (monster_type_index(monster.type) == type) {
+                    of_type.push_back(monster);
+                }
+            }
+            const MonsterTexture& pictures = monster_textures_[type];
+            const std::vector<SpriteInstance> instances =
+                monster_sprites(monster_views(of_type, pictures.sprites, camera.position), pictures.width,
+                                pictures.height, pictures.layers);
+            if (!instances.empty()) {
+                draw(pictures.texture, instances);
+            }
         }
     }
     glEnable(GL_CULL_FACE);

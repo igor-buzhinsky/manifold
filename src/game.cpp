@@ -192,9 +192,9 @@ void Game::update_monsters(float dt) {
         return;
     }
     for (const std::size_t monster : monsters_->attack(dt, player_.body())) {
-        const std::optional<MonsterHit> hit = hurt_party([this](std::span<Character> party) {
-            return apply_monster_attack(party, monster_config_, attack_random_);
-        });
+        const MonsterStats& stats = monster_config_.stats(monsters_->monsters()[monster].type);
+        const std::optional<MonsterHit> hit = hurt_party(
+            [this, &stats](std::span<Character> party) { return apply_monster_attack(party, stats, attack_random_); });
         if (hit) {
             monster_attacks_.push_back(monster);
         }
@@ -360,7 +360,9 @@ void Game::load(const SavedGame& save) {
     // spawns, and saved ones beyond the level's are left out.
     for (std::size_t i = 0; i < std::min(progress.monsters.size(), this->monsters().size()); ++i) {
         const SavedMonster& monster = progress.monsters[i];
-        monsters_->place(i, {.position = monster.position,
+        // Saves made before monsters had types leave each monster of the level the type of its spawn.
+        monsters_->place(i, {.type = monster.type.value_or(this->monsters()[i].type),
+                             .position = monster.position,
                              .hp = monster.hp,
                              .attack_cooldown = monster.attack_cooldown,
                              .facing = monster.facing,
@@ -368,7 +370,9 @@ void Game::load(const SavedGame& save) {
     }
     std::size_t left_out = 0;
     for (const SavedMonster& monster : progress.added_monsters) {
-        if (!add_monster({.position = monster.position,
+        // Saves made before monsters had types added only skeletons.
+        if (!add_monster({.type = monster.type.value_or(MonsterType::kSkeleton),
+                          .position = monster.position,
                           .hp = monster.hp,
                           .attack_cooldown = monster.attack_cooldown,
                           .facing = monster.facing,
@@ -393,7 +397,7 @@ std::optional<std::size_t> Game::add_monster(const MonsterPlacement& placement) 
     }
 }
 
-std::optional<std::size_t> Game::spawn_monster(const glm::vec3& position, bool awake) {
+std::optional<std::size_t> Game::spawn_monster(MonsterType type, const glm::vec3& position, bool awake) {
     if (!monsters_) {
         monsters_ = std::make_unique<Monsters>(level_.world, monster_config_, std::span<const MonsterSpawn>());
     }
@@ -403,8 +407,12 @@ std::optional<std::size_t> Game::spawn_monster(const glm::vec3& position, bool a
     }
     const glm::vec2 to_player = glm::vec2(player_.position()) - glm::vec2(*point);
     const float facing = to_player == glm::vec2(0.0f) ? 0.0f : std::atan2(to_player.y, to_player.x);
-    return add_monster(
-        {.position = *point, .hp = monster_config_.max_hp, .attack_cooldown = 0.0f, .facing = facing, .awake = awake});
+    return add_monster({.type = type,
+                        .position = *point,
+                        .hp = monster_config_.stats(type).max_hp,
+                        .attack_cooldown = 0.0f,
+                        .facing = facing,
+                        .awake = awake});
 }
 
 SavedGame Game::level_start_save() const {
@@ -448,7 +456,8 @@ SavedGame Game::progress_save() const {
         const Monster& monster = all[i];
         // Those of the level, then the added ones.
         std::vector<SavedMonster>& list = i < monsters_->spawn_count() ? progress.monsters : progress.added_monsters;
-        list.push_back({.position = monster.position,
+        list.push_back({.type = monster.type,
+                        .position = monster.position,
                         .hp = monster.hp,
                         .attack_cooldown = monster.attack_cooldown,
                         .facing = monster.facing,

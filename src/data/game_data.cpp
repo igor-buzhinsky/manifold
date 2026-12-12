@@ -363,7 +363,12 @@ void read_debug(FieldReader& reader, DebugLayoutConfig& debug) {
     reader.number("torch_spacing", debug.torch_spacing, kPositive);
     reader.number("torch_height", debug.torch_height, kNonNegative);
     reader.number("torches_per_chest", debug.torches_per_chest, kSmallCount);
-    reader.number("monster_count", debug.monster_count, kSmallCount);
+    FieldReader counts = reader.object("monster_counts");
+    for (const MonsterType type : kMonsterTypes) {
+        const std::string name(monster_type_name(type));
+        counts.number(name.c_str(), debug.monster_counts.at(monster_type_index(type)), kSmallCount);
+    }
+    counts.finish();
     reader.number("monster_min_start_distance", debug.monster_min_start_distance, kNonNegative);
     reader.number("monster_clearance", debug.monster_clearance, kPositive);
     reader.order("x_min", debug.x_min, "x_max", debug.x_max, true);
@@ -539,19 +544,12 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     FieldReader monsters = file.object("monsters");
     monsters.number("radius", game.monsters.radius, kPositive);
     monsters.number("height", game.monsters.height, kNavBodyHeight);
-    monsters.number("speed", game.monsters.speed, kPositive);
-    monsters.number("acceleration", game.monsters.acceleration, kPositive);
-    monsters.number("max_hp", game.monsters.max_hp, kCount);
     monsters.number("approach_distance", game.monsters.approach_distance, kNonNegative);
     monsters.number("push_speed", game.monsters.push_speed, kNonNegative);
     monsters.number("slide_off_speed", game.monsters.slide_off_speed, kPositive);
     monsters.number("max_climb", game.monsters.max_climb, kNonNegative);
     monsters.number("max_slope", game.monsters.max_slope, kSlopeDegrees);
     monsters.number("attack_reach", game.monsters.attack_reach, kNonNegative);
-    monsters.number("attack_interval", game.monsters.attack_interval, kPositive);
-    monsters.number("min_damage", game.monsters.min_damage, kCount);
-    monsters.number("max_damage", game.monsters.max_damage, kCount);
-    monsters.order("min_damage", game.monsters.min_damage, "max_damage", game.monsters.max_damage);
     monsters.number("hear_distance", game.monsters.hear_distance, kNonNegative);
     monsters.number("sight_distance", game.monsters.sight_distance, kNonNegative);
     monsters.number("forget_distance", game.monsters.forget_distance, kNonNegative);
@@ -563,6 +561,26 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
                    std::format("has attack_reach below approach_distance + {:g}, so that monsters that stop near the "
                                "player can't reach them",
                                kMonsterResumeGap));
+    FieldReader types = monsters.object("types");
+    for (const MonsterType type : kMonsterTypes) {
+        const std::string name(monster_type_name(type));
+        MonsterStats& stats = game.monsters.stats(type);
+        FieldReader reader = types.object(name.c_str());
+        reader.number("height", stats.height, kNavBodyHeight);
+        reader.number("speed", stats.speed, kPositive);
+        reader.number("acceleration", stats.acceleration, kPositive);
+        reader.number("max_hp", stats.max_hp, kCount);
+        reader.number("attack_interval", stats.attack_interval, kPositive);
+        reader.number("min_damage", stats.min_damage, kCount);
+        reader.number("max_damage", stats.max_damage, kCount);
+        reader.order("min_damage", stats.min_damage, "max_damage", stats.max_damage);
+        reader.check(stats.height <= game.monsters.height,
+                     std::format("has a height of {:g} m, above monsters.height {:g} m, for which the navigation mesh "
+                                 "is made",
+                                 stats.height, game.monsters.height));
+        reader.finish();
+    }
+    types.finish();
     monsters.finish();
 
     FieldReader objects = file.object("level_objects");

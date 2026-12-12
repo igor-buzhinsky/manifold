@@ -28,6 +28,7 @@
 #include "util/text_file.hpp"
 #include "util/utf8_path.hpp"
 #include "world/door.hpp"
+#include "world/monster.hpp"
 #include "world/player.hpp"
 
 namespace manifold {
@@ -347,6 +348,18 @@ SavedItemPile parse_pile(const nlohmann::json& object) {
     return pile;
 }
 
+/// The names of all types of monsters, e.g. "skeleton or zombie", for errors.
+std::string monster_type_names() {
+    std::string names;
+    for (std::size_t i = 0; i < kMonsterTypes.size(); ++i) {
+        if (i > 0) {
+            names += i + 1 == kMonsterTypes.size() ? " or " : ", ";
+        }
+        names += monster_type_name(kMonsterTypes.at(i));
+    }
+    return names;
+}
+
 /// Reads a monster of the progress of a save.
 ///
 /// \throws std::runtime_error if a field is missing or wrong.
@@ -355,6 +368,13 @@ SavedMonster parse_monster(const nlohmann::json& object) {
         throw_invalid("monster", object, "an object");
     }
     SavedMonster monster;
+    // Saves made before monsters had types don't tell them.
+    if (const auto type = object.find("type"); type != object.end()) {
+        monster.type = type->is_string() ? parse_monster_type(type->get<std::string>()) : std::nullopt;
+        if (!monster.type) {
+            throw_invalid("type", *type, monster_type_names().c_str());
+        }
+    }
     const std::array<float, 3> position = parse_floats<3>(object, "position");
     monster.position = {position[0], position[1], position[2]};
     const nlohmann::json& hp = field(object, "hp");
@@ -510,11 +530,16 @@ nlohmann::ordered_json progress_to_json(const LevelProgress& progress) {
          {std::pair{"monsters", &progress.monsters}, std::pair{"added_monsters", &progress.added_monsters}}) {
         nlohmann::ordered_json monsters = nlohmann::ordered_json::array();
         for (const SavedMonster& monster : *list) {
-            monsters.push_back({{"position", {monster.position.x, monster.position.y, monster.position.z}},
-                                {"hp", monster.hp},
-                                {"attack_cooldown", monster.attack_cooldown},
-                                {"facing", monster.facing},
-                                {"awake", monster.awake}});
+            nlohmann::ordered_json entry = nlohmann::ordered_json::object();
+            if (monster.type) {
+                entry["type"] = std::string(monster_type_name(*monster.type));
+            }
+            entry["position"] = {monster.position.x, monster.position.y, monster.position.z};
+            entry["hp"] = monster.hp;
+            entry["attack_cooldown"] = monster.attack_cooldown;
+            entry["facing"] = monster.facing;
+            entry["awake"] = monster.awake;
+            monsters.push_back(std::move(entry));
         }
         json[name] = std::move(monsters);
     }

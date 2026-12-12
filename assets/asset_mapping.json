@@ -300,9 +300,10 @@
   "ITEM_PILE_SPRITES": [
     "sprites/item_piles/opengameart-org-bag-icon/bag.png"
   ],
-  "MONSTER_SPRITES": [
-    "sprites/monsters/github-com-flare-game-art-src-skeleton/skeleton.json"
-  ],
+  "MONSTER_SPRITES": {
+    "skeleton": "sprites/monsters/github-com-flare-game-art-src-skeleton/skeleton.json",
+    "zombie": "sprites/monsters/github-com-flare-game-art-src-zombie/zombie.json"
+  },
   "ITEM_ICONS": {
     "small_diamond": "inventory/gems/opengameart-org-six-grades-of-gems/diamond-small.png",
     "large_diamond": "inventory/gems/opengameart-org-six-grades-of-gems/diamond-large.png",

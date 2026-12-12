@@ -13,7 +13,7 @@ namespace manifold {
 /// What an attack of a monster did to the party, see apply_monster_attack().
 struct MonsterHit {
     std::size_t character = 0;  ///< Index of the character that was hurt, in the party.
-    /// The damage dealt, in hit points, from MonsterConfig::min_damage to MonsterConfig::max_damage, also beyond the
+    /// The damage dealt, in hit points, from MonsterStats::min_damage to MonsterStats::max_damage, also beyond the
     /// hit points the character had left.
     int damage = 0;
 
@@ -21,9 +21,10 @@ struct MonsterHit {
 };
 
 /// Hurts a living character of `party`, chosen uniformly at random among them, by a uniformly random damage from
-/// `config.min_damage` to `config.max_damage`, down to 0 hit points. Draws the character first, then the damage.
+/// `stats.min_damage` to `stats.max_damage` of the monster that attacks, down to 0 hit points. Draws the character
+/// first, then the damage.
 ///
 /// \return What was done, or nothing, without drawing random numbers, if all characters are dead.
-std::optional<MonsterHit> apply_monster_attack(std::span<Character> party, const MonsterConfig& config, Rng& rng);
+std::optional<MonsterHit> apply_monster_attack(std::span<Character> party, const MonsterStats& stats, Rng& rng);
 
 }  // namespace manifold

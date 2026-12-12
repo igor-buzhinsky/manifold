@@ -76,16 +76,18 @@ void run(
 
 TEST(MonstersTest, MonstersStartAtTheirSpawnsWithFullHitPoints) {
     const MonsterConfig config;
-    const std::vector<MonsterSpawn> spawns{{.position = {5.0f, 5.0f, 0.0f}}, {.position = {-5.0f, 2.0f, 0.0f}}};
+    const std::vector<MonsterSpawn> spawns{{.position = {5.0f, 5.0f, 0.0f}},
+                                           {.type = MonsterType::kZombie, .position = {-5.0f, 2.0f, 0.0f}}};
     const Monsters monsters(empty_world(), config, spawns);
     ASSERT_EQ(monsters.monsters().size(), 2U);
     for (std::size_t i = 0; i < spawns.size(); ++i) {
         const Monster& monster = monsters.monsters()[i];
         EXPECT_LT(glm::distance(monster.position, spawns[i].position), 0.1f);
-        EXPECT_EQ(monster.hp, config.max_hp);
-        EXPECT_EQ(monster.max_hp, config.max_hp);
+        EXPECT_EQ(monster.type, spawns[i].type);
+        EXPECT_EQ(monster.hp, config.stats(spawns[i].type).max_hp);
+        EXPECT_EQ(monster.max_hp, config.stats(spawns[i].type).max_hp);
         EXPECT_EQ(monster.radius, config.radius);
-        EXPECT_EQ(monster.height, config.height);
+        EXPECT_EQ(monster.height, config.stats(spawns[i].type).height);
         EXPECT_EQ(monster.velocity, glm::vec3(0.0f));
     }
 }
@@ -101,8 +103,9 @@ TEST(MonstersTest, MonstersApproachThePlayerAndStopNearThem) {
             fastest = std::max(fastest, glm::length(monster.velocity));
         }
     });
-    EXPECT_LE(fastest, config.speed + 1e-3f);
-    EXPECT_GT(fastest, config.speed / 2.0f);
+    const float speed = config.stats(MonsterType::kSkeleton).speed;
+    EXPECT_LE(fastest, speed + 1e-3f);
+    EXPECT_GT(fastest, speed / 2.0f);
     for (const Monster& monster : monsters.monsters()) {
         // A monster stops within its approach distance, and slows down over a little more.
         EXPECT_LE(gap(monster, player), config.approach_distance + 0.05f);
@@ -111,11 +114,12 @@ TEST(MonstersTest, MonstersApproachThePlayerAndStopNearThem) {
     }
 }
 
-/// The fastest horizontal speed of a monster of `config` while it walks for 3 s towards a player 8 m away, at the
-/// origin, in water that slows walking down to half at half the height, `depth` metres deep at its feet, or without
-/// water.
-float fastest_in_water(const MonsterConfig& config, std::optional<float> depth) {
-    Monsters monsters(empty_world(), config, std::vector<MonsterSpawn>{{.position = {8.0f, 0.0f, 0.0f}}});
+/// The fastest horizontal speed of a monster of `config` and type `type` while it walks for 3 s towards a player 8 m
+/// away, at the origin, in water that slows walking down to half at half the height, `depth` metres deep at its feet,
+/// or without water.
+float fastest_in_water(const MonsterConfig& config, std::optional<float> depth,
+                       MonsterType type = MonsterType::kSkeleton) {
+    Monsters monsters(empty_world(), config, std::vector<MonsterSpawn>{{.type = type, .position = {8.0f, 0.0f, 0.0f}}});
     // The mesh is a little above the floor.
     const float feet = monsters.monsters()[0].position.z;
     monsters.set_water(depth ? std::optional(feet + *depth) : std::nullopt, {.full_depth = 0.5f, .slowest = 0.5f});
@@ -127,8 +131,8 @@ float fastest_in_water(const MonsterConfig& config, std::optional<float> depth) 
 
 TEST(MonstersTest, WaterSlowsMonstersDownWithItsDepth) {
     MonsterConfig config;
-    config.speed = 2.0f;
-    config.height = 1.6f;
+    config.stats(MonsterType::kSkeleton).speed = 2.0f;
+    config.stats(MonsterType::kSkeleton).height = 1.6f;
     EXPECT_NEAR(fastest_in_water(config, std::nullopt), 2.0f, 0.01f);
     EXPECT_NEAR(fastest_in_water(config, -1.0f), 2.0f, 0.01f);  // Below the feet.
     EXPECT_NEAR(fastest_in_water(config, 0.4f), 1.5f, 0.01f);   // A quarter of the height: half the slowdown.
@@ -138,10 +142,26 @@ TEST(MonstersTest, WaterSlowsMonstersDownWithItsDepth) {
 
 TEST(MonstersTest, WaterSlowsMonstersDownInProportionToTheirSpeed) {
     MonsterConfig config;
-    config.speed = 3.0f;
-    config.height = 1.6f;
+    config.stats(MonsterType::kSkeleton).speed = 3.0f;
+    config.stats(MonsterType::kSkeleton).height = 1.6f;
     EXPECT_NEAR(fastest_in_water(config, 0.4f), 2.25f, 0.01f);
     EXPECT_NEAR(fastest_in_water(config, 3.0f), 1.5f, 0.01f);
+}
+
+TEST(MonstersTest, EachTypeWalksAtItsOwnSpeedAndIsSlowedDownByTheWaterAtItsOwnHeight) {
+    const MonsterConfig config;
+    ASSERT_LT(config.stats(MonsterType::kZombie).speed, config.stats(MonsterType::kSkeleton).speed);
+    ASSERT_LT(config.stats(MonsterType::kZombie).height, config.stats(MonsterType::kSkeleton).height);
+    for (const MonsterType type : kMonsterTypes) {
+        const MonsterStats& stats = config.stats(type);
+        EXPECT_NEAR(fastest_in_water(config, std::nullopt, type), stats.speed, 0.01f) << monster_type_name(type);
+        // Half its height: the full slowdown.
+        EXPECT_NEAR(fastest_in_water(config, 0.5f * stats.height, type), stats.speed / 2.0f, 0.01f)
+            << monster_type_name(type);
+        // A quarter of its height: half the slowdown.
+        EXPECT_NEAR(fastest_in_water(config, 0.25f * stats.height, type), 0.75f * stats.speed, 0.01f)
+            << monster_type_name(type);
+    }
 }
 
 TEST(MonstersTest, AMonsterFacesTheWayItWalksAndThenThePlayer) {
@@ -330,7 +350,7 @@ TEST(MonstersTest, AMonsterOnAnObstacleThatDisappearsLandsOnTheFloorBelow) {
     EXPECT_EQ(monster.hit_flash, kMonsterHitFlash);
     EXPECT_EQ(monster.attack_time, 0.0f);
     EXPECT_EQ(monster.facing, facing);
-    EXPECT_EQ(monster.hp, MonsterConfig{}.max_hp - 10);
+    EXPECT_EQ(monster.hp, MonsterConfig{}.stats(MonsterType::kSkeleton).max_hp - 10);
     EXPECT_FALSE(monster.walking);
     run(monsters, player, 8.0f);
     EXPECT_LT(gap(monsters.monsters()[0], player), MonsterConfig{}.approach_distance + 0.05f);
@@ -389,7 +409,7 @@ TEST(MonstersTest, APlacedMonsterStandsStillWithItsHitPoints) {
     EXPECT_EQ(monsters.monsters()[0].velocity, glm::vec3(0.0f));
     EXPECT_EQ(monsters.monsters()[0].hp, 40);
     monsters.place(0, {.position = {2.0f, 7.0f, 0.0f}, .hp = 1000, .facing = 0.0f});
-    EXPECT_EQ(monsters.monsters()[0].hp, MonsterConfig{}.max_hp);
+    EXPECT_EQ(monsters.monsters()[0].hp, MonsterConfig{}.stats(MonsterType::kSkeleton).max_hp);
     monsters.place(0, {.position = {2.0f, 7.0f, 0.0f}, .hp = -5, .facing = 0.0f});
     EXPECT_EQ(monsters.monsters()[0].hp, 0);
     EXPECT_THROW(monsters.place(1, {.position = {0.0f, 0.0f, 0.0f}, .hp = 10, .facing = 0.0f}), std::out_of_range);
@@ -399,7 +419,7 @@ TEST(MonstersTest, AHurtMonsterLosesHitPointsAndShowsWhiteForAWhile) {
     Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {5.0f, 0.0f, 0.0f}}});
     EXPECT_FALSE(monsters.hurt(0, 35));
     const Monster& monster = monsters.monsters()[0];
-    EXPECT_EQ(monster.hp, MonsterConfig{}.max_hp - 35);
+    EXPECT_EQ(monster.hp, MonsterConfig{}.stats(MonsterType::kSkeleton).max_hp - 35);
     EXPECT_TRUE(monster.alive());
     EXPECT_FLOAT_EQ(monster.hit_flash, kMonsterHitFlash);
     const VerticalCylinder player = player_at({-5.0f, 0.0f, 0.0f});
@@ -609,6 +629,7 @@ TEST(MonstersTest, ADormantMonsterStandsUntilItSeesThePlayer) {
     Monsters monsters(large_world(), MonsterConfig{},
                       std::vector<MonsterSpawn>{{.position = {20.0f, 0.0f, 0.0f}, .facing = 1.0f}});
     const VerticalCylinder player = player_at({0.0f, 0.0f, 0.0f});
+    const float height = MonsterConfig{}.stats(MonsterType::kSkeleton).height;
     ASSERT_FALSE(monsters.monsters()[0].awake);
     EXPECT_EQ(monsters.monsters()[0].facing, 1.0f);
     const glm::vec3 start = monsters.monsters()[0].position;
@@ -623,10 +644,27 @@ TEST(MonstersTest, ADormantMonsterStandsUntilItSeesThePlayer) {
         return true;
     });
     ASSERT_EQ(looks.size(), 1U);
-    EXPECT_EQ(looks[0].first, start + glm::vec3(0.0f, 0.0f, kMonsterEyeHeight * MonsterConfig{}.height));
+    EXPECT_EQ(looks[0].first, start + glm::vec3(0.0f, 0.0f, kMonsterEyeHeight * height));
     EXPECT_EQ(looks[0].second, eyes_of(player));
     EXPECT_TRUE(monsters.monsters()[0].awake);
     EXPECT_LT(monsters.monsters()[0].position.x, 19.0f);
+}
+
+TEST(MonstersTest, AMonsterLooksFromTheEyesOfItsOwnHeight) {
+    const MonsterConfig config;
+    const float height = config.stats(MonsterType::kZombie).height;
+    ASSERT_LT(height, config.height);
+    Monsters monsters(large_world(), config,
+                      std::vector<MonsterSpawn>{{.type = MonsterType::kZombie, .position = {20.0f, 0.0f, 0.0f}}});
+    EXPECT_EQ(monsters.monsters()[0].height, height);
+    const glm::vec3 start = monsters.monsters()[0].position;
+    std::vector<glm::vec3> eyes;
+    run_seeing(monsters, player_at({0.0f, 0.0f, 0.0f}), 1.0f, [&eyes](const glm::vec3& from, const glm::vec3&) {
+        eyes.push_back(from);
+        return false;
+    });
+    ASSERT_FALSE(eyes.empty());
+    EXPECT_EQ(eyes.front(), start + glm::vec3(0.0f, 0.0f, kMonsterEyeHeight * height));
 }
 
 TEST(MonstersTest, DormantMonstersLookOutOnlyNowAndThen) {
@@ -712,7 +750,7 @@ TEST(MonstersTest, AMonsterForgetsAPlayerFarAwayForLong) {
     MonsterConfig config;
     config.forget_distance = 20.0f;
     config.forget_time = 2.0f;
-    config.speed = 0.01f;  // So that it stays far.
+    config.stats(MonsterType::kSkeleton).speed = 0.01f;  // So that it stays far.
     Monsters monsters(large_world(), config,
                       std::vector<MonsterSpawn>{{.position = {-30.0f, 0.0f, 0.0f}, .awake = true}});
     run_seeing(monsters, player_at({0.0f, 0.0f, 0.0f}), 1.5f, kSeesNothing);
@@ -742,7 +780,7 @@ TEST(MonstersTest, MonstersCanBeAddedWhileTheCrowdHasRoom) {
     EXPECT_EQ(added.facing, 0.5f);
     EXPECT_TRUE(added.awake);
     EXPECT_FALSE(monsters.monsters()[2].awake);
-    EXPECT_EQ(added.hp, MonsterConfig{}.max_hp);
+    EXPECT_EQ(added.hp, MonsterConfig{}.stats(MonsterType::kSkeleton).max_hp);
     EXPECT_THROW(monsters.add({.position = {0.0f, -20.0f, 0.0f}, .hp = 100}), std::length_error);
     // A dead one needs no room.
     EXPECT_EQ(monsters.add({.position = {0.0f, -25.0f, 0.0f}, .hp = 0}), kMaxAddedMonsters + 1);
@@ -762,9 +800,10 @@ TEST(MonstersTest, APlacedMonsterIsAwakeAsPlaced) {
     EXPECT_FALSE(monsters.monsters()[0].awake);
 }
 
-GameConfig config_with_monsters(int count) {
+/// A config whose debug levels have `skeletons` skeletons and `zombies` zombies.
+GameConfig config_with_monsters(int skeletons, int zombies = 0) {
     GameConfig config;
-    config.level.debug.monster_count = count;
+    config.level.debug.monster_counts = {skeletons, zombies};
     return config;
 }
 
@@ -945,16 +984,18 @@ TEST(GameMonstersTest, TheWaterOfTheLevelSlowsMonstersDownAsItSlowsThePlayer) {
     // Half the height of the monster deep at its feet, which are a little above the floor, on the mesh. Walking slows
     // down to the swimming speed at WaterMovementConfig::swim_depth, so here by a part of that.
     const float depth = 0.5f;
-    game.set_water_level(game.monsters()[0].position.z + (depth * config.monsters.height));
+    game.set_water_level(game.monsters()[0].position.z +
+                         (depth * config.monsters.stats(MonsterType::kSkeleton).height));
     const float slowest = config.water.swim_speed / config.walk_speed;
-    const float expected = config.monsters.speed * (1.0f + ((slowest - 1.0f) * depth / config.water.swim_depth));
+    const float expected = config.monsters.stats(MonsterType::kSkeleton).speed *
+                           (1.0f + ((slowest - 1.0f) * depth / config.water.swim_depth));
     float fastest = 0.0f;
     for (int frame = 0; frame < 150; ++frame) {
         game.update({}, kFrame);
         fastest = std::max(fastest, glm::length(glm::vec2(game.monsters()[0].velocity)));
     }
     EXPECT_NEAR(fastest, expected, 0.01f);
-    EXPECT_LT(expected, config.monsters.speed - 0.5f);
+    EXPECT_LT(expected, config.monsters.stats(MonsterType::kSkeleton).speed - 0.5f);
 }
 
 TEST(GameMonstersTest, AMonsterAtAWallBlocksThePlayer) {
@@ -1132,7 +1173,7 @@ TEST(GameBurningHandsTest, ANewPartyDoesntKnowBurningHands) {
     EXPECT_FALSE(game.magic().knows(Spell::kBurningHands));
     EXPECT_FALSE(game.cast(Spell::kBurningHands));
     EXPECT_EQ(game.magic().mana, game.magic().max_mana);
-    EXPECT_EQ(game.monsters()[0].hp, MonsterConfig{}.max_hp);
+    EXPECT_EQ(game.monsters()[0].hp, MonsterConfig{}.stats(MonsterType::kSkeleton).max_hp);
     EXPECT_TRUE(game.take_casts().empty());
     EXPECT_TRUE(game.learn(Spell::kBurningHands));
     EXPECT_FALSE(game.learn(Spell::kBurningHands));
@@ -1144,7 +1185,8 @@ TEST(GameBurningHandsTest, HurtsTheMonsterInFrontWithinTouch) {
     const MagicConfig& config = game.magic_config();
     ASSERT_EQ(game.touched_monster(), std::optional<std::size_t>(0));
     ASSERT_TRUE(game.cast(Spell::kBurningHands));
-    EXPECT_EQ(game.monsters()[0].hp, MonsterConfig{}.max_hp - config.spell(Spell::kBurningHands).effect_strength);
+    EXPECT_EQ(game.monsters()[0].hp, MonsterConfig{}.stats(MonsterType::kSkeleton).max_hp -
+                                         config.spell(Spell::kBurningHands).effect_strength);
     EXPECT_FLOAT_EQ(game.monsters()[0].hit_flash, kMonsterHitFlash);
     EXPECT_FLOAT_EQ(game.magic().mana, game.magic().max_mana - config.spell(Spell::kBurningHands).cost);
     EXPECT_EQ(game.take_casts(), std::vector<Spell>{Spell::kBurningHands});
@@ -1160,7 +1202,7 @@ TEST(GameBurningHandsTest, HurtsTheMonsterInFrontWithinTouch) {
 TEST(GameBurningHandsTest, ListsEachHurtUntilTheMonsterDies) {
     Game game = game_with_monster_in_front();
     const int damage = game.magic_config().spell(Spell::kBurningHands).effect_strength;
-    const int casts = (MonsterConfig{}.max_hp + damage - 1) / damage;
+    const int casts = (MonsterConfig{}.stats(MonsterType::kSkeleton).max_hp + damage - 1) / damage;
     for (int cast = 0; cast < casts; ++cast) {
         ASSERT_TRUE(game.cast(Spell::kBurningHands));
     }
@@ -1179,7 +1221,7 @@ TEST(GameBurningHandsTest, TheNextLevelDropsTheAttacksAndHurtsOfTheLevelBefore) 
     game.update({}, kFrame);
     ASSERT_TRUE(game.last_monster_attack().has_value());
     ASSERT_TRUE(game.cast(Spell::kBurningHands));
-    ASSERT_LT(game.monsters()[0].hp, MonsterConfig{}.max_hp);
+    ASSERT_LT(game.monsters()[0].hp, MonsterConfig{}.stats(MonsterType::kSkeleton).max_hp);
     game.next_level();
     EXPECT_TRUE(game.take_monster_attacks().empty());
     EXPECT_TRUE(game.take_monster_hurts().empty());
@@ -1230,8 +1272,8 @@ TEST(GameBurningHandsTest, HitsTheClosestMonsterNearTheCenterOfTheView) {
     EXPECT_EQ(game.touched_monster(), std::optional<std::size_t>(1));
     ASSERT_TRUE(game.learn(Spell::kBurningHands));
     ASSERT_TRUE(game.cast(Spell::kBurningHands));
-    EXPECT_EQ(game.monsters()[0].hp, MonsterConfig{}.max_hp);
-    EXPECT_LT(game.monsters()[1].hp, MonsterConfig{}.max_hp);
+    EXPECT_EQ(game.monsters()[0].hp, MonsterConfig{}.stats(MonsterType::kSkeleton).max_hp);
+    EXPECT_LT(game.monsters()[1].hp, MonsterConfig{}.stats(MonsterType::kSkeleton).max_hp);
 }
 
 TEST(GameBurningHandsTest, HitsAMonsterThatTheViewMeetsBesideADoorJamb) {
@@ -1251,7 +1293,7 @@ TEST(GameBurningHandsTest, MissesAMonsterThatIsntWithinTouchOrIsHidden) {
     EXPECT_FALSE(far.touched_monster().has_value());
     // The spell is cast all the same, and costs its mana.
     ASSERT_TRUE(far.cast(Spell::kBurningHands));
-    EXPECT_EQ(far.monsters()[0].hp, MonsterConfig{}.max_hp);
+    EXPECT_EQ(far.monsters()[0].hp, MonsterConfig{}.stats(MonsterType::kSkeleton).max_hp);
     EXPECT_LT(far.magic().mana, far.magic().max_mana);
     EXPECT_EQ(far.monsters()[0].hit_flash, 0.0f);
     // Behind a wall, at the center of the view and beside it.
@@ -1267,7 +1309,7 @@ TEST(GameBurningHandsTest, MissesAMonsterThatIsntWithinTouchOrIsHidden) {
 TEST(GameBurningHandsTest, AKilledMonsterIsGoneAndStaysGoneInASave) {
     Game game = game_with_monster_in_front();
     const int strength = game.magic_config().spell(Spell::kBurningHands).effect_strength;
-    const int casts = (MonsterConfig{}.max_hp + strength - 1) / strength;
+    const int casts = (MonsterConfig{}.stats(MonsterType::kSkeleton).max_hp + strength - 1) / strength;
     for (int i = 0; i < casts; ++i) {
         ASSERT_TRUE(game.cast(Spell::kBurningHands));
     }
@@ -1397,7 +1439,7 @@ TEST(GameMonstersTest, WithoutMonsterAITheTimeBetweenAttacksDoesntPass) {
         game.update({}, kFrame);
     }
     game.set_monster_ai(true);
-    const float interval = MonsterConfig{}.attack_interval;
+    const float interval = MonsterConfig{}.stats(MonsterType::kSkeleton).attack_interval;
     for (int frame = 0; frame < static_cast<int>(std::lround(interval / kFrame)) - 5; ++frame) {
         game.update({}, kFrame);
         ASSERT_EQ(game.last_monster_attack()->time, first) << frame;
@@ -1421,7 +1463,7 @@ TEST(GameBurningHandsTest, ADoorThatIsntOpenStopsIt) {
         ASSERT_TRUE(game.learn(Spell::kBurningHands));
         EXPECT_FALSE(game.touched_monster().has_value()) << monster.x;
         ASSERT_TRUE(game.cast(Spell::kBurningHands));
-        EXPECT_EQ(game.monsters()[0].hp, MonsterConfig{}.max_hp) << monster.x;
+        EXPECT_EQ(game.monsters()[0].hp, MonsterConfig{}.stats(MonsterType::kSkeleton).max_hp) << monster.x;
         // Nor while the door opens.
         ASSERT_TRUE(game.set_door_open(0, true));
         game.update({}, Door::kMoveTime / 2.0f);
@@ -1481,11 +1523,16 @@ TEST(GameMonstersTest, AddedMonstersAreSavedAndLoaded) {
     Game game(GameConfig{}, 1, LayoutKind::kDebug);
     ASSERT_EQ(game.nav_mesh(), nullptr);
     const glm::vec3 start = game.player().position();
-    EXPECT_FALSE(game.spawn_monster(start + glm::vec3(0.0f, 0.0f, 50.0f), false).has_value());
-    const std::optional<std::size_t> first = game.spawn_monster(start + glm::vec3(10.0f, 0.0f, 0.0f), false);
+    EXPECT_FALSE(game.spawn_monster(MonsterType::kSkeleton, start + glm::vec3(0.0f, 0.0f, 50.0f), false).has_value());
+    const std::optional<std::size_t> first =
+        game.spawn_monster(MonsterType::kSkeleton, start + glm::vec3(10.0f, 0.0f, 0.0f), false);
     ASSERT_EQ(first, std::optional<std::size_t>(0));
     ASSERT_NE(game.nav_mesh(), nullptr);
-    EXPECT_EQ(game.spawn_monster(start + glm::vec3(-10.0f, 0.0f, 0.0f), true), std::optional<std::size_t>(1));
+    EXPECT_EQ(game.spawn_monster(MonsterType::kZombie, start + glm::vec3(-10.0f, 0.0f, 0.0f), true),
+              std::optional<std::size_t>(1));
+    EXPECT_EQ(game.monsters()[0].type, MonsterType::kSkeleton);
+    EXPECT_EQ(game.monsters()[1].type, MonsterType::kZombie);
+    EXPECT_EQ(game.monsters()[1].hp, MonsterConfig{}.stats(MonsterType::kZombie).max_hp);
     // It faces the player.
     const glm::vec2 to_player = glm::vec2(start) - glm::vec2(game.monsters()[0].position);
     EXPECT_NEAR(game.monsters()[0].facing, std::atan2(to_player.y, to_player.x), 1e-4f);
@@ -1505,7 +1552,44 @@ TEST(GameMonstersTest, AddedMonstersAreSavedAndLoaded) {
         EXPECT_LT(glm::distance(loaded.monsters()[i].position, game.monsters()[i].position), 0.01f);
         EXPECT_EQ(loaded.monsters()[i].facing, game.monsters()[i].facing);
         EXPECT_EQ(loaded.monsters()[i].awake, game.monsters()[i].awake);
+        EXPECT_EQ(loaded.monsters()[i].type, game.monsters()[i].type);
+        EXPECT_EQ(loaded.monsters()[i].max_hp, game.monsters()[i].max_hp);
     }
+}
+
+TEST(GameMonstersTest, MonstersOfSavesWithoutTypesAreOfTheirSpawnsOrSkeletons) {
+    // A skeleton and a zombie of the level, and an added zombie.
+    Game game(config_with_monsters(1, 1), 1, LayoutKind::kDebug);
+    ASSERT_EQ(game.monsters().size(), 2U);
+    ASSERT_EQ(game.monsters()[1].type, MonsterType::kZombie);
+    ASSERT_TRUE(game.spawn_monster(MonsterType::kZombie, game.player().position() + glm::vec3(3.0f, 0.0f, 0.0f), false)
+                    .has_value());
+    SavedGame save = game.progress_save();
+    ASSERT_EQ(save.progress->monsters.size(), 2U);
+    ASSERT_EQ(save.progress->added_monsters.size(), 1U);
+    EXPECT_EQ(save.progress->monsters[1].type, MonsterType::kZombie);
+    EXPECT_EQ(save.progress->added_monsters[0].type, MonsterType::kZombie);
+    // A save made before monsters had types, in which the zombie of the level is hurt beyond the hit points of a
+    // skeleton.
+    for (SavedMonster& monster : save.progress->monsters) {
+        monster.type = std::nullopt;
+    }
+    save.progress->monsters[1].hp = 120;
+    save.progress->added_monsters[0].type = std::nullopt;
+    Game loaded(config_with_monsters(1, 1), 1, LayoutKind::kDebug);
+    loaded.load(save);
+    ASSERT_EQ(loaded.monsters().size(), 3U);
+    EXPECT_EQ(loaded.monsters()[0].type, MonsterType::kSkeleton);
+    EXPECT_EQ(loaded.monsters()[1].type, MonsterType::kZombie);
+    EXPECT_EQ(loaded.monsters()[1].hp, 120);
+    EXPECT_EQ(loaded.monsters()[2].type, MonsterType::kSkeleton);
+    EXPECT_EQ(loaded.monsters()[2].max_hp, MonsterConfig{}.stats(MonsterType::kSkeleton).max_hp);
+    // The type of the save wins over that of the spawn.
+    save.progress->monsters[0].type = MonsterType::kZombie;
+    loaded.load(save);
+    EXPECT_EQ(loaded.monsters()[0].type, MonsterType::kZombie);
+    EXPECT_EQ(loaded.monsters()[0].max_hp, MonsterConfig{}.stats(MonsterType::kZombie).max_hp);
+    EXPECT_EQ(loaded.monsters()[0].height, MonsterConfig{}.stats(MonsterType::kZombie).height);
 }
 
 TEST(GameMonstersTest, LoadingKeepsTheDeadAddedMonstersAndAsManyLivingOnesAsTheCrowdHasRoomFor) {
@@ -1529,7 +1613,7 @@ TEST(GameMonstersTest, LoadingKeepsTheDeadAddedMonstersAndAsManyLivingOnesAsTheC
 TEST(GameMonstersTest, AddedMonstersComeAfterThoseOfTheLevel) {
     Game game(config_with_monsters(2), 1, LayoutKind::kDebug);
     const std::optional<std::size_t> added =
-        game.spawn_monster(game.player().position() + glm::vec3(0.0f, -3.0f, 0.0f), false);
+        game.spawn_monster(MonsterType::kSkeleton, game.player().position() + glm::vec3(0.0f, -3.0f, 0.0f), false);
     ASSERT_EQ(added, std::optional<std::size_t>(2));
     game.update({}, kFrame);
     SavedGame save = game.progress_save();
