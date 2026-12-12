@@ -1869,7 +1869,7 @@ Drawbacks:
 Status: **ACCEPTED**.
 
 Decision: the player is 1.7 m tall instead of 1.8 m, so the eyes, where the camera is, are at 1.58 m instead of 1.68 m,
-about level with the eyes of a skeleton of 1.6 m. How far the eyes are below the top of the head, 0.12 m as in a real
+just below the top of a skeleton of 1.6 m. How far the eyes are below the top of the head, 0.12 m as in a real
 head, is `player.eye_depth` of `data/constants.json`, at most the height. Monsters look for the player's eyes there.
 
 Gains:
@@ -1890,4 +1890,4 @@ Rejected alternatives:
 Drawbacks:
 
 - What depends on the height changes with it: swimming starts in 1.36 m of water, the start may be in water up to
-  0.58 m, and a view down by 45° meets the floor 2.2 m away.
+  0.58 m, and a view down by 45° meets the floor 2.2 m from the eyes.
