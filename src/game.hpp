@@ -32,6 +32,7 @@
 #include "world/monster.hpp"
 #include "world/obstacle.hpp"
 #include "world/player.hpp"
+#include "world/wading.hpp"
 #include "world/world.hpp"
 
 namespace manifold {
@@ -46,7 +47,8 @@ struct WaterMovementConfig {
     /// with the feet this deep, so the head stays above water, unless they dive.
     float swim_depth = 0.8f;
     /// Speed of swimming, in metres per second, in any direction. Walking slows down in proportion to the depth, from
-    /// GameConfig::walk_speed on dry ground to this at `swim_depth`. An ordinary swimmer.
+    /// GameConfig::walk_speed on dry ground to this at `swim_depth`. An ordinary swimmer. Monsters slow down in the
+    /// same proportion, from their own speed, see Monsters::set_water().
     float swim_speed = 1.2f;
     /// How high above the water surface the top of a ledge may be at most for a swimmer to climb onto it, in metres:
     /// swimming up against the ledge with the keys towards it lifts the swimmer above floating, at `swim_speed`, until
@@ -722,6 +724,9 @@ private:
     /// GameConfig::run_speed and walk_speed to 0 at WaterMovementConfig::max_run_depth. With noclip or Levitate, those
     /// of dry ground.
     std::pair<float, float> wading_speeds() const;
+    /// How water slows down walking, of the player and of monsters, relative to the speed on dry ground: to the
+    /// swimming speed of the player at WaterMovementConfig::swim_depth, see wading_speeds().
+    WadingSlowdown wading_slowdown() const;
 
     /// Calls `hurt` with the characters of the party for it to hurt, and returns what it returns. In god mode, see
     /// god_mode(), it gets a copy of them instead, whose damage is dropped, so that it draws the random numbers and

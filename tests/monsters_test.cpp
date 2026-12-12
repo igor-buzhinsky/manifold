@@ -105,6 +105,39 @@ TEST(MonstersTest, MonstersApproachThePlayerAndStopNearThem) {
     }
 }
 
+/// The fastest horizontal speed of a monster of `config` while it walks for 3 s towards a player 8 m away, at the
+/// origin, in water that slows walking down to half at half the height, `depth` metres deep at its feet, or without
+/// water.
+float fastest_in_water(const MonsterConfig& config, std::optional<float> depth) {
+    Monsters monsters(empty_world(), config, std::vector<MonsterSpawn>{{.position = {8.0f, 0.0f, 0.0f}}});
+    // The mesh is a little above the floor.
+    const float feet = monsters.monsters()[0].position.z;
+    monsters.set_water(depth ? std::optional(feet + *depth) : std::nullopt, {.full_depth = 0.5f, .slowest = 0.5f});
+    float fastest = 0.0f;
+    run(monsters, player_at({0.0f, 0.0f, 0.0f}), 3.0f,
+        [&] { fastest = std::max(fastest, glm::length(glm::vec2(monsters.monsters()[0].velocity))); });
+    return fastest;
+}
+
+TEST(MonstersTest, WaterSlowsMonstersDownWithItsDepth) {
+    MonsterConfig config;
+    config.speed = 2.0f;
+    config.height = 1.6f;
+    EXPECT_NEAR(fastest_in_water(config, std::nullopt), 2.0f, 0.01f);
+    EXPECT_NEAR(fastest_in_water(config, -1.0f), 2.0f, 0.01f);  // Below the feet.
+    EXPECT_NEAR(fastest_in_water(config, 0.4f), 1.5f, 0.01f);   // A quarter of the height: half the slowdown.
+    EXPECT_NEAR(fastest_in_water(config, 0.8f), 1.0f, 0.01f);   // Half the height: the full slowdown.
+    EXPECT_NEAR(fastest_in_water(config, 3.0f), 1.0f, 0.01f);   // Over the head: no slower.
+}
+
+TEST(MonstersTest, WaterSlowsMonstersDownInProportionToTheirSpeed) {
+    MonsterConfig config;
+    config.speed = 3.0f;
+    config.height = 1.6f;
+    EXPECT_NEAR(fastest_in_water(config, 0.4f), 2.25f, 0.01f);
+    EXPECT_NEAR(fastest_in_water(config, 3.0f), 1.5f, 0.01f);
+}
+
 TEST(MonstersTest, AMonsterFacesTheWayItWalksAndThenThePlayer) {
     Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {0.0f, 8.0f, 0.0f}}});
     const Monster& monster = monsters.monsters()[0];
@@ -869,6 +902,24 @@ TEST(GameMonstersTest, ThePlayerPushesAMonsterSlowly) {
     const float pushed = config.monsters.push_speed * seconds;
     EXPECT_NEAR(game.player().position().x - player_start, pushed, pushed / 10.0f);
     EXPECT_NEAR(game.monsters()[0].position.x - monster_start, pushed, pushed / 10.0f);
+}
+
+TEST(GameMonstersTest, TheWaterOfTheLevelSlowsMonstersDownAsItSlowsThePlayer) {
+    const GameConfig config;
+    Game game(config, open_level({8.0f, 0.0f, 0.0f}));
+    // Half the height of the monster deep at its feet, which are a little above the floor, on the mesh. Walking slows
+    // down to the swimming speed at WaterMovementConfig::swim_depth, so here by a part of that.
+    const float depth = 0.5f;
+    game.set_water_level(game.monsters()[0].position.z + (depth * config.monsters.height));
+    const float slowest = config.water.swim_speed / config.walk_speed;
+    const float expected = config.monsters.speed * (1.0f + ((slowest - 1.0f) * depth / config.water.swim_depth));
+    float fastest = 0.0f;
+    for (int frame = 0; frame < 150; ++frame) {
+        game.update({}, kFrame);
+        fastest = std::max(fastest, glm::length(glm::vec2(game.monsters()[0].velocity)));
+    }
+    EXPECT_NEAR(fastest, expected, 0.01f);
+    EXPECT_LT(expected, config.monsters.speed - 0.5f);
 }
 
 TEST(GameMonstersTest, AMonsterAtAWallBlocksThePlayer) {

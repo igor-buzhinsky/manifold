@@ -520,8 +520,9 @@ Done:
   lets them go, so that monsters against a wall trap the player. A monster that ends up in the player's body, e.g. under
   a player who jumped, is moved out of it along the mesh, or, if the mesh keeps it from getting out, e.g. at a wall,
   back to where it stood before the crowd moved it. Their size, speed and the slopes and steps they walk on are in the
-  `monsters` group of `data/constants.json`. They can't fly or swim: under water, they walk on the floor as on dry
-  ground. A level without monsters builds no mesh.
+  `monsters` group of `data/constants.json`. They can't fly or swim: under water, they walk on the floor, slowed down
+  by the depth in the proportion that slows down the player's walking (`WadingSlowdown`), from their `speed` to
+  `swim_speed / walk_speed` of it where the water reaches 80% of their height. A level without monsters builds no mesh.
 - **Monsters attack the party**: a monster whose body comes within `attack_reach` (0.15 m) of the player's,
   horizontally, at heights that overlap, attacks at most once per `attack_interval` (2 s), and hurts a random living
   character by `min_damage` to `max_damage` (3 to 6) hit points, uniformly at random. The picture flashes red as for a
