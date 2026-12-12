@@ -248,10 +248,10 @@ std::vector<TileRect> cover_with_rectangles(int width, int height, const std::fu
 /// groups of `monster_group_min` to `monster_group_max` monsters, uniformly at random, the last group cut to the
 /// monsters still missing. Each group goes into a part of the level: rooms that openings without doors and holes
 /// (with or without a ramp) connect, chosen at random among the parts with free tiles that have no group yet, or, once
-/// each part has one, among all parts with free tiles. A part is `monster_exit_weight` times likelier than one
-/// without a chest or the exit if it has the exit, `monster_golden_chest_weight` times if it has a golden chest and
-/// `monster_wooden_chest_weight` times if it has a wooden one; of several of these, the largest counts. The first
-/// monster of a group stands on a random free tile of the part, and each further one on a random free tile of the
+/// each part with free tiles has one, among all parts with free tiles. A part is `monster_exit_weight` times likelier
+/// than one without a chest or the exit if it has the exit, `monster_golden_chest_weight` times if it has a golden
+/// chest and `monster_wooden_chest_weight` times if it has a wooden one; of several of these, the largest counts. The
+/// first monster of a group stands on a random free tile of the part, and each further one on a random free tile of the
 /// same room that shares a side with a tile of the group; a group with no such tile left stays smaller. If not all
 /// monsters fit, the level has fewer and a warning is logged.
 ///

@@ -1797,13 +1797,13 @@ Drawbacks:
 
 Status: **ACCEPTED**.
 
-Decision: a room level has `monster_count` (30, was 10) monsters, at least `monster_min_start_distance` (20 m, was
-8 m) from the start, in groups of `monster_group_min` to `monster_group_max` (1 to 3) monsters, uniformly at random,
-the last cut to the monsters still missing. The level is split into parts, rooms that openings without doors and holes
-(with or without a ramp) connect, and each group goes into a random part with free tiles that has no group yet, or,
-once each has one, into any part with free tiles. A part with the exit is `monster_exit_weight` (4) times as likely as
-a part with neither a chest nor the exit, one with a golden chest `monster_golden_chest_weight` (3) times and one with
-a wooden chest `monster_wooden_chest_weight` (2) times; of several, the largest counts. A group's first monster
+Decision: a room level has `monster_count` (30, was 10) monsters, at least `monster_min_start_distance` (20 m, was 8 m)
+from the start, in groups of `monster_group_min` to `monster_group_max` (1 to 3) monsters, uniformly at random, the last
+cut to the monsters still missing. The level is split into parts, rooms that openings without doors and holes (with or
+without a ramp) connect, and each group goes into a random part with free tiles that has no group yet, or, once each
+part with free tiles has one, into any part with free tiles. A part with the exit is `monster_exit_weight` (4) times as
+likely as a part with neither a chest nor the exit, one with a golden chest `monster_golden_chest_weight` (3) times and
+one with a wooden chest `monster_wooden_chest_weight` (2) times; of several, the largest counts. A group's first monster
 stands on a random free tile of the part, and each further one on a random free tile of the same room beside a tile of
 the group; a group without one stays smaller. If not all monsters fit, the level has fewer, after a warning.
 
@@ -1811,7 +1811,8 @@ Gains:
 
 - Fights are with small groups, which wake together, instead of single monsters spread evenly.
 - Treasure and the exit are guarded more often, so they cost a fight.
-- One group per part spreads the groups over the level: closed doors separate them, and a part rarely has two.
+- One group per part spreads the groups over the level: closed doors separate them, and a part seldom has two unless the
+  level has few doors.
 - The start is quiet: 20 m keeps out the rooms behind the first doors.
 
 Rejected alternatives:
