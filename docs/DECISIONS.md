@@ -1863,3 +1863,31 @@ Drawbacks:
 
 - The walking animation plays at the same pace in water, so the feet of a slowed monster slide a little.
 - The depth is measured at the monster's position on the navigation mesh, a few centimetres above the floor.
+
+## 2026-12-12: The player is 1.7 m tall, with the eyes 0.12 m below the top of the head, in the data
+
+Status: **ACCEPTED**.
+
+Decision: the player is 1.7 m tall instead of 1.8 m, so the eyes, where the camera is, are at 1.58 m instead of 1.68 m,
+about level with the eyes of a skeleton of 1.6 m. How far the eyes are below the top of the head, 0.12 m as in a real
+head, is `player.eye_depth` of `data/constants.json`, at most the height. Monsters look for the player's eyes there.
+
+Gains:
+
+- Monsters no longer look short: the view no longer passes over the head of one that stands close.
+- 1.7 m is about an adult man, more ordinary than 1.8 m.
+- The depth of the eyes can be tuned without building the game, e.g. for a lower view.
+
+Rejected alternatives:
+
+- **Taller monsters**: their sprites would be scaled up, both higher and wider, and blockier than the walls, which have
+  as many pixels per metre.
+- **A lower camera in a body of 1.8 m**: the eyes would be lower in the head than in a real one, and the body that
+  collides would stay taller than what the view suggests.
+- **A narrower field of view**: makes everything look larger, not monsters against the player, and is worth deciding
+  on its own.
+
+Drawbacks:
+
+- What depends on the height changes with it: swimming starts in 1.36 m of water, the start may be in water up to
+  0.58 m, and a view down by 45° meets the floor 2.2 m away.
