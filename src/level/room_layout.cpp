@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdlib>
 #include <format>
 #include <functional>
 #include <map>
@@ -769,41 +770,62 @@ std::vector<Torch> add_torches(World& world, const LayeredPlan& plan, const Grid
     return free;
 }
 
+/// The doors of a room level, see add_doors().
+struct PlacedDoors {
+    int count = 0;     ///< Number of doors.
+    int openings = 0;  ///< Number of openings, with or without a door.
+    /// For each layer, whether each of its tiles, by tile_index(), has a door.
+    std::vector<std::vector<bool>> at;
+};
+
+/// The two rooms that the opening at tile (x, y) of `layer` connects, and whether they lie along x.
+struct OpeningRooms {
+    int first = -1;        ///< The room towards -x or -y.
+    int second = -1;       ///< The room towards +x or +y.
+    bool along_x = false;  ///< Whether the rooms lie along x, not along y.
+};
+
+/// The rooms on the two opposite sides of the opening at tile (x, y), see add_openings().
+OpeningRooms opening_rooms(const RoomPlan& layer, int x, int y) {
+    if (layer.room_at(x - 1, y) >= 0 && layer.room_at(x + 1, y) >= 0) {
+        return {.first = layer.room_at(x - 1, y), .second = layer.room_at(x + 1, y), .along_x = true};
+    }
+    return {.first = layer.room_at(x, y - 1), .second = layer.room_at(x, y + 1), .along_x = false};
+}
+
 /// Puts doors into openings and chooses what they are made of, see RoomLayout.
 ///
 /// The door chances must be valid, see RoomLayout::generate().
-///
-/// \return The number of doors and the number of openings.
-std::pair<int, int> add_doors(World& world, const LayeredPlan& plan, const GridPlacement& grid,
-                              const RoomLayoutConfig& config, LevelRng& rng) {
+PlacedDoors add_doors(World& world, const LayeredPlan& plan, const GridPlacement& grid, const RoomLayoutConfig& config,
+                      LevelRng& rng) {
     const float door_chance = random_float(rng, config.min_door_chance, config.max_door_chance);
-    int doors = 0;
-    int openings = 0;
+    PlacedDoors doors;
     for (std::size_t index = 0; index < plan.layers.size(); ++index) {
         const RoomPlan& layer = plan.layers[index];
+        doors.at.emplace_back(layer.tiles.size(), false);
         for (int y = 0; y < layer.height; ++y) {
             for (int x = 0; x < layer.width; ++x) {
                 if (layer.tile(x, y) != Tile::kOpening) {
                     continue;
                 }
-                ++openings;
+                ++doors.openings;
                 if (!random_chance(rng, door_chance)) {
                     continue;
                 }
                 // An opening connects the rooms on two opposite sides. The wall, along which the halves slide,
                 // runs across that.
-                const bool rooms_along_x = layer.room_at(x - 1, y) >= 0 && layer.room_at(x + 1, y) >= 0;
                 world.add_door({.base_center = grid.tile_center(x, y, grid.floor_z[index]),
                                 .width = grid.tile,
                                 .height = config.height,
-                                .yaw = rooms_along_x ? std::numbers::pi_v<float> / 2.0f : 0.0f,
+                                .yaw = opening_rooms(layer, x, y).along_x ? std::numbers::pi_v<float> / 2.0f : 0.0f,
                                 .sounds = {}});  // Chosen by generate_level().
-                ++doors;
+                doors.at.back()[tile_index(layer, x, y)] = true;
+                ++doors.count;
             }
         }
     }
     world.set_door_look(random_chance(rng, 0.5) ? DoorLook::kMetal : DoorLook::kWood);
-    return {doors, openings};
+    return doors;
 }
 
 /// A chest of a room level and where it stands on the plan.
@@ -873,20 +895,166 @@ std::vector<PlacedChest> add_chests(World& world, const LayeredPlan& plan, const
     return chests;
 }
 
-/// Puts the monsters on tiles of rooms, see RoomLayout. `chests` are the chests of the level, see add_chests(), and
-/// `start` is where the player starts.
+/// The rooms of all layers, numbered one after another, layer by layer from the bottom.
+class RoomNumbers {
+public:
+    explicit RoomNumbers(const LayeredPlan& plan) {
+        for (const RoomPlan& layer : plan.layers) {
+            first_.push_back(count_);
+            count_ += layer.rooms.size();
+        }
+    }
+
+    /// Number of rooms of all layers.
+    std::size_t count() const { return count_; }
+    /// The number of room `room` of layer `layer`.
+    std::size_t of(int layer, int room) const {
+        return first_.at(static_cast<std::size_t>(layer)) + static_cast<std::size_t>(room);
+    }
+
+private:
+    std::vector<std::size_t> first_;  ///< The number of the first room of each layer.
+    std::size_t count_ = 0;
+};
+
+/// Splits a room level into parts for the monsters, see RoomLayout: rooms that openings without doors and holes
+/// connect.
 ///
-/// \return The monsters, fewer than RoomLayoutConfig::monster_count if there aren't enough tiles for them.
-std::vector<MonsterSpawn> place_monsters(const LayeredPlan& plan, const GridPlacement& grid,
-                                         const RoomLayoutConfig& config, const std::vector<PlacedChest>& chests,
-                                         const glm::vec3& start, LevelRng& rng) {
-    std::vector<glm::vec3> tiles;
+/// \return For each room, by its number in `numbers`, the index of its part. Parts are numbered from 0 in the order
+///         of their first rooms.
+std::vector<std::size_t> find_parts(const LayeredPlan& plan, const PlacedDoors& doors, const RoomNumbers& numbers) {
+    // A union-find forest, whose roots stand for the parts.
+    std::vector<std::size_t> parent(numbers.count());
+    for (std::size_t room = 0; room < parent.size(); ++room) {
+        parent[room] = room;
+    }
+    const auto root = [&parent](std::size_t room) {
+        while (parent[room] != room) {
+            parent[room] = parent[parent[room]];
+            room = parent[room];
+        }
+        return room;
+    };
+    const auto join = [&](std::size_t first, std::size_t second) { parent[root(first)] = root(second); };
+    for (std::size_t index = 0; index < plan.layers.size(); ++index) {
+        const RoomPlan& layer = plan.layers[index];
+        const auto layer_number = static_cast<int>(index);
+        for (int y = 0; y < layer.height; ++y) {
+            for (int x = 0; x < layer.width; ++x) {
+                if (layer.tile(x, y) == Tile::kOpening && !doors.at[index][tile_index(layer, x, y)]) {
+                    const OpeningRooms rooms = opening_rooms(layer, x, y);
+                    join(numbers.of(layer_number, rooms.first), numbers.of(layer_number, rooms.second));
+                }
+            }
+        }
+    }
+    for (const Hole& hole : plan.holes) {
+        const auto lower = static_cast<std::size_t>(hole.layer);
+        join(numbers.of(hole.layer, plan.layers.at(lower).room_at(hole.x, hole.y)),
+             numbers.of(hole.layer + 1, plan.layers.at(lower + 1).room_at(hole.x, hole.y)));
+    }
+    std::vector<std::size_t> part_of_root(parent.size(), parent.size());
+    std::vector<std::size_t> parts(parent.size());
+    std::size_t part_count = 0;
+    for (std::size_t room = 0; room < parent.size(); ++room) {
+        std::size_t& part = part_of_root[root(room)];
+        if (part == parent.size()) {
+            part = part_count++;
+        }
+        parts[room] = part;
+    }
+    return parts;
+}
+
+/// A tile where a monster may stand, see RoomLayout.
+struct MonsterTile {
+    int layer = 0;       ///< Index of the layer.
+    int room = 0;        ///< Index of the room in its layer.
+    TilePosition tile;   ///< The tile.
+    glm::vec3 center{};  ///< The center of the tile on its floor.
+};
+
+/// Checks whether two tiles of the same layer share a side.
+bool share_side(const MonsterTile& first, const MonsterTile& second) {
+    return first.layer == second.layer &&
+           std::abs(first.tile.x - second.tile.x) + std::abs(first.tile.y - second.tile.y) == 1;
+}
+
+/// Takes the tile at `index` out of `tiles`, moving the last one there, and returns it.
+MonsterTile take_tile(std::vector<MonsterTile>& tiles, std::size_t index) {
+    const MonsterTile tile = tiles.at(index);
+    tiles[index] = tiles.back();
+    tiles.pop_back();
+    return tile;
+}
+
+/// Puts a group of up to `size` monsters into a part of the level, see RoomLayout.
+///
+/// \param free_tiles The free tiles of the part, not empty. Those of the group are taken out.
+/// \param size       How many monsters the group should have, at least 1.
+/// \param rng        Random number generator.
+/// \return The tiles of the group, at least 1.
+std::vector<MonsterTile> place_group(std::vector<MonsterTile>& free_tiles, int size, LevelRng& rng) {
+    std::vector<MonsterTile> group{take_tile(free_tiles, random_index(rng, free_tiles.size()))};
+    while (std::cmp_less(group.size(), size)) {
+        std::vector<std::size_t> next;
+        for (std::size_t index = 0; index < free_tiles.size(); ++index) {
+            const MonsterTile& tile = free_tiles[index];
+            const auto beside = [&tile](const MonsterTile& taken) {
+                return taken.room == tile.room && share_side(taken, tile);
+            };
+            if (std::ranges::any_of(group, beside)) {
+                next.push_back(index);
+            }
+        }
+        if (next.empty()) {
+            break;
+        }
+        group.push_back(take_tile(free_tiles, next[random_index(rng, next.size())]));
+    }
+    return group;
+}
+
+/// How likely each part of a level is to get a group of monsters, see RoomLayout: the largest weight of what it has,
+/// or 1 if it has neither a chest nor the exit.
+///
+/// \param part_at   The part of tile (x, y) of a layer, see find_parts().
+/// \param part_count Number of parts.
+template <typename PartAt>
+std::vector<double> weigh_parts(const LayeredPlan& plan, const RoomLayoutConfig& config,
+                                const std::vector<PlacedChest>& chests, PartAt part_at, std::size_t part_count) {
+    std::vector<double> weights(part_count, 0.0);
+    const auto raise = [&weights](std::size_t part, double weight) {
+        weights.at(part) = std::max(weights.at(part), weight);
+    };
+    raise(part_at(plan.exit_layer, plan.exit_x, plan.exit_y), config.monster_exit_weight);
+    for (const PlacedChest& chest : chests) {
+        raise(part_at(chest.layer, chest.tile.x, chest.tile.y),
+              chest.look == ChestLook::kGold ? config.monster_golden_chest_weight : config.monster_wooden_chest_weight);
+    }
+    for (double& weight : weights) {
+        weight = weight > 0.0 ? weight : 1.0;
+    }
+    return weights;
+}
+
+/// The free tiles of each part of a level, see RoomLayout: tiles where a monster may stand.
+///
+/// \param part_of_room The part of each room, see find_parts().
+/// \param numbers      The numbers of the rooms.
+/// \param part_count   Number of parts.
+std::vector<std::vector<MonsterTile>> find_free_tiles(const LayeredPlan& plan, const GridPlacement& grid,
+                                                      const RoomLayoutConfig& config,
+                                                      const std::vector<PlacedChest>& chests, const glm::vec3& start,
+                                                      const std::vector<std::size_t>& part_of_room,
+                                                      const RoomNumbers& numbers, std::size_t part_count) {
+    std::vector<std::vector<MonsterTile>> free_tiles(part_count);
     for (std::size_t index = 0; index < plan.layers.size(); ++index) {
         const RoomPlan& layer = plan.layers[index];
         const auto layer_number = static_cast<int>(index);
         for (std::size_t room_index = 0; room_index < layer.rooms.size(); ++room_index) {
-            if (layer_number == plan.start_layer &&
-                std::cmp_equal(room_index, layer.room_at(plan.start_x, plan.start_y))) {
+            const auto room = static_cast<int>(room_index);
+            if (layer_number == plan.start_layer && room == layer.room_at(plan.start_x, plan.start_y)) {
                 continue;
             }
             for_each_inside_tile(layer.rooms[room_index], [&](int x, int y) {
@@ -897,17 +1065,81 @@ std::vector<MonsterSpawn> place_monsters(const LayeredPlan& plan, const GridPlac
                 const glm::vec3 center = grid.tile_center(x, y, grid.floor_z[index]);
                 if (!exit && !find_hole(plan, layer_number, x, y) && !std::ranges::any_of(chests, chest_here) &&
                     glm::distance(center, start) >= config.monster_min_start_distance) {
-                    tiles.push_back(center);
+                    free_tiles[part_of_room[numbers.of(layer_number, room)]].push_back(
+                        {.layer = layer_number, .room = room, .tile = {.x = x, .y = y}, .center = center});
                 }
             });
         }
     }
+    return free_tiles;
+}
+
+/// Chooses the part of a level for the next group of monsters, see RoomLayout.
+///
+/// \param free_tiles The free tiles of each part.
+/// \param has_group  Whether each part has a group.
+/// \param weights    How likely each part is, see weigh_parts().
+/// \param rng        Random number generator.
+/// \return The index of the part, or nothing if no part has free tiles.
+std::optional<std::size_t> choose_part(const std::vector<std::vector<MonsterTile>>& free_tiles,
+                                       const std::vector<bool>& has_group, const std::vector<double>& weights,
+                                       LevelRng& rng) {
+    // Parts without a group come first; once each part with free tiles has one, all of them are chosen from.
+    bool any_without_group = false;
+    for (std::size_t part = 0; part < free_tiles.size(); ++part) {
+        any_without_group = any_without_group || (!free_tiles[part].empty() && !has_group[part]);
+    }
+    std::vector<double> chances(free_tiles.size(), 0.0);
+    bool any_part = false;
+    for (std::size_t part = 0; part < free_tiles.size(); ++part) {
+        if (!free_tiles[part].empty() && !(any_without_group && has_group[part])) {
+            chances[part] = weights[part];
+            any_part = true;
+        }
+    }
+    if (!any_part) {
+        return std::nullopt;
+    }
+    return random_weighted_index(rng, chances);
+}
+
+/// Puts the monsters on tiles of rooms in groups, see RoomLayout. `doors` are the doors of the level, see
+/// add_doors(), `chests` its chests, see add_chests(), and `start` is where the player starts.
+///
+/// The group size and weights must be valid, see RoomLayout::generate().
+///
+/// \return The monsters, fewer than RoomLayoutConfig::monster_count if there aren't enough tiles for them, after a
+///         warning.
+std::vector<MonsterSpawn> place_monsters(const LayeredPlan& plan, const GridPlacement& grid,
+                                         const RoomLayoutConfig& config, const PlacedDoors& doors,
+                                         const std::vector<PlacedChest>& chests, const glm::vec3& start,
+                                         LevelRng& rng) {
+    const RoomNumbers numbers(plan);
+    const std::vector<std::size_t> part_of_room = find_parts(plan, doors, numbers);
+    const std::size_t part_count = part_of_room.empty() ? 0 : std::ranges::max(part_of_room) + 1;
+    const auto part_at = [&](int layer, int x, int y) {
+        return part_of_room.at(numbers.of(layer, plan.layers.at(static_cast<std::size_t>(layer)).room_at(x, y)));
+    };
+    const std::vector<double> weights = weigh_parts(plan, config, chests, part_at, part_count);
+    std::vector<std::vector<MonsterTile>> free_tiles =
+        find_free_tiles(plan, grid, config, chests, start, part_of_room, numbers, part_count);
+
     std::vector<MonsterSpawn> spawns;
-    while (std::cmp_less(spawns.size(), config.monster_count) && !tiles.empty()) {
-        const std::size_t chosen = random_index(rng, tiles.size());
-        spawns.push_back({.position = tiles[chosen]});
-        tiles[chosen] = tiles.back();
-        tiles.pop_back();
+    std::vector<bool> has_group(part_count, false);
+    while (std::cmp_less(spawns.size(), config.monster_count)) {
+        const std::optional<std::size_t> part = choose_part(free_tiles, has_group, weights, rng);
+        if (!part) {
+            break;
+        }
+        has_group[*part] = true;
+        const int missing = config.monster_count - static_cast<int>(spawns.size());
+        const int size = std::min(random_int(rng, config.monster_group_min, config.monster_group_max), missing);
+        for (const MonsterTile& tile : place_group(free_tiles[*part], size, rng)) {
+            spawns.push_back({.position = tile.center});
+        }
+    }
+    if (std::cmp_less(spawns.size(), config.monster_count)) {
+        log_warning("Room layout: only {} of {} monsters fit", spawns.size(), config.monster_count);
     }
     for (MonsterSpawn& spawn : spawns) {
         spawn.facing = random_float(rng, -std::numbers::pi_v<float>, std::numbers::pi_v<float>);
@@ -926,11 +1158,11 @@ constexpr float kCutBelowCeiling = 0.1f;
 /// \param plan   The plan of the level.
 /// \param grid   Where the tiles are in the world.
 /// \param height Height of a layer from its floor to its ceiling.
-/// \param doors  The number of doors and the number of openings, see add_doors().
+/// \param doors  The doors, see add_doors().
 /// \param look   What the doors are made of.
 /// \param chests The chests, see add_chests().
 /// \param monsters How many monsters there are.
-std::string describe(const LayeredPlan& plan, const GridPlacement& grid, float height, std::pair<int, int> doors,
+std::string describe(const LayeredPlan& plan, const GridPlacement& grid, float height, const PlacedDoors& doors,
                      DoorLook look, const std::vector<PlacedChest>& chests, std::size_t monsters) {
     constexpr std::array<const char*, 4> kDirections{"+x", "+y", "-x", "-y"};
     const TileBox box = used_tiles(plan);
@@ -954,8 +1186,8 @@ std::string describe(const LayeredPlan& plan, const GridPlacement& grid, float h
         grid.tile, grid.x_min, grid.tile, grid.x_min + grid.tile, grid.tile, grid.y_min, grid.tile,
         grid.y_min + grid.tile, grid.tile, floors, cuts, box.x_min, box.x_max, box.y_max, box.y_min, plan.start_layer,
         plan.start_x, plan.start_y, kDirections.at(static_cast<std::size_t>(plan.start_direction)), plan.exit_layer,
-        plan.exit_x, plan.exit_y, door_look_name(look), doors.first, doors.second, chests.size(), chest_list, monsters,
-        draw_plan(plan));
+        plan.exit_x, plan.exit_y, door_look_name(look), doors.count, doors.openings, chests.size(), chest_list,
+        monsters, draw_plan(plan));
 }
 
 }  // namespace
@@ -977,6 +1209,15 @@ Level RoomLayout::generate(float clearance, LevelRng& rng) const {
     }
     if (!valid_chances(config_.chest_chance, config_.chest_chance)) {
         throw std::invalid_argument("the chest chance must be in [0, 1]");
+    }
+    if (config_.monster_group_min < 1 || config_.monster_group_min > config_.monster_group_max) {
+        throw std::invalid_argument("monster groups must have at least 1 monster, the fewest first");
+    }
+    for (const float weight :
+         {config_.monster_golden_chest_weight, config_.monster_wooden_chest_weight, config_.monster_exit_weight}) {
+        if (!std::isfinite(weight) || weight <= 0.0f) {
+            throw std::invalid_argument("monster weights must be above 0 and finite");
+        }
     }
     const LayeredPlan plan = plan_layers(config_, rng);
     const RoomPlan& bottom = plan.layers.at(0);
@@ -1000,12 +1241,12 @@ Level RoomLayout::generate(float clearance, LevelRng& rng) const {
     add_slabs(world, plan, grid, config_.height, config_.slab_thickness);
     build_ramps(world, plan, grid);
     std::vector<Torch> free_start_torches = add_torches(world, plan, grid, config_, chances_, rng);
-    const std::pair<int, int> doors = add_doors(world, plan, grid, config_, rng);
+    const PlacedDoors doors = add_doors(world, plan, grid, config_, rng);
     // Chests and then monsters come last, so they don't change the other random choices of a seed.
     const std::vector<PlacedChest> chests = add_chests(world, plan, grid, config_, chances_, rng);
     const glm::vec3 start =
         grid.tile_center(plan.start_x, plan.start_y, grid.floor_z.at(static_cast<std::size_t>(plan.start_layer)));
-    std::vector<MonsterSpawn> monsters = place_monsters(plan, grid, config_, chests, start, rng);
+    std::vector<MonsterSpawn> monsters = place_monsters(plan, grid, config_, doors, chests, start, rng);
     std::string info = describe(plan, grid, config_.height, doors, world.door_look(), chests, monsters.size());
     world.set_exit({.floor_point = grid.tile_center(plan.exit_x, plan.exit_y,
                                                     grid.floor_z.at(static_cast<std::size_t>(plan.exit_layer)))});
