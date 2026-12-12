@@ -111,9 +111,9 @@ public:
 
     /// Moves the awake monsters for a frame of `dt` seconds towards `player`, wakes the dormant ones that notice the
     /// player, and lets those that the player left far behind become dormant, see Monsters. `sees` tells whether a
-    /// monster sees the player. Monster::hit_flash shrinks by `dt`, down to 0, and the monsters are animated, see
-    /// animate().
-    void update(float dt, const VerticalCylinder& player, const SightTest& sees);
+    /// monster sees the player, whose eyes are at `player_eyes`, see Player::eye_position(). Monster::hit_flash shrinks
+    /// by `dt`, down to 0, and the monsters are animated, see animate().
+    void update(float dt, const VerticalCylinder& player, const glm::vec3& player_eyes, const SightTest& sees);
 
     /// Sets the water of the level, which slows down the monsters that walk in it from the next update() on: the
     /// fastest speed of each monster, MonsterConfig::speed on dry ground, is multiplied by
@@ -242,12 +242,13 @@ private:
     /// after a frame of `dt` seconds, see kMonsterSenseInterval.
     ///
     /// \param dt        The duration of the frame, in seconds.
-    /// \param player    The player's body.
-    /// \param reachable Whether there is a point of the mesh under the player's feet.
-    /// \param target    That point, if there is one.
-    /// \param sees      Whether a monster sees the player.
-    void sense(float dt, const VerticalCylinder& player, bool reachable, const glm::vec3& target,
-               const SightTest& sees);
+    /// \param player      The player's body.
+    /// \param player_eyes Where the player's eyes are, which a monster sees.
+    /// \param reachable   Whether there is a point of the mesh under the player's feet.
+    /// \param target      That point, if there is one.
+    /// \param sees        Whether a monster sees the player.
+    void sense(float dt, const VerticalCylinder& player, const glm::vec3& player_eyes, bool reachable,
+               const glm::vec3& target, const SightTest& sees);
     /// Lets the awake monsters that have been far from `player` for long become dormant, after a frame of `dt` seconds,
     /// see Monsters.
     void forget(float dt, const VerticalCylinder& player);
@@ -288,7 +289,8 @@ inline constexpr float kMonsterSenseInterval = 0.25f;
 /// How many living monsters more than those of the start the crowd keeps room for, see Monsters::add().
 inline constexpr std::size_t kMaxAddedMonsters = 32;
 
-/// How high above its feet a monster's eyes are, as a part of its height, for its sight, see Monsters.
+/// How high above its feet a monster's eyes are, as a part of its height, for its sight, see Monsters. It looks for the
+/// player's eyes, which Monsters::update() is told.
 inline constexpr float kMonsterEyeHeight = 0.9f;
 
 /// How far above or below a monster geometry_changed() looks for the mesh for a monster whose polygon is gone, in

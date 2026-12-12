@@ -28,6 +28,7 @@
 #include "world/geometry.hpp"
 #include "world/monster.hpp"
 #include "world/obstacle.hpp"
+#include "world/player.hpp"
 #include "world/world.hpp"
 
 namespace manifold {
@@ -54,6 +55,11 @@ const SightTest kSeesNothing = sees_nothing;
 /// The player's body, standing at `feet`.
 VerticalCylinder player_at(const glm::vec3& feet) { return {.base = feet, .radius = 0.6f, .height = 1.8f}; }
 
+/// Where the eyes of a player with the body `player` are, see Player::eye_position().
+glm::vec3 eyes_of(const VerticalCylinder& player) {
+    return player.base + glm::vec3(0.0f, 0.0f, player.height - PlayerParams{}.eye_depth);
+}
+
 /// The horizontal gap between the bodies of a monster and the player.
 float gap(const Monster& monster, const VerticalCylinder& player) {
     return glm::distance(glm::vec2(monster.position), glm::vec2(player.base)) - monster.radius - player.radius;
@@ -63,7 +69,7 @@ float gap(const Monster& monster, const VerticalCylinder& player) {
 void run(
     Monsters& monsters, const VerticalCylinder& player, float seconds, const std::function<void()>& check = [] {}) {
     for (int frame = 0; frame < static_cast<int>(std::lround(seconds / kFrame)); ++frame) {
-        monsters.update(kFrame, player, kSeesAll);
+        monsters.update(kFrame, player, eyes_of(player), kSeesAll);
         check();
     }
 }
@@ -397,9 +403,9 @@ TEST(MonstersTest, AHurtMonsterLosesHitPointsAndShowsWhiteForAWhile) {
     EXPECT_TRUE(monster.alive());
     EXPECT_FLOAT_EQ(monster.hit_flash, kMonsterHitFlash);
     const VerticalCylinder player = player_at({-5.0f, 0.0f, 0.0f});
-    monsters.update(0.1f, player, kSeesAll);
+    monsters.update(0.1f, player, eyes_of(player), kSeesAll);
     EXPECT_NEAR(monster.hit_flash, kMonsterHitFlash - 0.1f, 1e-6f);
-    monsters.update(0.15f, player, kSeesAll);
+    monsters.update(0.15f, player, eyes_of(player), kSeesAll);
     EXPECT_EQ(monster.hit_flash, 0.0f);
     EXPECT_THROW(monsters.hurt(1, 1), std::out_of_range);
 }
@@ -460,7 +466,7 @@ TEST(MonstersTest, StoppedMonstersStandStillUntilTheNextUpdate) {
     EXPECT_EQ(monsters.monsters()[0].velocity, glm::vec3(0.0f));
     const glm::vec3 stopped = monsters.monsters()[0].position;
     // It starts again from rest: after a frame it walks much slower than before, which it would go on at otherwise.
-    monsters.update(kFrame, player, kSeesAll);
+    monsters.update(kFrame, player, eyes_of(player), kSeesAll);
     EXPECT_LT(glm::length(monsters.monsters()[0].velocity), 0.5f);
     run(monsters, player, 1.0f);
     EXPECT_LT(monsters.monsters()[0].position.x, stopped.x - 1.0f);
@@ -479,7 +485,7 @@ TEST(MonstersTest, AMonsterInThePlayersBodyIsMovedOutOfIt) {
     // Under a player who jumped, say: the monster doesn't come so near itself.
     Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {0.5f, 0.0f, 0.0f}}});
     const VerticalCylinder player = player_at({0.0f, 0.0f, 0.3f});
-    monsters.update(kFrame, player, kSeesAll);
+    monsters.update(kFrame, player, eyes_of(player), kSeesAll);
     ASSERT_LT(gap(monsters.monsters()[0], player), -0.4f);
     monsters.move_out_of(player);
     EXPECT_GE(gap(monsters.monsters()[0], player), -1e-3f);
@@ -502,7 +508,8 @@ TEST(MonstersTest, AMonsterPressedIntoThePlayerAtAWallGoesBackWhereItStood) {
     World world = empty_world();
     world.add_obstacle({.base_center = {0.0f, 0.0f, 0.0f}, .half_size = {10.0f, 0.2f}, .height = 3.0f});
     Monsters monsters(world, MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {-1.5f, 0.6f, 0.0f}}});
-    monsters.update(kFrame, player_at({0.0f, 5.0f, 0.0f}), kSeesNothing);
+    const VerticalCylinder away = player_at({0.0f, 5.0f, 0.0f});
+    monsters.update(kFrame, away, eyes_of(away), kSeesNothing);
     const glm::vec3 stood = monsters.monsters()[0].position;
     // Moved under a player beside the wall, as the crowd may move it, it can't get out away from the player, into the
     // wall.
@@ -535,7 +542,7 @@ TEST(MonstersTest, AMonsterNearAMovingPlayerBehindAWallComesAroundIt) {
         time += kFrame;
         // At up to 3 m/s: 6 cm per frame.
         const VerticalCylinder player = player_at({0.0f, 0.3f * std::sin(time * 10.0f), 0.0f});
-        monsters.update(kFrame, player, kSeesAll);
+        monsters.update(kFrame, player, eyes_of(player), kSeesAll);
         monsters.move_out_of(player);
         nearest = std::min(nearest, gap(monsters.monsters()[0], player));
     }
@@ -593,7 +600,7 @@ World large_world() {
 /// Runs `monsters` for `seconds` with `sees`, see run().
 void run_seeing(Monsters& monsters, const VerticalCylinder& player, float seconds, const SightTest& sees) {
     for (int frame = 0; frame < static_cast<int>(std::lround(seconds / kFrame)); ++frame) {
-        monsters.update(kFrame, player, sees);
+        monsters.update(kFrame, player, eyes_of(player), sees);
     }
 }
 
@@ -616,7 +623,7 @@ TEST(MonstersTest, ADormantMonsterStandsUntilItSeesThePlayer) {
     });
     ASSERT_EQ(looks.size(), 1U);
     EXPECT_EQ(looks[0].first, start + glm::vec3(0.0f, 0.0f, kMonsterEyeHeight * MonsterConfig{}.height));
-    EXPECT_EQ(looks[0].second, glm::vec3(0.0f, 0.0f, kMonsterEyeHeight * player.height));
+    EXPECT_EQ(looks[0].second, eyes_of(player));
     EXPECT_TRUE(monsters.monsters()[0].awake);
     EXPECT_LT(monsters.monsters()[0].position.x, 19.0f);
 }
@@ -776,6 +783,25 @@ TEST(GameMonstersTest, TheDebugLayoutHasMonstersThatApproachThePlayer) {
         now += glm::distance(monster.position, game.player().position());
     }
     EXPECT_LT(now, start - 3.0f);
+}
+
+TEST(GameMonstersTest, AMonsterLooksForThePlayersEyes) {
+    // A monster 20 m away, too far to hear the player, and a wall 1.55 m high 2 m in front of the player, which the
+    // sight from the monster's eyes to the player's, at 1.58 m, passes just over.
+    Level level{.layout = LayoutKind::kDebug,
+                .world = large_world(),
+                .player_start = {0.0f, 0.0f, 0.0f},
+                .player_yaw = 0.0f,
+                .info = "A low wall between the player and a monster",
+                .monsters = {{.position = {20.0f, 0.0f, 0.0f}}}};
+    level.world.add_obstacle({.base_center = {2.0f, 0.0f, 0.0f}, .half_size = {0.1f, 5.0f}, .height = 1.55f});
+    const GameConfig config;
+    ASSERT_NEAR(config.player.height - config.player.eye_depth, 1.58f, 1e-6f);
+    Game game(config, std::move(level));
+    for (int frame = 0; frame < 25; ++frame) {
+        game.update({}, kFrame);
+    }
+    EXPECT_TRUE(game.monsters()[0].awake);
 }
 
 TEST(GameMonstersTest, ALevelWithoutMonstersHasNoNavigationMesh) {
