@@ -40,6 +40,7 @@
 #include "world/obstacle.hpp"
 #include "world/player.hpp"
 #include "world/torch.hpp"
+#include "world/wading.hpp"
 #include "world/world.hpp"
 
 namespace manifold {
@@ -168,6 +169,7 @@ void Game::update_monsters(float dt) {
     for (std::size_t i = 0; i < doors_.size(); ++i) {
         monsters_->set_door_passable(i, doors_[i].passable());
     }
+    monsters_->set_water(level_.water_level, wading_slowdown());
     if (!monster_ai_) {
         // Standing still, they don't walk into the player, so they needn't be moved out of the player's body. Without
         // the crowd, monsters that the player pushes may overlap one another until the AI is on again.
@@ -958,10 +960,13 @@ void Game::fly(const glm::vec3& displacement, const Blockers& blockers) {
     player_.set_on_ground(false);
 }
 
+WadingSlowdown Game::wading_slowdown() const {
+    return {.full_depth = water_config_.swim_depth, .slowest = water_config_.swim_speed / walk_speed_};
+}
+
 std::pair<float, float> Game::wading_speeds() const {
     const float depth = noclip_ || levitating() ? 0.0f : submersion();
-    const float walk =
-        walk_speed_ + ((water_config_.swim_speed - walk_speed_) * std::min(depth / water_config_.swim_depth, 1.0f));
+    const float walk = walk_speed_ * wading_slowdown().speed_factor(depth);
     const float run_extra = (run_speed_ - walk_speed_) * std::max(1.0f - (depth / water_config_.max_run_depth), 0.0f);
     return {walk, run_extra};
 }

@@ -1830,3 +1830,30 @@ Drawbacks:
 
 - A part counts the same however large it is, so the monsters are denser where many doors split the level.
 - Parts are known only once the doors are placed, so the monsters change with the door chance of a level.
+
+## 2026-12-12: Water slows monsters down in the proportion that it slows the player's walking
+
+Status: **ACCEPTED**.
+
+Decision: a monster's fastest speed is `MonsterConfig::speed` times a factor of the depth of the water at its feet, as a
+part of its height, the same factor that slows the player's walking (`WadingSlowdown`): from 1 on dry ground down to
+`swim_speed / walk_speed` (1.2 / 2.5 = 0.48) at `swim_depth` (80%) and deeper. The monsters set it for each agent of
+the crowd before each update (`Monsters::set_water()`).
+
+Gains:
+
+- The water slows everyone alike, as a fraction of their own speed, so monsters with other speeds, which will come,
+  need nothing of their own, and the player stays faster than a monster in water as on dry ground.
+- No new constants: tuning the player's swimming tunes the monsters too.
+
+Rejected alternatives:
+
+- **The player's speeds in water for monsters too**: monsters slower than the player on dry ground would be as fast as
+  the player in deep water, and faster monsters would slow down more than the player.
+- **Water constants of their own for monsters**: more to tune, with nothing yet that needs it; a kind of monster that
+  wades better, e.g. a large one, can get its own `WadingSlowdown` later.
+
+Drawbacks:
+
+- The walking animation plays at the same pace in water, so the feet of a slowed monster slide a little.
+- The depth is measured at the monster's position on the navigation mesh, a few centimetres above the floor.

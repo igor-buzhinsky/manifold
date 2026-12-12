@@ -159,9 +159,11 @@ Awake monsters walk up to the party, and become dormant again where they are onc
 for 30 seconds. Each one that is close enough to touch the party, at the same height, attacks it once every 2 seconds,
 taking 3 to 6 hit points from a random living character. The screen turns red for a moment then too, with the sound of a
 strike. Walking away is faster than monsters walk, and a monster doesn't reach a party that stands on its head or flies
-above it, but it walks on the floor under water, so it reaches a party that swims in shallow water. A monster that the
-party kills with Burning Hands (see [Spells](#spells)) is gone, also from the saves made later. Restart last level
-brings it back, since it loads the save of the start of the level.
+above it, but it walks on the floor under water, so it reaches a party that swims in shallow water. Water slows
+monsters down as it slows the party's walking: from their speed on dry ground to 48% of it (1.2 m/s of 2.5 m/s) where
+the water reaches their shoulders, and no further in deeper water. A monster that the party kills with Burning Hands
+(see [Spells](#spells)) is gone, also from the saves made later. Restart last level brings it back, since it loads the
+save of the start of the level.
 
 A character without hit points left is dead, and its portrait turns gray. Nothing brings it back to life yet. Once all characters are dead, the game is
 over, see the Game over menu above.

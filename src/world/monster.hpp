@@ -11,11 +11,14 @@ namespace manifold {
 /// What monsters are like, read from the constants file, see load_game_data(). For now, all monsters are alike.
 ///
 /// Monsters walk on the floors of a level, up and down ramps, following the navigation mesh, see NavMesh. They can't
-/// fly or swim: under water, they walk on the floor as on dry ground.
+/// fly or swim: under water, they walk on the floor, slowed down by the depth as the player is, see
+/// Monsters::set_water().
 struct MonsterConfig {
     float radius = 0.4f;  ///< Radius of a monster's body, in metres.
     float height = 1.6f;  ///< Height of a monster's body, in metres.
-    float speed = 2.0f;   ///< Fastest walking speed, in metres per second: a little slower than the player walks.
+    /// Fastest walking speed on dry ground, in metres per second: a little slower than the player walks. Water slows it
+    /// down, see Monsters::set_water().
+    float speed = 2.0f;
     /// How fast a monster speeds up and slows down, in metres per second squared.
     float acceleration = 8.0f;
     int max_hp = 100;  ///< Hit points of a new monster.

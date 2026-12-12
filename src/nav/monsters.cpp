@@ -24,6 +24,7 @@
 #include "physics/collision.hpp"
 #include "world/geometry.hpp"
 #include "world/monster.hpp"
+#include "world/wading.hpp"
 #include "world/world.hpp"
 
 namespace manifold {
@@ -170,7 +171,7 @@ void Monsters::add_agent(std::size_t index, const glm::vec3& position) {
     params.radius = config_.radius;
     params.height = config_.height;
     params.maxAcceleration = config_.acceleration;
-    params.maxSpeed = config_.speed;
+    params.maxSpeed = max_speed(position);
     params.collisionQueryRange = config_.radius * kCollisionQueryRadii;
     params.pathOptimizationRange = config_.radius * kPathOptimizationRadii;
     params.separationWeight = kSeparationWeight;
@@ -275,9 +276,33 @@ void Monsters::update(float dt, const VerticalCylinder& player, const SightTest&
             targets_[i] = goal.position;
         }
     }
+    slow_down_in_water();
     crowd_->update(dt, nullptr);
     read_crowd();
     animate(dt, player);
+}
+
+void Monsters::set_water(std::optional<float> water_level, const WadingSlowdown& slowdown) {
+    water_level_ = water_level;
+    wading_slowdown_ = slowdown;
+}
+
+float Monsters::max_speed(const glm::vec3& position) const {
+    if (!water_level_) {
+        return config_.speed;
+    }
+    return config_.speed * wading_slowdown_.speed_factor((*water_level_ - position.z) / config_.height);
+}
+
+void Monsters::slow_down_in_water() {
+    for (std::size_t i = 0; i < monsters_.size(); ++i) {
+        if (agents_[i] < 0) {
+            continue;
+        }
+        dtCrowdAgentParams params = crowd_->getAgent(agents_[i])->params;
+        params.maxSpeed = max_speed(monsters_[i].position);
+        crowd_->updateAgentParameters(agents_[i], &params);
+    }
 }
 
 void Monsters::forget(float dt, const VerticalCylinder& player) {

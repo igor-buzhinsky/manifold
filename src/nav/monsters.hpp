@@ -12,6 +12,7 @@
 #include "nav/nav_mesh.hpp"
 #include "world/geometry.hpp"
 #include "world/monster.hpp"
+#include "world/wading.hpp"
 #include "world/world.hpp"
 
 class dtCrowd;  // NOLINT(readability-identifier-naming): Detour's own name.
@@ -55,7 +56,8 @@ using SightTest = std::function<bool(const glm::vec3& from, const glm::vec3& to)
 /// walking in under them. Which monsters are level with the player, and stop, is then judged from that floor too, 1.6 m
 /// below the player's feet. A monster that can't reach the player goes as near as it can, also under a player who swims
 /// or flies up to kMonsterTargetHeight above a floor, where it stands, since it doesn't come near enough to stop.
-/// Monsters stay on the floors of the mesh: they can't fly or swim, but walk on the floor under water as on dry ground.
+/// Monsters stay on the floors of the mesh: they can't fly or swim, but walk on the floor under water, slowed down by
+/// its depth as the player is, see set_water().
 ///
 /// Monsters and the player don't walk into each other: the player collides with the bodies of the monsters, see
 /// Blockers, and a monster that ends up in the player's body after a frame, e.g. one under a player who jumped, or one
@@ -112,6 +114,15 @@ public:
     /// monster sees the player. Monster::hit_flash shrinks by `dt`, down to 0, and the monsters are animated, see
     /// animate().
     void update(float dt, const VerticalCylinder& player, const SightTest& sees);
+
+    /// Sets the water of the level, which slows down the monsters that walk in it from the next update() on: the
+    /// fastest speed of each monster, MonsterConfig::speed on dry ground, is multiplied by
+    /// WadingSlowdown::speed_factor() of `slowdown` for the depth of the water at its feet, as a part of its height.
+    /// No water at first.
+    ///
+    /// \param water_level The height of the water surface, see Level::water_level, or none for no water.
+    /// \param slowdown    How the water slows down walking, as it slows down the player, see Game::wading_slowdown().
+    void set_water(std::optional<float> water_level, const WadingSlowdown& slowdown);
 
     /// Wakes monster `index`, if it is alive and dormant, and the dormant monsters that it alerts, see Monsters.
     ///
@@ -212,6 +223,11 @@ private:
     /// Lets the crowd keep monster `index`, which has an agent, apart from the others, or not, see
     /// DT_CROWD_SEPARATION.
     void set_separation(std::size_t index, bool separate);
+    /// The fastest speed of a monster that stands at `position`, in metres per second: MonsterConfig::speed, slowed
+    /// down by the water there, see set_water().
+    float max_speed(const glm::vec3& position) const;
+    /// Sets the fastest speed of each monster in the crowd for where it stands, see max_speed().
+    void slow_down_in_water();
     /// Whether monster `index` is awake and in the crowd, so that update() sends it towards the player.
     bool goes_for_player(std::size_t index) const;
     /// Whether monster `index` is on the mesh, so that the crowd moves it.
@@ -241,6 +257,9 @@ private:
     void add_monster(const MonsterPlacement& placement);
 
     MonsterConfig config_;
+    /// The water of the level, see set_water().
+    std::optional<float> water_level_;
+    WadingSlowdown wading_slowdown_;
     std::unique_ptr<NavMesh> nav_mesh_;
     std::unique_ptr<dtCrowd, void (*)(dtCrowd*)> crowd_;
     std::vector<Monster> monsters_;
