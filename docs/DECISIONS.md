@@ -1930,23 +1930,25 @@ Drawbacks:
 - Taller monsters need more room for a player who stands on them (3.4 m), and Burning Hands reaches a monster 1.5 m
   away from a view about 4° higher; dropping off a line of monsters in a narrow passage takes 2.04 s instead of 1.70 s.
 
-## 2026-12-12: Types of monsters share their body and senses, and differ in their stats and sprites
+## 2026-12-12: Types of monsters share their navigation mesh and senses, and differ in their stats, heights and sprites
 
 Status: **ACCEPTED**.
 
 Decision: monsters have a type (`MonsterType`): skeletons, as before, and zombies, rendered from the zombie of Flare
-with red blood and without its head, whose face has no features, with its neck closed by the material of its wounds; its
-body for collisions is as tall as the others all the same. What differs between types is in `MonsterStats`, by type
-under `monsters.types` of `data/constants.json`: speed, acceleration, hit points, time between attacks and damage. A
-zombie walks at 1.4 m/s rather than 2 m/s, has 150 hit points rather than 100, and deals 3 to 5 damage every 2.5 s
-rather than 3 to 6 every 2 s, so it is easy to outrun and slow to kill, but hurts less. The body (radius and height),
-the steps and slopes they walk on, the reach of attacks, hearing, sight and forgetting stay shared, in `monsters`. Each
-type has its own sprites, under its name in `MONSTER_SPRITES` of the asset mapping, and the renderer draws each type
-from its own array texture. For now, only the debug layout has zombies, with `monster_counts` by type (3 skeletons and 3
-zombies); room levels keep 30 skeletons. Saves write each monster's type; in older saves, a monster of the level gets
-the type of its spawn, and an added monster is a skeleton. So an older save of the debug layout, which had 5 skeletons,
-loads its fourth and fifth monsters as zombies, with a zombie's hit points, as the level's spawns are now 3 skeletons
-and 3 zombies.
+with red blood and without its head, whose face has no features, with its neck closed by the material of its wounds.
+What differs between types is in `MonsterStats`, by type under `monsters.types` of `data/constants.json`: the height of
+the body, speed, acceleration, hit points, time between attacks and damage. A zombie walks at 1.4 m/s rather than 2 m/s,
+has 150 hit points rather than 100, and deals 3 to 5 damage every 2.5 s rather than 3 to 6 every 2 s, so it is easy to
+outrun and slow to kill, but hurts less. Its body is 1.47 m tall, up to its neck, rather than 1.7 m, for collisions, its
+eyes and the water that slows it down, and its sprites give the 94 pixels up to its neck as `body_height`, so that they
+are drawn at the same 64 pixels per metre. The radius of the body, the height that the navigation mesh is made for
+(`monsters.height`, 1.7 m, at least that of each type), the steps and slopes they walk on, the reach of attacks,
+hearing, sight and forgetting stay shared, in `monsters`. Each type has its own sprites, under its name in
+`MONSTER_SPRITES` of the asset mapping, and the renderer draws each type from its own array texture. For now, only the
+debug layout has zombies, with `monster_counts` by type (3 skeletons and 3 zombies); room levels keep 30 skeletons.
+Saves write each monster's type; in older saves, a monster of the level gets the type of its spawn, and an added monster
+is a skeleton. So an older save of the debug layout, which had 5 skeletons, loads its fourth and fifth monsters as
+zombies, with a zombie's hit points, as the level's spawns are now 3 skeletons and 3 zombies.
 
 Gains:
 
@@ -1954,12 +1956,17 @@ Gains:
   the attacks that depend on the bodies stay as they were tested.
 - The differences that make types play differently (speed, toughness, damage) are tuned in the data files without
   building the game.
-- Another type of the same size needs only its sprites, its stats and a name.
+- Another type no wider or taller than the others needs only its sprites, its stats and a name.
+- A headless zombie is as tall as it looks: the player doesn't stand on, or burn, the air above its neck.
 
 Rejected alternatives:
 
-- **A full `MonsterConfig` per type**, with its own body and senses: bodies of other sizes need a navigation mesh, and
-  a crowd, for each size, which isn't worth it while both types are 1.7 m humans.
+- **A full `MonsterConfig` per type**, with its own body and senses: bodies of other widths, or that need more
+  headroom, need a navigation mesh, and a crowd, for each size, which isn't worth it while both types are humans.
+- **A navigation mesh for 1.47 m bodies too**: it would let zombies walk where only they fit, under overhangs lower
+  than 1.7 m, which levels hardly have, at the cost of a second mesh and crowd.
+- **The same height of 1.7 m for all bodies**: a zombie's body would reach 0.23 m above its neck, where the player
+  would stand on or burn nothing that is seen.
 - **Types as data only**, named in the data files without an enum in code: saves, the console and the asset mapping
   would need to check names against the data files, and code that treats a type specially, such as which types room
   levels place, would compare strings.
@@ -1970,6 +1977,9 @@ Rejected alternatives:
 
 Drawbacks:
 
-- A type can't be larger or smaller than the others, e.g. a giant or a rat, until meshes for more sizes are built.
+- A type can't be wider or taller than the mesh is made for, e.g. a giant, until meshes for more sizes are built, and
+  a lower type, e.g. a zombie or a rat, keeps out of places that are too low for a 1.7 m monster.
+- The height of a type and the `body_height` of its sprites must fit together, for the same pixels per metre, which
+  a test checks for the defaults.
 - Monsters are drawn in one draw call per type, and copied by type every frame, which is cheap for tens of monsters.
 - All types have the same sounds, and a zombie hears and sees as far as a skeleton.

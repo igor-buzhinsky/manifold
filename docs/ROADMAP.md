@@ -535,22 +535,23 @@ Done:
   and their navigation mesh.
 - **Types of monsters** (see [DECISIONS.md](DECISIONS.md)): skeletons and zombies (`MonsterType`), so far only zombies
   in the debug layout. Each type has its own sprites and `MonsterStats` (`types` of `monsters` in
-  `data/constants.json`): speed, acceleration, hit points, time between attacks and damage; the body, the navigation
-  mesh, hearing and sight are the same for all. Saves keep the type of each monster (saves without it give the
-  monsters of a level the types of their spawns, and added ones are skeletons), `level_info` and `monster_info` show
-  it, and `spawn_monster` takes it.
+  `data/constants.json`): height (1.7 m, and 1.47 m for a zombie, which has no head), speed, acceleration, hit points,
+  time between attacks and damage; the radius, the navigation mesh, made for 1.7 m, hearing and sight are the same for
+  all. Saves keep the type of each monster (saves without it give the monsters of a level the types of their spawns, and
+  added ones are skeletons), `level_info` and `monster_info` show it, and `spawn_monster` takes it.
 - **Monster sprites** (see [DECISIONS.md](DECISIONS.md)): monsters are upright billboards with pictures rendered from
   the Blender models of the skeleton and the zombie of Flare (CC-BY-SA 3.0) by `scripts/render_monster_sprites.py`, at
-  the texel density of the walls: 109 pixels for the 1.7 m of a monster's body, with the weapons reaching beside and
-  above it. The skeleton is stretched to that height, 7% taller than its own proportions, without getting wider (the
-  zombie has those proportions already, and has no head, since its face has no features), and each frame whose feet
-  reach below the ground is lifted onto it, so that they aren't cut off. A JSON file beside the sprites (under its type
-  in `MONSTER_SPRITES` of the asset mapping, `MonsterSprites` in `src/world/monster_sprites.hpp`) lists the frames of
-  standing, walking and attacking with their durations, the first two as seen from 8 directions and the attack from the
-  front. A monster faces the way it walks, or the player when it attacks or stands within 2 m of them at about its
-  height (`Monster::facing`, which saves keep), and the look nearest to the side that the camera sees is drawn
-  (`monster_look()`). It walks above 0.4 m/s and stands again below 0.2 m/s, and the swing of an attack starts when the
-  attack hurts. If the sprites can't be loaded, monsters are dark red squares.
+  the texel density of the walls: 109 pixels for the 1.7 m of a skeleton's body (94 for the 1.47 m of a zombie), with
+  the weapons reaching beside and above it. The skeleton is stretched to that height, 7% taller than its own
+  proportions, without getting wider (the zombie has those proportions already, and has no head, since its face has no
+  features), and each frame whose feet reach below the ground is lifted onto it, so that they aren't cut off. A JSON
+  file beside the sprites (under its type in `MONSTER_SPRITES` of the asset mapping, `MonsterSprites` in
+  `src/world/monster_sprites.hpp`) lists the frames of standing, walking and attacking with their durations, the first
+  two as seen from 8 directions and the attack from the front. A monster faces the way it walks, or the player when it
+  attacks or stands within 2 m of them at about its height (`Monster::facing`, which saves keep), and the look nearest
+  to the side that the camera sees is drawn (`monster_look()`). It walks above 0.4 m/s and stands again below 0.2 m/s,
+  and the swing of an attack starts when the attack hurts. If the sprites can't be loaded, monsters are dark red
+  squares.
 - **Burning Hands and learned spells**: spells have `available_from_start` in `data/spells.json`, and the party knows
   only those of a new game (`PartyMagic::known`, `starting_spells()`); the spellbook lists, and `Game::cast()` casts,
   only spells that it knows. The `learn` console command teaches it others, and saves keep them in `known_spells` (saves

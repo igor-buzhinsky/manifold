@@ -566,6 +566,7 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
         const std::string name(monster_type_name(type));
         MonsterStats& stats = game.monsters.stats(type);
         FieldReader reader = types.object(name.c_str());
+        reader.number("height", stats.height, kNavBodyHeight);
         reader.number("speed", stats.speed, kPositive);
         reader.number("acceleration", stats.acceleration, kPositive);
         reader.number("max_hp", stats.max_hp, kCount);
@@ -573,6 +574,10 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
         reader.number("min_damage", stats.min_damage, kCount);
         reader.number("max_damage", stats.max_damage, kCount);
         reader.order("min_damage", stats.min_damage, "max_damage", stats.max_damage);
+        reader.check(stats.height <= game.monsters.height,
+                     std::format("has a height of {:g} m, above monsters.height {:g} m, for which the navigation mesh "
+                                 "is made",
+                                 stats.height, game.monsters.height));
         reader.finish();
     }
     types.finish();
