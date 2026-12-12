@@ -126,24 +126,42 @@ Monsters::Monsters(const World& world, const MonsterConfig& config, std::span<co
     : config_(config),
       nav_mesh_(std::make_unique<NavMesh>(world, monster_agent(config))),
       crowd_(dtAllocCrowd(), dtFreeCrowd),
-      monsters_(spawns.size()),
-      agents_(spawns.size(), -1),
-      approaching_(spawns.size(), false),
-      targets_(spawns.size()) {
+      spawn_count_(spawns.size()) {
     if (!crowd_ ||
-        !crowd_->init(std::max(static_cast<int>(spawns.size()), 1), config.radius, &nav_mesh_->detour_mesh())) {
+        !crowd_->init(static_cast<int>(spawns.size() + kMaxAddedMonsters), config.radius, &nav_mesh_->detour_mesh())) {
         throw std::runtime_error("navigation: dtCrowd::init failed");
     }
     *crowd_->getEditableFilter(0) = nav_mesh_->filter();
-    for (std::size_t i = 0; i < spawns.size(); ++i) {
-        monsters_[i] = {.position = spawns[i].position,
-                        .velocity = glm::vec3(0.0f),
-                        .radius = config.radius,
-                        .height = config.height,
-                        .hp = config.max_hp,
-                        .max_hp = config.max_hp};
-        add_agent(i, spawns[i].position);
+    for (const MonsterSpawn& spawn : spawns) {
+        add_monster(spawn);
     }
+}
+
+std::size_t Monsters::add(const MonsterSpawn& spawn) {
+    const std::size_t living_count = living().size();
+    if (living_count >= spawn_count_ + kMaxAddedMonsters) {
+        throw std::length_error("the crowd of monsters is full");
+    }
+    add_monster(spawn);
+    return monsters_.size() - 1;
+}
+
+void Monsters::add_monster(const MonsterSpawn& spawn) {
+    const std::size_t index = monsters_.size();
+    monsters_.push_back({.position = spawn.position,
+                         .velocity = glm::vec3(0.0f),
+                         .radius = config_.radius,
+                         .height = config_.height,
+                         .hp = config_.max_hp,
+                         .max_hp = config_.max_hp});
+    agents_.push_back(-1);
+    approaching_.push_back(false);
+    targets_.emplace_back();
+    place(index, {.position = spawn.position,
+                  .hp = config_.max_hp,
+                  .attack_cooldown = 0.0f,
+                  .facing = spawn.facing,
+                  .awake = spawn.awake});
 }
 
 Monsters::~Monsters() = default;
@@ -188,7 +206,7 @@ void Monsters::read_crowd() {
     }
 }
 
-void Monsters::update(float dt, const VerticalCylinder& player) {
+void Monsters::update(float dt, const VerticalCylinder& player, const SightTest& sees) {
     fade_hit_flashes(dt);
     // The point of the mesh nearest to the player's feet, where the monsters go, also far below a player who swims or
     // flies.
@@ -200,6 +218,10 @@ void Monsters::update(float dt, const VerticalCylinder& player) {
     const bool reachable = dtStatusSucceed(query->findNearestPoly(feet.data(), extents.data(), crowd_->getFilter(0),
                                                                   &target_polygon, target.data())) &&
                            target_polygon != 0;
+    // Awake monsters far from the player forget them in time, and then dormant ones look out for the player, so that
+    // those that wake walk in this frame.
+    forget(dt, player);
+    sense(dt, player, reachable, from_recast(target.data()), sees);
     // A player who stands on monsters is as if on the floor they stand on, so that those monsters stop, rather than
     // walk on to stay under the player as they slide off, and the others stop kMonsterMakeWayGap further away, rather
     // than walk in and press together those that make way, see Game::slide_off_monsters(). Which monsters are level
@@ -208,7 +230,7 @@ void Monsters::update(float dt, const VerticalCylinder& player) {
     const float player_floor = heads_floor.value_or(player.base.z);
     const float extra_gap = heads_floor ? kMonsterMakeWayGap : 0.0f;
     for (std::size_t i = 0; i < monsters_.size(); ++i) {
-        if (agents_[i] < 0) {
+        if (!goes_for_player(i)) {
             continue;
         }
         const Monster& monster = monsters_[i];
@@ -255,6 +277,92 @@ void Monsters::update(float dt, const VerticalCylinder& player) {
     crowd_->update(dt, nullptr);
     read_crowd();
     animate(dt, player);
+}
+
+void Monsters::forget(float dt, const VerticalCylinder& player) {
+    for (std::size_t i = 0; i < monsters_.size(); ++i) {
+        Monster& monster = monsters_[i];
+        if (!monster.alive() || !monster.awake) {
+            continue;
+        }
+        if (glm::distance(monster.position, player.base) <= config_.forget_distance) {
+            monster.far_time = 0.0f;
+            continue;
+        }
+        monster.far_time += dt;
+        if (monster.far_time >= config_.forget_time) {
+            make_dormant(i);
+        }
+    }
+}
+
+void Monsters::sense(float dt, const VerticalCylinder& player, bool reachable, const glm::vec3& target,
+                     const SightTest& sees) {
+    sense_wait_ -= dt;
+    if (sense_wait_ > 0.0f) {
+        return;
+    }
+    sense_wait_ = kMonsterSenseInterval;
+    const glm::vec3 player_eyes = player.base + glm::vec3(0.0f, 0.0f, kMonsterEyeHeight * player.height);
+    for (std::size_t i = 0; i < monsters_.size(); ++i) {
+        const Monster& monster = monsters_[i];
+        if (!monster.alive() || monster.awake) {
+            continue;
+        }
+        const float distance = glm::distance(monster.position, player.base);
+        const bool hearing = reachable && distance <= config_.hear_distance && hears(i, target, config_.hear_distance);
+        const glm::vec3 eyes = monster.position + glm::vec3(0.0f, 0.0f, kMonsterEyeHeight * monster.height);
+        if (hearing || (distance <= config_.sight_distance && sees(eyes, player_eyes))) {
+            wake(i);
+        }
+    }
+}
+
+bool Monsters::hears(std::size_t index, const glm::vec3& point, float reach) const {
+    // The path ends at the point if it reaches it, or else at the point of the mesh nearest to it that it reaches.
+    constexpr float kReached = 0.05f;
+    const std::optional<std::vector<glm::vec3>> path = nav_mesh_->find_path(monsters_[index].position, point);
+    if (!path || glm::distance(path->back(), point) > kReached) {
+        return false;
+    }
+    float length = 0.0f;
+    for (std::size_t i = 1; i < path->size(); ++i) {
+        length += glm::distance((*path)[i - 1], (*path)[i]);
+    }
+    return length <= 2.0f * reach;
+}
+
+void Monsters::wake(std::size_t index) {
+    Monster& first = monsters_.at(index);
+    if (!first.alive() || first.awake) {
+        return;
+    }
+    first.awake = true;
+    first.far_time = 0.0f;
+    // Each monster that wakes alerts those near it, which alert others in turn.
+    std::vector<std::size_t> woken{index};
+    for (std::size_t next = 0; next < woken.size(); ++next) {
+        const glm::vec3 from = monsters_[woken[next]].position;
+        for (std::size_t i = 0; i < monsters_.size(); ++i) {
+            Monster& monster = monsters_[i];
+            if (monster.alive() && !monster.awake && glm::distance(monster.position, from) <= config_.alert_distance &&
+                hears(i, from, config_.alert_distance)) {
+                monster.awake = true;
+                monster.far_time = 0.0f;
+                woken.push_back(i);
+            }
+        }
+    }
+}
+
+void Monsters::make_dormant(std::size_t index) {
+    monsters_[index].awake = false;
+    monsters_[index].far_time = 0.0f;
+    if (agents_[index] >= 0) {
+        crowd_->resetMoveTarget(agents_[index]);
+    }
+    approaching_[index] = false;
+    targets_[index].reset();
 }
 
 void Monsters::animate(float dt, const VerticalCylinder& player) {
@@ -349,8 +457,10 @@ bool Monsters::hurt(std::size_t index, int damage) {
     monster.hp = std::max(monster.hp - std::max(damage, 0), 0);
     monster.hit_flash = kMonsterHitFlash;
     if (monster.alive()) {
+        wake(index);
         return false;
     }
+    monster.awake = false;
     remove_agent(index);
     monster.velocity = glm::vec3(0.0f);
     return true;
@@ -412,6 +522,8 @@ void Monsters::set_separation(std::size_t index, bool separate) {
         crowd_->updateAgentParameters(agents_[index], &params);
     }
 }
+
+bool Monsters::goes_for_player(std::size_t index) const { return agents_[index] >= 0 && monsters_[index].awake; }
 
 bool Monsters::on_mesh(std::size_t index) const {
     return agents_[index] >= 0 && crowd_->getAgent(agents_[index])->state != DT_CROWDAGENT_STATE_INVALID;
@@ -478,7 +590,9 @@ void Monsters::geometry_changed(const World& world, const Box2& area) {
             place(i, {.position = *point,
                       .hp = before.hp,
                       .attack_cooldown = before.attack_cooldown,
-                      .facing = before.facing});
+                      .facing = before.facing,
+                      .awake = before.awake});
+            monsters_[i].far_time = before.far_time;
             monsters_[i].hit_flash = before.hit_flash;
             monsters_[i].attack_time = before.attack_time;
         }
@@ -510,6 +624,8 @@ void Monsters::place(std::size_t index, const MonsterPlacement& placement) {
     monster.walking = false;
     monster.animation_time = 0.0f;
     monster.attack_time = std::numeric_limits<float>::infinity();
+    monster.awake = monster.alive() && placement.awake;
+    monster.far_time = 0.0f;
     remove_agent(index);
     if (monster.alive()) {
         add_agent(index, position);

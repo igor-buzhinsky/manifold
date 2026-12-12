@@ -151,8 +151,12 @@ makes the same fall gentler. Flying down with Levitate doesn't hurt, but a fall 
 screen turns red for a moment when a landing hurts, the more the worse the damage, counted in full also when it is
 more than the hit points left.
 
-Monsters, ten in a room level, walk up to the party from anywhere in the level, and each one that is close enough to touch
-it, at the same height, attacks it once every 2 seconds, taking 3 to 6 hit points from a random living character. The
+Monsters, ten in a room level, stand dormant where they are until they notice the party: they hear it within 12 m, if
+the way to it isn't more than twice as long, e.g. around a wall, and they see it within 40 m, unless a wall or a closed
+door is in the way. A monster that notices the party, or that the party hurts, wakes those within 6 m of it, which wake
+others in turn. Awake monsters walk up to the party, and become dormant again where they are once the party has been
+more than 60 m away for 30 seconds. Each one that is close enough to touch the party, at the same height, attacks it
+once every 2 seconds, taking 3 to 6 hit points from a random living character. The
 screen turns red for a moment then too, with the sound of a strike. Walking away is faster than monsters walk, and a
 monster doesn't reach a party that stands on its head or flies above it, but it walks on the floor under water, so it
 reaches a party that swims in shallow water. A monster that the party kills with Burning Hands (see [Spells](#spells))

@@ -225,14 +225,16 @@ public:
     /// last_fall_impact(). The game goes on when the whole party is dead, see defeated(): the main loop shows the Game
     /// over menu, which pauses it.
     ///
-    /// Then the monsters move towards the player, see Monsters. They can't walk through doors that aren't passable.
-    /// Then each monster that reaches the player attacks, at most once per MonsterConfig::attack_interval, see
-    /// Monsters::attack(), and hurts a random living character, see apply_monster_attack(); each attack that hurts is
-    /// added to take_monster_attacks(). Monsters don't attack a player who flies with noclip, nor a party that is all
-    /// dead at the start of the frame, and their time between attacks doesn't pass then. (A monster whose turn comes
-    /// after the party died in this frame still waits as after an attack, which changes nothing, since the game is then
-    /// over.) While the monster AI is off, the monsters neither walk nor attack, see set_monster_ai(). The attack of
-    /// the last frame with attacks that did the most damage is kept as last_monster_attack().
+    /// Then the awake monsters move towards the player, and dormant ones that hear or see the player wake, see
+    /// Monsters. Walls, obstacles, chests and doors that aren't passable hide the player from them, but ramps don't,
+    /// see cast_ray(). They can't walk through doors that aren't passable. Then each monster that reaches the player
+    /// attacks, at most once per MonsterConfig::attack_interval, see Monsters::attack(), and hurts a random living
+    /// character, see apply_monster_attack(); each attack that hurts is added to take_monster_attacks(). Monsters don't
+    /// attack a player who flies with noclip, nor a party that is all dead at the start of the frame, and their time
+    /// between attacks doesn't pass then. (A monster whose turn comes after the party died in this frame still waits as
+    /// after an attack, which changes nothing, since the game is then over.) While the monster AI is off, the monsters
+    /// neither walk nor attack, see set_monster_ai(). The attack of the last frame with attacks that did the most
+    /// damage is kept as last_monster_attack().
     ///
     /// If the player then touches the level exit, also with noclip, the next level starts, see next_level(), unless the
     /// whole party is dead, also by a landing, a monster's attack or drowning in this frame.
@@ -279,8 +281,9 @@ public:
     /// of the progress. Piles whose items are all unknown are left out. A save without monsters, made before levels had
     /// them, leaves them at their spawns, and if the level has another number of monsters, e.g. since the data files
     /// changed, those beyond the saved ones stay at their spawns, and saved ones beyond the level's are left out. The
-    /// player moves on as they moved then, e.g. falling, but footsteps, splashes and surfacings start again as at the
-    /// start of a level.
+    /// added monsters of the progress are added again, see spawn_monster(), as many as there is room for, with a
+    /// warning if not all. The player moves on as they moved then, e.g. falling, but footsteps, splashes and surfacings
+    /// start again as at the start of a level.
     ///
     /// \throws std::runtime_error if the level or the navigation mesh of its monsters can't be generated, if the
     ///         progress has another number of doors or chests than the level, e.g. since level generation changed, or
@@ -446,6 +449,15 @@ public:
     /// them and pushes them, and they still flash white when hurt.
     void set_monster_ai(bool on);
 
+    /// Adds a monster at the point of the navigation mesh nearest to `position`, within kNavSearchExtents, facing the
+    /// player, awake or dormant, e.g. for the spawn_monster console command. A level without monsters builds its mesh
+    /// for it. Saves keep added monsters, see LevelProgress::added_monsters.
+    ///
+    /// \return Its index in monsters(), or nothing if there is no mesh near `position`, or the crowd is full, see
+    ///         Monsters::add().
+    /// \throws std::runtime_error if the navigation mesh can't be built.
+    std::optional<std::size_t> spawn_monster(const glm::vec3& position, bool awake);
+
     /// Whether god mode is on: the party takes no damage, and spells cost no mana, see set_god_mode(). Off at first;
     /// it stays as it is in other levels, in a new game and after loading a save, which doesn't keep it.
     bool god_mode() const { return god_mode_; }
@@ -560,7 +572,8 @@ public:
     /// The state of each door of World::doors(), in the same order.
     std::span<const DoorState> doors() const { return doors_; }
     /// The monsters of the level, in the order of Level::monsters, see Monsters, also the dead ones, which are gone
-    /// from the level, see Monster::alive(). None in a level without spawns.
+    /// from the level, see Monster::alive(), and then the added ones, see spawn_monster(). None in a level without
+    /// spawns, until one is added.
     std::span<const Monster> monsters() const;
     /// The navigation mesh that the monsters walk on, or none in a level without monsters, which doesn't build one.
     const NavMesh* nav_mesh() const { return monsters_ ? &monsters_->nav_mesh() : nullptr; }
@@ -738,6 +751,10 @@ private:
     std::unique_ptr<Monsters> make_monsters(const Level& level) const;
     /// Tells the monsters which doors are passable, moves them, and lets them attack, see update().
     void update_monsters(float dt);
+    /// Adds a monster at `spawn`, see Monsters::add(), building the monsters and their mesh if the level has none.
+    ///
+    /// \return Its index in monsters(), or nothing if the crowd is full.
+    std::optional<std::size_t> add_monster(const MonsterSpawn& spawn);
 
     /// A new party for a game whose first level has the seed `seed`, see new_game().
     std::vector<Character> make_new_party(std::uint64_t seed) const;

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <functional>
 #include <numbers>
@@ -242,6 +243,11 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["monsters"]["max_slope"] = 30;
     json["monsters"]["attack_interval"] = 1.5;
     json["monsters"]["max_damage"] = 10;
+    json["monsters"]["hear_distance"] = 8.0;
+    json["monsters"]["sight_distance"] = 25.0;
+    json["monsters"]["forget_distance"] = 50.0;
+    json["monsters"]["forget_time"] = 20.0;
+    json["monsters"]["alert_distance"] = 4.0;
     GameConfig game;
     LightSettings lights;
     parse_constants(json.dump(), "constants.json", game, lights);
@@ -272,6 +278,24 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_EQ(game.monsters.min_damage, 3);
     EXPECT_EQ(game.monsters.max_damage, 10);
     EXPECT_FLOAT_EQ(game.monsters.attack_reach, 0.15f);
+    EXPECT_FLOAT_EQ(game.monsters.hear_distance, 8.0f);
+    EXPECT_FLOAT_EQ(game.monsters.sight_distance, 25.0f);
+    EXPECT_FLOAT_EQ(game.monsters.forget_distance, 50.0f);
+    EXPECT_FLOAT_EQ(game.monsters.forget_time, 20.0f);
+    EXPECT_FLOAT_EQ(game.monsters.alert_distance, 4.0f);
+}
+
+TEST(GameDataTest, MonstersForgetThePlayerOnlyBeyondWhereTheyNoticeThem) {
+    for (const char* field : {"hear_distance", "sight_distance"}) {
+        Json json = shipped(kConstantsFileName);
+        json["monsters"][field] = 70.0;
+        GameConfig game;
+        LightSettings lights;
+        const std::string problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
+        EXPECT_TRUE(contains(problems,
+                             std::format("constants.json: monsters.{} 70 is above monsters.forget_distance 60", field)))
+            << problems;
+    }
 }
 
 TEST(GameDataTest, ChecksTheAttacksOfMonsters) {

@@ -232,6 +232,10 @@ std::vector<MonsterSpawn> place_monsters(const DebugLayoutConfig& config, const 
             }
         }
     }
+    // After all places, so that the facings don't change them.
+    for (MonsterSpawn& spawn : spawns) {
+        spawn.facing = random_float(rng, -std::numbers::pi_v<float>, std::numbers::pi_v<float>);
+    }
     return spawns;
 }
 

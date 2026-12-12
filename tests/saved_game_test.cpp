@@ -308,7 +308,8 @@ LevelProgress make_progress() {
             .piles = {{.center = {2.5f, -1.0f, 0.5f}, .items = {{.key = "ruby", .count = 4}}}},
             .breath = {.air = 0.0f, .drowning_time = 12.5f},
             .monsters = {{.position = {3.5f, 4.25f, 0.05f}, .hp = 60, .attack_cooldown = 1.25f, .facing = -2.5f},
-                         {.position = {-1.0f, 2.0f, 3.3f}, .hp = 0}}};
+                         {.position = {-1.0f, 2.0f, 3.3f}, .hp = 0, .awake = false}},
+            .added_monsters = {{.position = {7.5f, -2.0f, 0.05f}, .hp = 80, .facing = 1.5f, .awake = false}}};
 }
 
 /// A save of the start of a level at time 12.25, without progress.
@@ -427,6 +428,22 @@ TEST(SavedGameTest, MonstersWithoutAFacingFaceTheXAxis) {
     EXPECT_EQ(parsed, save);
 }
 
+TEST(SavedGameTest, MonstersOfOlderSavesAreAwakeWithoutAddedOnes) {
+    // Saves made before monsters woke have no `awake`, as all their monsters went for the player, and those made before
+    // monsters could be added have no `added_monsters`.
+    SavedGame save = make_level_start();
+    save.progress = make_progress();
+    nlohmann::json object = nlohmann::json::parse(save_to_json(save));
+    ASSERT_EQ(object["progress"]["monsters"][1].erase("awake"), 1U);
+    ASSERT_EQ(object["progress"].erase("added_monsters"), 1U);
+    const SavedGame parsed = parse_saved_game(object.dump());
+    ASSERT_TRUE(parsed.progress.has_value());
+    EXPECT_TRUE(parsed.progress->monsters.at(1).awake);
+    save.progress->monsters[1].awake = true;
+    save.progress->added_monsters.clear();
+    EXPECT_EQ(parsed, save);
+}
+
 TEST(SavedGameTest, ProgressKeepsTheExactFloatsOfThePlayer) {
     SavedGame save = make_level_start();
     save.progress = make_progress();
@@ -488,6 +505,9 @@ TEST(SavedGameTest, ParsingRejectsInvalidProgress) {
         {R"("drowning_time": 12.5)", R"("drowning_time": "12.5")"},
         {R"("breath": {)", R"("breath": 1, "x": {)"},
         {R"("monsters": [)", R"("monsters": 5, "x": [)"},
+        {R"("added_monsters": [)", R"("added_monsters": 5, "x": [)"},
+        {R"("awake": false)", R"("awake": 0)"},
+        {R"("hp": 80)", R"("hp": -1)"},
         {R"("hp": 60)", R"("hp": -1)"},
         {R"("hp": 60)", R"("hp": 1.5)"},
         {R"("attack_cooldown": 1.25)", R"("attack_cooldown": -1.0)"},

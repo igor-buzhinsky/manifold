@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -26,17 +27,30 @@ struct MonsterPlacement {
     int hp = 0;                    ///< Its hit points, see Monster::hp.
     float attack_cooldown = 0.0f;  ///< See Monster::attack_cooldown.
     float facing = 0.0f;           ///< Where it faces, see Monster::facing.
+    bool awake = false;            ///< Whether it is awake, see Monster::awake.
 };
+
+/// Whether nothing of the level hides the point `to` from the point `from`, e.g. walls and closed doors, for the sight
+/// of monsters, see Monsters::update().
+using SightTest = std::function<bool(const glm::vec3& from, const glm::vec3& to)>;
 
 /// The monsters of a level, with the navigation mesh they walk on.
 ///
+/// A monster is dormant or awake, see Monster::awake. A dormant monster stands where it is, until it notices the
+/// player: it hears them within MonsterConfig::hear_distance, if a path of the mesh from it to the point of the mesh
+/// under the player is at most twice as long, or it sees them within MonsterConfig::sight_distance, from its eyes to
+/// theirs, if nothing hides them, see SightTest, or it is hurt. Dormant monsters look out every kMonsterSenseInterval.
+/// A monster that wakes alerts the dormant monsters within MonsterConfig::alert_distance of it, as if they heard it,
+/// and those alert others in turn, so that a group wakes together. An awake monster becomes dormant again where it
+/// stands once the player has been more than MonsterConfig::forget_distance from it for MonsterConfig::forget_time.
+///
 /// The monsters are a crowd of Detour: each follows its path along the mesh (see NavMesh), keeping clear of the
-/// others, and steers around them. For now, each walks towards the player, the shortest way that the mesh allows, until
-/// the gap between their bodies is MonsterConfig::approach_distance, about touching, and stands there until it grows by
-/// kMonsterResumeGap. Within kMonsterNearGap of a player level with it, a monster walks to a point beside the player,
-/// on the way from the player to it, which follows the player closely, and the crowd only keeps it from walking into
-/// other monsters, rather than keep them apart, so that monsters gather around the player. A player who stands on
-/// monsters counts as standing on their floor, so that those monsters stop walking, and make way, see
+/// others, and steers around them. For now, each awake monster walks towards the player, the shortest way that the mesh
+/// allows, until the gap between their bodies is MonsterConfig::approach_distance, about touching, and stands there
+/// until it grows by kMonsterResumeGap. Within kMonsterNearGap of a player level with it, a monster walks to a point
+/// beside the player, on the way from the player to it, which follows the player closely, and the crowd only keeps it
+/// from walking into other monsters, rather than keep them apart, so that monsters gather around the player. A player
+/// who stands on monsters counts as standing on their floor, so that those monsters stop walking, and make way, see
 /// Game::slide_off_monsters(), and the others stop kMonsterMakeWayGap further from the player than usual, instead of
 /// walking in under them. Which monsters are level with the player, and stop, is then judged from that floor too, 1.6 m
 /// below the player's feet. A monster that can't reach the player goes as near as it can, also under a player who swims
@@ -52,9 +66,10 @@ struct MonsterPlacement {
 /// alone, except for its hit flash, see Monster::alive() and Monster::shown().
 class Monsters {
 public:
-    /// Builds the navigation mesh of `world`, and puts a monster of `config` at each of `spawns`, on the mesh near it.
-    /// A monster whose spawn isn't near the mesh stays where it is, and doesn't move. All doors are passable until
-    /// set_door_passable() says otherwise.
+    /// Builds the navigation mesh of `world`, and puts a monster of `config` at each of `spawns`, on the mesh near it,
+    /// facing and awake as the spawn says. A monster whose spawn isn't near the mesh stays where it is, and doesn't
+    /// move. All doors are passable until set_door_passable() says otherwise. Up to kMaxAddedMonsters more can be added
+    /// later, see add().
     ///
     /// \throws std::runtime_error if the mesh can't be built.
     Monsters(const World& world, const MonsterConfig& config, std::span<const MonsterSpawn> spawns);
@@ -64,8 +79,17 @@ public:
     Monsters(Monsters&&) = delete;
     Monsters& operator=(Monsters&&) = delete;
 
-    /// The monsters, in the order of their spawns, also the dead ones.
+    /// The monsters, in the order of their spawns, also the dead ones, and then those that add() added.
     std::span<const Monster> monsters() const { return monsters_; }
+    /// How many monsters there were at the start: those of the spawns, before those that add() added.
+    std::size_t spawn_count() const { return spawn_count_; }
+
+    /// Adds a monster at `spawn`, as the constructor does, e.g. for the spawn_monster console command.
+    ///
+    /// \return Its index in monsters().
+    /// \throws std::length_error if the crowd is full: it has room for kMaxAddedMonsters living monsters more than
+    ///         there were at the start, as dead ones leave it.
+    std::size_t add(const MonsterSpawn& spawn);
     /// The navigation mesh that the monsters walk on.
     const NavMesh& nav_mesh() const { return *nav_mesh_; }
 
@@ -83,9 +107,16 @@ public:
     /// none.
     std::vector<VerticalCylinder> bodies() const;
 
-    /// Moves the monsters for a frame of `dt` seconds towards `player`, see Monsters. Monster::hit_flash shrinks by
-    /// `dt`, down to 0, and the monsters are animated, see animate().
-    void update(float dt, const VerticalCylinder& player);
+    /// Moves the awake monsters for a frame of `dt` seconds towards `player`, wakes the dormant ones that notice the
+    /// player, and lets those that the player left far behind become dormant, see Monsters. `sees` tells whether a
+    /// monster sees the player. Monster::hit_flash shrinks by `dt`, down to 0, and the monsters are animated, see
+    /// animate().
+    void update(float dt, const VerticalCylinder& player, const SightTest& sees);
+
+    /// Wakes monster `index`, if it is alive and dormant, and the dormant monsters that it alerts, see Monsters.
+    ///
+    /// \throws std::out_of_range if there is no such monster.
+    void wake(std::size_t index);
 
     /// Animates the living monsters for a frame of `dt` seconds: Monster::walking follows the monster's speed, see
     /// kMonsterWalkSpeed, Monster::animation_time grows by `dt`, from 0 when the monster starts to walk or to stand,
@@ -97,7 +128,7 @@ public:
     /// Deals `damage` to monster `index`, if it is alive: takes as many hit points, down to 0, and shows it all white
     /// for kMonsterHitFlash, see Monster::hit_flash. A monster left without hit points dies: it leaves the crowd at
     /// once, standing still, and is gone from the level, see Monster::alive(), but is still drawn white until the flash
-    /// ends, see Monster::shown().
+    /// ends, see Monster::shown(). A dormant monster that lives on wakes, see wake().
     ///
     /// \param index  Index of the monster in monsters().
     /// \param damage The damage, 0 or more.
@@ -163,7 +194,8 @@ public:
     /// Puts monster `index` at MonsterPlacement::position, on the mesh near it, standing still, as `placement` says,
     /// e.g. as a save does. Its animations start again, and a facing outside [-pi, pi] is brought into it. The hit
     /// points are clamped to [0, Monster::max_hp], and the cooldown to [0, MonsterConfig::attack_interval]. A monster
-    /// put without hit points is dead: it stays at the position, out of the crowd.
+    /// put without hit points is dead: it stays at the position, out of the crowd, and dormant. A monster put awake
+    /// alerts no others.
     ///
     /// \throws std::out_of_range if there is no such monster.
     void place(std::size_t index, const MonsterPlacement& placement);
@@ -178,12 +210,33 @@ private:
     /// Lets the crowd keep monster `index`, which has an agent, apart from the others, or not, see
     /// DT_CROWD_SEPARATION.
     void set_separation(std::size_t index, bool separate);
+    /// Whether monster `index` is awake and in the crowd, so that update() sends it towards the player.
+    bool goes_for_player(std::size_t index) const;
     /// Whether monster `index` is on the mesh, so that the crowd moves it.
     bool on_mesh(std::size_t index) const;
     /// Moves monster `index`, which is on the mesh, towards `position` along the mesh, as far as the mesh allows, see
     /// dtNavMeshQuery::moveAlongSurface(). Its corridor starts again at the new position, and update() sends it to the
     /// player again if it approaches them.
     void move_along_mesh(std::size_t index, const glm::vec3& position);
+    /// Whether monster `index` hears a sound at `point`, a point of the mesh, from up to `reach` away, see Monsters.
+    bool hears(std::size_t index, const glm::vec3& point, float reach) const;
+    /// Makes the dormant monsters that notice the player wake, see Monsters, if it is time for them to look out again
+    /// after a frame of `dt` seconds, see kMonsterSenseInterval.
+    ///
+    /// \param dt        The duration of the frame, in seconds.
+    /// \param player    The player's body.
+    /// \param reachable Whether there is a point of the mesh under the player's feet.
+    /// \param target    That point, if there is one.
+    /// \param sees      Whether a monster sees the player.
+    void sense(float dt, const VerticalCylinder& player, bool reachable, const glm::vec3& target,
+               const SightTest& sees);
+    /// Lets the awake monsters that have been far from `player` for long become dormant, after a frame of `dt` seconds,
+    /// see Monsters.
+    void forget(float dt, const VerticalCylinder& player);
+    /// Makes monster `index` dormant: it stops where it is.
+    void make_dormant(std::size_t index);
+    /// Adds a monster to monsters_ at `spawn`, and to the crowd.
+    void add_monster(const MonsterSpawn& spawn);
 
     MonsterConfig config_;
     std::unique_ptr<NavMesh> nav_mesh_;
@@ -194,12 +247,26 @@ private:
     std::vector<bool> approaching_;
     /// Where each monster that approaches the player was last sent, so it is sent again only when the player moved.
     std::vector<std::optional<glm::vec3>> targets_;
+    /// How many monsters there were at the start, see add().
+    std::size_t spawn_count_ = 0;
+    /// How long until the dormant monsters look out for the player again, in seconds, see kMonsterSenseInterval.
+    float sense_wait_ = 0.0f;
 };
 
 /// Whether a monster with the body `monster` reaches the player's body `player` to attack it: the gap between the
 /// bodies, horizontally, is `reach` at most, and their heights overlap, by more than touching, so that a monster
 /// doesn't reach a player who stands on its head, nor one who flies above it.
 bool within_attack_reach(const VerticalCylinder& monster, const VerticalCylinder& player, float reach);
+
+/// How often dormant monsters look out for the player, in seconds, see Monsters. The sight of each takes a ray through
+/// the level, too much for every frame.
+inline constexpr float kMonsterSenseInterval = 0.25f;
+
+/// How many living monsters more than those of the start the crowd keeps room for, see Monsters::add().
+inline constexpr std::size_t kMaxAddedMonsters = 32;
+
+/// How high above its feet a monster's eyes are, as a part of its height, for its sight, see Monsters.
+inline constexpr float kMonsterEyeHeight = 0.9f;
 
 /// How far above or below a monster geometry_changed() looks for the mesh for a monster whose polygon is gone, in
 /// metres: more than the height of the layers of the room layout.

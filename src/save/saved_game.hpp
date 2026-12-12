@@ -64,6 +64,9 @@ struct SavedMonster {
     /// How long until it can attack again, in seconds, 0 or more, see Monster::attack_cooldown.
     float attack_cooldown = 0.0f;
     float facing = 0.0f;  ///< Where it faces, in radians, see Monster::facing.
+    /// Whether it is awake, see Monster::awake. Saves made before monsters woke have none, and their monsters, which
+    /// all went for the player, are awake.
+    bool awake = true;
 
     bool operator==(const SavedMonster&) const = default;
 };
@@ -87,6 +90,9 @@ struct LevelProgress {
     /// Each monster of Level::monsters, in the same order, see Game::monsters(). Empty in saves made before levels had
     /// monsters, whose monsters start at their spawns.
     std::vector<SavedMonster> monsters = {};  // NOLINT(readability-redundant-member-init)
+    /// The monsters added to those of the level, e.g. by the spawn_monster console command, in the order they were
+    /// added, see Monsters::add(). Empty in saves made before monsters could be added.
+    std::vector<SavedMonster> added_monsters = {};  // NOLINT(readability-redundant-member-init)
 
     bool operator==(const LevelProgress&) const = default;
 };
@@ -148,8 +154,8 @@ inline constexpr std::array<Spell, 4> kSpellsKnownInOldSaves{Spell::kCandlelight
 /// `on_ground`), `doors` (an array with an object of `openness` and `target` for each door), `chests` (an array with an
 /// array of stacks of items for each chest, as in `inventory`), `piles` (an array with an object for each pile of items
 /// on the floor: its `center` [x, y, z] and its `items`, stacks as in `inventory`), `breath` (an object with `air` and
-/// `drowning_time`, see Breath) and `monsters` (an array with an object of `position` [x, y, z], `hp`,
-/// `attack_cooldown` and `facing` for each monster).
+/// `drowning_time`, see Breath), `monsters` (an array with an object of `position` [x, y, z], `hp`,
+/// `attack_cooldown`, `facing` and `awake` for each monster) and `added_monsters` (the same for each added monster).
 std::string save_to_json(const SavedGame& save);
 
 /// Reads a save written by save_to_json().
@@ -172,8 +178,10 @@ std::string save_to_json(const SavedGame& save);
 ///         none, and so may `monsters`, in saves made before levels had monsters; a monster must have a finite
 ///         `position`, an `hp` of 0 or more and an `attack_cooldown` of 0 or more, which may be missing, in saves made
 ///         before monsters attacked, and is then 0, and a finite `facing`, which may be missing, in saves made before
-///         monsters had pictures, and is then 0. Game::load() cuts the cooldown to MonsterConfig::attack_interval.
-///         Unknown fields are ignored.
+///         monsters had pictures, and is then 0, and a boolean `awake`, which may be missing, in saves made before
+///         monsters woke, and is then true. `added_monsters` may be missing, in saves made before monsters could be
+///         added, which have none. Game::load() cuts the cooldown to MonsterConfig::attack_interval. Unknown fields are
+///         ignored.
 SavedGame parse_saved_game(std::string_view json);
 
 /// Writes a save file, replacing the old one.

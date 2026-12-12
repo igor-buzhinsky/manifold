@@ -54,7 +54,12 @@
     "attack_reach": 0.15,
     "attack_interval": 2.0,
     "min_damage": 3,
-    "max_damage": 6
+    "max_damage": 6,
+    "hear_distance": 12.0,
+    "sight_distance": 40.0,
+    "forget_distance": 60.0,
+    "forget_time": 30.0,
+    "alert_distance": 6.0
   },
   "level_objects": {
     "torch_flames": {
