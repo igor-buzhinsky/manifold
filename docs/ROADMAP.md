@@ -506,8 +506,8 @@ Done:
 - **Monsters**: `monster_count` of them (`data/level_layouts.json`) stand on each level, at least
   `monster_min_start_distance` (8 m) from the start: 10 in the centers of random tiles of rooms other than the start
   room, one per tile, away from holes, the exit and chests, and 5 at random places on the floor in the debug layout,
-  facing random directions. `Monsters` (`src/nav/monsters.hpp`) moves the awake ones (see below) as a DetourCrowd along the mesh towards the player, keeping apart
-  from each other, until the gap between their bodies is
+  facing random directions. `Monsters` (`src/nav/monsters.hpp`) moves the awake ones (see below) as a DetourCrowd
+  along the mesh towards the player, keeping apart from each other, until the gap between their bodies is
   `approach_distance` (0.05 m, about touching); then they stand until it grows by 0.05 m. Within 2 m of the player,
   each walks to its own point beside the player, if it can walk straight there, which follows the player closely, and
   no longer keeps apart from the others, only out of them, so that they gather around the player and come up again
@@ -515,7 +515,8 @@ Done:
   collides with their bodies, slides off a monster that they fell onto at `slide_off_speed` (1 m/s), without walking
   or jumping on it, while it makes way, and pushes monsters out of the way at `push_speed` (0.2 m/s), as far as the
   mesh lets them go, so that monsters against a wall trap the player. A monster that ends up in the player's body,
-  e.g. under a player who jumped, is moved out of it along the mesh. Their size, speed and the slopes and steps they
+  e.g. under a player who jumped, is moved out of it along the mesh, or, if the mesh keeps it from getting out, e.g.
+  at a wall, back to where it stood before the crowd moved it. Their size, speed and the slopes and steps they
   walk on are in the `monsters` group of `data/constants.json`. They can't fly or swim: under water, they walk on the
   floor as on dry ground. A level without monsters builds no mesh.
 - **Monsters attack the party**: a monster whose body comes within `attack_reach` (0.15 m) of the player's,

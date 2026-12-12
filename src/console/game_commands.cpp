@@ -231,7 +231,12 @@ void add_spawn_monster_command(Console& console, Game& game) {
             const float yaw = game.player().yaw();
             const glm::vec3 position =
                 game.player().position() + (distance * glm::vec3(std::cos(yaw), std::sin(yaw), 0.0f));
-            const std::optional<std::size_t> index = game.spawn_monster(position, awake);
+            std::optional<std::size_t> index;
+            try {
+                index = game.spawn_monster(position, awake);
+            } catch (const std::runtime_error& error) {
+                throw CommandError(std::string("the navigation mesh can't be built: ") + error.what());
+            }
             if (!index) {
                 throw CommandError(
                     std::format("no floor for a monster near ({:.2f}, {:.2f}, {:.2f}), or too many monsters",
@@ -241,12 +246,6 @@ void add_spawn_monster_command(Console& console, Game& game) {
             log_info("Monster {}: {}, at ({:.2f}, {:.2f}, {:.2f})", *index, awake ? "awake" : "dormant", at.x, at.y,
                      at.z);
         });
-    console.add("player_info", "player_info",
-                "Describes the player: position, view, velocity, whether on the ground, noclip, Levitate and water.",
-                [&game](std::span<const std::string> arguments) {
-                    expect_count(arguments, 0, "player_info");
-                    log_info("{}", describe_player(game));
-                });
 }
 
 /// Adds the commands that inspect and move the player and the camera: level_info, monster_info, player_info, camera,
@@ -274,6 +273,12 @@ void add_player_commands(Console& console, CommandQueue& queue, Game& game, Cons
                 [&game](std::span<const std::string> arguments) {
                     expect_count(arguments, 0, "monster_info");
                     log_info("{}", describe_monsters(game));
+                });
+    console.add("player_info", "player_info",
+                "Describes the player: position, view, velocity, whether on the ground, noclip, Levitate and water.",
+                [&game](std::span<const std::string> arguments) {
+                    expect_count(arguments, 0, "player_info");
+                    log_info("{}", describe_player(game));
                 });
 
     const std::string camera_usage = "camera [X Y Z YAW PITCH | player]";
@@ -334,7 +339,8 @@ void add_player_commands(Console& console, CommandQueue& queue, Game& game, Cons
         [&game] { return game.noclip(); }, [&game](bool on) { game.set_noclip(on); });
     add_switch(
         console, "monster_ai", "Monster AI",
-        "Lets the monsters walk towards the player and attack, or makes them stand still and not attack (a cheat).",
+        "Lets the monsters wake, walk towards the player and attack, or makes them stand still, not wake by hearing or "
+        "sight, and not attack (a cheat).",
         [&game] { return game.monster_ai(); }, [&game](bool on) { game.set_monster_ai(on); });
     add_switch(
         console, "god", "God mode",

@@ -281,9 +281,9 @@ public:
     /// of the progress. Piles whose items are all unknown are left out. A save without monsters, made before levels had
     /// them, leaves them at their spawns, and if the level has another number of monsters, e.g. since the data files
     /// changed, those beyond the saved ones stay at their spawns, and saved ones beyond the level's are left out. The
-    /// added monsters of the progress are added again, see spawn_monster(), as many as there is room for, with a
-    /// warning if not all. The player moves on as they moved then, e.g. falling, but footsteps, splashes and surfacings
-    /// start again as at the start of a level.
+    /// added monsters of the progress are added again, see spawn_monster(), the dead ones and as many living ones as
+    /// the crowd has room for, with a warning if not all. The player moves on as they moved then, e.g. falling, but
+    /// footsteps, splashes and surfacings start again as at the start of a level.
     ///
     /// \throws std::runtime_error if the level or the navigation mesh of its monsters can't be generated, if the
     ///         progress has another number of doors or chests than the level, e.g. since level generation changed, or
@@ -441,12 +441,13 @@ public:
     /// Turns noclip on or off.
     void set_noclip(bool noclip) { noclip_ = noclip; }
 
-    /// Whether the monsters walk towards the player and attack, as update() says. On at first; it stays as it is in
-    /// other levels and after loading a save, which doesn't keep it.
+    /// Whether the monsters wake, walk towards the player and attack, as update() says. On at first; it stays as it is
+    /// in other levels and after loading a save, which doesn't keep it.
     bool monster_ai() const { return monster_ai_; }
     /// Turns the monster AI on or off, e.g. as a cheat. While it is off, the monsters stand still where they are (see
-    /// Monsters::stop()), don't attack and their time between attacks doesn't pass, but the player still collides with
-    /// them and pushes them, and they still flash white when hurt.
+    /// Monsters::stop()), don't attack, don't wake by hearing or sight nor become dormant, and their time between
+    /// attacks doesn't pass, but the player still collides with them and pushes them, and they still flash white when
+    /// hurt, which wakes a dormant one, see Monsters::hurt().
     void set_monster_ai(bool on);
 
     /// Adds a monster at the point of the navigation mesh nearest to `position`, within kNavSearchExtents, facing the
@@ -751,10 +752,11 @@ private:
     std::unique_ptr<Monsters> make_monsters(const Level& level) const;
     /// Tells the monsters which doors are passable, moves them, and lets them attack, see update().
     void update_monsters(float dt);
-    /// Adds a monster at `spawn`, see Monsters::add(), building the monsters and their mesh if the level has none.
+    /// Adds a monster as `placement` says, see Monsters::add(), building the monsters and their mesh if the level has
+    /// none.
     ///
-    /// \return Its index in monsters(), or nothing if the crowd is full.
-    std::optional<std::size_t> add_monster(const MonsterSpawn& spawn);
+    /// \return Its index in monsters(), or nothing if it is alive and the crowd is full.
+    std::optional<std::size_t> add_monster(const MonsterPlacement& placement);
 
     /// A new party for a game whose first level has the seed `seed`, see new_game().
     std::vector<Character> make_new_party(std::uint64_t seed) const;

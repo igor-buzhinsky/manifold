@@ -63,7 +63,8 @@ struct RayHit {
 /// Tests only the chests near the ray and the obstacles and doors in the grid cells under the box around the first
 /// `max_distance` metres of the ray, see World::find_obstacles_near(). That box is small for short rays and for rays
 /// along x or y, but long diagonal rays test a large part of the level, so they are meant for single events, such as a
-/// key press, not for every frame.
+/// key press, or a few a second, such as the sight of the dormant monsters near the player 4 times a second, not for
+/// many in every frame.
 ///
 /// \param world        The level.
 /// \param doors        The state of each door of `world.doors()`, in the same order. Doors without a state count as

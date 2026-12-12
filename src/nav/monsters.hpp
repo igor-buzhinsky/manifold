@@ -84,12 +84,12 @@ public:
     /// How many monsters there were at the start: those of the spawns, before those that add() added.
     std::size_t spawn_count() const { return spawn_count_; }
 
-    /// Adds a monster at `spawn`, as the constructor does, e.g. for the spawn_monster console command.
+    /// Adds a monster as place() puts it, e.g. for the spawn_monster console command or a save.
     ///
     /// \return Its index in monsters().
-    /// \throws std::length_error if the crowd is full: it has room for kMaxAddedMonsters living monsters more than
-    ///         there were at the start, as dead ones leave it.
-    std::size_t add(const MonsterSpawn& spawn);
+    /// \throws std::length_error if it is alive and the crowd is full: the crowd has room for kMaxAddedMonsters
+    ///         living monsters more than there were at the start, as dead ones leave it.
+    std::size_t add(const MonsterPlacement& placement);
     /// The navigation mesh that the monsters walk on.
     const NavMesh& nav_mesh() const { return *nav_mesh_; }
 
@@ -145,8 +145,10 @@ public:
     void stop();
 
     /// Moves each monster on the mesh whose body overlaps `player` out of it, straight away from the player, along the
-    /// mesh, as far as the mesh allows. The crowd keeps the monsters apart, but doesn't know the player, so this is
-    /// done after update(), unless the player flies with noclip.
+    /// mesh, as far as the mesh allows. One that the mesh keeps from getting out, e.g. at a wall, goes back along the
+    /// mesh to where it stood before the last update(), if it overlapped the player less there. The crowd keeps the
+    /// monsters apart, but doesn't know the player, so this is done after update(), unless the player flies with
+    /// noclip.
     void move_out_of(const VerticalCylinder& player);
 
     /// Lets the player, who walks in `direction`, push the monsters that they touch. Each monster on the mesh whose
@@ -161,10 +163,10 @@ public:
     void push(const VerticalCylinder& player, const glm::vec2& direction, float distance);
 
     /// Lets the monsters attack the player for a frame of `dt` seconds: each monster's Monster::attack_cooldown first
-    /// shrinks by `dt`, down to 0, and then each living monster (with hit points left) whose cooldown is 0 and that
-    /// reaches `player`, see within_attack_reach() and MonsterConfig::attack_reach, attacks: its cooldown becomes
-    /// MonsterConfig::attack_interval, it turns to face the player, and Monster::attack_time starts at 0, which shows
-    /// the animation of the attack. What an attack does is up to the caller, see apply_monster_attack().
+    /// shrinks by `dt`, down to 0, and then each living, awake monster (with hit points left, see Monster::awake) whose
+    /// cooldown is 0 and that reaches `player`, see within_attack_reach() and MonsterConfig::attack_reach, attacks: its
+    /// cooldown becomes MonsterConfig::attack_interval, it turns to face the player, and Monster::attack_time starts at
+    /// 0, which shows the animation of the attack. What an attack does is up to the caller, see apply_monster_attack().
     ///
     /// \return The indices of the monsters that attack, in the order of monsters().
     std::vector<std::size_t> attack(float dt, const VerticalCylinder& player);
@@ -235,8 +237,8 @@ private:
     void forget(float dt, const VerticalCylinder& player);
     /// Makes monster `index` dormant: it stops where it is.
     void make_dormant(std::size_t index);
-    /// Adds a monster to monsters_ at `spawn`, and to the crowd.
-    void add_monster(const MonsterSpawn& spawn);
+    /// Adds a monster to monsters_ as place() puts it, and to the crowd if it is alive.
+    void add_monster(const MonsterPlacement& placement);
 
     MonsterConfig config_;
     std::unique_ptr<NavMesh> nav_mesh_;
@@ -249,6 +251,8 @@ private:
     std::vector<std::optional<glm::vec3>> targets_;
     /// How many monsters there were at the start, see add().
     std::size_t spawn_count_ = 0;
+    /// Where each monster stood before the last update(), for move_out_of(), which clears it.
+    std::vector<glm::vec3> positions_before_update_;
     /// How long until the dormant monsters look out for the player again, in seconds, see kMonsterSenseInterval.
     float sense_wait_ = 0.0f;
 };

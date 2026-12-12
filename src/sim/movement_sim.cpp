@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <numbers>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -37,6 +38,14 @@ namespace {
 constexpr std::uint64_t kInputSalt = 0x5eed'1e9b'7a1c'0f3dULL;
 /// How long the same keys are held, in seconds.
 constexpr float kInputPeriod = 0.7f;
+/// How far the monsters hear the player in the simulation, in metres, see run_seed(): beyond any level.
+constexpr float kMonsterHearing = 1000.0f;
+/// How many awake monsters the simulation adds around the player at the start of each level, see
+/// add_monsters_near_player().
+constexpr int kSimMonsters = 3;
+/// How far from the player those monsters are added, in metres.
+constexpr float kSimMonsterDistance = 3.0f;
+
 /// The margin over GameConfig::run_speed that MovementViolation::kTooFast allows.
 constexpr float kSpeedMargin = 1.01f;
 /// The most frames per seed, so that their count fits an int.
@@ -211,12 +220,28 @@ void heal_party_fully(Game& game) {
     }
 }
 
+/// Adds kSimMonsters awake monsters around the player, kSimMonsterDistance from them, where there is floor, see
+/// Game::spawn_monster(), so that the player's movement is checked among monsters in every level, also in one whose
+/// own monsters can't reach the player, e.g. behind closed doors.
+void add_monsters_near_player(Game& game) {
+    for (int i = 0; i < kSimMonsters; ++i) {
+        const float angle = 2.0f * std::numbers::pi_v<float> * static_cast<float>(i) / static_cast<float>(kSimMonsters);
+        const glm::vec3 offset = kSimMonsterDistance * glm::vec3(std::cos(angle), std::sin(angle), 0.0f);
+        game.spawn_monster(game.player().position() + offset, true);
+    }
+}
+
 /// Plays one seed of one layout, see run_movement_sim().
 void run_seed(const MovementSimConfig& config, LayoutKind layout, std::uint64_t seed, MovementSimReport& report) {
     GameConfig game_config = config.game;
     // A portrait for any gender for each character, so that a new party logs no warning about missing portraits.
     game_config.level.assets.set(AssetKey::kAnyPortraits, static_cast<std::uint32_t>(game_config.party.size));
+    // Monsters that hear the player across the level, so that they wake and come to the player, whose movement is
+    // checked also among them.
+    game_config.monsters.hear_distance = kMonsterHearing;
+    game_config.monsters.forget_distance = std::max(game_config.monsters.forget_distance, kMonsterHearing);
     Game game(game_config, seed, layout);
+    add_monsters_near_player(game);
     Recorder recorder(report, config.examples, seed);
     Rng rng(seed ^ kInputSalt);
     if (random_chance(rng, kDeepWaterChance)) {
@@ -255,6 +280,7 @@ void run_seed(const MovementSimConfig& config, LayoutKind layout, std::uint64_t 
             // The exit was reached: a new level, where the player starts on the floor.
             ++report.levels;
             air = AirTime{};
+            add_monsters_near_player(game);
             continue;
         }
         const glm::vec3& position = game.player().position();
