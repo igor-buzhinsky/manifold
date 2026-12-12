@@ -785,23 +785,31 @@ TEST(GameMonstersTest, TheDebugLayoutHasMonstersThatApproachThePlayer) {
     EXPECT_LT(now, start - 3.0f);
 }
 
-TEST(GameMonstersTest, AMonsterLooksForThePlayersEyes) {
-    // A monster 20 m away, too far to hear the player, and a wall 1.55 m high 2 m in front of the player, which the
-    // sight from the monster's eyes to the player's, at 1.58 m, passes just over.
+/// Whether a monster 20 m from the player, too far to hear them, wakes within 0.5 s, with a wall `wall_height` metres
+/// high 2 m in front of the player, between them.
+bool wakes_behind_wall(float wall_height) {
     Level level{.layout = LayoutKind::kDebug,
                 .world = large_world(),
                 .player_start = {0.0f, 0.0f, 0.0f},
                 .player_yaw = 0.0f,
                 .info = "A low wall between the player and a monster",
                 .monsters = {{.position = {20.0f, 0.0f, 0.0f}}}};
-    level.world.add_obstacle({.base_center = {2.0f, 0.0f, 0.0f}, .half_size = {0.1f, 5.0f}, .height = 1.55f});
-    const GameConfig config;
-    ASSERT_NEAR(config.player.height - config.player.eye_depth, 1.58f, 1e-6f);
-    Game game(config, std::move(level));
+    level.world.add_obstacle({.base_center = {2.0f, 0.0f, 0.0f}, .half_size = {0.1f, 5.0f}, .height = wall_height});
+    Game game(GameConfig{}, std::move(level));
     for (int frame = 0; frame < 25; ++frame) {
         game.update({}, kFrame);
     }
-    EXPECT_TRUE(game.monsters()[0].awake);
+    return game.monsters()[0].awake;
+}
+
+TEST(GameMonstersTest, AMonsterLooksForThePlayersEyes) {
+    const GameConfig config;
+    ASSERT_NEAR(config.player.height - config.player.eye_depth, 1.58f, 1e-6f);
+    // The sight from the monster's eyes, at about 1.49 m on the mesh, to the player's, at 1.58 m, is about 1.566 m high
+    // at the wall: over a wall of 1.55 m, which hides lower eyes, such as at 90% of the height (1.53 m), but not over
+    // one of 1.6 m, which hides the eyes but not, e.g., the top of the head.
+    EXPECT_TRUE(wakes_behind_wall(1.55f));
+    EXPECT_FALSE(wakes_behind_wall(1.6f));
 }
 
 TEST(GameMonstersTest, ALevelWithoutMonstersHasNoNavigationMesh) {
