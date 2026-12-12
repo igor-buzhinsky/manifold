@@ -1390,12 +1390,9 @@ TEST(RoomLayoutTest, AGroupOfMonstersStandsOnNeighboringTilesOfOneRoom) {
     for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
         const LayeredPlan plan = make_layered_plan(seed);
         const Level level = generate(seed, config);
+        // The tiles still free when the group being replayed was placed: those of later groups stay in it.
         std::set<std::tuple<int, int, int>> free_tiles =
             monster_tiles(plan, level.player_start, config.monster_min_start_distance, level.world.chests());
-        for (const MonsterSpawn& monster : level.monsters) {
-            const auto [layer, x, y] = tile_at(plan, monster.position);
-            free_tiles.erase({layer, x, y});
-        }
         // Monsters are listed group by group. A monster beside one of the group before it in the same room joins
         // it; otherwise it starts a new group, which it may do only when the group is full or no free tile of its
         // room is beside it.
@@ -1410,6 +1407,7 @@ TEST(RoomLayoutTest, AGroupOfMonstersStandsOnNeighboringTilesOfOneRoom) {
             const ChestTile tile = tile_at(plan, monster.position);
             if (group.size() < 3U && beside_group(tile)) {
                 group.push_back(tile);
+                free_tiles.erase({tile.layer, tile.x, tile.y});
                 continue;
             }
             if (group.size() < 3U) {
@@ -1419,6 +1417,7 @@ TEST(RoomLayoutTest, AGroupOfMonstersStandsOnNeighboringTilesOfOneRoom) {
             }
             full_groups += group.size() == 3U ? 1 : 0;
             group = {tile};
+            free_tiles.erase({tile.layer, tile.x, tile.y});
         }
         full_groups += group.size() == 3U ? 1 : 0;
     }
@@ -1451,6 +1450,7 @@ TEST(RoomLayoutTest, EachGroupOfMonstersGoesToAPartWithoutOneWhileThereIsSuchAPa
              monster_tiles(plan, level.player_start, config.monster_min_start_distance, level.world.chests())) {
             parts_with_free_tiles.insert(parts.at(room_of(plan, {.layer = layer, .x = x, .y = y})));
         }
+        EXPECT_EQ(level.monsters.size(), 10U) << "seed " << seed;
         std::set<RoomId> parts_with_monsters;
         for (const MonsterSpawn& monster : level.monsters) {
             parts_with_monsters.insert(parts.at(room_of(plan, tile_at(plan, monster.position))));
@@ -1460,9 +1460,9 @@ TEST(RoomLayoutTest, EachGroupOfMonstersGoesToAPartWithoutOneWhileThereIsSuchAPa
     }
 }
 
-/// The part (see monster_parts()) of the only monster of a level generated with `config` and with each kind of chest
-/// in each room that can have one, for each seed where the level has a part with free tiles for which `wanted`
-/// holds. `wanted` gets the part and the level.
+/// The part (see monster_parts()) of the only monster of a level generated with `config` and with a chest, golden or
+/// wooden equally likely, in each room that can have one, for each seed where the level has a part with free tiles for
+/// which `wanted` holds. `wanted` gets the part and the level.
 template <typename Wanted>
 void expect_monster_in_part(RoomLayoutConfig config, Wanted wanted) {
     config.chest_chance = 1.0f;

@@ -1018,7 +1018,10 @@ std::vector<MonsterTile> place_group(std::vector<MonsterTile>& free_tiles, int s
 /// How likely each part of a level is to get a group of monsters, see RoomLayout: the largest weight of what it has,
 /// or 1 if it has neither a chest nor the exit.
 ///
-/// \param part_at   The part of tile (x, y) of a layer, see find_parts().
+/// \param plan       The plan of the level.
+/// \param config     Settings with the weights.
+/// \param chests     The chests, see add_chests().
+/// \param part_at    The part of tile (x, y) of a layer, see find_parts().
 /// \param part_count Number of parts.
 template <typename PartAt>
 std::vector<double> weigh_parts(const LayeredPlan& plan, const RoomLayoutConfig& config,
@@ -1040,6 +1043,11 @@ std::vector<double> weigh_parts(const LayeredPlan& plan, const RoomLayoutConfig&
 
 /// The free tiles of each part of a level, see RoomLayout: tiles where a monster may stand.
 ///
+/// \param plan         The plan of the level.
+/// \param grid         Where the tiles are in the world.
+/// \param config       Settings with the least distance from the start.
+/// \param chests       The chests, see add_chests().
+/// \param start        Where the player starts.
 /// \param part_of_room The part of each room, see find_parts().
 /// \param numbers      The numbers of the rooms.
 /// \param part_count   Number of parts.
