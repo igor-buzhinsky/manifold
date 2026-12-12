@@ -46,7 +46,18 @@ struct RoomLayoutConfig {
     /// them.
     int monster_count = 0;
     /// How far from the start the monsters stand at least, in metres.
-    float monster_min_start_distance = 8.0f;
+    float monster_min_start_distance = 20.0f;
+    int monster_group_min = 1;  ///< Fewest monsters in a group, see RoomLayout. At least 1.
+    int monster_group_max = 3;  ///< Most monsters in a group, see RoomLayout. At least `monster_group_min`.
+    /// How much likelier a group of monsters is in a part of the level with a golden chest than in one with no chest
+    /// and no exit, see RoomLayout. Above 0.
+    float monster_golden_chest_weight = 3.0f;
+    /// How much likelier a group of monsters is in a part of the level with a wooden chest than in one with no chest
+    /// and no exit, see RoomLayout. Above 0.
+    float monster_wooden_chest_weight = 2.0f;
+    /// How much likelier a group of monsters is in the part of the level with the exit than in one with no chest, see
+    /// RoomLayout. Above 0.
+    float monster_exit_weight = 4.0f;
 };
 
 /// What a tile of the room grid contains.
@@ -229,13 +240,25 @@ std::vector<TileRect> cover_with_rectangles(int width, int height, const std::fu
 /// it, facing into the room, see Chest::at_wall(). All such sides have the same chance, so corner tiles, with two of
 /// them, are chosen twice as often. Its tile is not part of a hole in its floor or ceiling (where a ramp may be),
 /// doesn't share a side with an opening, and is not the tile of the exit. A room without such a tile gets no chest.
-/// Each chest is golden or wooden, see choose_chest_look(). Up to `monster_count` monsters stand in the centers of
-/// tiles of rooms other than the one where the player starts, at least `monster_min_start_distance` from the start, one
-/// per tile, on tiles that are not part of a hole in their floor or ceiling, nor the tile of the exit or of a chest,
-/// all such tiles with the same chance, facing a random direction. The player starts in the center of a random tile,
-/// facing a random direction, and the exit is in the center of a random tile of another layer, see plan_layers(). The
-/// level info tells how tiles map to world coordinates, where the player starts and where the exit is, how many
-/// openings have doors, where the chests are, how many monsters there are, and draws the plan, see draw_plan().
+/// Each chest is golden or wooden, see choose_chest_look().
+///
+/// Up to `monster_count` monsters stand in the centers of tiles of rooms other than the one where the player starts,
+/// at least `monster_min_start_distance` from the start, one per tile, on tiles that are not part of a hole in their
+/// floor or ceiling, nor the tile of the exit or of a chest (free tiles), facing random directions. They stand in
+/// groups of `monster_group_min` to `monster_group_max` monsters, uniformly at random, the last group cut to the
+/// monsters still missing. Each group goes into a part of the level: rooms that openings without doors and holes
+/// (with or without a ramp) connect, chosen at random among the parts with free tiles that have no group yet, or, once
+/// each part has one, among all parts with free tiles. A part is `monster_exit_weight` times likelier than one
+/// without a chest or the exit if it has the exit, `monster_golden_chest_weight` times if it has a golden chest and
+/// `monster_wooden_chest_weight` times if it has a wooden one; of several of these, the largest counts. The first
+/// monster of a group stands on a random free tile of the part, and each further one on a random free tile of the
+/// same room that shares a side with a tile of the group; a group with no such tile left stays smaller. If not all
+/// monsters fit, the level has fewer and a warning is logged.
+///
+/// The player starts in the center of a random tile, facing a random direction, and the exit is in the center of a
+/// random tile of another layer, see plan_layers(). The level info tells how tiles map to world coordinates, where the
+/// player starts and where the exit is, how many openings have doors, where the chests are, how many monsters there
+/// are, and draws the plan, see draw_plan().
 class RoomLayout final : public LevelLayout {
 public:
     /// A layout with the settings `config`, whose torches and chests are chosen with `chances`.
@@ -246,7 +269,8 @@ public:
     /// \throws std::runtime_error also if the tiles are too narrow for the clearance, or if doors can appear and the
     ///         gap between their frames (see Door::gap()) is too narrow for it.
     /// \throws std::invalid_argument if the torch, door or chest chances are not in [0, 1], or min_torch_chance >
-    ///         max_torch_chance, or min_door_chance > max_door_chance.
+    ///         max_torch_chance, or min_door_chance > max_door_chance, or monster_group_min < 1, or monster_group_min
+    ///         > monster_group_max, or a monster weight is not above 0 and finite.
     Level generate(float clearance, LevelRng& rng) const override;
 
 private:

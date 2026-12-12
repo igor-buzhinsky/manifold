@@ -1748,7 +1748,8 @@ Drawbacks:
 
 ## 2026-12-12: Monsters are dormant until they hear or see the player, and alert each other
 
-Status: **ACCEPTED**.
+Status: **ACCEPTED**. Room levels now have 30 monsters in groups of up to 3, not 10 alone (see "Monsters of room
+levels stand in groups, likelier near treasure and the exit"), so chained alerts wake more of them at once.
 
 Decision: a monster is **dormant** (`Monster::awake` false) until it notices the player, and stands where it is. Every
 0.25 s, a dormant monster wakes if it **hears** the player, within `hear_distance` (12 m) in a straight line and with
@@ -1791,3 +1792,40 @@ Drawbacks:
   Where a closed door cuts the way to the player, the search covers all that the monster can reach, up to 4096 nodes
   of the mesh, which a level dense with monsters may feel.
 - The crowd has room for 32 living monsters more than a level starts with, so later spawning is limited.
+
+## 2026-12-12: Monsters of room levels stand in groups, likelier near treasure and the exit
+
+Status: **ACCEPTED**.
+
+Decision: a room level has `monster_count` (30, was 10) monsters, at least `monster_min_start_distance` (20 m, was
+8 m) from the start, in groups of `monster_group_min` to `monster_group_max` (1 to 3) monsters, uniformly at random,
+the last cut to the monsters still missing. The level is split into parts, rooms that openings without doors and holes
+(with or without a ramp) connect, and each group goes into a random part with free tiles that has no group yet, or,
+once each has one, into any part with free tiles. A part with the exit is `monster_exit_weight` (4) times as likely as
+a part with neither a chest nor the exit, one with a golden chest `monster_golden_chest_weight` (3) times and one with
+a wooden chest `monster_wooden_chest_weight` (2) times; of several, the largest counts. A group's first monster
+stands on a random free tile of the part, and each further one on a random free tile of the same room beside a tile of
+the group; a group without one stays smaller. If not all monsters fit, the level has fewer, after a warning.
+
+Gains:
+
+- Fights are with small groups, which wake together, instead of single monsters spread evenly.
+- Treasure and the exit are guarded more often, so they cost a fight.
+- One group per part spreads the groups over the level: closed doors separate them, and a part rarely has two.
+- The start is quiet: 20 m keeps out the rooms behind the first doors.
+
+Rejected alternatives:
+
+- **No monsters in the part where the player starts**: with few doors, that part is most of the level (in about 12%
+  of the levels at least 80% of its floor), which would leave the rest crowded and much of the way empty; the distance
+  from the start keeps the start quiet without that.
+- **Weights multiplied when a part has several things**: a part with the exit and both kinds of chest would be 24
+  times as likely, which would gather groups there; the largest weight is easier to tune.
+- **Weights by the size of a part**: a large part would get most groups; with one group per part first, small parts,
+  often single rooms behind doors, get as many as large ones.
+- **Groups across rooms**: a group split by a wall, with neighbors in two rooms, would meet the player one by one.
+
+Drawbacks:
+
+- A part counts the same however large it is, so the monsters are denser where many doors split the level.
+- Parts are known only once the doors are placed, so the monsters change with the door chance of a level.

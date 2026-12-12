@@ -1311,6 +1311,245 @@ TEST(RoomLayoutTest, WithManyMonstersEachTileWhereOneMayStandHasOne) {
     }
 }
 
+/// A room of a room level: its layer and its index in that layer.
+using RoomId = std::pair<int, int>;
+
+/// The room of a layer that tile (x, y) is inside, or one with index -1 if there is none.
+RoomId room_of(const LayeredPlan& plan, const ChestTile& tile) {
+    return {tile.layer, plan.layers.at(static_cast<std::size_t>(tile.layer)).room_at(tile.x, tile.y)};
+}
+
+/// For each room of a level generated with make_config(), the rooms that openings without doors and holes connect it
+/// to.
+std::map<RoomId, std::vector<RoomId>> room_links(const LayeredPlan& plan, std::span<const Door> doors) {
+    std::set<std::tuple<int, int, int>> door_tiles;
+    for (const Door& door : doors) {
+        const auto [layer, x, y] = tile_at(plan, door.base_center);
+        door_tiles.emplace(layer, x, y);
+    }
+    std::map<RoomId, std::vector<RoomId>> links;
+    for (std::size_t index = 0; index < plan.layers.size(); ++index) {
+        const RoomPlan& layer = plan.layers[index];
+        const auto number = static_cast<int>(index);
+        for (int y = 0; y < layer.height; ++y) {
+            for (int x = 0; x < layer.width; ++x) {
+                if (layer.tile(x, y) != Tile::kOpening || door_tiles.contains({number, x, y})) {
+                    continue;
+                }
+                const bool along_x = layer.room_at(x - 1, y) >= 0 && layer.room_at(x + 1, y) >= 0;
+                const RoomId first{number, along_x ? layer.room_at(x - 1, y) : layer.room_at(x, y - 1)};
+                const RoomId second{number, along_x ? layer.room_at(x + 1, y) : layer.room_at(x, y + 1)};
+                links[first].push_back(second);
+                links[second].push_back(first);
+            }
+        }
+    }
+    for (const Hole& hole : plan.holes) {
+        const RoomId lower = room_of(plan, {.layer = hole.layer, .x = hole.x, .y = hole.y});
+        const RoomId upper = room_of(plan, {.layer = hole.layer + 1, .x = hole.x, .y = hole.y});
+        links[lower].push_back(upper);
+        links[upper].push_back(lower);
+    }
+    return links;
+}
+
+/// The parts of a level generated with make_config() that monsters are placed in, see RoomLayout: for each room, the
+/// smallest room of its part, rooms that openings without doors and holes connect.
+std::map<RoomId, RoomId> monster_parts(const LayeredPlan& plan, std::span<const Door> doors) {
+    std::map<RoomId, std::vector<RoomId>> links = room_links(plan, doors);
+    // Rooms are visited in order, so the first room of each part that is visited is its smallest.
+    std::map<RoomId, RoomId> parts;
+    for (std::size_t index = 0; index < plan.layers.size(); ++index) {
+        for (std::size_t room = 0; room < plan.layers[index].rooms.size(); ++room) {
+            const RoomId first{static_cast<int>(index), static_cast<int>(room)};
+            if (parts.contains(first)) {
+                continue;
+            }
+            std::vector<RoomId> stack{first};
+            parts[first] = first;
+            while (!stack.empty()) {
+                const RoomId current = stack.back();
+                stack.pop_back();
+                for (const RoomId& next : links[current]) {
+                    if (parts.emplace(next, first).second) {
+                        stack.push_back(next);
+                    }
+                }
+            }
+        }
+    }
+    return parts;
+}
+
+TEST(RoomLayoutTest, AGroupOfMonstersStandsOnNeighboringTilesOfOneRoom) {
+    RoomLayoutConfig config = make_config();
+    config.monster_count = 6;
+    config.monster_group_min = 3;
+    config.monster_group_max = 3;
+    int full_groups = 0;
+    for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
+        const LayeredPlan plan = make_layered_plan(seed);
+        const Level level = generate(seed, config);
+        std::set<std::tuple<int, int, int>> free_tiles =
+            monster_tiles(plan, level.player_start, config.monster_min_start_distance, level.world.chests());
+        for (const MonsterSpawn& monster : level.monsters) {
+            const auto [layer, x, y] = tile_at(plan, monster.position);
+            free_tiles.erase({layer, x, y});
+        }
+        // Monsters are listed group by group. A monster beside one of the group before it in the same room joins
+        // it; otherwise it starts a new group, which it may do only when the group is full or no free tile of its
+        // room is beside it.
+        std::vector<ChestTile> group;
+        const auto beside_group = [&](const ChestTile& tile) {
+            return std::ranges::any_of(group, [&](const ChestTile& taken) {
+                return room_of(plan, taken) == room_of(plan, tile) &&
+                       std::abs(taken.x - tile.x) + std::abs(taken.y - tile.y) == 1;
+            });
+        };
+        for (const MonsterSpawn& monster : level.monsters) {
+            const ChestTile tile = tile_at(plan, monster.position);
+            if (group.size() < 3U && beside_group(tile)) {
+                group.push_back(tile);
+                continue;
+            }
+            if (group.size() < 3U) {
+                for (const auto& [layer, x, y] : free_tiles) {
+                    EXPECT_FALSE(beside_group({.layer = layer, .x = x, .y = y})) << "seed " << seed;
+                }
+            }
+            full_groups += group.size() == 3U ? 1 : 0;
+            group = {tile};
+        }
+        full_groups += group.size() == 3U ? 1 : 0;
+    }
+    // A group stays smaller only where its room has no free tile beside it, which is rare.
+    EXPECT_GT(full_groups, kSeeds);
+}
+
+TEST(RoomLayoutTest, TheLastGroupOfMonstersIsCutToTheMonstersStillMissing) {
+    RoomLayoutConfig config = make_config();
+    config.monster_count = 5;
+    config.monster_group_min = 2;
+    config.monster_group_max = 2;
+    for (std::uint64_t seed = 0; seed < 5; ++seed) {
+        EXPECT_EQ(generate(seed, config).monsters.size(), 5U) << "seed " << seed;
+    }
+}
+
+TEST(RoomLayoutTest, EachGroupOfMonstersGoesToAPartWithoutOneWhileThereIsSuchAPart) {
+    RoomLayoutConfig config = make_config();
+    config.chest_chance = 0.5f;
+    config.monster_count = 10;
+    config.monster_group_min = 1;
+    config.monster_group_max = 1;
+    for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
+        const LayeredPlan plan = make_layered_plan(seed);
+        const Level level = generate(seed, config);
+        const std::map<RoomId, RoomId> parts = monster_parts(plan, level.world.doors());
+        std::set<RoomId> parts_with_free_tiles;
+        for (const auto& [layer, x, y] :
+             monster_tiles(plan, level.player_start, config.monster_min_start_distance, level.world.chests())) {
+            parts_with_free_tiles.insert(parts.at(room_of(plan, {.layer = layer, .x = x, .y = y})));
+        }
+        std::set<RoomId> parts_with_monsters;
+        for (const MonsterSpawn& monster : level.monsters) {
+            parts_with_monsters.insert(parts.at(room_of(plan, tile_at(plan, monster.position))));
+        }
+        EXPECT_EQ(parts_with_monsters.size(), std::min<std::size_t>(10, parts_with_free_tiles.size()))
+            << "seed " << seed;
+    }
+}
+
+/// The part (see monster_parts()) of the only monster of a level generated with `config` and with each kind of chest
+/// in each room that can have one, for each seed where the level has a part with free tiles for which `wanted`
+/// holds. `wanted` gets the part and the level.
+template <typename Wanted>
+void expect_monster_in_part(RoomLayoutConfig config, Wanted wanted) {
+    config.chest_chance = 1.0f;
+    config.monster_count = 1;
+    config.monster_group_min = 1;
+    config.monster_group_max = 1;
+    int checked = 0;
+    for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
+        const LayeredPlan plan = make_layered_plan(seed);
+        LevelRng rng(seed);
+        // Golden and wooden chests are equally likely.
+        const Level level = RoomLayout(config, {.golden_chest = 0.5}).generate(0.6f, rng);
+        const std::map<RoomId, RoomId> parts = monster_parts(plan, level.world.doors());
+        bool any_wanted = false;
+        for (const auto& [layer, x, y] :
+             monster_tiles(plan, level.player_start, config.monster_min_start_distance, level.world.chests())) {
+            any_wanted = any_wanted || wanted(parts.at(room_of(plan, {.layer = layer, .x = x, .y = y})), plan, level);
+        }
+        if (!any_wanted) {
+            continue;
+        }
+        ++checked;
+        ASSERT_EQ(level.monsters.size(), 1U) << "seed " << seed;
+        EXPECT_TRUE(wanted(parts.at(room_of(plan, tile_at(plan, level.monsters[0].position))), plan, level))
+            << "seed " << seed;
+    }
+    EXPECT_GT(checked, kSeeds / 2);
+}
+
+/// Checks whether the level has a chest of the look `look` in the part `part`, see monster_parts().
+bool part_has_chest(const RoomId& part, const LayeredPlan& plan, const Level& level, ChestLook look) {
+    const std::map<RoomId, RoomId> parts = monster_parts(plan, level.world.doors());
+    return std::ranges::any_of(level.world.chests(), [&](const Chest& chest) {
+        return chest.look == look && parts.at(room_of(plan, chest_tile(plan, chest))) == part;
+    });
+}
+
+// Weights far above 1 put a monster into a part with what they belong to whenever there is one.
+
+TEST(RoomLayoutTest, MonstersAreLikelierInThePartWithTheExit) {
+    RoomLayoutConfig config = make_config();
+    config.monster_exit_weight = 1e9f;
+    expect_monster_in_part(config, [](const RoomId& part, const LayeredPlan& plan, const Level& level) {
+        const std::map<RoomId, RoomId> parts = monster_parts(plan, level.world.doors());
+        return parts.at(room_of(plan, {.layer = plan.exit_layer, .x = plan.exit_x, .y = plan.exit_y})) == part;
+    });
+}
+
+TEST(RoomLayoutTest, MonstersAreLikelierInPartsWithAGoldenChest) {
+    RoomLayoutConfig config = make_config();
+    config.monster_golden_chest_weight = 1e9f;
+    // The largest weight of a part counts, so a part with the exit or a wooden chest too is as likely.
+    config.monster_wooden_chest_weight = 1e-9f;
+    config.monster_exit_weight = 1e-9f;
+    expect_monster_in_part(config, [](const RoomId& part, const LayeredPlan& plan, const Level& level) {
+        return part_has_chest(part, plan, level, ChestLook::kGold);
+    });
+}
+
+TEST(RoomLayoutTest, MonstersAreLikelierInPartsWithAWoodenChest) {
+    RoomLayoutConfig config = make_config();
+    config.monster_wooden_chest_weight = 1e9f;
+    config.monster_golden_chest_weight = 1e-9f;
+    config.monster_exit_weight = 1e-9f;
+    expect_monster_in_part(config, [](const RoomId& part, const LayeredPlan& plan, const Level& level) {
+        return part_has_chest(part, plan, level, ChestLook::kWood);
+    });
+}
+
+TEST(RoomLayoutTest, RejectsWrongMonsterGroupsAndWeights) {
+    for (const auto& [group_min, group_max] : {std::pair{0, 2}, std::pair{3, 2}}) {
+        RoomLayoutConfig config = make_config();
+        config.monster_group_min = group_min;
+        config.monster_group_max = group_max;
+        EXPECT_THROW(generate(1, config), std::invalid_argument);
+    }
+    for (const float weight : {0.0f, -1.0f, std::numeric_limits<float>::infinity()}) {
+        for (float RoomLayoutConfig::* const field :
+             {&RoomLayoutConfig::monster_golden_chest_weight, &RoomLayoutConfig::monster_wooden_chest_weight,
+              &RoomLayoutConfig::monster_exit_weight}) {
+            RoomLayoutConfig config = make_config();
+            config.*field = weight;
+            EXPECT_THROW(generate(1, config), std::invalid_argument);
+        }
+    }
+}
+
 TEST(RoomLayoutTest, MonstersChangeNothingElseInTheLevel) {
     RoomLayoutConfig none = make_config();
     none.chest_chance = 0.5f;

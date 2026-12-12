@@ -329,11 +329,17 @@ void read_rooms(FieldReader& reader, RoomLayoutConfig& rooms) {
     reader.order("min_room_size", rooms.min_room_size, "max_room_size", rooms.max_room_size);
     reader.number("monster_count", rooms.monster_count, kSmallCount);
     reader.number("monster_min_start_distance", rooms.monster_min_start_distance, kNonNegative);
+    reader.number("monster_group_min", rooms.monster_group_min, kPositiveSmallCount);
+    reader.number("monster_group_max", rooms.monster_group_max, kPositiveSmallCount);
+    reader.number("monster_golden_chest_weight", rooms.monster_golden_chest_weight, kPositive);
+    reader.number("monster_wooden_chest_weight", rooms.monster_wooden_chest_weight, kPositive);
+    reader.number("monster_exit_weight", rooms.monster_exit_weight, kPositive);
     reader.order("min_holes", rooms.min_holes, "max_holes", rooms.max_holes);
     reader.order("min_ramps", rooms.min_ramps, "max_ramps", rooms.max_ramps);
     reader.order("min_ramps", rooms.min_ramps, "min_holes", rooms.min_holes);
     reader.order("min_torch_chance", rooms.min_torch_chance, "max_torch_chance", rooms.max_torch_chance);
     reader.order("min_door_chance", rooms.min_door_chance, "max_door_chance", rooms.max_door_chance);
+    reader.order("monster_group_min", rooms.monster_group_min, "monster_group_max", rooms.monster_group_max);
     // A room needs a tile for its wall on each side.
     reader.check(
         rooms.max_room_size + 2 <= std::min(rooms.grid_width, rooms.grid_height),

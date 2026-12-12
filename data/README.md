@@ -27,8 +27,11 @@ here doesn't break them, except a test that these files load without problems or
   `DebugLayoutConfig` (`src/level/room_layout.hpp`, `src/level/debug_layout.hpp`) by their names, which those structs
   explain, such as the size of the grid, the number of layers (`layer_count`), the number of holes and ramps between
   layers, the chances of torches, doors and chests, how many monsters each layout has (`monster_count`) and how far
-  from the start they stand at least (`monster_min_start_distance`, in metres), and, for the debug layout, how much
-  room around each monster stays free (`monster_clearance`, in metres).
+  from the start they stand at least (`monster_min_start_distance`, in metres), for the room layout how many monsters
+  a group has (`monster_group_min` to `monster_group_max`) and how much likelier a group is in a part of the level
+  with the exit, a golden chest or a wooden chest (`monster_exit_weight`, `monster_golden_chest_weight`,
+  `monster_wooden_chest_weight`), and, for the debug layout, how much room around each monster stays free
+  (`monster_clearance`, in metres).
 - `constants.json`: the other constants, in groups:
   - `player`: the `radius` and `height` of the player's body in metres, `walk_speed` and `run_speed` in metres per
     second, `turn_speed` and `look_speed` (of the keys) in degrees per second, `jump_height` in metres, and

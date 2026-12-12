@@ -179,6 +179,11 @@ TEST(GameDataTest, ReadsTheLevelLayouts) {
     json["debug"]["monster_clearance"] = 0.75;
     json["rooms"]["monster_count"] = 12;
     json["rooms"]["monster_min_start_distance"] = 5.5;
+    json["rooms"]["monster_group_min"] = 2;
+    json["rooms"]["monster_group_max"] = 4;
+    json["rooms"]["monster_golden_chest_weight"] = 5.0;
+    json["rooms"]["monster_wooden_chest_weight"] = 1.5;
+    json["rooms"]["monster_exit_weight"] = 0.5;
     LevelConfig level;
     parse_level_layouts(json.dump(), "level_layouts.json", level);
     EXPECT_FLOAT_EQ(level.rooms_probability, 0.75f);
@@ -191,6 +196,11 @@ TEST(GameDataTest, ReadsTheLevelLayouts) {
     EXPECT_FLOAT_EQ(level.debug.monster_min_start_distance, 8.0f);
     EXPECT_EQ(level.rooms.monster_count, 12);
     EXPECT_FLOAT_EQ(level.rooms.monster_min_start_distance, 5.5f);
+    EXPECT_EQ(level.rooms.monster_group_min, 2);
+    EXPECT_EQ(level.rooms.monster_group_max, 4);
+    EXPECT_FLOAT_EQ(level.rooms.monster_golden_chest_weight, 5.0f);
+    EXPECT_FLOAT_EQ(level.rooms.monster_wooden_chest_weight, 1.5f);
+    EXPECT_FLOAT_EQ(level.rooms.monster_exit_weight, 0.5f);
 }
 
 TEST(GameDataTest, ListsEveryProblemOfTheLevelLayouts) {
@@ -201,18 +211,30 @@ TEST(GameDataTest, ListsEveryProblemOfTheLevelLayouts) {
     json["debug"]["x_min"] = 20;
     json["debug"]["x_max"] = 20;
     json["debug"].erase("ramp_width");
+    json["rooms"]["monster_group_min"] = 0;
+    json["rooms"]["monster_exit_weight"] = 0;
     LevelConfig level;
     const std::string problems = problems_of([&] { parse_level_layouts(json.dump(), "layouts.json", level); });
     EXPECT_TRUE(contains(problems, "layouts.json: rooms.layer_count is 1.5, not an integer from 1 to 1000"));
     // The orders of an object are checked only once all its fields are right.
     EXPECT_FALSE(contains(problems, "min_holes"));
     EXPECT_TRUE(contains(problems, "layouts.json: debug.ramp_width is missing"));
+    EXPECT_TRUE(contains(problems, "rooms.monster_group_min is 0"));
+    EXPECT_TRUE(contains(problems, "rooms.monster_exit_weight is 0"));
 
     json["rooms"]["layer_count"] = 2;
     json["debug"]["ramp_width"] = 2;
+    json["rooms"]["monster_group_min"] = 1;
+    json["rooms"]["monster_exit_weight"] = 4;
     const std::string orders = problems_of([&] { parse_level_layouts(json.dump(), "layouts.json", level); });
     EXPECT_TRUE(contains(orders, "layouts.json: rooms.min_holes 4 is above rooms.max_holes 3"));
     EXPECT_TRUE(contains(orders, "layouts.json: debug.x_min 20 is not below debug.x_max 20"));
+
+    json["rooms"]["min_holes"] = 3;
+    json["rooms"]["monster_group_min"] = 3;
+    json["rooms"]["monster_group_max"] = 2;
+    EXPECT_TRUE(contains(problems_of([&] { parse_level_layouts(json.dump(), "layouts.json", level); }),
+                         "layouts.json: rooms.monster_group_min 3 is above rooms.monster_group_max 2"));
 }
 
 TEST(GameDataTest, NeedsALayoutWithAPositiveProbability) {

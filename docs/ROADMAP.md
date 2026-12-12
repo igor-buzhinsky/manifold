@@ -504,9 +504,12 @@ Done:
   passable are left out of paths; each door knows its own polygons, so that one that opens or closes changes only
   theirs. Paths are searched and straightened with Detour.
 - **Monsters**: `monster_count` of them (`data/level_layouts.json`) stand on each level, at least
-  `monster_min_start_distance` (8 m) from the start: 10 in the centers of random tiles of rooms other than the start
-  room, one per tile, away from holes, the exit and chests, and 5 at random places on the floor in the debug layout,
-  facing random directions. `Monsters` (`src/nav/monsters.hpp`) moves the awake ones (see below) as a DetourCrowd
+  `monster_min_start_distance` from the start, facing random directions: 5 at random places on the floor in the debug
+  layout (8 m from the start), and 30 in room levels (20 m), in the centers of tiles of rooms other than the start
+  room, one per tile, away from holes, the exit and chests, in groups of 1 to 3 on neighboring tiles of a room. Each
+  group goes into its own part of the level (rooms that openings without doors and holes connect) while there are
+  free ones; a part with the exit is 4 times as likely, one with a golden chest 3 times and one with a wooden chest
+  2 times (see [DECISIONS.md](DECISIONS.md)). `Monsters` (`src/nav/monsters.hpp`) moves the awake ones (see below) as a DetourCrowd
   along the mesh towards the player, keeping apart from each other, until the gap between their bodies is
   `approach_distance` (0.05 m, about touching); then they stand until it grows by 0.05 m. Within 2 m of the player,
   each walks to its own point beside the player, if it can walk straight there, which follows the player closely, and
