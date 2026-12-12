@@ -183,7 +183,7 @@ void Game::update_monsters(float dt) {
         return distance <= 0.0f ||
                !cast_ray(level_.world, doors_, {.origin = from, .direction = (to - from) / distance}, distance);
     };
-    monsters_->update(dt, player_.body(), sees);
+    monsters_->update(dt, player_.body(), player_.eye_position(), sees);
     if (noclip_) {
         return;
     }

@@ -206,7 +206,7 @@ void Monsters::read_crowd() {
     }
 }
 
-void Monsters::update(float dt, const VerticalCylinder& player, const SightTest& sees) {
+void Monsters::update(float dt, const VerticalCylinder& player, const glm::vec3& player_eyes, const SightTest& sees) {
     fade_hit_flashes(dt);
     positions_before_update_.resize(monsters_.size());
     std::ranges::transform(monsters_, positions_before_update_.begin(), &Monster::position);
@@ -223,7 +223,7 @@ void Monsters::update(float dt, const VerticalCylinder& player, const SightTest&
     // Awake monsters far from the player forget them in time, and then dormant ones look out for the player, so that
     // those that wake walk in this frame.
     forget(dt, player);
-    sense(dt, player, reachable, from_recast(target.data()), sees);
+    sense(dt, player, player_eyes, reachable, from_recast(target.data()), sees);
     // A player who stands on monsters is as if on the floor they stand on, so that those monsters stop, rather than
     // walk on to stay under the player as they slide off, and the others stop kMonsterMakeWayGap further away, rather
     // than walk in and press together those that make way, see Game::slide_off_monsters(). Which monsters are level
@@ -322,14 +322,13 @@ void Monsters::forget(float dt, const VerticalCylinder& player) {
     }
 }
 
-void Monsters::sense(float dt, const VerticalCylinder& player, bool reachable, const glm::vec3& target,
-                     const SightTest& sees) {
+void Monsters::sense(float dt, const VerticalCylinder& player, const glm::vec3& player_eyes, bool reachable,
+                     const glm::vec3& target, const SightTest& sees) {
     sense_wait_ -= dt;
     if (sense_wait_ > 0.0f) {
         return;
     }
     sense_wait_ = kMonsterSenseInterval;
-    const glm::vec3 player_eyes = player.base + glm::vec3(0.0f, 0.0f, kMonsterEyeHeight * player.height);
     for (std::size_t i = 0; i < monsters_.size(); ++i) {
         const Monster& monster = monsters_[i];
         if (!monster.alive() || monster.awake) {
