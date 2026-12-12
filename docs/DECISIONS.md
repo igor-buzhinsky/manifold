@@ -1116,6 +1116,7 @@ Drawbacks:
 ## 2026-11-29: Dropped items in piles in front of the party, drawn as bags of four sizes
 
 Status: **ACCEPTED**. Done in v0.4. Since then, a drop also works while levitating or swimming with the feet on a floor.
+Since 2026-12-12, the player is 1.7 m tall, so looking down by 45° meets the floor 2.2 m from the eyes.
 
 Decision: the Drop items button of the party's inventory shows the party's items next to those of a pile on the floor,
 where they are moved as into a chest. A drop puts its pile 0.4 m in front of the player, in the direction they face, on
@@ -1133,7 +1134,7 @@ when seen from above. It has one of four sizes by the weight of its items: a pou
 kg, 0.6 m from 20 kg and a sack of 0.8 m from 60 kg. For each size, the one picture is scaled down on the CPU, averaging
 its pixels, to 64 pixels per metre, as many as the textures of levels have, so that bags are as blocky as walls.
 Activating a bag, which has no collision, shows its items as for a chest; a bag is within reach if the view meets it
-within 2 m of the eyes horizontally, since looking down by 45° meets the floor 2.4 m from the eyes, and E that activates
+within 2 m of the eyes horizontally, since looking down by 45° meets the floor 2.2 m from the eyes, and E that activates
 nothing else opens the nearest pile within the player's radius of the spot where a drop would go, whose bag is below the
 view, also one that a drop put down a ramp. Looking up and down reaches 45° instead of 40°, so that the bag in front of
 the feet can be seen. Piles are saved in the progress of a save.
@@ -1640,6 +1641,8 @@ Drawbacks:
 ## 2026-12-06: Burning Hands hurts the closest monster near the center of the view, and spells are learned
 
 Status: **ACCEPTED**. Since 2026-12-11, Burning Hands is available from the start, as room levels have monsters too.
+Since 2026-12-12, the player is 1.7 m tall, so the view straight ahead meets a monster of 1.6 m that stands close,
+rather than passing just over its head.
 
 Decision: a fifth spell, **Burning Hands** (cost 10), deals its `effect_strength` (35) of damage at once to the closest
 living monster within the reach of activation (2 m from the eyes), as for doors and chests, either one that the center of
@@ -1657,7 +1660,7 @@ them.
 Gains:
 
 - The first way of hurting monsters, with the reach and the feel of activating things, and without aiming exactly: the
-  view straight ahead passes just over the head of a monster that stands close, since the eyes are higher than its top.
+  view needn't meet the monster, e.g. one that passes just over the head of a monster that stands close.
 - Of several monsters in front, the one nearest to the party is hurt, which is the one that would be touched.
 - Dead monsters keep their indices, so a save, which stores the monsters in the order of their spawns, needs no new
   fields, and a dead one can't come back to life at its spawn after loading.

@@ -633,15 +633,15 @@ public:
     /// How far from the eyes the player can activate things, in metres. For bags, horizontally, see activate().
     static constexpr float kActivationReach = 2.0f;
     /// How far from the center of the view a monster can be for Burning Hands to hurt it, see touched_monster(), in
-    /// radians: 15 degrees, so that the spell needn't be aimed exactly, e.g. over the head of a monster that stands
-    /// close, whose top is just below the eyes.
+    /// radians: 15 degrees, so that the spell needn't be aimed exactly, e.g. just over the head of a monster that
+    /// stands close.
     static constexpr float kTouchAimAngle = 15.0f * std::numbers::pi_v<float> / 180.0f;
     /// The radius and the height of the probe that finds the floor where items are dropped, see drop_point(), in
     /// metres. Its flat bottom rests on the highest point under it, so a pile on a ramp of 45° is at most this high
     /// above it.
     static constexpr float kDropProbeSize = 0.01f;
     /// How far along the view a bag can be activated at most, in metres, see activate(). A view down by
-    /// Player::kMaxPitch meets the floor 2.4 m from the eyes; a click near the bottom of the view goes steeper.
+    /// Player::kMaxPitch meets the floor 2.2 m from the eyes; a click near the bottom of the view goes steeper.
     static constexpr float kMaxBagReach = 5.0f;
 
 private:

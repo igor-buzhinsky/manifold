@@ -80,7 +80,7 @@ TEST(LevelTest, NoWaterWithoutItsChanceOrRoomBelowTheEyes) {
     for (std::uint64_t seed = 0; seed < 100; ++seed) {
         EXPECT_FALSE(choose_water_level({.chance = 0.0, .min_depth_below_eyes = 1.0f}, 5.0f, seed));
         EXPECT_FALSE(choose_water_level({.chance = 1.0, .min_depth_below_eyes = 1.0f}, 0.9f, seed));
-        EXPECT_TRUE(choose_water_level({.chance = 1.0, .min_depth_below_eyes = 1.0f}, 1.68f, seed));
+        EXPECT_TRUE(choose_water_level({.chance = 1.0, .min_depth_below_eyes = 1.0f}, 1.58f, seed));
     }
 }
 
