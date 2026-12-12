@@ -171,6 +171,9 @@ Then address the findings:
   `--force-with-lease` only when they ask. Never force-push `main`.
 - End everything you post on GitHub (PR descriptions, reviews, each review comment, replies and other
   comments) with the line `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+- Don't wrap lines in what you post on GitHub (PR descriptions, reviews, comments and replies): GitHub shows a line
+  break within a paragraph as a break. Write each paragraph and each list item on one line, unlike in the files of the
+  repository, which wrap at 120 columns. Commit messages wrap as usual.
 
 When the user asks for a PR:
 
