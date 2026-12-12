@@ -295,7 +295,7 @@ flame, so in a flooded level either all of its torches under water burn or none 
 Walking slows down with the depth of the water, from 2.5 m/s on dry ground to 1.2 m/s, the speed of swimming, where the
 water reaches the shoulders, and running slows down faster, down to walking where the water reaches the waist (half of
 the party's height), and from there on, running is walking. Where the water reaches the shoulders (80% of the height,
-1.44 m), the party swims: it doesn't fall, moves at 1.2 m/s in every direction, Page Up and Page Down swim up and down
+1.36 m), the party swims: it doesn't fall, moves at 1.2 m/s in every direction, Page Up and Page Down swim up and down
 as with Levitate, and it floats with the head above water, no higher. Swimming has no momentum sideways: a running jump
 into deep water stops there at once and swims on at the keys' speed. A fall or a jump into deep water slows down within
 about a second, so deep water saves the party from a fall that would hurt, unless it is too shallow to stop it before

@@ -437,6 +437,12 @@ TEST(GameDataTest, ChecksTheLimitsOfTheConstants) {
     json["water"]["max_run_depth"] = 0.5;
     problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
     EXPECT_EQ(problems, "constants.json: water has a swim_speed above player.walk_speed");
+    json["water"]["swim_speed"] = 1.2;
+
+    // The eyes are in the head.
+    json["player"]["eye_depth"] = 2.0;
+    problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
+    EXPECT_EQ(problems, "constants.json: player has an eye_depth above its height");
 }
 
 TEST(GameDataTest, ChecksTheLimitsOfTheLevelLayouts) {

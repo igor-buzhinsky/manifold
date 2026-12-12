@@ -14,7 +14,9 @@ struct PlayerParams {
     glm::vec3 position{0.0f};  ///< The point between the feet.
     float yaw = 0.0f;          ///< Radians, counter-clockwise from +x. Zero faces +x.
     float radius = 0.6f;       ///< Radius of the collision body, in metres.
-    float height = 1.8f;       ///< Metres.
+    float height = 1.7f;       ///< Metres: about an adult man.
+    /// How far the eyes are below the top of the head, in metres, from 0 to `height`, see Player::eye_position().
+    float eye_depth = 0.12f;
 };
 
 /// The player character.
@@ -22,14 +24,16 @@ struct PlayerParams {
 /// The position is the point between the feet, in metres.
 class Player {
 public:
-    /// How far the eyes are below the top of the head, in metres.
-    static constexpr float kEyeDepth = 0.12f;
     /// How far the player can look up or down: 45 degrees.
     static constexpr float kMaxPitch = 45.0f * std::numbers::pi_v<float> / 180.0f;
 
     /// Creates the player looking straight ahead.
     explicit Player(const PlayerParams& params)
-        : position_(params.position), radius_(params.radius), height_(params.height), yaw_(params.yaw) {}
+        : position_(params.position),
+          radius_(params.radius),
+          height_(params.height),
+          eye_depth_(params.eye_depth),
+          yaw_(params.yaw) {}
 
     const glm::vec3& position() const { return position_; }
     void set_position(const glm::vec3& position) { position_ = position; }
@@ -51,6 +55,8 @@ public:
     /// Radius of the player's collision body.
     float radius() const { return radius_; }
     float height() const { return height_; }
+    /// How far the eyes are below the top of the head, see PlayerParams::eye_depth.
+    float eye_depth() const { return eye_depth_; }
 
     /// Direction the player faces, in radians counter-clockwise from +x around +z. Within [0, 2 pi).
     float yaw() const { return yaw_; }
@@ -75,8 +81,8 @@ public:
         rotate(yaw, pitch);
     }
 
-    /// Where the camera is: kEyeDepth below the top of the head.
-    glm::vec3 eye_position() const { return position_ + glm::vec3(0.0f, 0.0f, height_ - kEyeDepth); }
+    /// Where the camera is: eye_depth() below the top of the head.
+    glm::vec3 eye_position() const { return position_ + glm::vec3(0.0f, 0.0f, height_ - eye_depth_); }
 
     /// Unit vector in the direction the player looks, from yaw() and pitch().
     glm::vec3 view_direction() const;
@@ -91,6 +97,7 @@ private:
     glm::vec3 position_;
     float radius_;
     float height_;
+    float eye_depth_;
     float yaw_;
     float pitch_ = 0.0f;
     float vertical_speed_ = 0.0f;

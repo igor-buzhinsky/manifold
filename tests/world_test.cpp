@@ -136,12 +136,14 @@ TEST(PlayerTest, FootprintIsCircleUnderPlayer) {
 }
 
 TEST(PlayerTest, EyesAreSlightlyBelowTopOfHead) {
-    const Player player({.position = {1.0f, -2.0f, 0.5f}, .yaw = 0.0f, .radius = 0.3f, .height = 1.8f});
+    const Player player(
+        {.position = {1.0f, -2.0f, 0.5f}, .yaw = 0.0f, .radius = 0.3f, .height = 1.8f, .eye_depth = 0.2f});
+    EXPECT_FLOAT_EQ(player.eye_depth(), 0.2f);
     const glm::vec3 eye = player.eye_position();
     EXPECT_FLOAT_EQ(eye.x, 1.0f);
     EXPECT_FLOAT_EQ(eye.y, -2.0f);
-    EXPECT_FLOAT_EQ(eye.z, 0.5f + 1.8f - Player::kEyeDepth);
-    EXPECT_GT(Player::kEyeDepth, 0.0f);
+    EXPECT_FLOAT_EQ(eye.z, 0.5f + 1.8f - 0.2f);
+    EXPECT_GT(PlayerParams{}.eye_depth, 0.0f);
 }
 
 TEST(PlayerTest, RotateTurnsAndLooks) {

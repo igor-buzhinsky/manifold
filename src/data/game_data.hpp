@@ -61,7 +61,8 @@ void parse_spells(std::string_view json, std::string_view source, MagicConfig& m
 void parse_level_layouts(std::string_view json, std::string_view source, LevelConfig& level);
 
 /// Reads the other constants from the text of kConstantsFileName into `game` and `lights`: an object with
-/// - `player`: `radius` and `height` (metres, see PlayerParams), `walk_speed` and `run_speed` (metres per second),
+/// - `player`: `radius`, `height` and `eye_depth` (metres, see PlayerParams), `walk_speed` and `run_speed` (metres per
+/// second),
 ///   `turn_speed` and `look_speed` (degrees per second, unlike GameConfig), `jump_height` (metres) and
 ///   `max_snap_slope`, see GameConfig;
 /// - `party`: `size` and `max_hp`, see PartyConfig, and `max_mana` and `mana_regeneration` (per second), see

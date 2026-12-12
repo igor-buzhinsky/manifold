@@ -33,8 +33,9 @@ here doesn't break them, except a test that these files load without problems or
   `monster_wooden_chest_weight`), and, for the debug layout, how much room around each monster stays free
   (`monster_clearance`, in metres).
 - `constants.json`: the other constants, in groups:
-  - `player`: the `radius` and `height` of the player's body in metres, `walk_speed` and `run_speed` in metres per
-    second, `turn_speed` and `look_speed` (of the keys) in degrees per second, `jump_height` in metres, and
+  - `player`: the `radius` and `height` of the player's body in metres, how far the eyes, where the camera is, are
+    below the top of the head (`eye_depth`, in metres, at most the `height`), `walk_speed` and `run_speed` in metres
+    per second, `turn_speed` and `look_speed` (of the keys) in degrees per second, `jump_height` in metres, and
     `max_snap_slope`, the steepest slope (height per horizontal distance) that the player sticks to when walking down.
   - `party`: the number of characters of a new party (`size`), their `max_hp`, and the party's `max_mana` and
     `mana_regeneration` per second. A loaded party keeps its own hit points and mana, and their maximums.
