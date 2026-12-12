@@ -24,8 +24,8 @@ as updated for current versions of Blender in
   `flare-zombie` of the script chooses variant 0, the zombie with red blood, which Flare calls `zombie`, rather than
   variant 1, `zombie_dark`, with green blood, which the file has selected. It also leaves out the gibs, the pieces of
   the zombie's gory death, and removes the zombie's head, whose face has no features: the 38 vertices of its vertex
-  group `Head`, once the height of the whole zombie has been measured, so that the rest keeps its scale, and closes
-  the neck with the bloody material of its wounds.
+  group `Head`, once the height of the whole zombie has been measured, so that the rest keeps its scale, and closes the
+  neck with the bloody material of its wounds. The script writes the height of the rest as `body_height`.
 
 ```sh
 blender -b --disable-autoexec art_src_hd/characters/zombie/zombie.blend \
@@ -47,11 +47,12 @@ Source: https://opengameart.org/content/zombie-0
 
 ## Files
 
-All sprites are 104 x 124 pixels, in which the standing zombie would be 109 pixels high with its head, the 1.7 m of a
-monster at 64 pixels per metre, in its own proportions; without it, its neck is about 94 pixels (1.46 m) high. The arms
-raised for an attack set the height of the pictures. Frames in which its feet reach below the ground are lifted by 1
-pixel, so that they aren't cut off, see the script. `zombie.json` lists them with the time that each is shown; it is the
-file named under `zombie` in `MONSTER_SPRITES` of `assets/asset_mapping.json`.
+All sprites are 104 x 124 pixels, in which the standing zombie would be 109 pixels high with its head, 1.7 m at 64
+pixels per metre, in its own proportions. Without it, its neck is 94 pixels high, the `body_height` of `zombie.json`,
+which the game draws as high as the 1.47 m of a zombie's body (`height` of `zombie` in `monsters.types` of
+`data/constants.json`). The arms raised for an attack set the height of the pictures. Frames in which its feet reach
+below the ground are lifted by 1 pixel, so that they aren't cut off, see the script. `zombie.json` lists them with the
+time that each is shown; it is the file named under `zombie` in `MONSTER_SPRITES` of `assets/asset_mapping.json`.
 
 | Animation | Frames of the model | Files |
 | --------- | ------------------- | ----- |

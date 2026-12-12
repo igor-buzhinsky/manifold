@@ -263,6 +263,7 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["item_piles"]["bags"]["huge"]["size"] = 1;
     json["monsters"]["types"]["skeleton"]["speed"] = 1.5;
     json["monsters"]["types"]["zombie"]["max_hp"] = 40;
+    json["monsters"]["types"]["zombie"]["height"] = 1.5;
     json["monsters"]["max_slope"] = 30;
     json["monsters"]["types"]["zombie"]["attack_interval"] = 1.5;
     json["monsters"]["types"]["skeleton"]["max_damage"] = 10;
@@ -297,6 +298,9 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_FLOAT_EQ(game.monsters.stats(MonsterType::kZombie).speed, 1.4f);
     EXPECT_EQ(game.monsters.stats(MonsterType::kSkeleton).max_hp, 100);
     EXPECT_EQ(game.monsters.stats(MonsterType::kZombie).max_hp, 40);
+    EXPECT_FLOAT_EQ(game.monsters.stats(MonsterType::kZombie).height, 1.5f);
+    EXPECT_FLOAT_EQ(game.monsters.stats(MonsterType::kSkeleton).height, 1.7f);
+    EXPECT_FLOAT_EQ(game.monsters.height, 1.7f);
     EXPECT_FLOAT_EQ(game.monsters.max_slope, 30.0f);
     EXPECT_FLOAT_EQ(game.monsters.radius, 0.4f);
     EXPECT_FLOAT_EQ(game.monsters.stats(MonsterType::kSkeleton).attack_interval, 2.0f);
@@ -323,6 +327,22 @@ TEST(GameDataTest, MonstersForgetThePlayerOnlyBeyondWhereTheyNoticeThem) {
                              std::format("constants.json: monsters.{} 70 is above monsters.forget_distance 60", field)))
             << problems;
     }
+}
+
+TEST(GameDataTest, MonstersAreNoTallerThanTheirNavigationMesh) {
+    Json json = shipped(kConstantsFileName);
+    json["monsters"]["types"]["zombie"]["height"] = 1.8;
+    GameConfig game;
+    LightSettings lights;
+    std::string problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
+    EXPECT_TRUE(contains(problems,
+                         "constants.json: monsters.types.zombie has a height of 1.8 m, above monsters.height 1.7 m, "
+                         "for which the navigation mesh is made"))
+        << problems;
+    json = shipped(kConstantsFileName);
+    json["monsters"]["types"]["zombie"]["height"] = 0.1;
+    problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
+    EXPECT_TRUE(contains(problems, "constants.json: monsters.types.zombie.height is 0.1")) << problems;
 }
 
 TEST(GameDataTest, ChecksTheAttacksOfMonsters) {

@@ -290,6 +290,16 @@ TEST(GameAssetMappingTest, EveryKeyHasFilesAndAllCanBeUsed) {
         log = testing::internal::GetCapturedStderr();
         EXPECT_EQ(log.find("[warning]"), std::string::npos) << log;
     }
+    // The sprites of each type are drawn at the 64 pixels per metre of the walls, with the default heights of the
+    // types.
+    for (const MonsterType type : kMonsterTypes) {
+        const std::optional<std::filesystem::path> path = mapping.monster_sprites(monster_type_name(type));
+        ASSERT_TRUE(path.has_value());
+        const std::optional<MonsterSprites> sprites = load_monster_sprites(*path);
+        ASSERT_TRUE(sprites.has_value());
+        EXPECT_NEAR(static_cast<float>(sprites->body_height) / MonsterConfig{}.stats(type).height, 64.0f, 1.0f)
+            << monster_type_name(type);
+    }
     testing::internal::CaptureStderr();
     load_monster_arts(mapping);
     log = testing::internal::GetCapturedStderr();

@@ -20,8 +20,8 @@ skeleton. The file ``NAME.json`` lists the sprites: ``body_height`` and, under `
 played over and over (``loop``).
 
 A recipe may remove parts of the model, such as the featureless head of the zombie, once the height of the whole model
-has been measured, so that the rest keeps its scale: ``--body-height`` and ``body_height`` stay the height of the whole
-model, with those parts.
+has been measured, so that the rest keeps its scale: ``--body-height`` is the height of the whole model, with those
+parts, and ``body_height`` that of the rest, rounded to whole pixels, e.g. the zombie's neck.
 
 Runs inside Blender (tried with 5.3), which has the ``bpy`` module, not with ``poetry run``. The model isn't part of
 this repository; the ``README.md`` beside the sprites tells where it comes from.
@@ -137,7 +137,8 @@ def parse_arguments() -> argparse.Namespace:
         "--body-height",
         type=int,
         default=102,
-        help="height of the standing model in pixels, with the parts that the recipe removes (default: %(default)s)",
+        help="height of the standing model in pixels, with the parts that the recipe removes, which sets the scale "
+        "(default: %(default)s)",
     )
     parser.add_argument(
         "--stretch",
@@ -393,9 +394,13 @@ def main() -> None:
         stretch_vertically(scene, arguments.stretch)
     camera = set_up_scene(scene, recipe)
     scene.frame_set(recipe.animations[0].frames[0])
-    scale = arguments.body_height / body_top(bpy.data.objects[recipe.body])
+    body = bpy.data.objects[recipe.body]
+    scale = arguments.body_height / body_top(body)
+    body_height = arguments.body_height
     if recipe.removed:
-        remove_vertex_groups(bpy.data.objects[recipe.body], recipe.removed, recipe.cap_material)
+        remove_vertex_groups(body, recipe.removed, recipe.cap_material)
+        body_height = round(body_top(body) * scale)
+        print(f"Standing body without {', '.join(recipe.removed)}: {body_height} pixels high")
     layout = sprite_layout(scene, camera, recipe, arguments.body_height, scale)
     output_dir: Path = arguments.output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -409,7 +414,7 @@ def main() -> None:
                 render_frame(scene, camera, frame, direction, output_dir / name)
             looks.append([{"sprite": names[frame], "duration": animation.duration} for frame in animation.frames])
         animations[animation.name] = {"loop": animation.loop, "looks": looks}
-    description = {"body_height": arguments.body_height, "animations": animations}
+    description = {"body_height": body_height, "animations": animations}
     (output_dir / f"{recipe.name}.json").write_text(json.dumps(description, indent=2) + "\n", encoding="utf-8")
     lifted = ", ".join(f"{frame}: {lift}" for frame, lift in sorted(layout.lifts.items()) if lift > 0)
     print(f"Wrote sprites of {layout.width} x {layout.height} pixels and {recipe.name}.json to {output_dir}")

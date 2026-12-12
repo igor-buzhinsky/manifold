@@ -45,9 +45,9 @@ struct MonsterSprites {
     /// The PNG files of the pictures, which all have the same size, with a transparent background: the monster's axis
     /// is in their middle, and the floor at their bottom edge.
     std::vector<std::filesystem::path> files;
-    /// How many pixels of the pictures the standing monster is high, with the parts that its pictures leave out, such
-    /// as the head of a zombie. The pictures are drawn so large that these are Monster::height, so the monster's
-    /// weapons may reach above its body, and beside it.
+    /// How many pixels of the pictures the standing monster is high. The pictures are drawn so large that these are
+    /// Monster::height, the height of its type, see MonsterStats::height, so the monster's weapons may reach above its
+    /// body, and beside it.
     int body_height = 1;
     MonsterAnimation stand;   ///< The monster stands.
     MonsterAnimation walk;    ///< The monster walks.

@@ -87,7 +87,7 @@ TEST(MonstersTest, MonstersStartAtTheirSpawnsWithFullHitPoints) {
         EXPECT_EQ(monster.hp, config.stats(spawns[i].type).max_hp);
         EXPECT_EQ(monster.max_hp, config.stats(spawns[i].type).max_hp);
         EXPECT_EQ(monster.radius, config.radius);
-        EXPECT_EQ(monster.height, config.height);
+        EXPECT_EQ(monster.height, config.stats(spawns[i].type).height);
         EXPECT_EQ(monster.velocity, glm::vec3(0.0f));
     }
 }
@@ -132,7 +132,7 @@ float fastest_in_water(const MonsterConfig& config, std::optional<float> depth,
 TEST(MonstersTest, WaterSlowsMonstersDownWithItsDepth) {
     MonsterConfig config;
     config.stats(MonsterType::kSkeleton).speed = 2.0f;
-    config.height = 1.6f;
+    config.stats(MonsterType::kSkeleton).height = 1.6f;
     EXPECT_NEAR(fastest_in_water(config, std::nullopt), 2.0f, 0.01f);
     EXPECT_NEAR(fastest_in_water(config, -1.0f), 2.0f, 0.01f);  // Below the feet.
     EXPECT_NEAR(fastest_in_water(config, 0.4f), 1.5f, 0.01f);   // A quarter of the height: half the slowdown.
@@ -143,19 +143,24 @@ TEST(MonstersTest, WaterSlowsMonstersDownWithItsDepth) {
 TEST(MonstersTest, WaterSlowsMonstersDownInProportionToTheirSpeed) {
     MonsterConfig config;
     config.stats(MonsterType::kSkeleton).speed = 3.0f;
-    config.height = 1.6f;
+    config.stats(MonsterType::kSkeleton).height = 1.6f;
     EXPECT_NEAR(fastest_in_water(config, 0.4f), 2.25f, 0.01f);
     EXPECT_NEAR(fastest_in_water(config, 3.0f), 1.5f, 0.01f);
 }
 
-TEST(MonstersTest, EachTypeWalksAtItsOwnSpeed) {
-    MonsterConfig config;
-    config.height = 1.6f;
+TEST(MonstersTest, EachTypeWalksAtItsOwnSpeedAndIsSlowedDownByTheWaterAtItsOwnHeight) {
+    const MonsterConfig config;
     ASSERT_LT(config.stats(MonsterType::kZombie).speed, config.stats(MonsterType::kSkeleton).speed);
+    ASSERT_LT(config.stats(MonsterType::kZombie).height, config.stats(MonsterType::kSkeleton).height);
     for (const MonsterType type : kMonsterTypes) {
-        const float speed = config.stats(type).speed;
-        EXPECT_NEAR(fastest_in_water(config, std::nullopt, type), speed, 0.01f) << monster_type_name(type);
-        EXPECT_NEAR(fastest_in_water(config, 0.8f, type), speed / 2.0f, 0.01f) << monster_type_name(type);
+        const MonsterStats& stats = config.stats(type);
+        EXPECT_NEAR(fastest_in_water(config, std::nullopt, type), stats.speed, 0.01f) << monster_type_name(type);
+        // Half its height: the full slowdown.
+        EXPECT_NEAR(fastest_in_water(config, 0.5f * stats.height, type), stats.speed / 2.0f, 0.01f)
+            << monster_type_name(type);
+        // A quarter of its height: half the slowdown.
+        EXPECT_NEAR(fastest_in_water(config, 0.25f * stats.height, type), 0.75f * stats.speed, 0.01f)
+            << monster_type_name(type);
     }
 }
 

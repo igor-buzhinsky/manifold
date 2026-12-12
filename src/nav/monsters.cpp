@@ -157,7 +157,7 @@ void Monsters::add_monster(const MonsterPlacement& placement) {
                          .position = placement.position,
                          .velocity = glm::vec3(0.0f),
                          .radius = config_.radius,
-                         .height = config_.height,
+                         .height = config_.stats(placement.type).height,
                          .hp = 0,
                          .max_hp = 0});
     agents_.push_back(-1);
@@ -171,7 +171,7 @@ Monsters::~Monsters() = default;
 void Monsters::add_agent(std::size_t index, const glm::vec3& position) {
     dtCrowdAgentParams params{};
     params.radius = config_.radius;
-    params.height = config_.height;
+    params.height = config_.stats(monsters_[index].type).height;
     params.maxAcceleration = config_.stats(monsters_[index].type).acceleration;
     params.maxSpeed = max_speed(monsters_[index].type, position);
     params.collisionQueryRange = config_.radius * kCollisionQueryRadii;
@@ -290,11 +290,11 @@ void Monsters::set_water(std::optional<float> water_level, const WadingSlowdown&
 }
 
 float Monsters::max_speed(MonsterType type, const glm::vec3& position) const {
-    const float speed = config_.stats(type).speed;
+    const MonsterStats& stats = config_.stats(type);
     if (!water_level_) {
-        return speed;
+        return stats.speed;
     }
-    return speed * wading_slowdown_.speed_factor((*water_level_ - position.z) / config_.height);
+    return stats.speed * wading_slowdown_.speed_factor((*water_level_ - position.z) / stats.height);
 }
 
 void Monsters::slow_down_in_water() {
@@ -657,6 +657,7 @@ void Monsters::place(std::size_t index, const MonsterPlacement& placement) {
     const glm::vec3 position = placement.position;
     const MonsterStats& stats = config_.stats(placement.type);
     monster.type = placement.type;
+    monster.height = stats.height;
     monster.max_hp = stats.max_hp;
     monster.hp = std::clamp(placement.hp, 0, monster.max_hp);
     monster.attack_cooldown = std::clamp(placement.attack_cooldown, 0.0f, stats.attack_interval);

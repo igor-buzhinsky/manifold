@@ -37,6 +37,10 @@ std::optional<MonsterType> parse_monster_type(std::string_view name);
 
 /// What monsters of one type are like, beyond what all monsters share, see MonsterConfig::types.
 struct MonsterStats {
+    /// Height of a monster's body, in metres, for collisions, its eyes and the water that slows it down, and how high
+    /// its sprites are drawn, see MonsterSprites::body_height. At most MonsterConfig::height, the height that the
+    /// navigation mesh is made for.
+    float height = 1.7f;
     /// Fastest walking speed on dry ground, in metres per second: slower than the player walks. Water slows it down,
     /// see Monsters::set_water().
     float speed = 2.0f;
@@ -54,14 +58,17 @@ struct MonsterStats {
 };
 
 /// What monsters are like, read from the constants file, see load_game_data(). The fields here are shared by all
-/// types of monsters, since the navigation mesh is built for one body, and `types` holds what differs.
+/// types of monsters, since the navigation mesh is built for one body, and `types` holds what differs, also the
+/// height of each type's body, which can be lower than the height of the body that the mesh is made for.
 ///
 /// Monsters walk on the floors of a level, up and down ramps, following the navigation mesh, see NavMesh. They can't
 /// fly or swim: under water, they walk on the floor, slowed down by the depth as the player is, see
 /// Monsters::set_water().
 struct MonsterConfig {
     float radius = 0.4f;  ///< Radius of a monster's body, in metres.
-    float height = 1.7f;  ///< Height of a monster's body, in metres.
+    /// Height of the body that the navigation mesh is made for, in metres: the headroom that monsters need. At least
+    /// the MonsterStats::height of each type, so that a lower monster walks where a monster of this height can.
+    float height = 1.7f;
     /// How close a monster comes to the player: the gap between their bodies, horizontally, at which it stops, in
     /// metres. It walks on once the gap grows by kMonsterResumeGap. Near the player, it walks to a point beside them,
     /// see Monsters.
@@ -99,10 +106,12 @@ struct MonsterConfig {
     /// with a path of the mesh at most twice as long. Those wake others in turn, see Monsters.
     float alert_distance = 6.0f;
     /// What each type of monsters is like, in the order of MonsterType, see stats(). A skeleton walks a little slower
-    /// than the player, and a zombie slower still, has more hit points and deals less damage less often.
+    /// than the player, and a zombie slower still, has more hit points and deals less damage less often. A zombie has
+    /// no head, so it is lower.
     std::array<MonsterStats, kMonsterTypeCount> types{
         MonsterStats{},
-        MonsterStats{.speed = 1.4f, .max_hp = 150, .attack_interval = 2.5f, .min_damage = 3, .max_damage = 5},
+        MonsterStats{
+            .height = 1.47f, .speed = 1.4f, .max_hp = 150, .attack_interval = 2.5f, .min_damage = 3, .max_damage = 5},
     };
 
     /// What monsters of type `type` are like.
