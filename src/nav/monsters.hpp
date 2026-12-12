@@ -24,11 +24,12 @@ NavAgent monster_agent(const MonsterConfig& config);
 
 /// Where and how a monster is put, see Monsters::place().
 struct MonsterPlacement {
-    glm::vec3 position{0.0f};      ///< The point between its feet, see Monster::position.
-    int hp = 0;                    ///< Its hit points, see Monster::hp.
-    float attack_cooldown = 0.0f;  ///< See Monster::attack_cooldown.
-    float facing = 0.0f;           ///< Where it faces, see Monster::facing.
-    bool awake = false;            ///< Whether it is awake, see Monster::awake.
+    MonsterType type = MonsterType::kSkeleton;  ///< What it is, see Monster::type.
+    glm::vec3 position{0.0f};                   ///< The point between its feet, see Monster::position.
+    int hp = 0;                                 ///< Its hit points, see Monster::hp.
+    float attack_cooldown = 0.0f;               ///< See Monster::attack_cooldown.
+    float facing = 0.0f;                        ///< Where it faces, see Monster::facing.
+    bool awake = false;                         ///< Whether it is awake, see Monster::awake.
 };
 
 /// Whether nothing of the level hides the point `to` from the point `from`, e.g. walls and closed doors, for the sight
@@ -69,9 +70,9 @@ using SightTest = std::function<bool(const glm::vec3& from, const glm::vec3& to)
 class Monsters {
 public:
     /// Builds the navigation mesh of `world`, and puts a monster of `config` at each of `spawns`, on the mesh near it,
-    /// facing and awake as the spawn says. A monster whose spawn isn't near the mesh stays where it is, and doesn't
-    /// move. All doors are passable until set_door_passable() says otherwise. Up to kMaxAddedMonsters more can be added
-    /// later, see add().
+    /// of the type, facing and awake as the spawn says, with the MonsterStats::max_hp of its type. A monster whose
+    /// spawn isn't near the mesh stays where it is, and doesn't move. All doors are passable until set_door_passable()
+    /// says otherwise. Up to kMaxAddedMonsters more can be added later, see add().
     ///
     /// \throws std::runtime_error if the mesh can't be built.
     Monsters(const World& world, const MonsterConfig& config, std::span<const MonsterSpawn> spawns);
@@ -116,7 +117,7 @@ public:
     void update(float dt, const VerticalCylinder& player, const glm::vec3& player_eyes, const SightTest& sees);
 
     /// Sets the water of the level, which slows down the monsters that walk in it from the next update() on: the
-    /// fastest speed of each monster, MonsterConfig::speed on dry ground, is multiplied by
+    /// fastest speed of each monster, MonsterStats::speed of its type on dry ground, is multiplied by
     /// WadingSlowdown::speed_factor() of `slowdown` for the depth of the water at its feet, as a part of its height.
     /// No water at first.
     ///
@@ -176,8 +177,9 @@ public:
     /// Lets the monsters attack the player for a frame of `dt` seconds: each monster's Monster::attack_cooldown first
     /// shrinks by `dt`, down to 0, and then each living, awake monster (with hit points left, see Monster::awake) whose
     /// cooldown is 0 and that reaches `player`, see within_attack_reach() and MonsterConfig::attack_reach, attacks: its
-    /// cooldown becomes MonsterConfig::attack_interval, it turns to face the player, and Monster::attack_time starts at
-    /// 0, which shows the animation of the attack. What an attack does is up to the caller, see apply_monster_attack().
+    /// cooldown becomes MonsterStats::attack_interval of its type, it turns to face the player, and
+    /// Monster::attack_time starts at 0, which shows the animation of the attack. What an attack does is up to the
+    /// caller, see apply_monster_attack().
     ///
     /// \return The indices of the monsters that attack, in the order of monsters().
     std::vector<std::size_t> attack(float dt, const VerticalCylinder& player);
@@ -205,8 +207,9 @@ public:
     void geometry_changed(const World& world, const Box2& area);
 
     /// Puts monster `index` at MonsterPlacement::position, on the mesh near it, standing still, as `placement` says,
-    /// e.g. as a save does. Its animations start again, and a facing outside [-pi, pi] is brought into it. The hit
-    /// points are clamped to [0, Monster::max_hp], and the cooldown to [0, MonsterConfig::attack_interval]. A monster
+    /// e.g. as a save does. It becomes of the placement's type, with the MonsterStats::max_hp of that type as its
+    /// Monster::max_hp. Its animations start again, and a facing outside [-pi, pi] is brought into it. The hit points
+    /// are clamped to [0, Monster::max_hp], and the cooldown to [0, MonsterStats::attack_interval]. A monster
     /// put without hit points is dead: it stays at the position, out of the crowd, and dormant. A monster put awake
     /// alerts no others.
     ///
@@ -223,9 +226,9 @@ private:
     /// Lets the crowd keep monster `index`, which has an agent, apart from the others, or not, see
     /// DT_CROWD_SEPARATION.
     void set_separation(std::size_t index, bool separate);
-    /// The fastest speed of a monster that stands at `position`, in metres per second: MonsterConfig::speed, slowed
-    /// down by the water there, see set_water().
-    float max_speed(const glm::vec3& position) const;
+    /// The fastest speed of a monster of type `type` that stands at `position`, in metres per second:
+    /// MonsterStats::speed of the type, slowed down by the water there, see set_water().
+    float max_speed(MonsterType type, const glm::vec3& position) const;
     /// Sets the fastest speed of each monster in the crowd for where it stands, see max_speed().
     void slow_down_in_water();
     /// Whether monster `index` is awake and in the crowd, so that update() sends it towards the player.

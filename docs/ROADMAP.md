@@ -503,43 +503,54 @@ Done:
   takes about 0.2 s to build in a Debug build (6 to 8 s before). Doors are built open, and the polygons of a door that isn't
   passable are left out of paths; each door knows its own polygons, so that one that opens or closes changes only
   theirs. Paths are searched and straightened with Detour.
-- **Monsters**: `monster_count` of them (`data/level_layouts.json`) stand on each level, at least
-  `monster_min_start_distance` from the start, facing random directions: 5 at random places on the floor in the debug
-  layout (8 m from the start), and 30 in room levels (20 m), in the centers of tiles of rooms other than the start room,
-  one per tile, away from holes, the exit and chests, in groups of 1 to 3 on neighboring tiles of a room. Each group
-  goes into its own part of the level (rooms that openings without doors and holes connect) while there are parts with
-  free tiles that have no group yet; a part with the exit is 4 times as likely, one with a golden chest 3 times and one
-  with a wooden chest 2 times (see [DECISIONS.md](DECISIONS.md)). `Monsters` (`src/nav/monsters.hpp`) moves the awake
-  ones (see below) as a DetourCrowd along the mesh towards the player, keeping apart from each other, until the gap
-  between their bodies is `approach_distance` (0.05 m, about touching); then they stand until it grows by 0.05 m. Within
-  2 m of the player, each walks to its own point beside the player, if it can walk straight there, which follows the
-  player closely, and no longer keeps apart from the others, only out of them, so that they gather around the player and
-  come up again after a step back. Each has 100 hit points, which Burning Hands takes away (see below). The player
+- **Monsters**: `monster_count` of them (`data/level_layouts.json`; `monster_counts` of each type in the debug layout)
+  stand on each level, at least `monster_min_start_distance` from the start, facing random directions: 3 skeletons and 3
+  zombies at random places on the floor in the debug layout (8 m from the start), and 30 skeletons in room levels (20
+  m), in the centers of tiles of rooms other than the start room, one per tile, away from holes, the exit and chests, in
+  groups of 1 to 3 on neighboring tiles of a room. Each group goes into its own part of the level (rooms that openings
+  without doors and holes connect) while there are parts with free tiles that have no group yet; a part with the exit is
+  4 times as likely, one with a golden chest 3 times and one with a wooden chest 2 times (see
+  [DECISIONS.md](DECISIONS.md)). `Monsters` (`src/nav/monsters.hpp`) moves the awake ones (see below) as a DetourCrowd
+  along the mesh towards the player, keeping apart from each other, until the gap between their bodies is
+  `approach_distance` (0.05 m, about touching); then they stand until it grows by 0.05 m. Within 2 m of the player, each
+  walks to its own point beside the player, if it can walk straight there, which follows the player closely, and no
+  longer keeps apart from the others, only out of them, so that they gather around the player and come up again after a
+  step back. A skeleton has 100 hit points and a zombie 150, which Burning Hands takes away (see below). The player
   collides with their bodies, slides off a monster that they fell onto at `slide_off_speed` (1 m/s), without walking or
   jumping on it, while it makes way, and pushes monsters out of the way at `push_speed` (0.2 m/s), as far as the mesh
   lets them go, so that monsters against a wall trap the player. A monster that ends up in the player's body, e.g. under
   a player who jumped, is moved out of it along the mesh, or, if the mesh keeps it from getting out, e.g. at a wall,
-  back to where it stood before the crowd moved it. Their size, speed and the slopes and steps they walk on are in the
-  `monsters` group of `data/constants.json`. They can't fly or swim: under water, they walk on the floor, slowed down
-  by the depth in the proportion that slows down the player's walking (`WadingSlowdown`), from their `speed` to
-  `swim_speed / walk_speed` of it where the water reaches 80% of their height. A level without monsters builds no mesh.
+  back to where it stood before the crowd moved it. Their size and the slopes and steps they walk on are in the
+  `monsters` group of `data/constants.json`, and the speed (2 m/s for a skeleton, 1.4 m/s for a zombie) and what else
+  differs by type in its `types`, see "Types of monsters" below. They can't fly or swim: under water, they walk on the
+  floor, slowed down by the depth in the proportion that slows down the player's walking (`WadingSlowdown`), from their
+  `speed` to `swim_speed / walk_speed` of it where the water reaches 80% of their height. A level without monsters
+  builds no mesh.
 - **Monsters attack the party**: a monster whose body comes within `attack_reach` (0.15 m) of the player's,
-  horizontally, at heights that overlap, attacks at most once per `attack_interval` (2 s), and hurts a random living
-  character by `min_damage` to `max_damage` (3 to 6) hit points, uniformly at random. The picture flashes red as for a
+  horizontally, at heights that overlap, attacks at most once per `attack_interval` of its type (2 s for a skeleton,
+  2.5 s for a zombie), and hurts a random living character by `min_damage` to `max_damage` of its type (3 to 6 for a
+  skeleton, 3 to 5 for a zombie) hit points, uniformly at random. The picture flashes red as for a
   landing. Monsters don't attack a player who flies with noclip. Saves keep the time until each monster's next attack.
 - Saves keep where the monsters are and their hit points. The console commands `monster_info` and `navmesh` show them
   and their navigation mesh.
-- **Monster sprites** (see [DECISIONS.md](DECISIONS.md)): all monsters are skeletons, upright billboards with pictures
-  rendered from the Blender model of the skeleton of Flare (CC-BY-SA 3.0) by `scripts/render_monster_sprites.py`, at
+- **Types of monsters** (see [DECISIONS.md](DECISIONS.md)): skeletons and zombies (`MonsterType`), so far only zombies
+  in the debug layout. Each type has its own sprites and `MonsterStats` (`types` of `monsters` in
+  `data/constants.json`): speed, acceleration, hit points, time between attacks and damage; the body, the navigation
+  mesh, hearing and sight are the same for all. Saves keep the type of each monster (saves without it give the
+  monsters of a level the types of their spawns, and added ones are skeletons), `level_info` and `monster_info` show
+  it, and `spawn_monster` takes it.
+- **Monster sprites** (see [DECISIONS.md](DECISIONS.md)): monsters are upright billboards with pictures rendered from
+  the Blender models of the skeleton and the zombie of Flare (CC-BY-SA 3.0) by `scripts/render_monster_sprites.py`, at
   the texel density of the walls: 109 pixels for the 1.7 m of a monster's body, with the weapons reaching beside and
-  above it. The model is stretched to that height, 7% taller than its own proportions, without getting wider, and each
-  frame whose feet reach below the ground is lifted onto it, so that they aren't cut off. A JSON file beside the
-  sprites (`MONSTER_SPRITES` of the asset mapping, `MonsterSprites` in `src/world/monster_sprites.hpp`) lists the
-  frames of standing, walking and attacking with their durations, the first two as seen from 8 directions and the
-  attack from the front. A monster faces the way it walks, or the player when it
-  attacks or stands within 2 m of them at about its height (`Monster::facing`, which saves keep), and the look nearest to the side that
-  the camera sees is drawn (`monster_look()`). It walks above 0.4 m/s and stands again below 0.2 m/s, and the swing of
-  an attack starts when the attack hurts. If the sprites can't be loaded, monsters are dark red squares.
+  above it. The skeleton is stretched to that height, 7% taller than its own proportions, without getting wider (the
+  zombie has those proportions already, and has no head, since its face has no features), and each frame whose feet
+  reach below the ground is lifted onto it, so that they aren't cut off. A JSON file beside the sprites (under its type
+  in `MONSTER_SPRITES` of the asset mapping, `MonsterSprites` in `src/world/monster_sprites.hpp`) lists the frames of
+  standing, walking and attacking with their durations, the first two as seen from 8 directions and the attack from the
+  front. A monster faces the way it walks, or the player when it attacks or stands within 2 m of them at about its
+  height (`Monster::facing`, which saves keep), and the look nearest to the side that the camera sees is drawn
+  (`monster_look()`). It walks above 0.4 m/s and stands again below 0.2 m/s, and the swing of an attack starts when the
+  attack hurts. If the sprites can't be loaded, monsters are dark red squares.
 - **Burning Hands and learned spells**: spells have `available_from_start` in `data/spells.json`, and the party knows
   only those of a new game (`PartyMagic::known`, `starting_spells()`); the spellbook lists, and `Game::cast()` casts,
   only spells that it knows. The `learn` console command teaches it others, and saves keep them in `known_spells` (saves
@@ -619,10 +630,12 @@ TODO:
     libraries. Before saves move between platforms, compare the levels of many seeds on each platform, and make
     generation independent of such differences where they show, e.g. by deciding on the tile grid.
 - Monster looks
-  - **Animations of being hurt and of dying**: the skeleton's model has them (frames 23 to 28), but a hurt monster
-    only flashes white, and a dead one disappears after the flash.
-  - **Kinds of monsters** with pictures, sizes and strengths of their own, from the other models of Flare (zombie,
-    goblin, minotaur, ...) and elsewhere, and recolored versions of one kind, by parameters of its JSON file.
+  - **Animations of being hurt and of dying**: the models of the skeleton and the zombie have them (frames 23 to 28),
+    but a hurt monster only flashes white, and a dead one disappears after the flash.
+  - **More types of monsters** with pictures and strengths of their own, from the other models of Flare (goblin,
+    minotaur, ...) and elsewhere, also of other sizes, which need a navigation mesh for each size of body, and recolored
+    versions of one type, such as the dark zombie of Flare, by parameters of its JSON file. Zombies in room levels too,
+    and sounds of their own.
   - **An attack that hurts in the middle of its swing**, not at its start, and is seen from all sides.
 - 3D objects
   - **Static 3D props** loaded from glTF, with simple collision shapes (boxes, cylinders, hulls): furniture and

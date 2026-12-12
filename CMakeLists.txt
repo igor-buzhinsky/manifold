@@ -191,6 +191,7 @@ add_library(manifold_core STATIC
     src/world/door.cpp
     src/world/geometry.cpp
     src/world/item_pile.cpp
+    src/world/monster.cpp
     src/world/monster_sprites.cpp
     src/world/obstacle.cpp
     src/world/player.cpp

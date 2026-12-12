@@ -17,6 +17,7 @@
 #include "util/asset_files.hpp"
 #include "util/asset_index.hpp"
 #include "util/random.hpp"
+#include "world/monster.hpp"
 #include "world/monster_sprites.hpp"
 
 namespace manifold {
@@ -62,8 +63,6 @@ TEST(AssetMappingTest, EachTextureKindHasItsFootstepsAndTextures) {
     EXPECT_EQ(asset_key_type(AssetKey::kAnyPortraits), AssetType::kPortrait);
     EXPECT_EQ(asset_key_type(AssetKey::kItemPileSprites), AssetType::kSprite);
     EXPECT_EQ(asset_key_name(AssetKey::kItemPileSprites), "ITEM_PILE_SPRITES");
-    EXPECT_EQ(asset_key_type(AssetKey::kMonsterSprites), AssetType::kMonsterSprites);
-    EXPECT_EQ(asset_key_name(AssetKey::kMonsterSprites), "MONSTER_SPRITES");
 }
 
 TEST(AssetMappingTest, ChoiceIsAnIndexOfTheFilesAndReachesEach) {
@@ -181,6 +180,28 @@ TEST(AssetMappingTest, ParsesTheSoundsOfSpells) {
         << log;
 }
 
+TEST(AssetMappingTest, ParsesTheSpritesOfMonsters) {
+    constexpr const char* kJson = R"({
+        "EXIT_SOUNDS": ["a.ogg"],
+        "MONSTER_SPRITES": {"skeleton": "monsters/skeleton.json", "zombie": "/elsewhere/zombie.json", "imp": 3}
+    })";
+    std::string log;
+    const AssetMapping mapping = parse(kJson, log);
+    EXPECT_EQ(mapping.monster_sprites("skeleton"), std::filesystem::path("/assets/monsters/skeleton.json"));
+    EXPECT_EQ(mapping.monster_sprites("zombie"), std::filesystem::path("/elsewhere/zombie.json"));
+    EXPECT_FALSE(mapping.monster_sprites("imp").has_value());
+    EXPECT_EQ(mapping.monster_sprites().size(), 2U);
+    EXPECT_NE(log.find("MONSTER_SPRITES has a file of animations 3 for imp that is not a path"), std::string::npos)
+        << log;
+    EXPECT_EQ(log.find("unknown key"), std::string::npos) << log;
+
+    const AssetMapping wrong = parse(R"({"MONSTER_SPRITES": ["a.json"]})", log);
+    EXPECT_TRUE(wrong.monster_sprites().empty());
+    EXPECT_NE(log.find(R"(MONSTER_SPRITES is ["a.json"], not an object, so monsters have no animations)"),
+              std::string::npos)
+        << log;
+}
+
 TEST(AssetMappingTest, TextThatIsNotAnObjectGivesNoFiles) {
     for (const std::string_view json : {"", "not json", R"(["a.ogg"])"}) {
         std::string log;
@@ -210,6 +231,14 @@ TEST(AssetMappingTest, MissingFileGivesNoFiles) {
     EXPECT_NE(log.find("[warning] Can't read the asset mapping, so no assets are used"), std::string::npos) << log;
 }
 
+/// Whether `path` is a file of the animations of a monster whose pictures all load and have the same size. Logs why
+/// not.
+bool is_usable_monster_sprites(const std::filesystem::path& path) {
+    const std::optional<MonsterSprites> sprites = load_monster_sprites(path);
+    const MonsterArt art = load_monster_art(path);
+    return sprites && art.sprites == *sprites && art.images.size() == sprites->files.size();
+}
+
 /// Whether `path` is a file of the type that `key` needs. Logs why not.
 bool is_usable(AssetKey key, const std::filesystem::path& path) {
     switch (asset_key_type(key)) {
@@ -220,12 +249,6 @@ bool is_usable(AssetKey key, const std::filesystem::path& path) {
         case AssetType::kPortrait:
         case AssetType::kSprite:
             return load_image(path).has_value();
-        case AssetType::kMonsterSprites: {
-            // All its pictures load, and have the same size.
-            const std::optional<MonsterSprites> sprites = load_monster_sprites(path);
-            const MonsterArt art = load_monster_art(path);
-            return sprites && art.sprites == *sprites && art.images.size() == sprites->files.size();
-        }
     }
     return false;
 }
@@ -258,6 +281,19 @@ TEST(GameAssetMappingTest, EveryKeyHasFilesAndAllCanBeUsed) {
         log = testing::internal::GetCapturedStderr();
         EXPECT_EQ(log.find("[warning]"), std::string::npos) << log;
     }
+    EXPECT_EQ(mapping.monster_sprites().size(), kMonsterTypeCount);
+    for (const MonsterType type : kMonsterTypes) {
+        const std::optional<std::filesystem::path> path = mapping.monster_sprites(monster_type_name(type));
+        ASSERT_TRUE(path.has_value()) << monster_type_name(type);
+        testing::internal::CaptureStderr();
+        EXPECT_TRUE(is_usable_monster_sprites(*path)) << monster_type_name(type) << ": " << *path;
+        log = testing::internal::GetCapturedStderr();
+        EXPECT_EQ(log.find("[warning]"), std::string::npos) << log;
+    }
+    testing::internal::CaptureStderr();
+    load_monster_arts(mapping);
+    log = testing::internal::GetCapturedStderr();
+    EXPECT_EQ(log.find("[warning]"), std::string::npos) << log;
 }
 
 TEST(GameAssetMappingTest, EverySoundAndImageOfTheAssetsIsMapped) {
@@ -268,14 +304,6 @@ TEST(GameAssetMappingTest, EverySoundAndImageOfTheAssetsIsMapped) {
     for (const AssetKey key : kAssetKeys) {
         for (const std::filesystem::path& path : mapping.paths(key)) {
             mapped.insert(path.lexically_normal());
-            // The sprites of monsters are mapped by their file of animations.
-            if (asset_key_type(key) == AssetType::kMonsterSprites) {
-                const std::optional<MonsterSprites> sprites = load_monster_sprites(path);
-                ASSERT_TRUE(sprites.has_value()) << path;
-                for (const std::filesystem::path& sprite : sprites->files) {
-                    mapped.insert(sprite.lexically_normal());
-                }
-            }
         }
     }
     for (const auto& [item, path] : mapping.item_icons()) {
@@ -283,6 +311,14 @@ TEST(GameAssetMappingTest, EverySoundAndImageOfTheAssetsIsMapped) {
     }
     for (const auto& [spell, path] : mapping.spell_sounds()) {
         mapped.insert(path.lexically_normal());
+    }
+    // The sprites of monsters are mapped by their file of animations.
+    for (const auto& [type, path] : mapping.monster_sprites()) {
+        const std::optional<MonsterSprites> sprites = load_monster_sprites(path);
+        ASSERT_TRUE(sprites.has_value()) << path;
+        for (const std::filesystem::path& sprite : sprites->files) {
+            mapped.insert(sprite.lexically_normal());
+        }
     }
     for (const std::string_view extension : {".ogg", ".png"}) {
         for (const std::filesystem::path& path : find_asset_files(MANIFOLD_ASSETS_DIR, extension)) {
