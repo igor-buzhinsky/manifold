@@ -1,0 +1,518 @@
+{
+  "body_height": 109,
+  "animations": {
+    "stand": {
+      "loop": true,
+      "looks": [
+        [
+          {
+            "sprite": "stand_0_1.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_0_2.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_0_3.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_0_4.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_0_3.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_0_2.png",
+            "duration": 0.2
+          }
+        ],
+        [
+          {
+            "sprite": "stand_1_1.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_1_2.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_1_3.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_1_4.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_1_3.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_1_2.png",
+            "duration": 0.2
+          }
+        ],
+        [
+          {
+            "sprite": "stand_2_1.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_2_2.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_2_3.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_2_4.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_2_3.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_2_2.png",
+            "duration": 0.2
+          }
+        ],
+        [
+          {
+            "sprite": "stand_3_1.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_3_2.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_3_3.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_3_4.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_3_3.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_3_2.png",
+            "duration": 0.2
+          }
+        ],
+        [
+          {
+            "sprite": "stand_4_1.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_4_2.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_4_3.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_4_4.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_4_3.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_4_2.png",
+            "duration": 0.2
+          }
+        ],
+        [
+          {
+            "sprite": "stand_5_1.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_5_2.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_5_3.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_5_4.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_5_3.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_5_2.png",
+            "duration": 0.2
+          }
+        ],
+        [
+          {
+            "sprite": "stand_6_1.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_6_2.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_6_3.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_6_4.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_6_3.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_6_2.png",
+            "duration": 0.2
+          }
+        ],
+        [
+          {
+            "sprite": "stand_7_1.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_7_2.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_7_3.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_7_4.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_7_3.png",
+            "duration": 0.2
+          },
+          {
+            "sprite": "stand_7_2.png",
+            "duration": 0.2
+          }
+        ]
+      ]
+    },
+    "walk": {
+      "loop": true,
+      "looks": [
+        [
+          {
+            "sprite": "walk_0_5.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_0_6.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_0_7.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_0_8.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_0_9.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_0_10.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_0_11.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_0_12.png",
+            "duration": 0.1
+          }
+        ],
+        [
+          {
+            "sprite": "walk_1_5.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_1_6.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_1_7.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_1_8.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_1_9.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_1_10.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_1_11.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_1_12.png",
+            "duration": 0.1
+          }
+        ],
+        [
+          {
+            "sprite": "walk_2_5.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_2_6.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_2_7.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_2_8.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_2_9.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_2_10.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_2_11.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_2_12.png",
+            "duration": 0.1
+          }
+        ],
+        [
+          {
+            "sprite": "walk_3_5.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_3_6.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_3_7.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_3_8.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_3_9.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_3_10.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_3_11.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_3_12.png",
+            "duration": 0.1
+          }
+        ],
+        [
+          {
+            "sprite": "walk_4_5.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_4_6.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_4_7.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_4_8.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_4_9.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_4_10.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_4_11.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_4_12.png",
+            "duration": 0.1
+          }
+        ],
+        [
+          {
+            "sprite": "walk_5_5.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_5_6.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_5_7.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_5_8.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_5_9.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_5_10.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_5_11.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_5_12.png",
+            "duration": 0.1
+          }
+        ],
+        [
+          {
+            "sprite": "walk_6_5.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_6_6.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_6_7.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_6_8.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_6_9.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_6_10.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_6_11.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_6_12.png",
+            "duration": 0.1
+          }
+        ],
+        [
+          {
+            "sprite": "walk_7_5.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_7_6.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_7_7.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_7_8.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_7_9.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_7_10.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_7_11.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "walk_7_12.png",
+            "duration": 0.1
+          }
+        ]
+      ]
+    },
+    "attack": {
+      "loop": false,
+      "looks": [
+        [
+          {
+            "sprite": "attack_0_13.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "attack_0_14.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "attack_0_15.png",
+            "duration": 0.1
+          },
+          {
+            "sprite": "attack_0_16.png",
+            "duration": 0.1
+          }
+        ]
+      ]
+    }
+  }
+}

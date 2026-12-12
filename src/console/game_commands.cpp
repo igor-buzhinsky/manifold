@@ -176,17 +176,18 @@ std::string describe_monsters(const Game& game) {
     for (std::size_t i = 0; i < monsters.size(); ++i) {
         const Monster& monster = monsters[i];
         if (!monster.alive()) {
-            text += std::format("\nMonster {}: {}, at ({:.2f}, {:.2f}, {:.2f})", i, monster.shown() ? "dying" : "dead",
-                                monster.position.x, monster.position.y, monster.position.z);
+            text += std::format("\nMonster {}: {}, {}, at ({:.2f}, {:.2f}, {:.2f})", i, monster_type_name(monster.type),
+                                monster.shown() ? "dying" : "dead", monster.position.x, monster.position.y,
+                                monster.position.z);
             continue;
         }
         text += std::format(
-            "\nMonster {}: {}, at ({:.2f}, {:.2f}, {:.2f}), {:.2f} m from the player, speed {:.2f} m/s, "
+            "\nMonster {}: {}, {}, at ({:.2f}, {:.2f}, {:.2f}), {:.2f} m from the player, speed {:.2f} m/s, "
             "{} facing {:.0f} deg, {}/{} HP, can attack in {:.2f} s",
-            i, monster.awake ? "awake" : "dormant", monster.position.x, monster.position.y, monster.position.z,
-            glm::distance(monster.position, player), glm::length(monster.velocity),
-            monster.walking ? "walking" : "standing", glm::degrees(monster.facing), monster.hp, monster.max_hp,
-            monster.attack_cooldown);
+            i, monster_type_name(monster.type), monster.awake ? "awake" : "dormant", monster.position.x,
+            monster.position.y, monster.position.z, glm::distance(monster.position, player),
+            glm::length(monster.velocity), monster.walking ? "walking" : "standing", glm::degrees(monster.facing),
+            monster.hp, monster.max_hp, monster.attack_cooldown);
     }
     return text;
 }
@@ -217,12 +218,18 @@ void add_teleport_command(Console& console, Game& game) {
 
 /// Adds the spawn_monster command.
 void add_spawn_monster_command(Console& console, Game& game) {
-    const std::string spawn_usage = "spawn_monster [dormant|awake [DISTANCE]]";
+    const std::string spawn_usage = "spawn_monster [skeleton|zombie] [dormant|awake [DISTANCE]]";
     console.add(
         "spawn_monster", spawn_usage,
-        "Adds a monster on the floor DISTANCE metres (3 by default) in front of the player, facing them, "
-        "dormant unless awake is given.",
+        "Adds a monster of the type given (a skeleton by default) on the floor DISTANCE metres (3 by default) in front "
+        "of the player, facing them, dormant unless awake is given.",
         [&game, spawn_usage](std::span<const std::string> arguments) {
+            const std::optional<MonsterType> given_type =
+                arguments.empty() ? std::nullopt : parse_monster_type(arguments[0]);
+            const MonsterType type = given_type.value_or(MonsterType::kSkeleton);
+            if (given_type) {
+                arguments = arguments.subspan(1);
+            }
             if (arguments.size() > 2 || (!arguments.empty() && arguments[0] != "dormant" && arguments[0] != "awake")) {
                 throw CommandError("usage: " + spawn_usage);
             }
@@ -233,7 +240,7 @@ void add_spawn_monster_command(Console& console, Game& game) {
                 game.player().position() + (distance * glm::vec3(std::cos(yaw), std::sin(yaw), 0.0f));
             std::optional<std::size_t> index;
             try {
-                index = game.spawn_monster(position, awake);
+                index = game.spawn_monster(type, position, awake);
             } catch (const std::runtime_error& error) {
                 throw CommandError(std::string("the navigation mesh can't be built: ") + error.what());
             }
@@ -243,8 +250,8 @@ void add_spawn_monster_command(Console& console, Game& game) {
                                 position.x, position.y, position.z));
             }
             const glm::vec3 at = game.monsters()[*index].position;
-            log_info("Monster {}: {}, at ({:.2f}, {:.2f}, {:.2f})", *index, awake ? "awake" : "dormant", at.x, at.y,
-                     at.z);
+            log_info("Monster {}: {}, {}, at ({:.2f}, {:.2f}, {:.2f})", *index, monster_type_name(type),
+                     awake ? "awake" : "dormant", at.x, at.y, at.z);
         });
 }
 

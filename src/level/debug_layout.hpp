@@ -1,6 +1,9 @@
 #pragma once
 
+#include <array>
+
 #include "level/level.hpp"
+#include "world/monster.hpp"
 #include "world/world.hpp"
 
 namespace manifold {
@@ -23,9 +26,9 @@ struct DebugLayoutConfig {
     float torch_height = 1.6f;          ///< Height of a torch's mount above the floor, in metres.
     /// Every this many torches, starting with the first one, one gets a small chest below it. 0 for no chests.
     int torches_per_chest = 3;
-    /// How many monsters to place, see DebugLayout. 0 by default, so that tests get no monsters unless they ask for
-    /// them; the layouts file has the number of the game.
-    int monster_count = 0;
+    /// How many monsters of each type to place, in the order of MonsterType, see DebugLayout. None by default, so that
+    /// tests get no monsters unless they ask for them; the layouts file has the numbers of the game.
+    std::array<int, kMonsterTypeCount> monster_counts{};
     /// How far from the start the monsters stand at least, in metres.
     float monster_min_start_distance = 8.0f;
     /// Radius around each monster that stays free of obstacles, ramps and other monsters, in metres: a little more
@@ -55,8 +58,9 @@ struct DebugLayoutConfig {
 ///   except where an obstacle, a ramp or the exit is in the way. Each is golden or wooden, see choose_chest_look().
 ///
 /// - Monsters stand on the floor at random places, at least `monster_min_start_distance` from the start, with
-///   `monster_clearance` around them free of obstacles on the floor, ramps and each other. A monster that finds no such
-///   place in `max_attempts_per_block` attempts is left out. Each faces a random direction, see MonsterSpawn::facing.
+///   `monster_clearance` around them free of obstacles on the floor, ramps and each other: first those of the first
+///   type of `monster_counts`, then those of the next one. A monster that finds no such place in
+///   `max_attempts_per_block` attempts is left out. Each faces a random direction, see MonsterSpawn::facing.
 ///
 /// Everything lies fully inside the bounds, and the start in the center of the level stays free. The level
 /// info lists all obstacles, ceiling blocks, ramps, the exit, the chests and the monsters.

@@ -22,6 +22,7 @@
 #include "test_items.hpp"
 #include "util/log.hpp"
 #include "world/door.hpp"
+#include "world/monster.hpp"
 #include "world/player.hpp"
 
 namespace manifold {
@@ -465,7 +466,7 @@ TEST(GameCommandsTest, SpawnMonsterAddsAMonsterInFrontOfThePlayer) {
     // The player faces -y, away from the wall with the door, over open floor.
     Fixture fixture(Game(make_config(), make_door_level()));
     testing::internal::CaptureStderr();
-    fixture.run("teleport 0 -2 0 270; spawn_monster; spawn_monster awake 5; monster_info");
+    fixture.run("teleport 0 -2 0 270; spawn_monster; spawn_monster zombie awake 5; monster_info");
     const std::string log = testing::internal::GetCapturedStderr();
     ASSERT_EQ(fixture.game.monsters().size(), 2U);
     const glm::vec3 player = fixture.game.player().position();
@@ -473,10 +474,14 @@ TEST(GameCommandsTest, SpawnMonsterAddsAMonsterInFrontOfThePlayer) {
     EXPECT_NEAR(glm::distance(glm::vec2(fixture.game.monsters()[1].position), glm::vec2(player)), 5.0f, 0.05f);
     EXPECT_FALSE(fixture.game.monsters()[0].awake);
     EXPECT_TRUE(fixture.game.monsters()[1].awake);
-    EXPECT_NE(log.find("Monster 0: dormant, at "), std::string::npos) << log;
-    EXPECT_NE(log.find("Monster 1: awake, at "), std::string::npos) << log;
+    EXPECT_EQ(fixture.game.monsters()[0].type, MonsterType::kSkeleton);
+    EXPECT_EQ(fixture.game.monsters()[1].type, MonsterType::kZombie);
+    EXPECT_NE(log.find("Monster 0: skeleton, dormant, at "), std::string::npos) << log;
+    EXPECT_NE(log.find("Monster 1: zombie, awake, at "), std::string::npos) << log;
+    EXPECT_NE(log.find("150/150 HP"), std::string::npos) << log;
     for (const char* command :
-         {"spawn_monster asleep", "spawn_monster awake 3 4", "spawn_monster awake far", "spawn_monster awake 100"}) {
+         {"spawn_monster asleep", "spawn_monster awake 3 4", "spawn_monster awake far", "spawn_monster awake 100",
+          "spawn_monster imp", "spawn_monster awake zombie", "spawn_monster zombie skeleton"}) {
         fixture.expect_error(command);
     }
     EXPECT_EQ(fixture.game.monsters().size(), 2U);
@@ -511,7 +516,7 @@ TEST(GameCommandsTest, LearnLetsThePartyCastASpellThatItDidntKnow) {
     fixture.run("cast burning_hands; monster_info");
     log = testing::internal::GetCapturedStderr();
     EXPECT_NE(log.find("monster 0: killed"), std::string::npos) << log;
-    EXPECT_NE(log.find("Monster 0: dying"), std::string::npos) << log;
+    EXPECT_NE(log.find("Monster 0: skeleton, dying"), std::string::npos) << log;
     EXPECT_FALSE(fixture.game.monsters()[0].alive());
     testing::internal::CaptureStderr();
     fixture.run("cast burning_hands");

@@ -36,7 +36,7 @@ std::vector<Character> full_party() {
 }
 
 TEST(MonsterAttackTest, HurtsARandomLivingCharacterByADamageInRange) {
-    const MonsterConfig config;
+    const MonsterStats config = MonsterConfig{}.stats(MonsterType::kSkeleton);
     std::vector<Character> party = full_party();
     party[1].hp = 0;
     Rng rng(7);
@@ -63,7 +63,7 @@ TEST(MonsterAttackTest, HurtsARandomLivingCharacterByADamageInRange) {
 }
 
 TEST(MonsterAttackTest, AnAttackThatKillsStopsAtZeroAndReportsItsFullDamage) {
-    const MonsterConfig config{.min_damage = 5, .max_damage = 5};
+    const MonsterStats config{.min_damage = 5, .max_damage = 5};
     std::vector<Character> party = {Character{.portrait = std::nullopt, .hp = 2, .max_hp = 100}};
     Rng rng(1);
     EXPECT_EQ(apply_monster_attack(party, config, rng), (MonsterHit{.character = 0, .damage = 5}));
@@ -77,7 +77,7 @@ TEST(MonsterAttackTest, ADeadPartyIsntAttacked) {
     }
     Rng rng(1);
     const Rng before = rng;
-    EXPECT_FALSE(apply_monster_attack(party, MonsterConfig{}, rng).has_value());
+    EXPECT_FALSE(apply_monster_attack(party, MonsterStats{}, rng).has_value());
     EXPECT_EQ(rng, before);
 }
 
@@ -107,19 +107,39 @@ World empty_world() {
     return World({.x_min = -10.0f, .x_max = 10.0f, .y_min = -10.0f, .y_max = 10.0f, .height = 10.0f});
 }
 
+TEST(MonsterAttackTest, AZombieHurtsLessThanASkeleton) {
+    const MonsterConfig config;
+    const MonsterStats& skeleton = config.stats(MonsterType::kSkeleton);
+    const MonsterStats& zombie = config.stats(MonsterType::kZombie);
+    EXPECT_EQ(zombie.min_damage, skeleton.min_damage);
+    EXPECT_LT(zombie.max_damage, skeleton.max_damage);
+    EXPECT_GT(zombie.attack_interval, skeleton.attack_interval);
+    std::vector<Character> party = full_party();
+    Rng rng(3);
+    std::set<int> damages;
+    for (int attack = 0; attack < 200; ++attack) {
+        const std::optional<MonsterHit> hit = apply_monster_attack(party, zombie, rng);
+        ASSERT_TRUE(hit.has_value());
+        damages.insert(hit->damage);
+        party = full_party();
+    }
+    EXPECT_EQ(damages, (std::set<int>{3, 4, 5}));
+}
+
 TEST(MonsterAttackTest, AMonsterAttacksAtOnceAndThenOncePerInterval) {
     const MonsterConfig config;
     Monsters monsters(empty_world(), config,
                       std::vector<MonsterSpawn>{{.position = {1.05f, 0.0f, 0.0f}, .awake = true}});
     const VerticalCylinder player = player_at({0.0f, 0.0f, 0.0f});
+    const float interval = config.stats(MonsterType::kSkeleton).attack_interval;
     EXPECT_EQ(monsters.attack(kFrame, player), std::vector<std::size_t>{0});
-    EXPECT_FLOAT_EQ(monsters.monsters()[0].attack_cooldown, config.attack_interval);
+    EXPECT_FLOAT_EQ(monsters.monsters()[0].attack_cooldown, interval);
     // It turns to the player, at -x of it, and the animation of its attack starts, and goes on with the time.
     EXPECT_FLOAT_EQ(monsters.monsters()[0].facing, std::numbers::pi_v<float>);
     EXPECT_EQ(monsters.monsters()[0].attack_time, 0.0f);
     monsters.animate(0.25f, player);
     EXPECT_FLOAT_EQ(monsters.monsters()[0].attack_time, 0.25f);
-    const int frames = static_cast<int>(std::lround(config.attack_interval / kFrame));
+    const int frames = static_cast<int>(std::lround(interval / kFrame));
     for (int frame = 1; frame < frames; ++frame) {
         ASSERT_TRUE(monsters.attack(kFrame, player).empty()) << frame;
     }
@@ -127,7 +147,7 @@ TEST(MonsterAttackTest, AMonsterAttacksAtOnceAndThenOncePerInterval) {
     EXPECT_EQ(monsters.attack(kFrame * 1.01f, player), std::vector<std::size_t>{0});
     // Out of reach, the time passes, and the monster attacks as soon as it reaches the player again.
     const VerticalCylinder away = player_at({-1.0f, 0.0f, 0.0f});
-    EXPECT_TRUE(monsters.attack(config.attack_interval, away).empty());
+    EXPECT_TRUE(monsters.attack(interval, away).empty());
     EXPECT_EQ(monsters.monsters()[0].attack_cooldown, 0.0f);
     EXPECT_EQ(monsters.attack(kFrame, player), std::vector<std::size_t>{0});
 }
@@ -139,14 +159,14 @@ TEST(MonsterAttackTest, ADeadMonsterDoesntAttack) {
     EXPECT_TRUE(monsters.attack(kFrame, player_at({0.0f, 0.0f, 0.0f})).empty());
 }
 
-/// An empty level of 20 x 20 m with the player at the origin facing +x, and a monster at `monster`.
-Level open_level(const glm::vec3& monster) {
+/// An empty level of 20 x 20 m with the player at the origin facing +x, and a monster of type `type` at `monster`.
+Level open_level(const glm::vec3& monster, MonsterType type = MonsterType::kSkeleton) {
     return {.layout = LayoutKind::kDebug,
             .world = World({.x_min = -10.0f, .x_max = 10.0f, .y_min = -10.0f, .y_max = 10.0f, .height = 5.0f}),
             .player_start = {0.0f, 0.0f, 0.0f},
             .player_yaw = 0.0f,
             .info = "An empty level with a monster",
-            .monsters = {{.position = monster}}};
+            .monsters = {{.type = type, .position = monster}}};
 }
 
 /// The hit points of all characters of `game` together.
@@ -160,34 +180,39 @@ int party_hp(const Game& game) {
 
 TEST(GameMonsterAttackTest, AMonsterThatComesUpToThePlayerHurtsThePartyOncePerInterval) {
     const GameConfig config;
-    Game game(config, open_level({3.0f, 0.0f, 0.0f}));
-    const int start_hp = party_hp(game);
-    std::vector<MonsterAttack> attacks;
-    std::vector<std::size_t> listed;
-    for (int frame = 0; frame < 500; ++frame) {
-        game.update({}, kFrame);
-        const std::optional<MonsterAttack>& attack = game.last_monster_attack();
-        if (attack && (attacks.empty() || attack->time != attacks.back().time)) {
-            attacks.push_back(*attack);
+    for (const MonsterType type : kMonsterTypes) {
+        SCOPED_TRACE(monster_type_name(type));
+        const MonsterStats& stats = config.monsters.stats(type);
+        Game game(config, open_level({3.0f, 0.0f, 0.0f}, type));
+        const int start_hp = party_hp(game);
+        std::vector<MonsterAttack> attacks;
+        std::vector<std::size_t> listed;
+        for (int frame = 0; frame < 500; ++frame) {
+            game.update({}, kFrame);
+            const std::optional<MonsterAttack>& attack = game.last_monster_attack();
+            if (attack && (attacks.empty() || attack->time != attacks.back().time)) {
+                attacks.push_back(*attack);
+            }
+            std::ranges::copy(game.take_monster_attacks(), std::back_inserter(listed));
         }
-        std::ranges::copy(game.take_monster_attacks(), std::back_inserter(listed));
-    }
-    EXPECT_EQ(listed, std::vector<std::size_t>(attacks.size(), 0));
-    // The monster walks up within about a second, and then attacks every 2 s until the end, at 10 s.
-    ASSERT_GE(attacks.size(), 4U);
-    ASSERT_LE(attacks.size(), 5U);
-    int damage = 0;
-    for (std::size_t i = 0; i < attacks.size(); ++i) {
-        EXPECT_EQ(attacks[i].monster, 0U);
-        EXPECT_GE(attacks[i].hit.damage, config.monsters.min_damage);
-        EXPECT_LE(attacks[i].hit.damage, config.monsters.max_damage);
-        damage += attacks[i].hit.damage;
-        if (i > 0) {
-            EXPECT_GE(attacks[i].time - attacks[i - 1].time, config.monsters.attack_interval - 1e-3);
-            EXPECT_LE(attacks[i].time - attacks[i - 1].time, config.monsters.attack_interval + kFrame + 1e-3);
+        EXPECT_EQ(listed, std::vector<std::size_t>(attacks.size(), 0));
+        // The monster walks up within about 2 s, and then attacks every 2 s (a skeleton) or 2.5 s (a zombie) until the
+        // end, at 10 s.
+        ASSERT_GE(attacks.size(), 4U);
+        ASSERT_LE(attacks.size(), 5U);
+        int damage = 0;
+        for (std::size_t i = 0; i < attacks.size(); ++i) {
+            EXPECT_EQ(attacks[i].monster, 0U);
+            EXPECT_GE(attacks[i].hit.damage, stats.min_damage);
+            EXPECT_LE(attacks[i].hit.damage, stats.max_damage);
+            damage += attacks[i].hit.damage;
+            if (i > 0) {
+                EXPECT_GE(attacks[i].time - attacks[i - 1].time, stats.attack_interval - 1e-3);
+                EXPECT_LE(attacks[i].time - attacks[i - 1].time, stats.attack_interval + kFrame + 1e-3);
+            }
         }
+        EXPECT_EQ(party_hp(game), start_hp - damage);
     }
-    EXPECT_EQ(party_hp(game), start_hp - damage);
 }
 
 TEST(GameMonsterAttackTest, MonstersDontAttackANoclipPlayerNorADeadParty) {
@@ -225,7 +250,7 @@ TEST(GameMonsterAttackTest, ASaveKeepsTheTimeUntilTheNextAttack) {
     GameConfig config;
     config.level.debug.obstacle_count = 0;
     config.level.debug.ramp_count = 0;
-    config.level.debug.monster_count = 1;
+    config.level.debug.monster_counts = {1, 0};
     Game game(config, 1, LayoutKind::kDebug);
     ASSERT_EQ(game.monsters().size(), 1U);
     game.teleport(game.monsters()[0].position - glm::vec3(1.05f, 0.0f, 0.0f));

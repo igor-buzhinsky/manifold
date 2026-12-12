@@ -440,7 +440,7 @@ private:
 
 /// Makes the renderer of the game's current level and sets the level's ambient light in `view`.
 void start_level(std::optional<manifold::Renderer>& renderer, const manifold::Game& game, manifold::ViewSettings& view,
-                 const manifold::AssetMapping& assets, const manifold::MonsterArt& monsters) {
+                 const manifold::AssetMapping& assets, const manifold::MonsterArts& monsters) {
     const manifold::Image texture = load_texture_of_level(game, assets);
     view.level_ambient =
         manifold::level_ambient(game.seed(), manifold::mean_linear_color(texture), view.lights.level_ambient_luminance);
@@ -742,7 +742,7 @@ public:
                  std::optional<SavePaths> save_paths, bool saving, std::optional<double> autosave_interval, bool defer)
         : assets_(&assets),
           exit_sounds_(assets, manifold::AssetKey::kExitSounds),
-          monster_art_(manifold::load_monster_art(assets.path(manifold::AssetKey::kMonsterSprites, 0))),
+          monster_art_(manifold::load_monster_arts(assets)),
           save_paths_(std::move(save_paths)),
           saving_(saving),
           autosave_interval_(autosave_interval) {
@@ -930,9 +930,9 @@ private:
 
     const manifold::AssetMapping* assets_;
     manifold::SoundSet exit_sounds_;  ///< The sounds of exits, loaded once for all levels.
-    /// The pictures of monsters, from the first file of manifold::AssetKey::kMonsterSprites, loaded once for all
-    /// levels. If it can't be used, monsters are red squares, after a warning.
-    manifold::MonsterArt monster_art_;
+    /// The pictures of each type of monsters, from `MONSTER_SPRITES` of the asset mapping, loaded once for all levels.
+    /// Monsters of a type whose pictures can't be used are red squares, after a warning.
+    manifold::MonsterArts monster_art_;
     std::optional<SavePaths> save_paths_;
     bool saving_;                              ///< Whether the game is saved, if there is a directory for saves.
     std::optional<double> autosave_interval_;  ///< See the constructor.

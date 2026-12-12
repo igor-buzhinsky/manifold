@@ -48,7 +48,7 @@ All sprites are 214 x 123 pixels, in which the standing skeleton is 109 pixels h
 per metre: it is stretched to that height, 1.0686 (109 / 102) times taller than its own proportions, but as wide as
 when 102 pixels high, its height unstretched at 1.6 m. Frames in which its feet reach below the ground are lifted by 1
 to 3 pixels, so that they aren't cut off, see the script. `skeleton.json` lists
-them with the time that each is shown; it is the file named under `MONSTER_SPRITES` of `assets/asset_mapping.json`.
+them with the time that each is shown; it is the file named under `skeleton` in `MONSTER_SPRITES` of `assets/asset_mapping.json`.
 
 | Animation | Frames of the model | Files |
 | --------- | ------------------- | ----- |

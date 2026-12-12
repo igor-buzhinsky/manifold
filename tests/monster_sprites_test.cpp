@@ -112,7 +112,7 @@ TEST(MonsterSpritesTest, AMissingFileGivesThePlaceholderWithAWarning) {
         load_monster_art(std::filesystem::temp_directory_path() / "manifold_MonsterSpritesTest_missing.json");
     const std::string log = testing::internal::GetCapturedStderr();
     EXPECT_NE(log.find("[warning] Can't read the monster sprites"), std::string::npos) << log;
-    EXPECT_NE(log.find("so monsters are red squares"), std::string::npos) << log;
+    EXPECT_NE(log.find("so these monsters are red squares"), std::string::npos) << log;
     ASSERT_EQ(art.images.size(), 1U);
     EXPECT_EQ(art.images[0].width, kMonsterPlaceholderSize);
     EXPECT_EQ(art.sprites, placeholder_monster_sprites(kMonsterPlaceholderSize));
@@ -173,7 +173,7 @@ TEST(MonsterSpritesTest, ArtWithAMissingOrDifferentPictureIsThePlaceholder) {
         EXPECT_NE(log.find(i == 0 ? "[warning] Can't load " : "back_1.png is 6x3 pixels, but the first one is 5x3"),
                   std::string::npos)
             << log;
-        EXPECT_NE(log.find("so monsters are red squares"), std::string::npos) << log;
+        EXPECT_NE(log.find("so these monsters are red squares"), std::string::npos) << log;
         EXPECT_EQ(art.sprites, placeholder_monster_sprites(kMonsterPlaceholderSize));
         EXPECT_EQ(art.images.size(), 1U);
         std::filesystem::remove_all(path.parent_path());

@@ -45,6 +45,15 @@ struct RenderStats {
     std::size_t triangles = 0;
 };
 
+/// The pictures of one type of monsters, as the renderer draws them, see Renderer.
+struct MonsterTexture {
+    GLuint texture = 0;      ///< The pictures, as the layers of an array texture.
+    MonsterSprites sprites;  ///< Which picture of `texture` is shown when.
+    std::size_t layers = 0;  ///< How many pictures `texture` holds.
+    int width = 1;           ///< The width of the pictures, in pixels.
+    int height = 1;          ///< Their height.
+};
+
 /// Draws the world, the torch flames, the bags of items on the floor and the water with OpenGL, with shadows from the
 /// lights that cast them.
 ///
@@ -72,8 +81,8 @@ public:
     /// that pulses with its light (see exit_pulse()).
     ///
     /// The bags of piles of items are sprites (see BagView) of the pictures `bags`, lit like the world, as round
-    /// objects, with its shadows. They cast none. So are monsters, upright, with the pictures of `monsters`,
-    /// see monster_views().
+    /// objects, with its shadows. They cast none. So are monsters, upright, each with the pictures of `monsters` for
+    /// its type, see monster_views().
     ///
     /// \param world   The world to draw. Only its geometry is copied, so it doesn't need to outlive the
     ///                renderer.
@@ -81,10 +90,12 @@ public:
     /// \param bags    The picture of a bag of items of each size of ItemPileConfig::bags, see
     ///                scale_to_texel_density(), with a transparent background: their pixels less than half opaque are
     ///                left out. A bag of a size beyond them has the last.
-    /// \param monsters The pictures and animations of all monsters, with a transparent background like the bags, see
-    ///                load_monster_art().
+    /// \param monsters The pictures and animations of each type of monsters, in the order of MonsterType, with a
+    ///                transparent background like the bags, see load_monster_arts(). Monsters of a type beyond them
+    ///                aren't drawn.
     /// \throws std::runtime_error if a shader fails to compile or link.
-    Renderer(const World& world, const Image& texture, std::span<const Image> bags, const MonsterArt& monsters);
+    Renderer(const World& world, const Image& texture, std::span<const Image> bags,
+             std::span<const MonsterArt> monsters);
     ~Renderer();
     Renderer(const Renderer&) = delete;
     Renderer& operator=(const Renderer&) = delete;
@@ -222,11 +233,8 @@ private:
     GLuint sprite_buffer_ = 0;          ///< One SpriteInstance per bag or monster, filled on every draw that has them.
     std::vector<GLuint> bag_textures_;  ///< The picture of each size of bags, an array texture of one layer.
     std::vector<float> bag_aspects_;    ///< Width of each picture of bag_textures_ divided by its height.
-    GLuint monster_texture_ = 0;        ///< The pictures of monsters, as the layers of an array texture.
-    MonsterSprites monster_sprites_;    ///< Which picture of monster_texture_ is shown when.
-    std::size_t monster_layers_ = 0;    ///< How many pictures monster_texture_ holds.
-    int monster_width_ = 1;             ///< The width of the pictures of monsters, in pixels.
-    int monster_height_ = 1;            ///< Their height.
+    /// The pictures of each type of monsters, in the order of MonsterType.
+    std::vector<MonsterTexture> monster_textures_;
     GLuint water_program_ = 0;
     GLuint water_vertex_array_ = 0;  ///< Without attributes, see kWaterVertexShader.
     WorldBounds bounds_;             ///< The bounds of the world, which the water surface covers.

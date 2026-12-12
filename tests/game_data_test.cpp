@@ -22,6 +22,7 @@
 #include "render/lighting.hpp"
 #include "util/text_file.hpp"
 #include "world/item_pile.hpp"
+#include "world/monster.hpp"
 
 namespace manifold {
 namespace {
@@ -175,7 +176,7 @@ TEST(GameDataTest, ReadsTheLevelLayouts) {
     json["rooms"]["tile_size"] = 2.5;
     json["debug"]["probability"] = 0.25;
     json["debug"]["torches_per_chest"] = 0;
-    json["debug"]["monster_count"] = 7;
+    json["debug"]["monster_counts"]["zombie"] = 7;
     json["debug"]["monster_clearance"] = 0.75;
     json["rooms"]["monster_count"] = 12;
     json["rooms"]["monster_min_start_distance"] = 5.5;
@@ -191,7 +192,7 @@ TEST(GameDataTest, ReadsTheLevelLayouts) {
     EXPECT_FLOAT_EQ(level.rooms.tile_size, 2.5f);
     EXPECT_FLOAT_EQ(level.debug_probability, 0.25f);
     EXPECT_EQ(level.debug.torches_per_chest, 0);
-    EXPECT_EQ(level.debug.monster_count, 7);
+    EXPECT_EQ(level.debug.monster_counts, (std::array<int, kMonsterTypeCount>{3, 7}));
     EXPECT_FLOAT_EQ(level.debug.monster_clearance, 0.75f);
     EXPECT_FLOAT_EQ(level.debug.monster_min_start_distance, 8.0f);
     EXPECT_EQ(level.rooms.monster_count, 12);
@@ -260,11 +261,11 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["lighting"]["torch"]["range"] = 12;
     json["item_piles"]["drop_distance"] = 0.3;
     json["item_piles"]["bags"]["huge"]["size"] = 1;
-    json["monsters"]["speed"] = 1.5;
-    json["monsters"]["max_hp"] = 40;
+    json["monsters"]["types"]["skeleton"]["speed"] = 1.5;
+    json["monsters"]["types"]["zombie"]["max_hp"] = 40;
     json["monsters"]["max_slope"] = 30;
-    json["monsters"]["attack_interval"] = 1.5;
-    json["monsters"]["max_damage"] = 10;
+    json["monsters"]["types"]["zombie"]["attack_interval"] = 1.5;
+    json["monsters"]["types"]["skeleton"]["max_damage"] = 10;
     json["monsters"]["hear_distance"] = 8.0;
     json["monsters"]["sight_distance"] = 25.0;
     json["monsters"]["forget_distance"] = 50.0;
@@ -292,13 +293,17 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_EQ(game.level.chest_loot.golden.max_total_value, 9000);
     EXPECT_EQ(lights.player_color, glm::vec3(0.5f, 0.25f, 2.0f));
     EXPECT_FLOAT_EQ(lights.torch.range, 12.0f);
-    EXPECT_FLOAT_EQ(game.monsters.speed, 1.5f);
-    EXPECT_EQ(game.monsters.max_hp, 40);
+    EXPECT_FLOAT_EQ(game.monsters.stats(MonsterType::kSkeleton).speed, 1.5f);
+    EXPECT_FLOAT_EQ(game.monsters.stats(MonsterType::kZombie).speed, 1.4f);
+    EXPECT_EQ(game.monsters.stats(MonsterType::kSkeleton).max_hp, 100);
+    EXPECT_EQ(game.monsters.stats(MonsterType::kZombie).max_hp, 40);
     EXPECT_FLOAT_EQ(game.monsters.max_slope, 30.0f);
     EXPECT_FLOAT_EQ(game.monsters.radius, 0.4f);
-    EXPECT_FLOAT_EQ(game.monsters.attack_interval, 1.5f);
-    EXPECT_EQ(game.monsters.min_damage, 3);
-    EXPECT_EQ(game.monsters.max_damage, 10);
+    EXPECT_FLOAT_EQ(game.monsters.stats(MonsterType::kSkeleton).attack_interval, 2.0f);
+    EXPECT_FLOAT_EQ(game.monsters.stats(MonsterType::kZombie).attack_interval, 1.5f);
+    EXPECT_EQ(game.monsters.stats(MonsterType::kSkeleton).min_damage, 3);
+    EXPECT_EQ(game.monsters.stats(MonsterType::kSkeleton).max_damage, 10);
+    EXPECT_EQ(game.monsters.stats(MonsterType::kZombie).max_damage, 5);
     EXPECT_FLOAT_EQ(game.monsters.attack_reach, 0.15f);
     EXPECT_FLOAT_EQ(game.monsters.hear_distance, 8.0f);
     EXPECT_FLOAT_EQ(game.monsters.sight_distance, 25.0f);
@@ -322,12 +327,15 @@ TEST(GameDataTest, MonstersForgetThePlayerOnlyBeyondWhereTheyNoticeThem) {
 
 TEST(GameDataTest, ChecksTheAttacksOfMonsters) {
     Json json = shipped(kConstantsFileName);
-    json["monsters"]["min_damage"] = 7;
-    json["monsters"]["max_damage"] = 6;
+    json["monsters"]["types"]["zombie"]["min_damage"] = 7;
+    json["monsters"]["types"]["zombie"]["max_damage"] = 6;
     GameConfig game;
     LightSettings lights;
     std::string problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
-    EXPECT_TRUE(contains(problems, "constants.json: monsters.min_damage 7 is above monsters.max_damage 6")) << problems;
+    EXPECT_TRUE(contains(problems,
+                         "constants.json: monsters.types.zombie.min_damage 7 is above "
+                         "monsters.types.zombie.max_damage 6"))
+        << problems;
     json = shipped(kConstantsFileName);
     json["monsters"]["approach_distance"] = 0.2;
     json["monsters"]["attack_reach"] = 0.2;
@@ -349,14 +357,16 @@ TEST(GameDataTest, ListsEveryProblemOfTheConstants) {
     json["lighting"]["shadows"] = true;
     json["lighting"]["torch"]["range"] = 0.05;
     json["monsters"]["max_slope"] = 0;
-    json["monsters"]["max_hp"] = 0;
+    json["monsters"]["types"]["skeleton"]["max_hp"] = 0;
+    json["monsters"]["types"].erase("zombie");
     GameConfig game;
     LightSettings lights;
     const std::string problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
     EXPECT_TRUE(contains(problems, "constants.json: player.radius is 0, not a positive number"));
     EXPECT_TRUE(contains(problems, "constants.json: party.size is \"three\", not an integer from 1 to 6"));
     EXPECT_TRUE(contains(problems, "constants.json: monsters.max_slope is 0, not a number above 0 and up to 89"));
-    EXPECT_TRUE(contains(problems, "constants.json: monsters.max_hp is 0, not an integer of 1 or more"));
+    EXPECT_TRUE(contains(problems, "constants.json: monsters.types.skeleton.max_hp is 0, not an integer of 1 or more"));
+    EXPECT_TRUE(contains(problems, "constants.json: monsters.types.zombie is missing")) << problems;
     EXPECT_TRUE(contains(problems, "constants.json: fall_damage.spread is 1.5, not a number from 0 to 1"));
     EXPECT_TRUE(contains(problems, "constants.json: level_objects.torch_flames has no flame with a positive weight"));
     EXPECT_TRUE(contains(problems,

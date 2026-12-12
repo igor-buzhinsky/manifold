@@ -299,11 +299,15 @@ TEST(DebugLayoutTest, PlanListsObstaclesCeilingBlocksRampsAndExit) {
 
 TEST(DebugLayoutTest, MonstersStandOnTheFloorAwayFromTheStartObstaclesRampsAndEachOther) {
     DebugLayoutConfig config = make_config();
-    config.monster_count = 5;
+    config.monster_counts = {2, 3};
     std::set<float> facings;
     for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
         const Level level = generate(config, seed);
         ASSERT_EQ(level.monsters.size(), 5U) << seed;
+        // The skeletons first, then the zombies.
+        for (std::size_t i = 0; i < level.monsters.size(); ++i) {
+            EXPECT_EQ(level.monsters[i].type, i < 2 ? MonsterType::kSkeleton : MonsterType::kZombie) << seed;
+        }
         for (const MonsterSpawn& monster : level.monsters) {
             EXPECT_LE(std::abs(monster.facing), std::numbers::pi_v<float>);
             EXPECT_FALSE(monster.awake);
@@ -338,7 +342,7 @@ TEST(DebugLayoutTest, MonstersStandOnTheFloorAwayFromTheStartObstaclesRampsAndEa
 TEST(DebugLayoutTest, MonstersDontChangeTheRestOfTheLevel) {
     DebugLayoutConfig config = make_config();
     const Level without = generate(config, 3);
-    config.monster_count = 4;
+    config.monster_counts = {2, 2};
     const Level with = generate(config, 3);
     EXPECT_TRUE(without.monsters.empty());
     EXPECT_EQ(with.monsters.size(), 4U);
@@ -351,11 +355,13 @@ TEST(DebugLayoutTest, MonstersDontChangeTheRestOfTheLevel) {
     // The info lists the monsters after the rest.
     EXPECT_EQ(with.info.substr(0, without.info.size()), without.info);
     EXPECT_NE(with.info.find("Monster"), std::string::npos);
+    EXPECT_NE(with.info.find("skeleton"), std::string::npos);
+    EXPECT_NE(with.info.find("zombie"), std::string::npos);
 }
 
 TEST(DebugLayoutTest, MonstersThatDontFitAreLeftOut) {
     DebugLayoutConfig config = make_config();
-    config.monster_count = 3;
+    config.monster_counts = {3, 3};
     // Farther from the start than any place of the level.
     config.monster_min_start_distance = 100.0f;
     EXPECT_TRUE(generate(config, 1).monsters.empty());

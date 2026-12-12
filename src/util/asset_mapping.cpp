@@ -1,5 +1,7 @@
 #include "util/asset_mapping.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -72,8 +74,6 @@ std::string_view asset_key_name(AssetKey key) {
             return "PORTRAITS_ANY";
         case AssetKey::kItemPileSprites:
             return "ITEM_PILE_SPRITES";
-        case AssetKey::kMonsterSprites:
-            return "MONSTER_SPRITES";
     }
     return "UNKNOWN";
 }
@@ -116,8 +116,6 @@ AssetType asset_key_type(AssetKey key) {
             return AssetType::kPortrait;
         case AssetKey::kItemPileSprites:
             return AssetType::kSprite;
-        case AssetKey::kMonsterSprites:
-            return AssetType::kMonsterSprites;
     }
     return AssetType::kSound;
 }
@@ -167,6 +165,13 @@ struct NamedFilesWords {
     std::string_view files;   ///< The same in the plural, e.g. "icons".
 };
 
+/// A field such as `ITEM_ICONS`, an object from keys to paths, see AssetMapping::parse().
+struct NamedFilesField {
+    std::string_view key;   ///< The name of the field, e.g. kItemIconsKey.
+    NamedFilesWords words;  ///< What its files are for, in its warnings.
+    std::map<std::string, std::filesystem::path, std::less<>>* files = nullptr;  ///< Where its files are read into.
+};
+
 /// Reads the value of a field such as `ITEM_ICONS`, an object from keys to paths, into `files`, see
 /// AssetMapping::parse().
 void parse_named_files(const nlohmann::json& value, std::string_view field, const NamedFilesWords& words,
@@ -213,15 +218,21 @@ AssetMapping AssetMapping::parse(std::string_view json, const std::filesystem::p
         log_warning("Asset mapping {} is not a JSON object, so no assets are used", source);
         return mapping;
     }
+    const std::array<NamedFilesField, 3> named_fields{{
+        {.key = kItemIconsKey,
+         .words = {.owners = "items", .file = "an icon", .files = "icons"},
+         .files = &mapping.item_icons_},
+        {.key = kSpellSoundsKey,
+         .words = {.owners = "spells", .file = "a sound", .files = "sounds"},
+         .files = &mapping.spell_sounds_},
+        {.key = kMonsterSpritesKey,
+         .words = {.owners = "monsters", .file = "a file of animations", .files = "animations"},
+         .files = &mapping.monster_sprites_},
+    }};
     for (const auto& [name, value] : object.items()) {
-        if (name == kItemIconsKey) {
-            parse_named_files(value, name, {.owners = "items", .file = "an icon", .files = "icons"}, assets_dir, source,
-                              mapping.item_icons_);
-            continue;
-        }
-        if (name == kSpellSoundsKey) {
-            parse_named_files(value, name, {.owners = "spells", .file = "a sound", .files = "sounds"}, assets_dir,
-                              source, mapping.spell_sounds_);
+        if (const auto* const named = std::ranges::find(named_fields, name, &NamedFilesField::key);
+            named != named_fields.end()) {
+            parse_named_files(value, name, named->words, assets_dir, source, *named->files);
             continue;
         }
         const std::optional<AssetKey> key = parse_asset_key_name(name);
@@ -269,8 +280,10 @@ AssetMapping AssetMapping::load(const std::filesystem::path& assets_dir) {
     for (const std::vector<std::filesystem::path>& paths : mapping.paths_) {
         count += paths.size();
     }
-    log_info("Asset mapping {}: {} files for {} keys, {} item icons and {} spell sounds", path_to_utf8(file), count,
-             kAssetKeys.size(), mapping.item_icons_.size(), mapping.spell_sounds_.size());
+    log_info(
+        "Asset mapping {}: {} files for {} keys, {} item icons, {} spell sounds and {} files of monster animations",
+        path_to_utf8(file), count, kAssetKeys.size(), mapping.item_icons_.size(), mapping.spell_sounds_.size(),
+        mapping.monster_sprites_.size());
     return mapping;
 }
 
@@ -289,6 +302,10 @@ std::optional<std::filesystem::path> AssetMapping::item_icon(std::string_view it
 
 std::optional<std::filesystem::path> AssetMapping::spell_sound(std::string_view spell_key) const {
     return find_named_file(spell_sounds_, spell_key);
+}
+
+std::optional<std::filesystem::path> AssetMapping::monster_sprites(std::string_view monster_type) const {
+    return find_named_file(monster_sprites_, monster_type);
 }
 
 AssetCounts AssetMapping::counts() const {

@@ -24,9 +24,6 @@ enum class AssetType : std::uint8_t {
     kLevelTexture,  ///< A PNG file of at most kMaxTextureSize pixels in each dimension, see load_level_texture().
     kPortrait,      ///< A PNG file, see load_image().
     kSprite,        ///< A PNG file with a transparent background, drawn as a billboard in the world, see load_image().
-    /// A JSON file of the animations of a monster, which names the PNG files of its sprites, see
-    /// load_monster_sprites().
-    kMonsterSprites,
 };
 
 /// The keys of the asset mapping: what the game uses assets for. Each key has a list of files, see AssetMapping.
@@ -54,11 +51,10 @@ enum class AssetKey : std::uint8_t {
     kFemalePortraits,      ///< Portraits of female characters.
     kAnyPortraits,         ///< Portraits of characters of either gender, e.g. a skeleton.
     kItemPileSprites,      ///< Bags that show piles of items on the floor, see ItemPile. The first is used.
-    kMonsterSprites,       ///< The animations of monsters, see MonsterSprites. The first is used, for all monsters.
 };
 
 /// All keys of the asset mapping, in the order of AssetKey.
-inline constexpr std::array<AssetKey, 24> kAssetKeys{
+inline constexpr std::array<AssetKey, 23> kAssetKeys{
     AssetKey::kDoorOpenSounds,      AssetKey::kDoorCloseSounds,     AssetKey::kChestOpenSounds,
     AssetKey::kPileOpenSounds,      AssetKey::kExitSounds,          AssetKey::kItemMoveSounds,
     AssetKey::kUnderwaterSounds,    AssetKey::kSurfacingSounds,     AssetKey::kSplashSounds,
@@ -66,7 +62,7 @@ inline constexpr std::array<AssetKey, 24> kAssetKeys{
     AssetKey::kWoodFootstepSounds,  AssetKey::kMetalFootstepSounds, AssetKey::kStoneFootstepSounds,
     AssetKey::kGrassLevelTextures,  AssetKey::kWoodLevelTextures,   AssetKey::kMetalLevelTextures,
     AssetKey::kStoneLevelTextures,  AssetKey::kMalePortraits,       AssetKey::kFemalePortraits,
-    AssetKey::kAnyPortraits,        AssetKey::kItemPileSprites,     AssetKey::kMonsterSprites,
+    AssetKey::kAnyPortraits,        AssetKey::kItemPileSprites,
 };
 
 /// The name of a key in the asset mapping file, e.g. `DOOR_OPEN_SOUNDS`, `FOOTSTEP_SOUNDS_GRASS`,
@@ -113,6 +109,12 @@ inline constexpr std::string_view kItemIconsKey = "ITEM_ICONS";
 /// see AssetMapping::spell_sound(). Like kItemIconsKey, it names one file per spell rather than a list.
 inline constexpr std::string_view kSpellSoundsKey = "SPELL_SOUNDS";
 
+/// The key of the asset mapping whose value is an object from the names of types of monsters, see
+/// monster_type_name(), to the JSON files of their animations, which name the PNG files of their sprites themselves,
+/// see load_monster_sprites() and AssetMapping::monster_sprites(). Like kItemIconsKey, it names one file per type
+/// rather than a list.
+inline constexpr std::string_view kMonsterSpritesKey = "MONSTER_SPRITES";
+
 /// Name of the file of the asset mapping, in the directory of the assets.
 inline constexpr std::string_view kAssetMappingFileName = "asset_mapping.json";
 
@@ -123,9 +125,6 @@ inline constexpr std::string_view kAssetMappingFileName = "asset_mapping.json";
 /// paths, e.g. `{"DOOR_OPEN_SOUNDS": ["sounds/door_open/a.ogg", "sounds/door_open/b.ogg"],
 /// "EXIT_SOUNDS": "sounds/portal/c.ogg"}`. Relative paths are relative to the directory of the assets.
 ///
-/// The files of AssetKey::kMonsterSprites are JSON files that name the PNG files of their sprites themselves, see
-/// parse_monster_sprites().
-///
 /// The order of the files counts: an AssetIndex is a position in the list of its key. A file that is missing, can't be
 /// read or isn't of the key's AssetType keeps its position, but gives no sound or a default texture, after a warning.
 ///
@@ -133,7 +132,9 @@ inline constexpr std::string_view kAssetMappingFileName = "asset_mapping.json";
 /// paths of their icons: PNG files with a transparent background, e.g.
 /// `{"ITEM_ICONS": {"small_ruby": "inventory/gems/ruby-small.png"}}`, and the field kSpellSoundsKey (`SPELL_SOUNDS`)
 /// is an object from the keys of spells to the paths of the OGG Vorbis files played when they are cast, e.g.
-/// `{"SPELL_SOUNDS": {"levitate": "sounds/spells/shimmer.ogg"}}`.
+/// `{"SPELL_SOUNDS": {"levitate": "sounds/spells/shimmer.ogg"}}`, and the field kMonsterSpritesKey (`MONSTER_SPRITES`)
+/// is an object from the types of monsters to the JSON files of their animations, e.g.
+/// `{"MONSTER_SPRITES": {"zombie": "sprites/monsters/zombie/zombie.json"}}`.
 class AssetMapping {
 public:
     /// A mapping in which no key has files.
@@ -144,15 +145,16 @@ public:
     /// Problems don't stop it, but are logged as warnings, with `source` (e.g. the file's path): text that isn't a
     /// JSON object gives a mapping without files; an unknown key, or a value that isn't a string or an array, is left
     /// out; an entry of an array that isn't a string gives an empty path, which can't be loaded, so that the entries
-    /// after it keep their positions; and a key that is missing or has no files gets none. In `ITEM_ICONS` and
-    /// `SPELL_SOUNDS`, a value that isn't an object gives no files, and an entry that isn't a string is left out.
+    /// after it keep their positions; and a key that is missing or has no files gets none. In `ITEM_ICONS`,
+    /// `SPELL_SOUNDS` and `MONSTER_SPRITES`, a value that isn't an object gives no files, and an entry that isn't a
+    /// string is left out.
     ///
     /// \param assets_dir What relative paths are relative to.
     static AssetMapping parse(std::string_view json, const std::filesystem::path& assets_dir, std::string_view source);
 
     /// Reads the mapping of the game: kAssetMappingFileName in `assets_dir`, see parse(). A file that can't be read
-    /// gives a mapping without files, after a warning. How many files the keys have in all, and how many item icons and
-    /// spell sounds there are, is logged as info.
+    /// gives a mapping without files, after a warning. How many files the keys have in all, and how many item icons,
+    /// spell sounds and files of monster animations there are, is logged as info.
     static AssetMapping load(const std::filesystem::path& assets_dir);
 
     /// The files of `key`, in their order in the mapping, with relative paths made absolute.
@@ -183,10 +185,20 @@ public:
     /// All sounds of `SPELL_SOUNDS`, by the keys of their spells.
     const std::map<std::string, std::filesystem::path, std::less<>>& spell_sounds() const { return spell_sounds_; }
 
+    /// The JSON file of the animations of the monsters of type `monster_type`, e.g. `zombie`, from `MONSTER_SPRITES`,
+    /// with a relative path made absolute, or nothing if it has none.
+    std::optional<std::filesystem::path> monster_sprites(std::string_view monster_type) const;
+
+    /// All files of `MONSTER_SPRITES`, by the types of their monsters.
+    const std::map<std::string, std::filesystem::path, std::less<>>& monster_sprites() const {
+        return monster_sprites_;
+    }
+
 private:
     std::array<std::vector<std::filesystem::path>, kAssetKeys.size()> paths_;
-    std::map<std::string, std::filesystem::path, std::less<>> item_icons_;    ///< See item_icons().
-    std::map<std::string, std::filesystem::path, std::less<>> spell_sounds_;  ///< See spell_sounds().
+    std::map<std::string, std::filesystem::path, std::less<>> item_icons_;       ///< See item_icons().
+    std::map<std::string, std::filesystem::path, std::less<>> spell_sounds_;     ///< See spell_sounds().
+    std::map<std::string, std::filesystem::path, std::less<>> monster_sprites_;  ///< See monster_sprites().
 };
 
 }  // namespace manifold

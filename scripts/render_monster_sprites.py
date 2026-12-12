@@ -7,17 +7,21 @@ model, and each next one is 45 degrees further around it, counterclockwise as se
 its left side and direction 4 its back. The model is lit evenly from all sides, and a little more from the camera, since
 the game lights the sprites itself.
 
-All sprites of a model have the same size: the smallest that holds every frame, with the model's axis in the middle
-and the ground at the bottom edge. A frame in which the model reaches below the ground, as its feet do a little in many
+All sprites of a model have the same size: the smallest that holds every frame, with the model's axis in the middle and
+the ground at the bottom edge. A frame in which the model reaches below the ground, as its feet do a little in many
 frames of the skeleton, is lifted by that much, in whole pixels, so that its lowest point rests on the bottom edge and
 nothing of it is cut off: the game draws the bottom edge on the floor, which would hide what is below it. They are PNG
-files ``ANIMATION_DIRECTION_FRAME.png`` with a transparent background, without smoothing of the edges, so that they
-are as blocky as the textures of levels: the standing model is ``--body-height`` pixels high, 102 by default, which are
+files ``ANIMATION_DIRECTION_FRAME.png`` with a transparent background, without smoothing of the edges, so that they are
+as blocky as the textures of levels: the standing model is ``--body-height`` pixels high, 102 by default, which are
 1.6 m at 64 pixels per metre. ``--stretch`` makes the model taller than its own proportions, but not wider, e.g.
 ``--body-height 109 --stretch 1.0686`` makes it as wide as with 102 pixels, but 109 pixels high, the 1.7 m of the
-skeleton. The file ``NAME.json`` lists them: ``body_height`` and, under ``animations``, for each animation its
+skeleton. The file ``NAME.json`` lists the sprites: ``body_height`` and, under ``animations``, for each animation its
 ``looks``, one per direction, each a list of frames with their ``sprite`` and ``duration`` in seconds, and whether it is
 played over and over (``loop``).
+
+A recipe may remove parts of the model, such as the featureless head of the zombie, once the height of the whole model
+has been measured, so that the rest keeps its scale: ``--body-height`` and ``body_height`` stay the height of the whole
+model, with those parts.
 
 Runs inside Blender (tried with 5.3), which has the ``bpy`` module, not with ``poetry run``. The model isn't part of
 this repository; the ``README.md`` beside the sprites tells where it comes from.
@@ -41,6 +45,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+import bmesh
 import bpy
 
 DIRECTIONS = 8  # Directions that a model is rendered from, evenly around it.
@@ -74,6 +79,14 @@ class Recipe:
     body: str  # Name of the object whose height at the first frame of the first animation is the body's height.
     hidden: tuple[str, ...]  # Names of the objects that aren't rendered, e.g. the ground that takes the shadow.
     animations: tuple[Animation, ...]
+    # Custom properties set on objects before rendering, as (object, property, value), e.g. the variant of colors that
+    # the materials of a model choose by a property of their object.
+    properties: tuple[tuple[str, str, int], ...] = ()
+    # Names of vertex groups of the body whose vertices are removed, with what they hold, once the body's height has
+    # been measured, so that the model keeps its scale, e.g. a head. The holes that this opens in the body are closed
+    # with the material `cap_material`, which a recipe with `removed` must name.
+    removed: tuple[str, ...] = ()
+    cap_material: str = ""
 
 
 RECIPES = {
@@ -88,6 +101,23 @@ RECIPES = {
             Animation("walk", (5, 6, 7, 8, 9, 10, 11, 12), duration=0.1, loop=True, directions=DIRECTIONS),
             Animation("attack", (13, 14, 15, 16), duration=0.1, loop=False, directions=1),
         ),
+    ),
+    # "Zombie" by Clint Bellanger, as updated in flareteam/flare-game-art-src: the same frames as the skeleton. Its
+    # materials have two variants of colors, chosen by the property "variant" of the zombie and of its gibs (the pieces
+    # of its gory death, which aren't rendered): 0 is the zombie with red blood, which the file doesn't select, and 1 is
+    # the dark one with green blood. Its face has no features, so its head is removed, and the neck closed with blood.
+    "flare-zombie": Recipe(
+        name="zombie",
+        body="Zombie",
+        hidden=("ShadowPlane", "Gibs"),
+        animations=(
+            Animation("stand", (1, 2, 3, 4, 3, 2), duration=0.2, loop=True, directions=DIRECTIONS),
+            Animation("walk", (5, 6, 7, 8, 9, 10, 11, 12), duration=0.1, loop=True, directions=DIRECTIONS),
+            Animation("attack", (13, 14, 15, 16), duration=0.1, loop=False, directions=1),
+        ),
+        properties=(("Zombie", "variant", 0), ("Gibs", "variant", 0)),
+        removed=("Head",),
+        cap_material="Bloody",
     ),
 }
 
@@ -104,7 +134,10 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("recipe", choices=sorted(RECIPES), help="which model the file holds")
     parser.add_argument("output_dir", type=Path, help="where the sprites and the JSON file are written")
     parser.add_argument(
-        "--body-height", type=int, default=102, help="height of the standing model in pixels (default: %(default)s)"
+        "--body-height",
+        type=int,
+        default=102,
+        help="height of the standing model in pixels, with the parts that the recipe removes (default: %(default)s)",
     )
     parser.add_argument(
         "--stretch",
@@ -143,6 +176,54 @@ def body_top(body: bpy.types.Object) -> float:
     return top
 
 
+def remove_vertex_groups(body: bpy.types.Object, groups: tuple[str, ...], cap_material: str) -> None:
+    """Removes the vertices of ``body`` that belong mostly to one of the vertex ``groups``, and closes the holes.
+
+    The holes that the removal opens are closed with faces of the material ``cap_material``. Holes that the mesh had
+    before stay open.
+
+    :raises SystemExit: if no material is given, the body has no such vertex group or material, or a hole that the
+        removal opens can't be closed.
+    """
+    mesh = body.data
+    assert isinstance(mesh, bpy.types.Mesh), f"{body.name} has no mesh"
+    indices = set()
+    for name in groups:
+        group = body.vertex_groups.get(name)
+        if group is None:
+            sys.exit(f"{body.name} has no vertex group {name}")
+        indices.add(group.index)
+    materials = [slot.material.name if slot.material else "" for slot in body.material_slots]
+    if not cap_material or cap_material not in materials:
+        sys.exit(f"{body.name} has no material {cap_material}")
+    model = bmesh.new()
+    model.from_mesh(mesh)
+    deform = model.verts.layers.deform.active
+    assert deform is not None, f"{body.name} has no weights of vertex groups"
+    removed = {vertex for vertex in model.verts if any(vertex[deform].get(index, 0.0) > 0.5 for index in indices)}
+    # The edges that the removal opens are the remaining edges of the faces that it removes, which weren't open before.
+    old_holes = {edge for edge in model.edges if edge.is_boundary}
+    opened = {
+        edge
+        for vertex in removed
+        for face in vertex.link_faces
+        for edge in face.edges
+        if not set(edge.verts) & removed and edge not in old_holes
+    }
+    bmesh.ops.delete(model, geom=list(removed), context="VERTS")
+    caps = bmesh.ops.holes_fill(model, edges=list(opened), sides=0)
+    if any(edge.is_boundary for edge in opened):
+        sys.exit(f"A hole that removing {', '.join(groups)} opens in {body.name} can't be closed")
+    for face in caps["faces"]:
+        face.material_index = materials.index(cap_material)
+    model.to_mesh(mesh)
+    model.free()
+    mesh.update()
+    print(
+        f"Removed {len(removed)} vertices of {', '.join(groups)}, closing the holes with {len(caps['faces'])} face(s)"
+    )
+
+
 def set_up_lighting(scene: bpy.types.Scene, camera: bpy.types.Object) -> None:
     """Replaces the lights of the scene by an even light from all sides and a light that follows the camera."""
     for light in [o for o in scene.objects if o.type == "LIGHT"]:
@@ -174,11 +255,13 @@ def set_up_scene(scene: bpy.types.Scene, recipe: Recipe) -> bpy.types.Object:
     :returns: The camera, which looks without perspective.
     :raises SystemExit: if the scene lacks an object of the recipe.
     """
-    for name in (recipe.body, *recipe.hidden):
+    for name in (recipe.body, *recipe.hidden, *(name for name, _, _ in recipe.properties)):
         if name not in bpy.data.objects:
             sys.exit(f"The model has no object {name}, which the recipe {recipe.name} needs")
     for name in recipe.hidden:
         bpy.data.objects[name].hide_render = True
+    for name, prop, value in recipe.properties:
+        bpy.data.objects[name][prop] = value
     lens = bpy.data.cameras.new("SpriteCamera")
     lens.type = "ORTHO"
     lens.clip_end = 2.0 * CAMERA_DISTANCE
@@ -311,6 +394,8 @@ def main() -> None:
     camera = set_up_scene(scene, recipe)
     scene.frame_set(recipe.animations[0].frames[0])
     scale = arguments.body_height / body_top(bpy.data.objects[recipe.body])
+    if recipe.removed:
+        remove_vertex_groups(bpy.data.objects[recipe.body], recipe.removed, recipe.cap_material)
     layout = sprite_layout(scene, camera, recipe, arguments.body_height, scale)
     output_dir: Path = arguments.output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)

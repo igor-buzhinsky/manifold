@@ -2,12 +2,15 @@
 
 #include <filesystem>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "render/texture_image.hpp"
+#include "util/asset_mapping.hpp"
 #include "util/log.hpp"
 #include "util/utf8_path.hpp"
+#include "world/monster.hpp"
 #include "world/monster_sprites.hpp"
 
 namespace manifold {
@@ -51,8 +54,26 @@ MonsterArt load_monster_art(const std::optional<std::filesystem::path>& path) {
             }
         }
     }
-    log_warning("The sprites of monsters can't be used, so monsters are red squares");
+    log_warning("The sprites of monsters {} can't be used, so these monsters are red squares",
+                path ? path_to_utf8(*path) : std::string("(none)"));
     return placeholder_monster_art();
+}
+
+MonsterArts load_monster_arts(const AssetMapping& mapping) {
+    MonsterArts arts;
+    for (const MonsterType type : kMonsterTypes) {
+        const std::optional<std::filesystem::path> path = mapping.monster_sprites(monster_type_name(type));
+        if (!path) {
+            log_warning("Monsters of type {} have no sprites in {}", monster_type_name(type), kMonsterSpritesKey);
+        }
+        arts.at(monster_type_index(type)) = load_monster_art(path);
+    }
+    for (const auto& [name, path] : mapping.monster_sprites()) {
+        if (!parse_monster_type(name)) {
+            log_warning("{} has sprites for {}, which is no type of monsters", kMonsterSpritesKey, name);
+        }
+    }
+    return arts;
 }
 
 }  // namespace manifold

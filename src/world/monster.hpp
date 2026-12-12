@@ -1,6 +1,11 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <limits>
+#include <optional>
+#include <string_view>
 
 #include <glm/vec3.hpp>
 
@@ -8,7 +13,48 @@
 
 namespace manifold {
 
-/// What monsters are like, read from the constants file, see load_game_data(). For now, all monsters are alike.
+/// The types of monsters, which differ in how they look, see MonsterSprites, and in MonsterStats.
+enum class MonsterType : std::uint8_t {
+    kSkeleton,  ///< A skeleton with a sword and a shield.
+    kZombie,    ///< A zombie in rags: slower than a skeleton, harder to kill, but weaker.
+};
+
+/// How many types of monsters there are.
+inline constexpr std::size_t kMonsterTypeCount = 2;
+
+/// All types of monsters, in the order of MonsterType.
+inline constexpr std::array<MonsterType, kMonsterTypeCount> kMonsterTypes{MonsterType::kSkeleton, MonsterType::kZombie};
+
+/// The index of a type of monsters in arrays by type, such as MonsterConfig::types.
+constexpr std::size_t monster_type_index(MonsterType type) { return static_cast<std::size_t>(type); }
+
+/// The name of a type of monsters, e.g. "skeleton", as the data files, the asset mapping, saves and the console name
+/// it.
+std::string_view monster_type_name(MonsterType type);
+
+/// The type of monsters named by monster_type_name(), or nothing if `name` names none.
+std::optional<MonsterType> parse_monster_type(std::string_view name);
+
+/// What monsters of one type are like, beyond what all monsters share, see MonsterConfig::types.
+struct MonsterStats {
+    /// Fastest walking speed on dry ground, in metres per second: slower than the player walks. Water slows it down,
+    /// see Monsters::set_water().
+    float speed = 2.0f;
+    /// How fast a monster speeds up and slows down, in metres per second squared.
+    float acceleration = 8.0f;
+    int max_hp = 100;  ///< Hit points of a new monster.
+    /// The least time between two attacks of a monster, in seconds.
+    float attack_interval = 2.0f;
+    /// The least and the most damage of an attack, in hit points: each attack deals a uniformly random whole number
+    /// from `min_damage` to `max_damage` to one living character, see apply_monster_attack().
+    int min_damage = 3;
+    int max_damage = 6;
+
+    bool operator==(const MonsterStats&) const = default;
+};
+
+/// What monsters are like, read from the constants file, see load_game_data(). The fields here are shared by all
+/// types of monsters, since the navigation mesh is built for one body, and `types` holds what differs.
 ///
 /// Monsters walk on the floors of a level, up and down ramps, following the navigation mesh, see NavMesh. They can't
 /// fly or swim: under water, they walk on the floor, slowed down by the depth as the player is, see
@@ -16,12 +62,6 @@ namespace manifold {
 struct MonsterConfig {
     float radius = 0.4f;  ///< Radius of a monster's body, in metres.
     float height = 1.7f;  ///< Height of a monster's body, in metres.
-    /// Fastest walking speed on dry ground, in metres per second: a little slower than the player walks. Water slows it
-    /// down, see Monsters::set_water().
-    float speed = 2.0f;
-    /// How fast a monster speeds up and slows down, in metres per second squared.
-    float acceleration = 8.0f;
-    int max_hp = 100;  ///< Hit points of a new monster.
     /// How close a monster comes to the player: the gap between their bodies, horizontally, at which it stops, in
     /// metres. It walks on once the gap grows by kMonsterResumeGap. Near the player, it walks to a point beside them,
     /// see Monsters.
@@ -41,12 +81,6 @@ struct MonsterConfig {
     /// less than the thickness of a closed door and the voxel of the navigation mesh around it (about 0.2 m), or
     /// monsters would reach the player through closed doors.
     float attack_reach = 0.15f;
-    /// The least time between two attacks of a monster, in seconds.
-    float attack_interval = 2.0f;
-    /// The least and the most damage of an attack, in hit points: each attack deals a uniformly random whole number
-    /// from `min_damage` to `max_damage` to one living character, see apply_monster_attack().
-    int min_damage = 3;
-    int max_damage = 6;
     /// How far a dormant monster hears the player, in metres, see Monsters: the player must be this near in a straight
     /// line, and a path of the mesh from the monster to them at most twice as long, so that a wall between them with a
     /// door far away muffles the player. The same reach, from a monster that wakes, wakes other dormant monsters, see
@@ -64,6 +98,16 @@ struct MonsterConfig {
     /// How far a monster that wakes wakes other dormant monsters, in metres, as hearing does: in a straight line, and
     /// with a path of the mesh at most twice as long. Those wake others in turn, see Monsters.
     float alert_distance = 6.0f;
+    /// What each type of monsters is like, in the order of MonsterType, see stats(). A skeleton walks a little slower
+    /// than the player, and a zombie slower still, has more hit points and deals less damage less often.
+    std::array<MonsterStats, kMonsterTypeCount> types{
+        MonsterStats{},
+        MonsterStats{.speed = 1.4f, .max_hp = 150, .attack_interval = 2.5f, .min_damage = 3, .max_damage = 5},
+    };
+
+    /// What monsters of type `type` are like.
+    const MonsterStats& stats(MonsterType type) const { return types.at(monster_type_index(type)); }
+    MonsterStats& stats(MonsterType type) { return types.at(monster_type_index(type)); }
 
     bool operator==(const MonsterConfig&) const = default;
 };
@@ -77,7 +121,7 @@ inline constexpr float kMonsterResumeGap = 0.05f;
 inline constexpr float kMonsterHitFlash = 0.2f;
 
 /// How fast a monster that stands must move, horizontally, to count as walking, in metres per second, see
-/// Monster::walking: well below MonsterConfig::speed, and above the speeds at which the crowd nudges monsters that
+/// Monster::walking: well below MonsterStats::speed, and above the speeds at which the crowd nudges monsters that
 /// stand.
 inline constexpr float kMonsterWalkSpeed = 0.4f;
 
@@ -91,8 +135,9 @@ inline constexpr float kMonsterFacePlayerGap = 2.0f;
 
 /// Where a monster stands at the start of a level, see Level::monsters.
 struct MonsterSpawn {
-    glm::vec3 position{0.0f};  ///< The point between its feet, on a floor.
-    float facing = 0.0f;       ///< Where it faces, see Monster::facing.
+    MonsterType type = MonsterType::kSkeleton;  ///< What it is.
+    glm::vec3 position{0.0f};                   ///< The point between its feet, on a floor.
+    float facing = 0.0f;                        ///< Where it faces, see Monster::facing.
     /// Whether it is awake from the start, see Monster::awake: monsters of levels are dormant, monsters that the
     /// spawn_monster console command puts may be awake.
     bool awake = false;
@@ -102,6 +147,8 @@ struct MonsterSpawn {
 
 /// A monster as it is now, see Monsters.
 struct Monster {
+    /// What it is, which tells its MonsterStats, see MonsterConfig::stats(), and its pictures.
+    MonsterType type = MonsterType::kSkeleton;
     glm::vec3 position{0.0f};  ///< The point between its feet.
     glm::vec3 velocity{0.0f};  ///< In metres per second.
     float radius = 0.0f;       ///< Radius of its body, in metres.

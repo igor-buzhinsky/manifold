@@ -1,10 +1,13 @@
 #pragma once
 
+#include <array>
 #include <filesystem>
 #include <optional>
 #include <vector>
 
 #include "render/texture_image.hpp"
+#include "util/asset_mapping.hpp"
+#include "world/monster.hpp"
 #include "world/monster_sprites.hpp"
 
 namespace manifold {
@@ -27,5 +30,13 @@ MonsterArt placeholder_monster_art();
 /// \return The art, or placeholder_monster_art(), after logging a warning, if there is no file, it can't be used,
 ///         one of its pictures can't be loaded, or the pictures differ in size.
 MonsterArt load_monster_art(const std::optional<std::filesystem::path>& path);
+
+/// The art of each type of monsters, in the order of MonsterType.
+using MonsterArts = std::array<MonsterArt, kMonsterTypeCount>;
+
+/// Loads the art of each type of monsters from its file in `MONSTER_SPRITES` of `mapping`, see
+/// AssetMapping::monster_sprites() and load_monster_art(). A type without a file, or whose file can't be used, gets
+/// placeholder_monster_art(), after a warning. Files for names that are no types of monsters are warned about.
+MonsterArts load_monster_arts(const AssetMapping& mapping);
 
 }  // namespace manifold

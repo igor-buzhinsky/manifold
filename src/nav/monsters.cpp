@@ -134,8 +134,9 @@ Monsters::Monsters(const World& world, const MonsterConfig& config, std::span<co
     }
     *crowd_->getEditableFilter(0) = nav_mesh_->filter();
     for (const MonsterSpawn& spawn : spawns) {
-        add_monster({.position = spawn.position,
-                     .hp = config.max_hp,
+        add_monster({.type = spawn.type,
+                     .position = spawn.position,
+                     .hp = config.stats(spawn.type).max_hp,
                      .attack_cooldown = 0.0f,
                      .facing = spawn.facing,
                      .awake = spawn.awake});
@@ -152,12 +153,13 @@ std::size_t Monsters::add(const MonsterPlacement& placement) {
 
 void Monsters::add_monster(const MonsterPlacement& placement) {
     const std::size_t index = monsters_.size();
-    monsters_.push_back({.position = placement.position,
+    monsters_.push_back({.type = placement.type,
+                         .position = placement.position,
                          .velocity = glm::vec3(0.0f),
                          .radius = config_.radius,
                          .height = config_.height,
-                         .hp = config_.max_hp,
-                         .max_hp = config_.max_hp});
+                         .hp = 0,
+                         .max_hp = 0});
     agents_.push_back(-1);
     approaching_.push_back(false);
     targets_.emplace_back();
@@ -170,8 +172,8 @@ void Monsters::add_agent(std::size_t index, const glm::vec3& position) {
     dtCrowdAgentParams params{};
     params.radius = config_.radius;
     params.height = config_.height;
-    params.maxAcceleration = config_.acceleration;
-    params.maxSpeed = max_speed(position);
+    params.maxAcceleration = config_.stats(monsters_[index].type).acceleration;
+    params.maxSpeed = max_speed(monsters_[index].type, position);
     params.collisionQueryRange = config_.radius * kCollisionQueryRadii;
     params.pathOptimizationRange = config_.radius * kPathOptimizationRadii;
     params.separationWeight = kSeparationWeight;
@@ -287,11 +289,12 @@ void Monsters::set_water(std::optional<float> water_level, const WadingSlowdown&
     wading_slowdown_ = slowdown;
 }
 
-float Monsters::max_speed(const glm::vec3& position) const {
+float Monsters::max_speed(MonsterType type, const glm::vec3& position) const {
+    const float speed = config_.stats(type).speed;
     if (!water_level_) {
-        return config_.speed;
+        return speed;
     }
-    return config_.speed * wading_slowdown_.speed_factor((*water_level_ - position.z) / config_.height);
+    return speed * wading_slowdown_.speed_factor((*water_level_ - position.z) / config_.height);
 }
 
 void Monsters::slow_down_in_water() {
@@ -300,7 +303,7 @@ void Monsters::slow_down_in_water() {
             continue;
         }
         dtCrowdAgentParams params = crowd_->getAgent(agents_[i])->params;
-        params.maxSpeed = max_speed(monsters_[i].position);
+        params.maxSpeed = max_speed(monsters_[i].type, monsters_[i].position);
         crowd_->updateAgentParameters(agents_[i], &params);
     }
 }
@@ -531,7 +534,7 @@ std::vector<std::size_t> Monsters::attack(float dt, const VerticalCylinder& play
         monster.attack_cooldown = std::max(monster.attack_cooldown - dt, 0.0f);
         if (monster.hp > 0 && monster.awake && monster.attack_cooldown <= 0.0f &&
             within_attack_reach(monster.body(), player, config_.attack_reach)) {
-            monster.attack_cooldown = config_.attack_interval;
+            monster.attack_cooldown = config_.stats(monster.type).attack_interval;
             monster.attack_time = 0.0f;
             if (const glm::vec2 to_player(player.base - monster.position); to_player.x != 0.0f || to_player.y != 0.0f) {
                 monster.facing = std::atan2(to_player.y, to_player.x);
@@ -624,7 +627,8 @@ void Monsters::geometry_changed(const World& world, const Box2& area) {
             // The monster keeps its white flash and the swing of its attack, which place() would end. It stands still
             // there, so a walk starts again once it has sped up.
             const Monster before = monsters_[i];
-            place(i, {.position = *point,
+            place(i, {.type = before.type,
+                      .position = *point,
                       .hp = before.hp,
                       .attack_cooldown = before.attack_cooldown,
                       .facing = before.facing,
@@ -651,8 +655,11 @@ bool Monsters::stands_on_door(std::size_t index, std::size_t door) const {
 void Monsters::place(std::size_t index, const MonsterPlacement& placement) {
     Monster& monster = monsters_.at(index);
     const glm::vec3 position = placement.position;
+    const MonsterStats& stats = config_.stats(placement.type);
+    monster.type = placement.type;
+    monster.max_hp = stats.max_hp;
     monster.hp = std::clamp(placement.hp, 0, monster.max_hp);
-    monster.attack_cooldown = std::clamp(placement.attack_cooldown, 0.0f, config_.attack_interval);
+    monster.attack_cooldown = std::clamp(placement.attack_cooldown, 0.0f, stats.attack_interval);
     monster.hit_flash = 0.0f;
     // Into [-pi, pi], whatever a save says. A facing within it stays as it is, to the last bit.
     monster.facing = std::abs(placement.facing) <= std::numbers::pi_v<float>
