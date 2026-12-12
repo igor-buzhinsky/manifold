@@ -15,7 +15,7 @@ namespace manifold {
 /// Monsters::set_water().
 struct MonsterConfig {
     float radius = 0.4f;  ///< Radius of a monster's body, in metres.
-    float height = 1.6f;  ///< Height of a monster's body, in metres.
+    float height = 1.7f;  ///< Height of a monster's body, in metres.
     /// Fastest walking speed on dry ground, in metres per second: a little slower than the player walks. Water slows it
     /// down, see Monsters::set_water().
     float speed = 2.0f;

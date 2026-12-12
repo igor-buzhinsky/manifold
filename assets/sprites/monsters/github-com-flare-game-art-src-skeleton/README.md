@@ -27,7 +27,7 @@ The sprites of the monsters, rendered from the Blender model of the skeleton of 
 ```sh
 blender -b --disable-autoexec art_src_hd/characters/skeleton/skeleton.blend \
     --python scripts/render_monster_sprites.py -- \
-    flare-skeleton assets/sprites/monsters/github-com-flare-game-art-src-skeleton
+    flare-skeleton assets/sprites/monsters/github-com-flare-game-art-src-skeleton --body-height 109 --stretch 1.0686
 mogrify -strip assets/sprites/monsters/github-com-flare-game-art-src-skeleton/*.png
 ```
 
@@ -44,8 +44,11 @@ Source: https://opengameart.org/content/skeleton-warrior
 
 ## Files
 
-All sprites are 214 x 114 pixels, in which the standing skeleton is 102 pixels high. `skeleton.json` lists them with
-the time that each is shown; it is the file named under `MONSTER_SPRITES` of `assets/asset_mapping.json`.
+All sprites are 214 x 123 pixels, in which the standing skeleton is 109 pixels high, the 1.7 m of a monster at 64 pixels
+per metre: it is stretched to that height, 1.0686 (109 / 102) times taller than its own proportions, but as wide as
+when 102 pixels high, its height unstretched at 1.6 m. Frames in which its feet reach below the ground are lifted by 1
+to 3 pixels, so that they aren't cut off, see the script. `skeleton.json` lists
+them with the time that each is shown; it is the file named under `MONSTER_SPRITES` of `assets/asset_mapping.json`.
 
 | Animation | Frames of the model | Files |
 | --------- | ------------------- | ----- |

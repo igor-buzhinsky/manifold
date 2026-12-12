@@ -531,10 +531,12 @@ Done:
   and their navigation mesh.
 - **Monster sprites** (see [DECISIONS.md](DECISIONS.md)): all monsters are skeletons, upright billboards with pictures
   rendered from the Blender model of the skeleton of Flare (CC-BY-SA 3.0) by `scripts/render_monster_sprites.py`, at
-  the texel density of the walls: 102 pixels for the 1.6 m of a monster's body, with the weapons reaching beside and
-  above it. A JSON file beside the sprites (`MONSTER_SPRITES` of the asset mapping, `MonsterSprites` in
-  `src/world/monster_sprites.hpp`) lists the frames of standing, walking and attacking with their durations, the first
-  two as seen from 8 directions and the attack from the front. A monster faces the way it walks, or the player when it
+  the texel density of the walls: 109 pixels for the 1.7 m of a monster's body, with the weapons reaching beside and
+  above it. The model is stretched to that height, 7% taller than its own proportions, without getting wider, and each
+  frame whose feet reach below the ground is lifted onto it, so that they aren't cut off. A JSON file beside the
+  sprites (`MONSTER_SPRITES` of the asset mapping, `MonsterSprites` in `src/world/monster_sprites.hpp`) lists the
+  frames of standing, walking and attacking with their durations, the first two as seen from 8 directions and the
+  attack from the front. A monster faces the way it walks, or the player when it
   attacks or stands within 2 m of them at about its height (`Monster::facing`, which saves keep), and the look nearest to the side that
   the camera sees is drawn (`monster_look()`). It walks above 0.4 m/s and stands again below 0.2 m/s, and the swing of
   an attack starts when the attack hurts. If the sprites can't be loaded, monsters are dark red squares.

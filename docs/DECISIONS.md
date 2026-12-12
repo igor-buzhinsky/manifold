@@ -1488,7 +1488,7 @@ Drawbacks:
 
 Status: **ACCEPTED**. Since 2026-12-05, monsters stop next to the player rather than 0.5 m away, and the crowd doesn't
 keep them apart near the player, see "Monsters near the player walk to a point beside them" below. Since 2026-12-12,
-the player is 1.7 m tall, so standing on a monster needs 3.3 m.
+the player is 1.7 m tall, and monsters are 1.7 m tall, so standing on a monster needs 3.4 m.
 
 Decision: the player collides with the bodies of the monsters, as upright cylinders, in `move_and_slide()`
 (`Blockers::bodies`). The contact with another body pushes sideways, or up onto it where that is shorter, never down. A
@@ -1545,7 +1545,7 @@ Rejected alternatives:
 
 Drawbacks:
 
-- Standing on a monster needs room above it: 3.3 m from the floor for a monster of 1.6 m and the player's 1.7 m, more
+- Standing on a monster needs room above it: 3.4 m from the floor for a monster of 1.7 m and the player's 1.7 m, more
   than the 3 m of a room. Where the ceiling is lower, a player who falls onto a monster, e.g. through a hole, is pushed
   off it at once, as by a contact that only pushes sideways.
 - A monster that the crowd can't move, such as one off the mesh, or one against a wall under a player who lands on it,
@@ -1553,7 +1553,7 @@ Drawbacks:
 - Near a player on heads, the other monsters stop 2 m further away than usual, so they close in again only once the
   player falls from the heads.
 - While the player is on heads, which monsters are level with them, and stop near them, is judged from the floor of
-  those heads, 1.6 m lower: monsters on a ledge at the player's height don't stop for them then.
+  those heads, a monster's height lower: monsters on a ledge at the player's height don't stop for them then.
 - A monster off the mesh can't be pushed, but still blocks the player. Spawns are put on the mesh, so it is rare.
 - A pushed monster that still approaches the player is sent to them again, which costs a path search. While the
   player is beyond the mesh, it waits for the crowd to search a new path, up to a second.
@@ -1641,7 +1641,7 @@ Drawbacks:
 ## 2026-12-06: Burning Hands hurts the closest monster near the center of the view, and spells are learned
 
 Status: **ACCEPTED**. Since 2026-12-11, Burning Hands is available from the start, as room levels have monsters too.
-Since 2026-12-12, the player is 1.7 m tall, so the view straight ahead meets a monster of 1.6 m that stands close,
+Since 2026-12-12, the player is 1.7 m tall, so the view straight ahead meets a monster that stands close,
 rather than passing just over its head.
 
 Decision: a fifth spell, **Burning Hands** (cost 10), deals its `effect_strength` (35) of damage at once to the closest
@@ -1689,7 +1689,8 @@ Drawbacks:
 
 ## 2026-12-11: Monsters are sprites rendered from 3D models in 8 directions, with animations listed in JSON
 
-Status: **ACCEPTED**. Since 2026-12-12, monsters start a level facing random directions, see the drawbacks.
+Status: **ACCEPTED**. Since 2026-12-12, monsters start a level facing random directions, see the drawbacks, and are
+1.7 m tall, 109 pixels, stretched vertically, in pictures of 214 x 123 pixels, see "Monsters are 1.7 m tall" below.
 
 Decision: monsters are drawn as upright billboards with pictures rendered ahead of time from Blender models, first the
 skeleton of Flare for all monsters. `scripts/render_monster_sprites.py` runs inside Blender without its window and
@@ -1869,7 +1870,7 @@ Drawbacks:
 Status: **ACCEPTED**.
 
 Decision: the player is 1.7 m tall instead of 1.8 m, so the eyes, where the camera is, are at 1.58 m instead of 1.68 m,
-just below the top of a skeleton of 1.6 m. How far the eyes are below the top of the head, 0.12 m as in a real
+just below the top of a skeleton of 1.6 m (since then 1.7 m tall, so 12 cm below its top). How far the eyes are below the top of the head, 0.12 m as in a real
 head, is `player.eye_depth` of `data/constants.json`, at most the height. Monsters look for the player's eyes there.
 
 Gains:
@@ -1891,3 +1892,33 @@ Drawbacks:
 
 - What depends on the height changes with it: swimming starts in 1.36 m of water, the start may be in water up to
   0.58 m, and a view down by 45° meets the floor 2.2 m from the eyes.
+
+## 2026-12-12: Monsters are 1.7 m tall, stretched vertically, with frames lifted onto the ground
+
+Status: **ACCEPTED**.
+
+Decision: the skeleton is rendered 109 pixels high, the 1.7 m of a monster's body (`monsters.height`) at the 64 pixels
+per metre of the walls, by stretching the model vertically by 1.0686 (109 / 102) when rendering
+(`render_monster_sprites.py --stretch`), so that it is as wide as before, when it was 102 pixels and 1.6 m high. Each
+frame whose feet reach below the model's ground, by 1 to 3 pixels in most frames of the skeleton, is lifted by that
+much, so that its lowest point rests on the bottom edge of the picture instead of being cut off.
+
+Gains:
+
+- Monsters look as tall as the player (1.7 m), rather than short, without becoming wider or blockier.
+- The feet are whole: the game draws the bottom edge on the floor, which hides whatever is drawn below it, so frames
+  cut at the ground lost their toes.
+
+Rejected alternatives:
+
+- **Scaling the model evenly to 1.7 m**: it would also be 7% wider.
+- **Drawing all monsters bigger in the game**: their pixels would be larger than those of the walls.
+- **Lifting all frames alike** by the most that any reaches below the ground: the standing skeleton would float.
+- **1.65 m**: tried, and also fine; 1.7 m was chosen as it looks the player in the eyes.
+
+Drawbacks:
+
+- The skeleton is 7% lankier than its model, its shield and sword too.
+- A frame lifted alone bobs by a pixel or two against the frames around it, as feet do in a walk.
+- Taller monsters need more room for a player who stands on them (3.4 m), and Burning Hands reaches a monster from a
+  view 0.1 rad higher; dropping off a line of monsters in a narrow passage takes 2.04 s instead of 1.70 s.

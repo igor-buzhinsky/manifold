@@ -53,11 +53,11 @@ using SightTest = std::function<bool(const glm::vec3& from, const glm::vec3& to)
 /// from walking into other monsters, rather than keep them apart, so that monsters gather around the player. A player
 /// who stands on monsters counts as standing on their floor, so that those monsters stop walking, and make way, see
 /// Game::slide_off_monsters(), and the others stop kMonsterMakeWayGap further from the player than usual, instead of
-/// walking in under them. Which monsters are level with the player, and stop, is then judged from that floor too, 1.6 m
-/// below the player's feet. A monster that can't reach the player goes as near as it can, also under a player who swims
-/// or flies up to kMonsterTargetHeight above a floor, where it stands, since it doesn't come near enough to stop.
-/// Monsters stay on the floors of the mesh: they can't fly or swim, but walk on the floor under water, slowed down by
-/// its depth as the player is, see set_water().
+/// walking in under them. Which monsters are level with the player, and stop, is then judged from that floor too, a
+/// monster's height below the player's feet. A monster that can't reach the player goes as near as it can, also under a
+/// player who swims or flies up to kMonsterTargetHeight above a floor, where it stands, since it doesn't come near
+/// enough to stop. Monsters stay on the floors of the mesh: they can't fly or swim, but walk on the floor under water,
+/// slowed down by its depth as the player is, see set_water().
 ///
 /// Monsters and the player don't walk into each other: the player collides with the bodies of the monsters, see
 /// Blockers, and a monster that ends up in the player's body after a frame, e.g. one under a player who jumped, or one
