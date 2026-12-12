@@ -8,11 +8,16 @@ its left side and direction 4 its back. The model is lit evenly from all sides, 
 the game lights the sprites itself.
 
 All sprites of a model have the same size: the smallest that holds every frame, with the model's axis in the middle
-and the ground at the bottom edge. They are PNG files ``ANIMATION_DIRECTION_FRAME.png`` with a transparent background,
-without smoothing of the edges, so that they are as blocky as the textures of levels: the standing model is
-``--body-height`` pixels high, 102 by default, which are 1.6 m at 64 pixels per metre. The file ``NAME.json`` lists
-them: ``body_height`` and, under ``animations``, for each animation its ``looks``, one per direction, each a list of
-frames with their ``sprite`` and ``duration`` in seconds, and whether it is played over and over (``loop``).
+and the ground at the bottom edge. A frame in which the model reaches below the ground, as its feet do a little in many
+frames of the skeleton, is lifted by that much, in whole pixels, so that its lowest point rests on the bottom edge and
+nothing of it is cut off: the game draws the bottom edge on the floor, which would hide what is below it. They are PNG
+files ``ANIMATION_DIRECTION_FRAME.png`` with a transparent background, without smoothing of the edges, so that they
+are as blocky as the textures of levels: the standing model is ``--body-height`` pixels high, 102 by default, which are
+1.6 m at 64 pixels per metre. ``--stretch`` makes the model taller than its own proportions, but not wider, e.g.
+``--body-height 109 --stretch 1.0686`` makes it as wide as with 102 pixels, but 109 pixels high, the 1.7 m of the
+skeleton. The file ``NAME.json`` lists them: ``body_height`` and, under ``animations``, for each animation its
+``looks``, one per direction, each a list of frames with their ``sprite`` and ``duration`` in seconds, and whether it is
+played over and over (``loop``).
 
 Runs inside Blender (tried with 5.3), which has the ``bpy`` module, not with ``poetry run``. The model isn't part of
 this repository; the ``README.md`` beside the sprites tells where it comes from.
@@ -47,6 +52,7 @@ MARGIN = 1  # Transparent pixels left around the frames at the sides and the top
 # Size of the pictures that are rendered to find how much room the frames need, in body heights of the model.
 PROBE_WIDTH = 3.0
 PROBE_HEIGHT = 2.0
+PROBE_BELOW = 0.2  # How far below the ground the pictures that are rendered to find it reach, in body heights.
 
 
 @dataclass(frozen=True)
@@ -100,10 +106,31 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument(
         "--body-height", type=int, default=102, help="height of the standing model in pixels (default: %(default)s)"
     )
+    parser.add_argument(
+        "--stretch",
+        type=float,
+        default=1.0,
+        help="how many times taller the model is made, without making it wider: it is as wide as the model unstretched "
+        "and --body-height / STRETCH pixels high (default: %(default)s)",
+    )
     arguments = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [])
     if arguments.body_height < 1:
         parser.error("--body-height must be at least 1")
+    if arguments.stretch <= 0.0:
+        parser.error("--stretch must be above 0")
     return arguments
+
+
+def stretch_vertically(scene: bpy.types.Scene, factor: float) -> None:
+    """Makes the model ``factor`` times taller, from the ground up, but not wider, with its animations.
+
+    The objects of the scene without a parent get a parent that is stretched along Z, at the origin.
+    """
+    stretcher = bpy.data.objects.new("SpriteStretch", None)
+    scene.collection.objects.link(stretcher)
+    for obj in [o for o in scene.objects if o.parent is None and o != stretcher]:
+        obj.parent = stretcher
+    stretcher.scale = (1.0, 1.0, factor)
 
 
 def body_top(body: bpy.types.Object) -> float:
@@ -222,21 +249,33 @@ def covered_box(path: Path, width: int, height: int) -> tuple[int, int, int, int
     return columns[0], columns[-1], rows[0], rows[-1]
 
 
-def sprite_size(
-    scene: bpy.types.Scene, camera: bpy.types.Object, recipe: Recipe, body_height: int, scale: float
-) -> tuple[int, int]:
-    """The width and the height of the sprites: the smallest that hold every frame, see the module's description.
+@dataclass(frozen=True)
+class SpriteLayout:
+    """The size of the sprites of a model, and how far each frame is lifted, see the module's description."""
 
-    Renders every frame into a larger picture to find out. What a frame shows below the ground is left out.
+    width: int  # In pixels.
+    height: int  # In pixels.
+    lifts: dict[int, int]  # For each frame of the scene, how many pixels it is lifted above the ground.
+
+
+def sprite_layout(
+    scene: bpy.types.Scene, camera: bpy.types.Object, recipe: Recipe, body_height: int, scale: float
+) -> SpriteLayout:
+    """The size of the sprites, the smallest that holds every frame, and how far each frame is lifted.
+
+    Renders every frame into a larger picture, which reaches below the ground, to find out. A frame is lifted by as many
+    pixels as it reaches below the ground from any direction, so that it is lifted alike from all.
 
     :param scale: Pixels per unit of the model.
     :raises SystemExit: if a frame is too large for that picture.
     """
     probe_width = 2 * round(0.5 * PROBE_WIDTH * body_height)
     probe_height = round(PROBE_HEIGHT * body_height)
-    frame_picture(scene, camera, probe_width, probe_height, 0.0, scale)
+    below = round(PROBE_BELOW * body_height)  # The rows of the picture below the ground.
+    frame_picture(scene, camera, probe_width, probe_height, -below / scale, scale)
     half_width = 0
-    height = 0
+    lifts: dict[int, int] = {}
+    tops: dict[int, int] = {}  # For each frame, its highest row above the ground, from 1 for the lowest.
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "probe.png"
         for animation in recipe.animations:
@@ -246,30 +285,33 @@ def sprite_size(
                     box = covered_box(path, probe_width, probe_height)
                     if box is None:
                         continue
-                    left, right, _, top = box
-                    if left == 0 or right == probe_width - 1 or top == probe_height - 1:
+                    left, right, bottom, top = box
+                    if left == 0 or right == probe_width - 1 or bottom == 0 or top == probe_height - 1:
                         sys.exit(f"Frame {frame} of {animation.name} doesn't fit into the probe picture")
                     half_width = max(half_width, probe_width // 2 - left, right + 1 - probe_width // 2)
-                    height = max(height, top + 1)
-    return 2 * (half_width + MARGIN), height + MARGIN
+                    lifts[frame] = max(lifts.get(frame, 0), below - bottom)
+                    tops[frame] = max(tops.get(frame, 0), top + 1 - below)
+    height = max(top + lifts[frame] for frame, top in tops.items())
+    return SpriteLayout(2 * (half_width + MARGIN), height + MARGIN, lifts)
 
 
 def main() -> None:
     """Renders the sprites and writes the JSON file.
 
     :raises SystemExit: if the arguments are wrong, the file has no scene, the model doesn't fit the recipe, or a frame
-        is too large, see sprite_size().
+        is too large, see sprite_layout().
     """
     arguments = parse_arguments()
     recipe = RECIPES[arguments.recipe]
     scene = bpy.context.scene
     if scene is None:
         sys.exit("The model has no scene")
+    if arguments.stretch != 1.0:
+        stretch_vertically(scene, arguments.stretch)
     camera = set_up_scene(scene, recipe)
     scene.frame_set(recipe.animations[0].frames[0])
     scale = arguments.body_height / body_top(bpy.data.objects[recipe.body])
-    width, height = sprite_size(scene, camera, recipe, arguments.body_height, scale)
-    frame_picture(scene, camera, width, height, 0.0, scale)
+    layout = sprite_layout(scene, camera, recipe, arguments.body_height, scale)
     output_dir: Path = arguments.output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     animations = {}
@@ -278,12 +320,15 @@ def main() -> None:
         for direction in range(animation.directions):
             names = {frame: f"{animation.name}_{direction}_{frame}.png" for frame in sorted(set(animation.frames))}
             for frame, name in names.items():
+                frame_picture(scene, camera, layout.width, layout.height, -layout.lifts.get(frame, 0) / scale, scale)
                 render_frame(scene, camera, frame, direction, output_dir / name)
             looks.append([{"sprite": names[frame], "duration": animation.duration} for frame in animation.frames])
         animations[animation.name] = {"loop": animation.loop, "looks": looks}
     description = {"body_height": arguments.body_height, "animations": animations}
     (output_dir / f"{recipe.name}.json").write_text(json.dumps(description, indent=2) + "\n", encoding="utf-8")
-    print(f"Wrote sprites of {width} x {height} pixels and {recipe.name}.json to {output_dir}")
+    lifted = ", ".join(f"{frame}: {lift}" for frame, lift in sorted(layout.lifts.items()) if lift > 0)
+    print(f"Wrote sprites of {layout.width} x {layout.height} pixels and {recipe.name}.json to {output_dir}")
+    print(f"Frames lifted, in pixels: {lifted or 'none'}")
 
 
 if __name__ == "__main__":

@@ -553,8 +553,9 @@ TEST(MonstersTest, AMonsterNearAMovingPlayerBehindAWallComesAroundIt) {
 TEST(MonstersTest, AMonsterHighBelowThePlayerIsntMoved) {
     Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {0.5f, 0.0f, 0.0f}}});
     // Not quite above it: the monster walks under the player, as they don't overlap.
-    run(monsters, player_at({0.0f, 0.0f, 1.7f}), 2.0f, [&] { monsters.move_out_of(player_at({0.0f, 0.0f, 1.7f})); });
-    EXPECT_LT(gap(monsters.monsters()[0], player_at({0.0f, 0.0f, 1.7f})), 0.0f);
+    const VerticalCylinder player = player_at({0.0f, 0.0f, MonsterConfig{}.height + 0.1f});
+    run(monsters, player, 2.0f, [&] { monsters.move_out_of(player); });
+    EXPECT_LT(gap(monsters.monsters()[0], player), 0.0f);
 }
 
 TEST(MonstersTest, ThePlayerPushesAMonsterTheyTouchAwayFromThem) {
@@ -805,7 +806,7 @@ bool wakes_behind_wall(float wall_height) {
 TEST(GameMonstersTest, AMonsterLooksForThePlayersEyes) {
     const GameConfig config;
     ASSERT_NEAR(config.player.height - config.player.eye_depth, 1.58f, 1e-6f);
-    // The sight from the monster's eyes, at about 1.49 m on the mesh, to the player's, at 1.58 m, is about 1.566 m high
+    // The sight from the monster's eyes, at about 1.58 m on the mesh, to the player's, at 1.58 m, is about 1.58 m high
     // at the wall: over a wall of 1.55 m, which hides lower eyes, such as at 90% of the height (1.53 m), but not over
     // one of 1.6 m, which hides the eyes but not, e.g., the top of the head.
     EXPECT_TRUE(wakes_behind_wall(1.55f));
@@ -888,7 +889,7 @@ TEST(GameMonstersTest, ADoorDoesntCloseOnAMonster) {
 }
 
 /// An empty level of 20 x 20 m, 5 m high, with the player at the origin facing +x, and a monster at `monster`. A player
-/// who stands on a monster reaches 3.3 m high.
+/// who stands on a monster reaches 3.4 m high.
 Level open_level(const glm::vec3& monster) {
     return {.layout = LayoutKind::kDebug,
             .world = World({.x_min = -10.0f, .x_max = 10.0f, .y_min = -10.0f, .y_max = 10.0f, .height = 5.0f}),
@@ -1093,8 +1094,8 @@ TEST(GameMonstersTest, APlayerWhoLandsOnMonstersInANarrowPassageDropsBetweenThem
         game.update({}, kFrame);
     }
     ASSERT_GT(game.player().position().z, 1.0f);  // On their heads.
-    // Off within about 2 s.
-    for (int frame = 0; frame < static_cast<int>(std::lround(2.0f / kFrame)); ++frame) {
+    // Off within about 2 s (2.04 s with monsters of 1.7 m).
+    for (int frame = 0; frame < static_cast<int>(std::lround(2.5f / kFrame)); ++frame) {
         game.update({}, kFrame);
         ASSERT_LT(monster_overlap(game), 1e-3f) << frame;
     }
@@ -1214,9 +1215,10 @@ TEST(GameBurningHandsTest, HitsAMonsterNearTheCenterOfTheView) {
     EXPECT_FALSE(game_with_monsters_at({on_floor(1.5f, 35.0f)}).touched_monster().has_value());
     EXPECT_FALSE(game_with_monsters_at({on_floor(1.5f, -35.0f)}).touched_monster().has_value());
     EXPECT_FALSE(game_with_monsters_at({on_floor(1.5f, 180.0f)}).touched_monster().has_value());
-    // Looking up, high over it.
+    // Looking up, high over it: 40 degrees, more than its radius and the aim angle (30.4 degrees) above its top, which
+    // is a little above the eyes.
     Game up = game_with_monsters_at({{1.5f, 0.0f, 0.0f}});
-    look(up, 0.6f);
+    look(up, 0.7f);
     EXPECT_FALSE(up.touched_monster().has_value());
 }
 
