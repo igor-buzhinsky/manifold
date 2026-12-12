@@ -13,7 +13,7 @@ as blocky as the walls, which have 64 pixels per metre. They are grouped by what
   direction, and how long each is shown, see `MonsterSprites` in `src/world/monster_sprites.hpp`. The game uses the
   first, for all monsters. The sprites of a pack all have the same size, with the monster's axis in the middle, and
   are rendered as small as they are drawn: the game shows `body_height` of their pixels as high as a monster's body
-  (`height` of `monsters` in `data/constants.json`, 1.6 m), which makes 64 pixels per metre for the 102 pixels of the
+  (`height` of `monsters` in `data/constants.json`, 1.7 m), which makes 64 pixels per metre for the 109 pixels of the
   skeleton. `scripts/render_monster_sprites.py` renders them from a Blender model.
 
 Inside each group, the files of each pack are in a directory of their own, with a `README.md` that tells where they

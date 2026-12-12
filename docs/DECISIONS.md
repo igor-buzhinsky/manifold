@@ -1867,10 +1867,11 @@ Drawbacks:
 
 ## 2026-12-12: The player is 1.7 m tall, with the eyes 0.12 m below the top of the head, in the data
 
-Status: **ACCEPTED**.
+Status: **ACCEPTED**. Since 2026-12-12, monsters are 1.7 m tall too, so the eyes are 12 cm below the top of a skeleton,
+see "Monsters are 1.7 m tall" below.
 
 Decision: the player is 1.7 m tall instead of 1.8 m, so the eyes, where the camera is, are at 1.58 m instead of 1.68 m,
-just below the top of a skeleton of 1.6 m (since then 1.7 m tall, so 12 cm below its top). How far the eyes are below the top of the head, 0.12 m as in a real
+just below the top of a skeleton of 1.6 m. How far the eyes are below the top of the head, 0.12 m as in a real
 head, is `player.eye_depth` of `data/constants.json`, at most the height. Monsters look for the player's eyes there.
 
 Gains:
@@ -1914,11 +1915,13 @@ Rejected alternatives:
 - **Scaling the model evenly to 1.7 m**: it would also be 7% wider.
 - **Drawing all monsters bigger in the game**: their pixels would be larger than those of the walls.
 - **Lifting all frames alike** by the most that any reaches below the ground: the standing skeleton would float.
-- **1.65 m**: tried, and also fine; 1.7 m was chosen as it looks the player in the eyes.
+- **1.65 m**: tried, and also fine; 1.7 m was chosen to make monsters as tall as the player.
 
 Drawbacks:
 
 - The skeleton is 7% lankier than its model, its shield and sword too.
 - A frame lifted alone bobs by a pixel or two against the frames around it, as feet do in a walk.
-- Taller monsters need more room for a player who stands on them (3.4 m), and Burning Hands reaches a monster from a
-  view 0.1 rad higher; dropping off a line of monsters in a narrow passage takes 2.04 s instead of 1.70 s.
+- A frame is lifted alike from all directions, by the most it reaches below the ground from any, so from some
+  directions its feet float a pixel above the floor (frames 6, 8 and 10 of the walk from 2 to 4 directions).
+- Taller monsters need more room for a player who stands on them (3.4 m), and Burning Hands reaches a monster 1.5 m
+  away from a view about 4° higher; dropping off a line of monsters in a narrow passage takes 2.04 s instead of 1.70 s.

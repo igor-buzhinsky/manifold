@@ -25,7 +25,7 @@ this repository; the ``README.md`` beside the sprites tells where it comes from.
 Usage::
 
     blender -b --disable-autoexec MODEL.blend --python scripts/render_monster_sprites.py -- RECIPE OUTPUT_DIR \
-        [--body-height PIXELS]
+        [--body-height PIXELS] [--stretch FACTOR]
 
 For example::
 

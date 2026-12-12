@@ -1204,9 +1204,9 @@ glm::vec3 on_floor(float distance, float degrees) {
 TEST(GameBurningHandsTest, HitsAMonsterNearTheCenterOfTheView) {
     // Looking straight ahead, at its head, which is about as high as the eyes.
     EXPECT_EQ(game_with_monsters_at({{1.5f, 0.0f, 0.0f}}).touched_monster(), std::optional<std::size_t>(0));
-    // Looking up a little, just over its head: the view passes 0.15 m above its top at the front.
+    // Looking up a little, just over its head: the view passes 0.11 m above its top (1.75 m on the mesh) at the front.
     Game over = game_with_monsters_at({{1.5f, 0.0f, 0.0f}});
-    look(over, 0.15f);
+    look(over, 0.25f);
     EXPECT_EQ(over.touched_monster(), std::optional<std::size_t>(0));
     // Beside the view, which passes beside its body: 1.5 m away, its radius takes up 15.4 degrees seen from the eyes,
     // so with Game::kTouchAimAngle of 15 degrees, its axis may be up to 30.4 degrees off.
