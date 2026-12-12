@@ -461,6 +461,27 @@ TEST(GameCommandsTest, CastCostsManaAndManaSetsIt) {
     EXPECT_FLOAT_EQ(fixture.game.magic().mana, 0.0f);
 }
 
+TEST(GameCommandsTest, SpawnMonsterAddsAMonsterInFrontOfThePlayer) {
+    // The player faces -y, away from the wall with the door, over open floor.
+    Fixture fixture(Game(make_config(), make_door_level()));
+    testing::internal::CaptureStderr();
+    fixture.run("teleport 0 -2 0 270; spawn_monster; spawn_monster awake 5; monster_info");
+    const std::string log = testing::internal::GetCapturedStderr();
+    ASSERT_EQ(fixture.game.monsters().size(), 2U);
+    const glm::vec3 player = fixture.game.player().position();
+    EXPECT_NEAR(glm::distance(glm::vec2(fixture.game.monsters()[0].position), glm::vec2(player)), 3.0f, 0.05f);
+    EXPECT_NEAR(glm::distance(glm::vec2(fixture.game.monsters()[1].position), glm::vec2(player)), 5.0f, 0.05f);
+    EXPECT_FALSE(fixture.game.monsters()[0].awake);
+    EXPECT_TRUE(fixture.game.monsters()[1].awake);
+    EXPECT_NE(log.find("Monster 0: dormant, at "), std::string::npos) << log;
+    EXPECT_NE(log.find("Monster 1: awake, at "), std::string::npos) << log;
+    for (const char* command :
+         {"spawn_monster asleep", "spawn_monster awake 3 4", "spawn_monster awake far", "spawn_monster awake 100"}) {
+        fixture.expect_error(command);
+    }
+    EXPECT_EQ(fixture.game.monsters().size(), 2U);
+}
+
 TEST(GameCommandsTest, LearnLetsThePartyCastASpellThatItDidntKnow) {
     // A monster a little in front of the player, who looks down at it.
     Level level = make_door_level();

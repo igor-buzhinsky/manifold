@@ -909,6 +909,9 @@ std::vector<MonsterSpawn> place_monsters(const LayeredPlan& plan, const GridPlac
         tiles[chosen] = tiles.back();
         tiles.pop_back();
     }
+    for (MonsterSpawn& spawn : spawns) {
+        spawn.facing = random_float(rng, -std::numbers::pi_v<float>, std::numbers::pi_v<float>);
+    }
     return spawns;
 }
 

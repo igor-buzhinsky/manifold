@@ -370,6 +370,13 @@ SavedMonster parse_monster(const nlohmann::json& object) {
     if (object.contains("facing")) {
         monster.facing = parse_float(object, "facing");
     }
+    // Saves made before monsters woke don't tell whether they are awake.
+    if (const auto awake = object.find("awake"); awake != object.end()) {
+        if (!awake->is_boolean()) {
+            throw_invalid("awake", *awake, "true or false");
+        }
+        monster.awake = awake->get<bool>();
+    }
     return monster;
 }
 
@@ -420,13 +427,17 @@ LevelProgress parse_progress(const nlohmann::json& object, double level_time) {
     }
     progress.breath.air = parse_float(breath, "air", 0.0f);
     progress.breath.drowning_time = parse_float(breath, "drowning_time", 0.0f);
-    // Saves made before levels had monsters have none.
-    if (const auto monsters = object.find("monsters"); monsters != object.end()) {
-        if (!monsters->is_array()) {
-            throw_invalid("monsters", *monsters, "an array");
-        }
-        for (const nlohmann::json& monster : *monsters) {
-            progress.monsters.push_back(parse_monster(monster));
+    // Saves made before levels had monsters have none, and those made before monsters could be added have no added
+    // ones.
+    for (const auto& [name, list] :
+         {std::pair{"monsters", &progress.monsters}, std::pair{"added_monsters", &progress.added_monsters}}) {
+        if (const auto monsters = object.find(name); monsters != object.end()) {
+            if (!monsters->is_array()) {
+                throw_invalid(name, *monsters, "an array");
+            }
+            for (const nlohmann::json& monster : *monsters) {
+                list->push_back(parse_monster(monster));
+            }
         }
     }
     return progress;
@@ -495,14 +506,18 @@ nlohmann::ordered_json progress_to_json(const LevelProgress& progress) {
     }
     json["piles"] = std::move(piles);
     json["breath"] = {{"air", progress.breath.air}, {"drowning_time", progress.breath.drowning_time}};
-    nlohmann::ordered_json monsters = nlohmann::ordered_json::array();
-    for (const SavedMonster& monster : progress.monsters) {
-        monsters.push_back({{"position", {monster.position.x, monster.position.y, monster.position.z}},
-                            {"hp", monster.hp},
-                            {"attack_cooldown", monster.attack_cooldown},
-                            {"facing", monster.facing}});
+    for (const auto& [name, list] :
+         {std::pair{"monsters", &progress.monsters}, std::pair{"added_monsters", &progress.added_monsters}}) {
+        nlohmann::ordered_json monsters = nlohmann::ordered_json::array();
+        for (const SavedMonster& monster : *list) {
+            monsters.push_back({{"position", {monster.position.x, monster.position.y, monster.position.z}},
+                                {"hp", monster.hp},
+                                {"attack_cooldown", monster.attack_cooldown},
+                                {"facing", monster.facing},
+                                {"awake", monster.awake}});
+        }
+        json[name] = std::move(monsters);
     }
-    json["monsters"] = std::move(monsters);
     return json;
 }
 

@@ -1,5 +1,6 @@
 #include "console/game_commands.hpp"
 
+#include <cmath>
 #include <cstddef>
 #include <format>
 #include <functional>
@@ -180,11 +181,12 @@ std::string describe_monsters(const Game& game) {
             continue;
         }
         text += std::format(
-            "\nMonster {}: at ({:.2f}, {:.2f}, {:.2f}), {:.2f} m from the player, speed {:.2f} m/s, "
+            "\nMonster {}: {}, at ({:.2f}, {:.2f}, {:.2f}), {:.2f} m from the player, speed {:.2f} m/s, "
             "{} facing {:.0f} deg, {}/{} HP, can attack in {:.2f} s",
-            i, monster.position.x, monster.position.y, monster.position.z, glm::distance(monster.position, player),
-            glm::length(monster.velocity), monster.walking ? "walking" : "standing", glm::degrees(monster.facing),
-            monster.hp, monster.max_hp, monster.attack_cooldown);
+            i, monster.awake ? "awake" : "dormant", monster.position.x, monster.position.y, monster.position.z,
+            glm::distance(monster.position, player), glm::length(monster.velocity),
+            monster.walking ? "walking" : "standing", glm::degrees(monster.facing), monster.hp, monster.max_hp,
+            monster.attack_cooldown);
     }
     return text;
 }
@@ -213,12 +215,47 @@ void add_teleport_command(Console& console, Game& game) {
                 });
 }
 
+/// Adds the spawn_monster command.
+void add_spawn_monster_command(Console& console, Game& game) {
+    const std::string spawn_usage = "spawn_monster [dormant|awake [DISTANCE]]";
+    console.add(
+        "spawn_monster", spawn_usage,
+        "Adds a monster on the floor DISTANCE metres (3 by default) in front of the player, facing them, "
+        "dormant unless awake is given.",
+        [&game, spawn_usage](std::span<const std::string> arguments) {
+            if (arguments.size() > 2 || (!arguments.empty() && arguments[0] != "dormant" && arguments[0] != "awake")) {
+                throw CommandError("usage: " + spawn_usage);
+            }
+            const bool awake = !arguments.empty() && arguments[0] == "awake";
+            const float distance = arguments.size() == 2 ? parse_float_argument(arguments[1]) : 3.0f;
+            const float yaw = game.player().yaw();
+            const glm::vec3 position =
+                game.player().position() + (distance * glm::vec3(std::cos(yaw), std::sin(yaw), 0.0f));
+            const std::optional<std::size_t> index = game.spawn_monster(position, awake);
+            if (!index) {
+                throw CommandError(
+                    std::format("no floor for a monster near ({:.2f}, {:.2f}, {:.2f}), or too many monsters",
+                                position.x, position.y, position.z));
+            }
+            const glm::vec3 at = game.monsters()[*index].position;
+            log_info("Monster {}: {}, at ({:.2f}, {:.2f}, {:.2f})", *index, awake ? "awake" : "dormant", at.x, at.y,
+                     at.z);
+        });
+    console.add("player_info", "player_info",
+                "Describes the player: position, view, velocity, whether on the ground, noclip, Levitate and water.",
+                [&game](std::span<const std::string> arguments) {
+                    expect_count(arguments, 0, "player_info");
+                    log_info("{}", describe_player(game));
+                });
+}
+
 /// Adds the commands that inspect and move the player and the camera: level_info, monster_info, player_info, camera,
-/// teleport, walk, run, next_level, load, water, noclip, monster_ai and god.
+/// spawn_monster, teleport, walk, run, next_level, load, water, noclip, monster_ai and god.
 void add_player_commands(Console& console, CommandQueue& queue, Game& game, ConsoleState& state) {
     add_walk_commands(console, state);
     add_water_command(console, game);
     add_teleport_command(console, game);
+    add_spawn_monster_command(console, game);
     console.add("level_info", "level_info",
                 "Describes the level, depending on its layout, its texture, its ambient light and its water.",
                 [&game, &state](std::span<const std::string> arguments) {
@@ -231,17 +268,12 @@ void add_player_commands(Console& console, CommandQueue& queue, Game& game, Cons
                              ambient.b, describe_water(game));
                 });
     console.add("monster_info", "monster_info",
-                "Describes the monsters: where they are, how far from the player, how fast they move, their hit "
-                "points and how soon they can attack again, and the size of their navigation mesh.",
+                "Describes the monsters: whether they are awake, where they are, how far from the player, how fast "
+                "they move, their hit points and how soon they can attack again, and the size of their navigation "
+                "mesh.",
                 [&game](std::span<const std::string> arguments) {
                     expect_count(arguments, 0, "monster_info");
                     log_info("{}", describe_monsters(game));
-                });
-    console.add("player_info", "player_info",
-                "Describes the player: position, view, velocity, whether on the ground, noclip, Levitate and water.",
-                [&game](std::span<const std::string> arguments) {
-                    expect_count(arguments, 0, "player_info");
-                    log_info("{}", describe_player(game));
                 });
 
     const std::string camera_usage = "camera [X Y Z YAW PITCH | player]";

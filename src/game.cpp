@@ -21,6 +21,7 @@
 #include "level/layout_factory.hpp"
 #include "level/level.hpp"
 #include "nav/monsters.hpp"
+#include "nav/nav_mesh.hpp"
 #include "party/drowning.hpp"
 #include "party/fall_damage.hpp"
 #include "party/monster_attack.hpp"
@@ -174,7 +175,13 @@ void Game::update_monsters(float dt) {
         monsters_->animate(dt, player_.body());
         return;
     }
-    monsters_->update(dt, player_.body());
+    // Monsters see past ramps, as they don't stop activation, see cast_ray().
+    const auto sees = [this](const glm::vec3& from, const glm::vec3& to) {
+        const float distance = glm::distance(from, to);
+        return distance <= 0.0f ||
+               !cast_ray(level_.world, doors_, {.origin = from, .direction = (to - from) / distance}, distance);
+    };
+    monsters_->update(dt, player_.body(), sees);
     if (noclip_) {
         return;
     }
@@ -301,8 +308,12 @@ void Game::load(const SavedGame& save) {
                 save.progress->doors.size(), save.progress->chests.size(), doors, chests));
         }
     }
-    // The monsters and the items first, which can fail, so that a failure changes nothing.
+    // The monsters and the items first, which can fail, so that a failure changes nothing. Added monsters need the
+    // navigation mesh also in a level without monsters of its own.
     std::unique_ptr<Monsters> monsters = make_monsters(level);
+    if (!monsters && save.progress && !save.progress->added_monsters.empty()) {
+        monsters = std::make_unique<Monsters>(level.world, monster_config_, std::span<const MonsterSpawn>());
+    }
     Inventory start_inventory = items_of_stacks(level_config_.items, save.inventory, "the party");
     Inventory progress_inventory;
     std::vector<Inventory> chest_inventories;
@@ -350,8 +361,45 @@ void Game::load(const SavedGame& save) {
         monsters_->place(i, {.position = monster.position,
                              .hp = monster.hp,
                              .attack_cooldown = monster.attack_cooldown,
-                             .facing = monster.facing});
+                             .facing = monster.facing,
+                             .awake = monster.awake});
     }
+    for (const SavedMonster& monster : progress.added_monsters) {
+        const std::optional<std::size_t> index = add_monster({.position = monster.position});
+        if (!index) {
+            log_warning("The save has more added monsters than the level has room for; the others are left out");
+            break;
+        }
+        monsters_->place(*index, {.position = monster.position,
+                                  .hp = monster.hp,
+                                  .attack_cooldown = monster.attack_cooldown,
+                                  .facing = monster.facing,
+                                  .awake = monster.awake});
+    }
+}
+
+std::optional<std::size_t> Game::add_monster(const MonsterSpawn& spawn) {
+    if (!monsters_) {
+        monsters_ = std::make_unique<Monsters>(level_.world, monster_config_, std::span<const MonsterSpawn>());
+    }
+    try {
+        return monsters_->add(spawn);
+    } catch (const std::length_error&) {
+        return std::nullopt;
+    }
+}
+
+std::optional<std::size_t> Game::spawn_monster(const glm::vec3& position, bool awake) {
+    if (!monsters_) {
+        monsters_ = std::make_unique<Monsters>(level_.world, monster_config_, std::span<const MonsterSpawn>());
+    }
+    const std::optional<glm::vec3> point = monsters_->nav_mesh().nearest_point(position, kNavSearchExtents);
+    if (!point) {
+        return std::nullopt;
+    }
+    const glm::vec2 to_player = glm::vec2(player_.position()) - glm::vec2(*point);
+    const float facing = to_player == glm::vec2(0.0f) ? 0.0f : std::atan2(to_player.y, to_player.x);
+    return add_monster({.position = *point, .facing = facing, .awake = awake});
 }
 
 SavedGame Game::level_start_save() const {
@@ -390,11 +438,16 @@ SavedGame Game::progress_save() const {
             progress.piles.push_back({.center = pile.center, .items = saved_stacks(level_config_.items, pile.items)});
         }
     }
-    for (const Monster& monster : monsters()) {
-        progress.monsters.push_back({.position = monster.position,
-                                     .hp = monster.hp,
-                                     .attack_cooldown = monster.attack_cooldown,
-                                     .facing = monster.facing});
+    const std::span<const Monster> all = monsters();
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        const Monster& monster = all[i];
+        // Those of the level, then the added ones.
+        std::vector<SavedMonster>& list = i < monsters_->spawn_count() ? progress.monsters : progress.added_monsters;
+        list.push_back({.position = monster.position,
+                        .hp = monster.hp,
+                        .attack_cooldown = monster.attack_cooldown,
+                        .facing = monster.facing,
+                        .awake = monster.awake});
     }
     save.progress = std::move(progress);
     return save;

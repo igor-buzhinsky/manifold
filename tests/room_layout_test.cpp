@@ -1262,6 +1262,7 @@ TEST(RoomLayoutTest, MonstersStandInTheCentersOfTilesOfRoomsAwayFromTheStart) {
     config.monster_count = 20;
     const float layer_step = config.height + config.slab_thickness;
     std::set<std::tuple<int, int, int>> first_tiles;
+    std::set<float> facings;
     for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
         const LayeredPlan plan = make_layered_plan(seed);
         const Level level = generate(seed, config);
@@ -1282,9 +1283,15 @@ TEST(RoomLayoutTest, MonstersStandInTheCentersOfTilesOfRoomsAwayFromTheStart) {
         }
         const auto [layer, x, y] = tile_at(plan, level.monsters[0].position);
         first_tiles.emplace(layer, x, y);
+        for (const MonsterSpawn& monster : level.monsters) {
+            EXPECT_LE(std::abs(monster.facing), std::numbers::pi_v<float>);
+            EXPECT_FALSE(monster.awake);
+            facings.insert(monster.facing);
+        }
     }
-    // The tiles are chosen at random.
+    // The tiles and facings are chosen at random.
     EXPECT_GT(first_tiles.size(), 15U);
+    EXPECT_GT(facings.size(), static_cast<std::size_t>(19 * kSeeds));
 }
 
 TEST(RoomLayoutTest, WithManyMonstersEachTileWhereOneMayStandHasOne) {

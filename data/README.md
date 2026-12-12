@@ -80,7 +80,11 @@ here doesn't break them, except a test that these files load without problems or
     the player reaches them, and below about 0.2 m, since nothing between the bodies stops an attack, so that monsters
     don't reach through closed doors), the least time between two attacks of a monster (`attack_interval`, in seconds, above
     0), and the least and the most hit points that an attack takes from a random living character (`min_damage` and
-    `max_damage`, integers of 1 or more).
+    `max_damage`, integers of 1 or more), and when they wake (see `Monsters` in `src/nav/monsters.hpp`): how far a
+    dormant monster hears the player (`hear_distance`, in metres, with a path at most twice as long) and sees them
+    (`sight_distance`, in metres), how far a waking monster wakes others (`alert_distance`, in metres, heard as the
+    player is), and how far (`forget_distance`, in metres, at least `hear_distance` and `sight_distance`) and how long
+    (`forget_time`, in seconds) the player must be away for an awake monster to become dormant again.
   - `lighting`: the `candlelight` (`color` as linear RGB, `intensity` at 1 m, `range` in metres), the `intensity` and
     `range` of each `torch` and of the `exit`, the `fade_distance` over which lights fade out before they are left out,
     and the `level_ambient_luminance` of the ambient light of the levels that have it. The debug overlay changes the

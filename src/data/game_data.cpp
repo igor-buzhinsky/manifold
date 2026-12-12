@@ -544,6 +544,13 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     monsters.number("min_damage", game.monsters.min_damage, kCount);
     monsters.number("max_damage", game.monsters.max_damage, kCount);
     monsters.order("min_damage", game.monsters.min_damage, "max_damage", game.monsters.max_damage);
+    monsters.number("hear_distance", game.monsters.hear_distance, kNonNegative);
+    monsters.number("sight_distance", game.monsters.sight_distance, kNonNegative);
+    monsters.number("forget_distance", game.monsters.forget_distance, kNonNegative);
+    monsters.number("forget_time", game.monsters.forget_time, kNonNegative);
+    monsters.number("alert_distance", game.monsters.alert_distance, kNonNegative);
+    monsters.order("hear_distance", game.monsters.hear_distance, "forget_distance", game.monsters.forget_distance);
+    monsters.order("sight_distance", game.monsters.sight_distance, "forget_distance", game.monsters.forget_distance);
     monsters.check(game.monsters.attack_reach >= game.monsters.approach_distance + kMonsterResumeGap,
                    std::format("has attack_reach below approach_distance + {:g}, so that monsters that stop near the "
                                "player can't reach them",

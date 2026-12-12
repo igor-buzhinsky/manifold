@@ -1684,7 +1684,7 @@ Drawbacks:
 
 ## 2026-12-11: Monsters are sprites rendered from 3D models in 8 directions, with animations listed in JSON
 
-Status: **ACCEPTED**.
+Status: **ACCEPTED**. Since 2026-12-12, monsters start a level facing random directions, see the drawbacks.
 
 Decision: monsters are drawn as upright billboards with pictures rendered ahead of time from Blender models, first the
 skeleton of Flare for all monsters. `scripts/render_monster_sprites.py` runs inside Blender without its window and
@@ -1743,5 +1743,50 @@ Drawbacks:
   they start and stop.
 - The attack is seen from the front from everywhere, and its swing begins when the damage is dealt.
 - Thin parts of 1 pixel, such as ribs and the sword, can flicker between frames and disappear at a distance.
-- All monsters start a level facing +x.
+- All monsters start a level facing +x. (Since 2026-12-12, each faces a random direction.)
 - Rendering again needs Blender (tried with 5.3), and another version may give slightly other pixels.
+
+## 2026-12-12: Monsters are dormant until they hear or see the player, and alert each other
+
+Status: **ACCEPTED**.
+
+Decision: a monster is **dormant** (`Monster::awake` false) until it notices the player, and stands where it is. Every
+0.25 s, a dormant monster wakes if it **hears** the player, within `hear_distance` (12 m) in a straight line and with
+a path of the navigation mesh at most twice as long, or **sees** them, within `sight_distance` (40 m), with a ray from
+its eyes to theirs that no wall, obstacle, chest or closed door stops, whichever way it faces; a hurt monster wakes at
+once. A monster that wakes **alerts** the dormant monsters within `alert_distance` (6 m) that would hear it, by the
+same rule, and those alert others in turn. An awake monster goes for the player as before, and becomes dormant again
+where it stands once the player has been more than `forget_distance` (60 m) away for `forget_time` (30 s). The
+monsters of levels start dormant, facing random directions. Saves keep whether each is awake (saves made before have
+all their monsters awake, as they all went for the player). The `spawn_monster` console command adds monsters, which
+saves keep after those of the level.
+
+Gains:
+
+- The monsters of a large room level no longer all chase the player from anywhere, which with rare doors gathered them
+  at the nearest closed door, and they meet the player in their rooms.
+- Hearing along the mesh keeps a monster behind a wall from waking when the way around is long, and closed doors keep
+  out both sound and sight, so doors matter.
+- Groups wake together, and hurting one monster brings its neighbours.
+- Dormant monsters don't search paths to the player: 4 times a second, each within 40 m of the player casts a ray, and
+  each within 12 m searches a short path.
+
+Rejected alternatives:
+
+- **Waking by distance only**: monsters behind walls would wake and walk the long way around.
+- **A field of view**: lets the player sneak up from behind, but makes the facing matter for play; a clear line is
+  enough for now.
+- **Alerts that don't chain**: a group could be woken only partly; chaining can wake a dense area at once, which is
+  rare with 10 monsters.
+- **Dormant monsters out of the crowd**: a smaller crowd, but the player could no longer push them, nor they keep
+  apart, and they would need adding back when they wake.
+- **A save that lists added monsters among those of the level**: a level whose data files changed its number of
+  monsters would take saved ones for added ones; a separate list keeps them apart.
+
+Drawbacks:
+
+- Monsters see in all directions, also through each other and over ramps, which don't stop rays.
+- A monster stays awake until the player has been away for long, also if it lost sight of them nearby.
+- Hearing and alerts take a path search each, up to 4 times a second per monster near the player, which a very dense
+  level may feel.
+- The crowd has room for 32 living monsters more than a level starts with, so later spawning is limited.

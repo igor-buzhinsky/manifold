@@ -41,6 +41,15 @@ World empty_world() {
 /// A wall along y at x = 0 across the whole level, which splits it into two halves.
 Obstacle dividing_wall() { return {.base_center = {0.0f, 0.0f, 0.0f}, .half_size = {0.2f, 10.0f}, .height = 3.0f}; }
 
+/// Sight through everything, so that monsters within MonsterConfig::sight_distance of the player wake at once, for
+/// tests of how awake monsters move.
+bool sees_all(const glm::vec3& /*from*/, const glm::vec3& /*to*/) { return true; }
+const SightTest kSeesAll = sees_all;
+
+/// Sight that nothing reaches, so that monsters wake only by hearing, alerts and hurts.
+bool sees_nothing(const glm::vec3& /*from*/, const glm::vec3& /*to*/) { return false; }
+const SightTest kSeesNothing = sees_nothing;
+
 /// The player's body, standing at `feet`.
 VerticalCylinder player_at(const glm::vec3& feet) { return {.base = feet, .radius = 0.6f, .height = 1.8f}; }
 
@@ -53,7 +62,7 @@ float gap(const Monster& monster, const VerticalCylinder& player) {
 void run(
     Monsters& monsters, const VerticalCylinder& player, float seconds, const std::function<void()>& check = [] {}) {
     for (int frame = 0; frame < static_cast<int>(std::lround(seconds / kFrame)); ++frame) {
-        monsters.update(kFrame, player);
+        monsters.update(kFrame, player, kSeesAll);
         check();
     }
 }
@@ -354,9 +363,9 @@ TEST(MonstersTest, AHurtMonsterLosesHitPointsAndShowsWhiteForAWhile) {
     EXPECT_TRUE(monster.alive());
     EXPECT_FLOAT_EQ(monster.hit_flash, kMonsterHitFlash);
     const VerticalCylinder player = player_at({-5.0f, 0.0f, 0.0f});
-    monsters.update(0.1f, player);
+    monsters.update(0.1f, player, kSeesAll);
     EXPECT_NEAR(monster.hit_flash, kMonsterHitFlash - 0.1f, 1e-6f);
-    monsters.update(0.15f, player);
+    monsters.update(0.15f, player, kSeesAll);
     EXPECT_EQ(monster.hit_flash, 0.0f);
     EXPECT_THROW(monsters.hurt(1, 1), std::out_of_range);
 }
@@ -417,7 +426,7 @@ TEST(MonstersTest, StoppedMonstersStandStillUntilTheNextUpdate) {
     EXPECT_EQ(monsters.monsters()[0].velocity, glm::vec3(0.0f));
     const glm::vec3 stopped = monsters.monsters()[0].position;
     // It starts again from rest: after a frame it walks much slower than before, which it would go on at otherwise.
-    monsters.update(kFrame, player);
+    monsters.update(kFrame, player, kSeesAll);
     EXPECT_LT(glm::length(monsters.monsters()[0].velocity), 0.5f);
     run(monsters, player, 1.0f);
     EXPECT_LT(monsters.monsters()[0].position.x, stopped.x - 1.0f);
@@ -436,7 +445,7 @@ TEST(MonstersTest, AMonsterInThePlayersBodyIsMovedOutOfIt) {
     // Under a player who jumped, say: the monster doesn't come so near itself.
     Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {0.5f, 0.0f, 0.0f}}});
     const VerticalCylinder player = player_at({0.0f, 0.0f, 0.3f});
-    monsters.update(kFrame, player);
+    monsters.update(kFrame, player, kSeesAll);
     ASSERT_LT(gap(monsters.monsters()[0], player), -0.4f);
     monsters.move_out_of(player);
     EXPECT_GE(gap(monsters.monsters()[0], player), -1e-3f);
@@ -475,7 +484,7 @@ TEST(MonstersTest, AMonsterNearAMovingPlayerBehindAWallComesAroundIt) {
         time += kFrame;
         // At up to 3 m/s: 6 cm per frame.
         const VerticalCylinder player = player_at({0.0f, 0.3f * std::sin(time * 10.0f), 0.0f});
-        monsters.update(kFrame, player);
+        monsters.update(kFrame, player, kSeesAll);
         monsters.move_out_of(player);
         nearest = std::min(nearest, gap(monsters.monsters()[0], player));
     }
@@ -525,6 +534,164 @@ TEST(MonstersTest, APushedMonsterStaysOnTheMesh) {
 }
 
 // Most tests of Game use a level without monsters.
+/// A level 80 x 80 m and 10 m high, centered on the origin, for monsters that hear and see far.
+World large_world() {
+    return World({.x_min = -40.0f, .x_max = 40.0f, .y_min = -40.0f, .y_max = 40.0f, .height = 10.0f});
+}
+
+/// Runs `monsters` for `seconds` with `sees`, see run().
+void run_seeing(Monsters& monsters, const VerticalCylinder& player, float seconds, const SightTest& sees) {
+    for (int frame = 0; frame < static_cast<int>(std::lround(seconds / kFrame)); ++frame) {
+        monsters.update(kFrame, player, sees);
+    }
+}
+
+TEST(MonstersTest, ADormantMonsterStandsUntilItSeesThePlayer) {
+    Monsters monsters(large_world(), MonsterConfig{},
+                      std::vector<MonsterSpawn>{{.position = {20.0f, 0.0f, 0.0f}, .facing = 1.0f}});
+    const VerticalCylinder player = player_at({0.0f, 0.0f, 0.0f});
+    ASSERT_FALSE(monsters.monsters()[0].awake);
+    EXPECT_EQ(monsters.monsters()[0].facing, 1.0f);
+    const glm::vec3 start = monsters.monsters()[0].position;
+    run_seeing(monsters, player, 2.0f, kSeesNothing);
+    EXPECT_FALSE(monsters.monsters()[0].awake);
+    EXPECT_EQ(monsters.monsters()[0].position, start);
+    EXPECT_EQ(monsters.monsters()[0].facing, 1.0f);
+    // It looks from its eyes to the player's.
+    std::vector<std::pair<glm::vec3, glm::vec3>> looks;
+    run_seeing(monsters, player, 1.0f, [&looks](const glm::vec3& from, const glm::vec3& to) {
+        looks.emplace_back(from, to);
+        return true;
+    });
+    ASSERT_EQ(looks.size(), 1U);
+    EXPECT_EQ(looks[0].first, start + glm::vec3(0.0f, 0.0f, kMonsterEyeHeight * MonsterConfig{}.height));
+    EXPECT_EQ(looks[0].second, glm::vec3(0.0f, 0.0f, kMonsterEyeHeight * player.height));
+    EXPECT_TRUE(monsters.monsters()[0].awake);
+    EXPECT_LT(monsters.monsters()[0].position.x, 19.0f);
+}
+
+TEST(MonstersTest, DormantMonstersLookOutOnlyNowAndThen) {
+    Monsters monsters(large_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {20.0f, 0.0f, 0.0f}}});
+    int looks = 0;
+    run_seeing(monsters, player_at({0.0f, 0.0f, 0.0f}), 1.0f, [&looks](const glm::vec3&, const glm::vec3&) {
+        ++looks;
+        return false;
+    });
+    EXPECT_EQ(looks, static_cast<int>(std::lround(1.0f / kMonsterSenseInterval)));
+}
+
+TEST(MonstersTest, AMonsterSeesOnlyWithinItsSightDistance) {
+    for (const float x : {35.0f, 39.0f}) {
+        Monsters monsters(large_world(), MonsterConfig{},
+                          std::vector<MonsterSpawn>{{.position = {x, 0.0f, 0.0f}}, {.position = {-x, 0.0f, 0.0f}}});
+        // The player 5 m from the middle: one monster within 40 m, the other beyond.
+        run_seeing(monsters, player_at({5.0f, 0.0f, 0.0f}), 0.1f, kSeesAll);
+        EXPECT_TRUE(monsters.monsters()[0].awake) << x;
+        EXPECT_FALSE(monsters.monsters()[1].awake) << x;
+    }
+}
+
+TEST(MonstersTest, AMonsterHearsThePlayerNearbyIfTheWayIsntTooLong) {
+    // Through the door in the middle of the wall at y = 0, 8 m away from both: about 16.5 m, more than twice 6 m and
+    // less than twice 12 m, though the player is only 4 m away in a straight line.
+    for (const float hear_distance : {12.0f, 6.0f}) {
+        MonsterConfig config;
+        config.hear_distance = hear_distance;
+        Monsters monsters(world_with_door(), config, std::vector<MonsterSpawn>{{.position = {8.0f, -2.0f, 0.0f}}});
+        run_seeing(monsters, player_at({8.0f, 2.0f, 0.0f}), 0.1f, kSeesNothing);
+        EXPECT_EQ(monsters.monsters()[0].awake, hear_distance == 12.0f) << hear_distance;
+    }
+    // Nor through a closed door, nor beyond the distance.
+    Monsters behind_door(world_with_door(), MonsterConfig{},
+                         std::vector<MonsterSpawn>{{.position = {0.0f, -2.0f, 0.0f}}});
+    behind_door.set_door_passable(0, false);
+    run_seeing(behind_door, player_at({0.0f, 2.0f, 0.0f}), 0.1f, kSeesNothing);
+    EXPECT_FALSE(behind_door.monsters()[0].awake);
+    Monsters far(large_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {13.0f, 0.0f, 0.0f}}});
+    run_seeing(far, player_at({0.0f, 0.0f, 0.0f}), 0.1f, kSeesNothing);
+    EXPECT_FALSE(far.monsters()[0].awake);
+    Monsters near(large_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {11.0f, 0.0f, 0.0f}}});
+    run_seeing(near, player_at({0.0f, 0.0f, 0.0f}), 0.1f, kSeesNothing);
+    EXPECT_TRUE(near.monsters()[0].awake);
+}
+
+TEST(MonstersTest, AWakingMonsterAlertsThoseNearItInTurn) {
+    // A line of monsters 5 m apart, alerted within 6 m, then one 7 m further, and the player far away.
+    Monsters monsters(large_world(), MonsterConfig{},
+                      std::vector<MonsterSpawn>{{.position = {-30.0f, 0.0f, 0.0f}},
+                                                {.position = {-25.0f, 0.0f, 0.0f}},
+                                                {.position = {-20.0f, 0.0f, 0.0f}},
+                                                {.position = {-13.0f, 0.0f, 0.0f}}});
+    monsters.wake(0);
+    EXPECT_TRUE(monsters.monsters()[0].awake);
+    EXPECT_TRUE(monsters.monsters()[1].awake);
+    EXPECT_TRUE(monsters.monsters()[2].awake);
+    EXPECT_FALSE(monsters.monsters()[3].awake);
+}
+
+TEST(MonstersTest, AHurtMonsterWakesAndAlertsOthers) {
+    Monsters monsters(
+        large_world(), MonsterConfig{},
+        std::vector<MonsterSpawn>{{.position = {-30.0f, 0.0f, 0.0f}}, {.position = {-26.0f, 0.0f, 0.0f}}});
+    monsters.hurt(0, 10);
+    EXPECT_TRUE(monsters.monsters()[0].awake);
+    EXPECT_TRUE(monsters.monsters()[1].awake);
+    // A dead monster isn't awake.
+    monsters.hurt(1, 1000);
+    EXPECT_FALSE(monsters.monsters()[1].awake);
+}
+
+TEST(MonstersTest, AMonsterForgetsAPlayerFarAwayForLong) {
+    MonsterConfig config;
+    config.forget_distance = 20.0f;
+    config.forget_time = 2.0f;
+    config.speed = 0.01f;  // So that it stays far.
+    Monsters monsters(large_world(), config,
+                      std::vector<MonsterSpawn>{{.position = {-30.0f, 0.0f, 0.0f}, .awake = true}});
+    run_seeing(monsters, player_at({0.0f, 0.0f, 0.0f}), 1.5f, kSeesNothing);
+    EXPECT_TRUE(monsters.monsters()[0].awake);
+    // Coming nearer for a moment starts the time again.
+    run_seeing(monsters, player_at({-15.0f, 0.0f, 0.0f}), 0.1f, kSeesNothing);
+    run_seeing(monsters, player_at({0.0f, 0.0f, 0.0f}), 1.5f, kSeesNothing);
+    EXPECT_TRUE(monsters.monsters()[0].awake);
+    run_seeing(monsters, player_at({0.0f, 0.0f, 0.0f}), 0.6f, kSeesNothing);
+    EXPECT_FALSE(monsters.monsters()[0].awake);
+    // Dormant, it stops.
+    run_seeing(monsters, player_at({0.0f, 0.0f, 0.0f}), 1.0f, kSeesNothing);
+    EXPECT_EQ(monsters.monsters()[0].velocity, glm::vec3(0.0f));
+}
+
+TEST(MonstersTest, MonstersCanBeAddedWhileTheCrowdHasRoom) {
+    Monsters monsters(large_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {0.0f, 0.0f, 0.0f}}});
+    EXPECT_EQ(monsters.spawn_count(), 1U);
+    for (std::size_t i = 0; i < kMaxAddedMonsters; ++i) {
+        const float x = -35.0f + (2.0f * static_cast<float>(i));
+        EXPECT_EQ(monsters.add({.position = {x, 20.0f, 0.0f}, .facing = 0.5f, .awake = i == 0}), i + 1);
+    }
+    EXPECT_EQ(monsters.monsters().size(), kMaxAddedMonsters + 1);
+    EXPECT_EQ(monsters.spawn_count(), 1U);
+    const Monster& added = monsters.monsters()[1];
+    EXPECT_LT(glm::distance(added.position, glm::vec3(-35.0f, 20.0f, 0.0f)), 0.1f);
+    EXPECT_EQ(added.facing, 0.5f);
+    EXPECT_TRUE(added.awake);
+    EXPECT_FALSE(monsters.monsters()[2].awake);
+    EXPECT_EQ(added.hp, MonsterConfig{}.max_hp);
+    EXPECT_THROW(monsters.add({.position = {0.0f, -20.0f, 0.0f}}), std::length_error);
+    // A dead monster leaves room.
+    monsters.hurt(0, 1000);
+    EXPECT_EQ(monsters.add({.position = {0.0f, -20.0f, 0.0f}}), kMaxAddedMonsters + 1);
+}
+
+TEST(MonstersTest, APlacedMonsterIsAwakeAsPlaced) {
+    Monsters monsters(large_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {0.0f, 0.0f, 0.0f}}});
+    monsters.place(0, {.position = {5.0f, 0.0f, 0.0f}, .hp = 50, .awake = true});
+    EXPECT_TRUE(monsters.monsters()[0].awake);
+    monsters.place(0, {.position = {5.0f, 0.0f, 0.0f}, .hp = 50, .awake = false});
+    EXPECT_FALSE(monsters.monsters()[0].awake);
+    monsters.place(0, {.position = {5.0f, 0.0f, 0.0f}, .hp = 0, .awake = true});
+    EXPECT_FALSE(monsters.monsters()[0].awake);
+}
+
 GameConfig config_with_monsters(int count) {
     GameConfig config;
     config.level.debug.monster_count = count;
@@ -1170,6 +1337,70 @@ TEST(GameBurningHandsTest, ADoorClosesWhereAKilledMonsterStood) {
         ASSERT_TRUE(game.cast(Spell::kBurningHands));
     }
     EXPECT_TRUE(game.set_door_open(0, false));
+}
+
+TEST(GameMonstersTest, AClosedDoorHidesThePlayerFromAMonster) {
+    // Behind the door, beyond hearing, in sight once the door opens.
+    Level level = make_door_level();
+    level.monsters = {{.position = {0.0f, 6.0f, 0.0f}}};
+    GameConfig config;
+    config.monsters.hear_distance = 2.0f;
+    Game game(config, std::move(level));
+    game.update({}, 0.5f);
+    EXPECT_FALSE(game.monsters()[0].awake);
+    ASSERT_TRUE(game.set_door_open(0, true));
+    game.update({}, Door::kMoveTime / 2.0f);
+    EXPECT_FALSE(game.monsters()[0].awake);
+    game.update({}, Door::kMoveTime);
+    game.update({}, kMonsterSenseInterval);
+    EXPECT_TRUE(game.monsters()[0].awake);
+}
+
+TEST(GameMonstersTest, AddedMonstersAreSavedAndLoaded) {
+    // A level without monsters builds its mesh for the first one.
+    Game game(GameConfig{}, 1, LayoutKind::kDebug);
+    ASSERT_EQ(game.nav_mesh(), nullptr);
+    const glm::vec3 start = game.player().position();
+    EXPECT_FALSE(game.spawn_monster(start + glm::vec3(0.0f, 0.0f, 50.0f), false).has_value());
+    const std::optional<std::size_t> first = game.spawn_monster(start + glm::vec3(10.0f, 0.0f, 0.0f), false);
+    ASSERT_EQ(first, std::optional<std::size_t>(0));
+    ASSERT_NE(game.nav_mesh(), nullptr);
+    EXPECT_EQ(game.spawn_monster(start + glm::vec3(-10.0f, 0.0f, 0.0f), true), std::optional<std::size_t>(1));
+    // It faces the player.
+    const glm::vec2 to_player = glm::vec2(start) - glm::vec2(game.monsters()[0].position);
+    EXPECT_NEAR(game.monsters()[0].facing, std::atan2(to_player.y, to_player.x), 1e-4f);
+    EXPECT_FALSE(game.monsters()[0].awake);
+    EXPECT_TRUE(game.monsters()[1].awake);
+
+    const SavedGame save = game.progress_save();
+    EXPECT_TRUE(save.progress->monsters.empty());
+    ASSERT_EQ(save.progress->added_monsters.size(), 2U);
+    EXPECT_FALSE(save.progress->added_monsters[0].awake);
+    EXPECT_TRUE(save.progress->added_monsters[1].awake);
+    EXPECT_EQ(parse_saved_game(save_to_json(save)), save);
+    Game loaded(GameConfig{}, 2, LayoutKind::kDebug);
+    loaded.load(save);
+    ASSERT_EQ(loaded.monsters().size(), 2U);
+    for (std::size_t i = 0; i < 2; ++i) {
+        EXPECT_LT(glm::distance(loaded.monsters()[i].position, game.monsters()[i].position), 0.01f);
+        EXPECT_EQ(loaded.monsters()[i].facing, game.monsters()[i].facing);
+        EXPECT_EQ(loaded.monsters()[i].awake, game.monsters()[i].awake);
+    }
+}
+
+TEST(GameMonstersTest, AddedMonstersComeAfterThoseOfTheLevel) {
+    Game game(config_with_monsters(2), 1, LayoutKind::kDebug);
+    const std::optional<std::size_t> added =
+        game.spawn_monster(game.player().position() + glm::vec3(0.0f, -3.0f, 0.0f), false);
+    ASSERT_EQ(added, std::optional<std::size_t>(2));
+    game.update({}, kFrame);
+    SavedGame save = game.progress_save();
+    ASSERT_EQ(save.progress->monsters.size(), 2U);
+    ASSERT_EQ(save.progress->added_monsters.size(), 1U);
+    save.progress->added_monsters[0].hp = 25;
+    game.load(save);
+    ASSERT_EQ(game.monsters().size(), 3U);
+    EXPECT_EQ(game.monsters()[2].hp, 25);
 }
 
 }  // namespace

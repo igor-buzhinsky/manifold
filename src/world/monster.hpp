@@ -44,6 +44,23 @@ struct MonsterConfig {
     /// from `min_damage` to `max_damage` to one living character, see apply_monster_attack().
     int min_damage = 3;
     int max_damage = 6;
+    /// How far a dormant monster hears the player, in metres, see Monsters: the player must be this near in a straight
+    /// line, and a path of the mesh from the monster to them at most twice as long, so that a wall between them with a
+    /// door far away muffles the player. The same reach, from a monster that wakes, wakes other dormant monsters, see
+    /// `alert_distance`.
+    float hear_distance = 12.0f;
+    /// How far a dormant monster sees the player, in metres, if nothing is in the way, see Monsters.
+    float sight_distance = 40.0f;
+    /// How far an awake monster must be from the player, in metres, for `forget_time`, to become dormant again where it
+    /// is, see Monsters. At least `hear_distance` and `sight_distance`, so that a monster that just woke doesn't forget
+    /// the player at once.
+    float forget_distance = 60.0f;
+    /// How long the player must stay beyond `forget_distance` from an awake monster for it to become dormant, in
+    /// seconds.
+    float forget_time = 30.0f;
+    /// How far a monster that wakes wakes other dormant monsters, in metres, as hearing does: in a straight line, and
+    /// with a path of the mesh at most twice as long. Those wake others in turn, see Monsters.
+    float alert_distance = 6.0f;
 
     bool operator==(const MonsterConfig&) const = default;
 };
@@ -72,6 +89,10 @@ inline constexpr float kMonsterFacePlayerGap = 2.0f;
 /// Where a monster stands at the start of a level, see Level::monsters.
 struct MonsterSpawn {
     glm::vec3 position{0.0f};  ///< The point between its feet, on a floor.
+    float facing = 0.0f;       ///< Where it faces, see Monster::facing.
+    /// Whether it is awake from the start, see Monster::awake: monsters of levels are dormant, monsters that the
+    /// spawn_monster console command puts may be awake.
+    bool awake = false;
 
     bool operator==(const MonsterSpawn&) const = default;
 };
@@ -97,6 +118,11 @@ struct Monster {
     float facing = 0.0f;
     /// Whether the monster walks rather than stands, see kMonsterWalkSpeed, which tells its animation.
     bool walking = false;
+    /// Whether the monster is awake and goes for the player, rather than dormant, standing where it is, see Monsters.
+    bool awake = false;
+    /// How long an awake monster has been more than MonsterConfig::forget_distance from the player, in seconds, see
+    /// Monsters. Not kept in saves.
+    float far_time = 0.0f;
     /// How long the monster has walked, or stood, in seconds, see `walking`: the time in that animation.
     float animation_time = 0.0f;
     /// How long ago the monster's last attack began, in seconds, infinite if it never attacked: the time in the

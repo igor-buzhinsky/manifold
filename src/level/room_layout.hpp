@@ -232,10 +232,10 @@ std::vector<TileRect> cover_with_rectangles(int width, int height, const std::fu
 /// Each chest is golden or wooden, see choose_chest_look(). Up to `monster_count` monsters stand in the centers of
 /// tiles of rooms other than the one where the player starts, at least `monster_min_start_distance` from the start, one
 /// per tile, on tiles that are not part of a hole in their floor or ceiling, nor the tile of the exit or of a chest,
-/// all such tiles with the same chance. The player starts in the center of a random tile, facing a
-/// random direction, and the exit is in the center of a random tile of another layer, see plan_layers(). The level info
-/// tells how tiles map to world coordinates, where the player starts and where the exit is, how many openings have
-/// doors, where the chests are, how many monsters there are, and draws the plan, see draw_plan().
+/// all such tiles with the same chance, facing a random direction. The player starts in the center of a random tile,
+/// facing a random direction, and the exit is in the center of a random tile of another layer, see plan_layers(). The
+/// level info tells how tiles map to world coordinates, where the player starts and where the exit is, how many
+/// openings have doors, where the chests are, how many monsters there are, and draws the plan, see draw_plan().
 class RoomLayout final : public LevelLayout {
 public:
     /// A layout with the settings `config`, whose torches and chests are chosen with `chances`.

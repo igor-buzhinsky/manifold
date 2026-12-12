@@ -505,8 +505,8 @@ Done:
   theirs. Paths are searched and straightened with Detour.
 - **Monsters**: `monster_count` of them (`data/level_layouts.json`) stand on each level, at least
   `monster_min_start_distance` (8 m) from the start: 10 in the centers of random tiles of rooms other than the start
-  room, one per tile, away from holes, the exit and chests, and 5 at random places on the floor in the debug layout.
-  `Monsters` (`src/nav/monsters.hpp`) moves them as a DetourCrowd along the mesh towards the player, keeping apart
+  room, one per tile, away from holes, the exit and chests, and 5 at random places on the floor in the debug layout,
+  facing random directions. `Monsters` (`src/nav/monsters.hpp`) moves the awake ones (see below) as a DetourCrowd along the mesh towards the player, keeping apart
   from each other, until the gap between their bodies is
   `approach_distance` (0.05 m, about touching); then they stand until it grows by 0.05 m. Within 2 m of the player,
   each walks to its own point beside the player, if it can walk straight there, which follows the player closely, and
@@ -552,14 +552,24 @@ Done:
   Roar" (CC0) from `assets/sounds/monster_hurt/`.
 - **Monster AI switch**: the `monster_ai` console command stops the monsters where they stand (`Monsters::stop()`) and
   keeps them from walking and attacking until it is turned on again (`Game::set_monster_ai()`).
+- **Monsters that wake** (see [DECISIONS.md](DECISIONS.md)): monsters start dormant (`Monster::awake`), standing
+  where they are, so that those of a large room level don't all chase the player at once. Every 0.25 s
+  (`kMonsterSenseInterval`), a dormant monster wakes if it hears the player, within `hear_distance` (12 m) with a path
+  of the mesh at most twice as long, or sees them, within `sight_distance` (40 m) from its eyes to theirs with no
+  wall, obstacle, chest or closed door in the way (`cast_ray()`), or at once if it is hurt. A monster that wakes wakes
+  the dormant ones within `alert_distance` (6 m) that would hear it, and those wake others in turn. An awake monster
+  becomes dormant again once the player has been more than `forget_distance` (60 m) away for `forget_time` (30 s).
+  Saves keep whether each monster is awake.
+- **Added monsters**: `Monsters::add()` adds monsters to those of a level, while the crowd has room for up to 32
+  living ones more, and the `spawn_monster` console command (`Game::spawn_monster()`) puts one in front of the
+  player, dormant or awake, e.g. to see one wake; a level without monsters builds its mesh for it. Saves keep added
+  monsters in `added_monsters`, after those of the level.
 - **God mode**: the `god` console command keeps the party from losing hit points and spells from costing mana
   (`Game::set_god_mode()`). Damage is still drawn, on a copy of the party (`Game::hurt_party()`), so the red flashes
   and the sounds of attacks stay, and so do the random numbers, until a character would have died without god mode.
 
 TODO:
-- Monsters that wake: dormant until they hear the player nearby or see them, alerting dormant monsters near them,
-  and dormant again once the player is far away for a while, so that the monsters of a large room level don't all
-  chase the player at once; then more monsters in room levels, facing random directions at the start.
+- More monsters in room levels, now that they wake only near the player.
 - Non-swimming monsters, which don't enter water, and swimming ones, which are placed only in water and don't leave it,
   instead of monsters that walk on the floor under water.
 - Simple monster AI.

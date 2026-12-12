@@ -56,7 +56,7 @@ struct DebugLayoutConfig {
 ///
 /// - Monsters stand on the floor at random places, at least `monster_min_start_distance` from the start, with
 ///   `monster_clearance` around them free of obstacles on the floor, ramps and each other. A monster that finds no such
-///   place in `max_attempts_per_block` attempts is left out.
+///   place in `max_attempts_per_block` attempts is left out. Each faces a random direction, see MonsterSpawn::facing.
 ///
 /// Everything lies fully inside the bounds, and the start in the center of the level stays free. The level
 /// info lists all obstacles, ceiling blocks, ramps, the exit, the chests and the monsters.

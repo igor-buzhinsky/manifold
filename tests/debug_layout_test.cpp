@@ -1,6 +1,7 @@
 #include "level/debug_layout.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <numbers>
@@ -19,6 +20,7 @@
 #include "level/level.hpp"
 #include "world/chest.hpp"
 #include "world/geometry.hpp"
+#include "world/monster.hpp"
 #include "world/obstacle.hpp"
 #include "world/torch.hpp"
 #include "world/world.hpp"
@@ -298,9 +300,15 @@ TEST(DebugLayoutTest, PlanListsObstaclesCeilingBlocksRampsAndExit) {
 TEST(DebugLayoutTest, MonstersStandOnTheFloorAwayFromTheStartObstaclesRampsAndEachOther) {
     DebugLayoutConfig config = make_config();
     config.monster_count = 5;
+    std::set<float> facings;
     for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
         const Level level = generate(config, seed);
         ASSERT_EQ(level.monsters.size(), 5U) << seed;
+        for (const MonsterSpawn& monster : level.monsters) {
+            EXPECT_LE(std::abs(monster.facing), std::numbers::pi_v<float>);
+            EXPECT_FALSE(monster.awake);
+            facings.insert(monster.facing);
+        }
         const Blocks blocks = split_blocks(level);
         for (std::size_t i = 0; i < level.monsters.size(); ++i) {
             const glm::vec3& position = level.monsters[i].position;
@@ -323,6 +331,8 @@ TEST(DebugLayoutTest, MonstersStandOnTheFloorAwayFromTheStartObstaclesRampsAndEa
             }
         }
     }
+    // They face random directions.
+    EXPECT_GT(facings.size(), static_cast<std::size_t>(4 * kSeeds));
 }
 
 TEST(DebugLayoutTest, MonstersDontChangeTheRestOfTheLevel) {
