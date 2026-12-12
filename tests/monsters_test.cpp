@@ -854,7 +854,7 @@ TEST(GameMonstersTest, ADoorDoesntCloseOnAMonster) {
 }
 
 /// An empty level of 20 x 20 m, 5 m high, with the player at the origin facing +x, and a monster at `monster`. A player
-/// who stands on a monster reaches 3.4 m high.
+/// who stands on a monster reaches 3.3 m high.
 Level open_level(const glm::vec3& monster) {
     return {.layout = LayoutKind::kDebug,
             .world = World({.x_min = -10.0f, .x_max = 10.0f, .y_min = -10.0f, .y_max = 10.0f, .height = 5.0f}),
@@ -1167,8 +1167,12 @@ glm::vec3 on_floor(float distance, float degrees) {
 }
 
 TEST(GameBurningHandsTest, HitsAMonsterNearTheCenterOfTheView) {
-    // Looking straight ahead, over its head, which is just below the eyes.
+    // Looking straight ahead, at its head, which is about as high as the eyes.
     EXPECT_EQ(game_with_monsters_at({{1.5f, 0.0f, 0.0f}}).touched_monster(), std::optional<std::size_t>(0));
+    // Looking up a little, just over its head: the view passes 0.15 m above its top at the front.
+    Game over = game_with_monsters_at({{1.5f, 0.0f, 0.0f}});
+    look(over, 0.15f);
+    EXPECT_EQ(over.touched_monster(), std::optional<std::size_t>(0));
     // Beside the view, which passes beside its body: 1.5 m away, its radius takes up 15.4 degrees seen from the eyes,
     // so with Game::kTouchAimAngle of 15 degrees, its axis may be up to 30.4 degrees off.
     EXPECT_EQ(game_with_monsters_at({on_floor(1.5f, 25.0f)}).touched_monster(), std::optional<std::size_t>(0));
