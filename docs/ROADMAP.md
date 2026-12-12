@@ -505,23 +505,23 @@ Done:
   theirs. Paths are searched and straightened with Detour.
 - **Monsters**: `monster_count` of them (`data/level_layouts.json`) stand on each level, at least
   `monster_min_start_distance` from the start, facing random directions: 5 at random places on the floor in the debug
-  layout (8 m from the start), and 30 in room levels (20 m), in the centers of tiles of rooms other than the start
-  room, one per tile, away from holes, the exit and chests, in groups of 1 to 3 on neighboring tiles of a room. Each
-  group goes into its own part of the level (rooms that openings without doors and holes connect) while there are
-  free ones; a part with the exit is 4 times as likely, one with a golden chest 3 times and one with a wooden chest
-  2 times (see [DECISIONS.md](DECISIONS.md)). `Monsters` (`src/nav/monsters.hpp`) moves the awake ones (see below) as a DetourCrowd
+  layout (8 m from the start), and 30 in room levels (20 m), in the centers of tiles of rooms other than the start room,
+  one per tile, away from holes, the exit and chests, in groups of 1 to 3 on neighboring tiles of a room. Each group
+  goes into its own part of the level (rooms that openings without doors and holes connect) while there are free ones; a
+  part with the exit is 4 times as likely, one with a golden chest 3 times and one with a wooden chest 2 times (see
+  [DECISIONS.md](DECISIONS.md)). `Monsters` (`src/nav/monsters.hpp`) moves the awake ones (see below) as a DetourCrowd
   along the mesh towards the player, keeping apart from each other, until the gap between their bodies is
-  `approach_distance` (0.05 m, about touching); then they stand until it grows by 0.05 m. Within 2 m of the player,
-  each walks to its own point beside the player, if it can walk straight there, which follows the player closely, and
-  no longer keeps apart from the others, only out of them, so that they gather around the player and come up again
-  after a step back. Each has 100 hit points, which Burning Hands takes away (see below). The player
-  collides with their bodies, slides off a monster that they fell onto at `slide_off_speed` (1 m/s), without walking
-  or jumping on it, while it makes way, and pushes monsters out of the way at `push_speed` (0.2 m/s), as far as the
-  mesh lets them go, so that monsters against a wall trap the player. A monster that ends up in the player's body,
-  e.g. under a player who jumped, is moved out of it along the mesh, or, if the mesh keeps it from getting out, e.g.
-  at a wall, back to where it stood before the crowd moved it. Their size, speed and the slopes and steps they
-  walk on are in the `monsters` group of `data/constants.json`. They can't fly or swim: under water, they walk on the
-  floor as on dry ground. A level without monsters builds no mesh.
+  `approach_distance` (0.05 m, about touching); then they stand until it grows by 0.05 m. Within 2 m of the player, each
+  walks to its own point beside the player, if it can walk straight there, which follows the player closely, and no
+  longer keeps apart from the others, only out of them, so that they gather around the player and come up again after a
+  step back. Each has 100 hit points, which Burning Hands takes away (see below). The player collides with their bodies,
+  slides off a monster that they fell onto at `slide_off_speed` (1 m/s), without walking or jumping on it, while it
+  makes way, and pushes monsters out of the way at `push_speed` (0.2 m/s), as far as the mesh lets them go, so that
+  monsters against a wall trap the player. A monster that ends up in the player's body, e.g. under a player who jumped,
+  is moved out of it along the mesh, or, if the mesh keeps it from getting out, e.g. at a wall, back to where it stood
+  before the crowd moved it. Their size, speed and the slopes and steps they walk on are in the `monsters` group of
+  `data/constants.json`. They can't fly or swim: under water, they walk on the floor as on dry ground. A level without
+  monsters builds no mesh.
 - **Monsters attack the party**: a monster whose body comes within `attack_reach` (0.15 m) of the player's,
   horizontally, at heights that overlap, attacks at most once per `attack_interval` (2 s), and hurts a random living
   character by `min_damage` to `max_damage` (3 to 6) hit points, uniformly at random. The picture flashes red as for a

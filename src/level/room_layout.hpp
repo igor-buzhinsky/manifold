@@ -55,8 +55,8 @@ struct RoomLayoutConfig {
     /// How much likelier a group of monsters is in a part of the level with a wooden chest than in one with no chest
     /// and no exit, see RoomLayout. Above 0.
     float monster_wooden_chest_weight = 2.0f;
-    /// How much likelier a group of monsters is in the part of the level with the exit than in one with no chest, see
-    /// RoomLayout. Above 0.
+    /// How much likelier a group of monsters is in the part of the level with the exit than in one with no chest and
+    /// no exit, see RoomLayout. Above 0.
     float monster_exit_weight = 4.0f;
 };
 
