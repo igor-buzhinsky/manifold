@@ -1190,7 +1190,8 @@ Drawbacks:
 
 ## 2026-11-29: Water as one flat surface per level, drawn as fog, with swimming and drowning by breath
 
-Status: **ACCEPTED**. Done in v0.4.
+Status: **ACCEPTED**. Done in v0.4. Since 2026-12-12, the player is 1.7 m tall, so the floating feet are 1.36 m
+deep.
 
 Decision: a level has at most one water surface, a height below which the whole level is water (`Level::water_level`). A
 level gets it with a chance of 30%, at a height drawn uniformly from the bottom of the level to 1 m below the eyes at
@@ -1237,7 +1238,7 @@ Rejected alternatives:
   see-through surface and the exit, which write no depth, would be fogged by what is behind them.
 - **A fog of a fixed color**: it glows in dark levels; the screenshot of Daggerfall is of a lit corridor.
 - **Swimming at the walking speed**: 2.5 m/s is a racing swimmer's speed.
-- **A jump from floating** to get onto ledges: a swimmer can't push off water, and the floating feet are 1.44 m below
+- **A jump from floating** to get onto ledges: a swimmer can't push off water, and the floating feet are 1.36 m below
   the surface, so a jump of 0.5 m wouldn't reach a ledge at the surface anyway.
 - **A draw for each torch** whether it burns under water: a level would mix burning and dark torches of the same flame
   without a reason the player could see.
@@ -1485,7 +1486,8 @@ Drawbacks:
 ## 2026-12-05: The player collides with monsters and pushes them slowly; monsters are moved out of the player
 
 Status: **ACCEPTED**. Since 2026-12-05, monsters stop next to the player rather than 0.5 m away, and the crowd doesn't
-keep them apart near the player, see "Monsters near the player walk to a point beside them" below.
+keep them apart near the player, see "Monsters near the player walk to a point beside them" below. Since 2026-12-12,
+the player is 1.7 m tall, so standing on a monster needs 3.3 m.
 
 Decision: the player collides with the bodies of the monsters, as upright cylinders, in `move_and_slide()`
 (`Blockers::bodies`). The contact with another body pushes sideways, or up onto it where that is shorter, never down. A
@@ -1542,7 +1544,7 @@ Rejected alternatives:
 
 Drawbacks:
 
-- Standing on a monster needs room above it: 3.4 m from the floor for a monster of 1.6 m and the player's 1.8 m, more
+- Standing on a monster needs room above it: 3.3 m from the floor for a monster of 1.6 m and the player's 1.7 m, more
   than the 3 m of a room. Where the ceiling is lower, a player who falls onto a monster, e.g. through a hole, is pushed
   off it at once, as by a contact that only pushes sideways.
 - A monster that the crowd can't move, such as one off the mesh, or one against a wall under a player who lands on it,

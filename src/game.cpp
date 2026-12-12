@@ -84,7 +84,7 @@ Player at_start(PlayerParams params, const Level& level) {
 Level generate_game_level(const LevelConfig& config, std::optional<LayoutKind> layout, const PlayerParams& player,
                           std::uint64_t seed, int level_number) {
     Level level = generate_level(config, layout, player.radius, seed, level_number == 0);
-    const float eye_height = level.player_start.z + player.height - Player::kEyeDepth;
+    const float eye_height = level.player_start.z + player.height - player.eye_depth;
     level.water_level = choose_water_level(config.water, eye_height, seed);
     level.torches_burn_under_water = choose_torches_burn_under_water(config.water, seed);
     return level;

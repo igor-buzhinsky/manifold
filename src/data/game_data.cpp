@@ -479,6 +479,8 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     FieldReader player = file.object("player");
     player.number("radius", game.player.radius, kPositive);
     player.number("height", game.player.height, kPositive);
+    player.number("eye_depth", game.player.eye_depth, kNonNegative);
+    player.check(game.player.eye_depth <= game.player.height, "has an eye_depth above its height");
     player.number("walk_speed", game.walk_speed, kPositive);
     player.number("run_speed", game.run_speed, kPositive);
     float turn_degrees = game.turn_speed / kRadiansPerDegree;

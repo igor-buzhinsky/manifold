@@ -24,12 +24,13 @@
 namespace manifold {
 namespace {
 
-// The tests use an empty debug level, where the player starts at the origin, 1.8 m tall, with the water settings of
-// WaterMovementConfig and DrowningConfig: running ends at 0.9 m of water, swimming starts at 1.44 m, at 1.2 m/s.
+// The tests use an empty debug level, where the player starts at the origin, made 1.8 m tall, with the water settings
+// of WaterMovementConfig and DrowningConfig: running ends at 0.9 m of water, swimming starts at 1.44 m, at 1.2 m/s.
 GameConfig make_config() {
     GameConfig config;
     config.level.debug.obstacle_count = 0;
     config.level.debug.ramp_count = 0;
+    config.player.height = 1.8f;
     config.walk_speed = 2.0f;
     config.run_speed = 4.0f;
     return config;
