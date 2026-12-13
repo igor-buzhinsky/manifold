@@ -282,6 +282,8 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["lighting"]["level_ambient"]["luminance"] = 0.3;
     json["lighting"]["ambient_occlusion"]["enabled"] = false;
     json["lighting"]["ambient_occlusion"]["radius"] = 0.5;
+    json["lighting"]["ambient_occlusion"]["strength"] = 2.5;
+    json["lighting"]["ambient_occlusion"]["bias"] = 0.07;
     json["lighting"]["ambient_occlusion"]["samples"] = 8;
     json["lighting"]["ambient_occlusion"]["divisor"] = 2;
     json["item_piles"]["drop_distance"] = 0.3;
@@ -323,7 +325,8 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_FLOAT_EQ(lights.level_ambient.luminance, 0.3f);
     EXPECT_FALSE(lights.ambient_occlusion.enabled);
     EXPECT_FLOAT_EQ(lights.ambient_occlusion.radius, 0.5f);
-    EXPECT_FLOAT_EQ(lights.ambient_occlusion.strength, 1.5f);
+    EXPECT_FLOAT_EQ(lights.ambient_occlusion.strength, 2.5f);
+    EXPECT_FLOAT_EQ(lights.ambient_occlusion.bias, 0.07f);
     EXPECT_EQ(lights.ambient_occlusion.samples, 8);
     EXPECT_EQ(lights.ambient_occlusion.divisor, 2);
     EXPECT_FLOAT_EQ(game.monsters.stats(MonsterType::kSkeleton).speed, 1.5f);
@@ -411,6 +414,7 @@ TEST(GameDataTest, ListsEveryProblemOfTheConstants) {
     json["lighting"]["level_ambient"]["chance"] = 2;
     json["lighting"]["level_ambient"].erase("luminance");
     json["lighting"]["ambient_occlusion"]["radius"] = 0;
+    json["lighting"]["ambient_occlusion"]["bias"] = -0.01;
     json["lighting"]["ambient_occlusion"]["samples"] = 65;
     json["lighting"]["ambient_occlusion"]["divisor"] = 1.5;
     json["monsters"]["max_slope"] = 0;
@@ -436,6 +440,8 @@ TEST(GameDataTest, ListsEveryProblemOfTheConstants) {
     EXPECT_TRUE(contains(problems, "constants.json: lighting.level_ambient.chance is 2, not a number from 0 to 1"));
     EXPECT_TRUE(contains(problems, "constants.json: lighting.level_ambient.luminance is missing"));
     EXPECT_TRUE(contains(problems, "constants.json: lighting.ambient_occlusion.radius is 0, not a positive number"));
+    EXPECT_TRUE(
+        contains(problems, "constants.json: lighting.ambient_occlusion.bias is -0.01, not a number of 0 or more"));
     EXPECT_TRUE(
         contains(problems, "constants.json: lighting.ambient_occlusion.samples is 65, not an integer from 1 to 64"));
     EXPECT_TRUE(

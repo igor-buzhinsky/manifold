@@ -598,8 +598,9 @@ Done:
   ceilings, and next to obstacles, so that the surfaces of every texture can be told apart in ambient light, which
   comes from all directions. It draws the depth and view-space normals of the world and the doors at a quarter of the
   resolution of the picture in each dimension, tests 16 points in the hemisphere above each pixel within 1 m against
-  the depth, each pixel of a 4 × 4 pattern turning and moving its points by its own amount, and blurs the result over
-  4 × 4 pixels; the lit pass of the world multiplies only the ambient light by it. Monsters, bags and water get none.
+  the depth, each pixel of a 4 × 4 pattern turning and moving its points by its own amount, raises the share that
+  arrives to `strength` (1.5), and blurs the result over 4 × 4 pixels; the lit pass of the world multiplies only the
+  ambient light by it. Monsters, bags and water get none.
   It costs about 0.85 ms a frame at 1600 × 900 on an Intel UHD (TGL GT1), and is left out in levels without ambient
   light, without lighting and for cutaways. Its settings are the `ambient_occlusion` group of `lighting` in
   `data/constants.json`, which the debug overlay changes; the console commands `ao`, `ao_only` and `ao_quality`
