@@ -24,6 +24,7 @@
 #include "level/texture_kind.hpp"
 #include "party/party.hpp"
 #include "party/spells.hpp"
+#include "render/lighting.hpp"
 #include "save/saved_game.hpp"
 #include "test_items.hpp"
 #include "util/asset_mapping.hpp"
@@ -1133,7 +1134,7 @@ std::uint64_t seed_with_ambient(bool ambient) {
     // Bounded, so that a change that gives every level ambient light, or none, fails instead of hanging.
     constexpr std::uint64_t kMaxSeed = 1000;
     for (std::uint64_t seed = 1; seed <= kMaxSeed; ++seed) {
-        if (level_has_ambient_light(seed) == ambient) {
+        if (level_has_ambient_light(seed, LevelAmbientConfig{}.chance) == ambient) {
             return seed;
         }
     }

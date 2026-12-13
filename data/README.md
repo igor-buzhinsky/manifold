@@ -103,8 +103,8 @@ here doesn't break them, except a test that these files load without problems or
     `range` of each `torch` and of the `exit`, the `fade_distance` over which lights fade out before they are left out,
     and the `level_ambient` light: the `chance` that a level has it, its `luminance`, and the `min_texture_contrast`
     below which a level never has it, since all surfaces of a texture of little contrast look alike in it (see
-    `texture_contrast()` in `src/render/texture_image.hpp`; `level_info` shows the contrast of a level's texture, and
-    the level textures have from about 0.6 to 30). The debug overlay changes the
+    `texture_contrast()` in `src/render/texture_image.hpp`; `level_info` shows the contrast of a level's texture: plain
+    plaster has about 1, and bricks mostly from 3 to 15). The debug overlay changes the
     lights while the game runs, and its Reset lights button puts back these values.
 
 Unlike `items.json`, `spells.json`, `level_layouts.json` and `constants.json` must be complete and right: each field

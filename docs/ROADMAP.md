@@ -181,7 +181,7 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   ambient light of the hue of the level's texture (its mean linear color scaled to a set luminance, so that
   light and dark textures give equally bright light), which lights the level with no visible source.
   `level_info` shows it. Since v0.5, levels whose texture has little contrast have none, see "Ambient light by
-  texture contrast" there.
+  texture contrast" in v0.5.
 - **Faster collision**: the world sorts its obstacles, ramps and doors into grids of 2 m cells (`SpatialGrid`), and
   collision tests only those in the cells under the player, instead of all of them (about 12k obstacles and 660
   doors in room levels; 1.7k to 2.9k obstacles since v0.4, see Faster rendering). A move takes about 0.5 µs instead of

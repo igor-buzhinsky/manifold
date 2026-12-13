@@ -38,7 +38,8 @@ TEST(LightingTest, LevelAmbientIsNoneOrTextureHueForAboutHalfOfSeeds) {
     for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
         const glm::vec3 ambient = level_ambient(seed, color, kContrasty);
         EXPECT_EQ(level_ambient(seed, color, kContrasty), ambient) << "seed " << seed;
-        EXPECT_EQ(level_has_ambient_light(seed), ambient != glm::vec3(0.0f)) << "seed " << seed;
+        EXPECT_EQ(level_has_ambient_light(seed, LevelAmbientConfig{}.chance), ambient != glm::vec3(0.0f))
+            << "seed " << seed;
         if (ambient == glm::vec3(0.0f)) {
             continue;
         }

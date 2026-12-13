@@ -41,14 +41,14 @@ std::optional<Image> load_level_texture(const std::filesystem::path& path);
 glm::vec3 mean_linear_color(const Image& image);
 
 /// Width and height, in pixels, of the copy of a texture whose lightness texture_contrast() measures.
-constexpr int kContrastImageSize = 32;
+inline constexpr int kContrastImageSize = 32;
 
 /// The contrast of a texture of a level as seen from a few metres away: the standard deviation of the lightness (CIE
 /// L*, from 0 for black to 100 for white) of its pixels, after scaling it to kContrastImageSize x kContrastImageSize
 /// pixels with downscale(). Scaling averages out fine noise, such as that of grass, dirt and plaster, which mipmaps
 /// blur at a distance, but keeps larger patterns, such as bricks and the gaps between them. A texture of a single color
-/// has none; one of black and white halves has 50. The level textures of the game have from about 0.6 to 30. Opacity is
-/// ignored.
+/// has none; one of black and white halves has 50. Plain plaster has about 1, and bricks mostly from 3 to 15. The
+/// colors are those that downscale() gives, which weighs them by their opacity; the opacity of the result is not used.
 ///
 /// \return The contrast, or 0 for an empty image.
 float texture_contrast(const Image& image);
