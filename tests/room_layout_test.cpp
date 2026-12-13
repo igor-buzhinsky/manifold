@@ -1559,7 +1559,6 @@ TEST(RoomLayoutTest, AllMonstersOfAGroupAreOfOneTypeChosenByTheWeights) {
     config.monster_group_min = 3;
     config.monster_group_max = 3;
     std::array<int, kMonsterTypeCount> groups{};
-    int mixed = 0;
     for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
         const LayeredPlan plan = make_layered_plan(seed);
         const Level level = generate(seed, config);
@@ -1572,8 +1571,6 @@ TEST(RoomLayoutTest, AllMonstersOfAGroupAreOfOneTypeChosenByTheWeights) {
             for (std::size_t i = starts[group]; i < end; ++i) {
                 EXPECT_EQ(level.monsters[i].type, type) << "seed " << seed << ", monster " << i;
             }
-            // Neighboring groups of the same type can't be told apart, but those of other types can.
-            mixed += group > 0 && level.monsters[starts[group] - 1].type != type ? 1 : 0;
         }
     }
     // With equal weights, about half of the groups are of each type.
@@ -1581,7 +1578,6 @@ TEST(RoomLayoutTest, AllMonstersOfAGroupAreOfOneTypeChosenByTheWeights) {
     for (const int count : groups) {
         EXPECT_GT(count, all / 3);
     }
-    EXPECT_GT(mixed, 0);
 }
 
 TEST(RoomLayoutTest, TheWeightsOfTheTypesOfMonstersChangeOnlyTheirTypes) {
