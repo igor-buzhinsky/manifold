@@ -316,10 +316,10 @@ faster rendering, and Windows support. Done:
   shows the player's position, view, velocity, whether they stand on the ground, noclip and Levitate; `level_info` no
   longer shows the player.
 - **Mouse look** (see [DECISIONS.md](DECISIONS.md)): M turns it on and off while playing, and the `mouse_look` setting,
-  `false` in the game's `settings.json` (`true` since 2026-12-13), says how the game starts; `mouse_sensitivity` is in degrees per unit of mouse
-  motion. While it is on, SDL's relative mouse mode hides the pointer and keeps it in the window, mouse motion turns the
-  view (`mouse_look_rotation()`, `PlayerInput::mouse_rotation`) within the same 40° (now 45°) of pitch, and a left click
-  activates at the center, as E does. Menus, the console and the debug overlay pause it, since they need the pointer.
+  `false` in the game's `settings.json` (`true` since v0.5), says how the game starts; `mouse_sensitivity` is in degrees
+  per unit of mouse motion. While it is on, SDL's relative mouse mode hides the pointer and keeps it in the window,
+  mouse motion turns the view (`mouse_look_rotation()`, `PlayerInput::mouse_rotation`) within the same 40° (now 45°)
+  of pitch, and a left click activates at the center, as E does. Menus, the console and the debug overlay pause it, since they need the pointer.
   Runs with `--exec` or `--screenshot` start with it off.
 - **Items and the party's inventory** (see [DECISIONS.md](DECISIONS.md)): `data/items.json` lists the kinds of items
   (`ItemCatalog`), each with a name, a value hidden from the player, a weight in grams and a chance, and `ITEM_ICONS` of
@@ -607,6 +607,9 @@ Done:
   inspect it. It replaces the exclusion of textures by measures of their images (`texture_contrast()` and
   `texture_horizontal_lines()`, first in this version), which left ambient light to about 16% of levels; the chance
   of ambient light (0.5) and its luminance stay in the `level_ambient` group.
+- **Mouse look on by default** (see [DECISIONS.md](DECISIONS.md)): the `mouse_look` setting is `true` in the game's
+  `settings.json` and in `Settings`, so the game starts with mouse look on; M still turns it off. Runs with `--exec` or
+  `--screenshot` still start with it off, and the movement simulation and the tests don't read the settings.
 
 TODO:
 - More monsters in room levels, now that they wake only near the player.

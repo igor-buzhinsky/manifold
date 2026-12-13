@@ -745,7 +745,8 @@ Gains:
 
 - Turning and looking with the mouse is faster and finer than with the arrow keys, as players of first-person games
   expect, while the keys still work, also together with the mouse.
-- With it off, as by default, the pointer stays free for activating what it points at anywhere in the view, as before.
+- With it off, as by default then, the pointer stays free for activating what it points at anywhere in the view, as
+  before.
 - A click with mouse look on does what it would do in most first-person games, at the crosshair, rather than nothing.
 - Pausing rather than turning it off means a quick look at the debug overlay or a menu doesn't need M again.
 - Scripted runs don't take the mouse from the desktop, as they don't take the screen.
