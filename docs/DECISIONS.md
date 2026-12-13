@@ -889,7 +889,7 @@ Drawbacks:
 ## 2026-11-27: Game settings in strict JSON files of `data/`, with defaults in code for tests
 
 Status: **ACCEPTED**. Done in v0.4. In v0.5, the luminance of the levels' ambient light became the `level_ambient`
-group, with the chance of ambient light and the least contrast of a texture for it.
+group, with the chance of ambient light and the least horizontal lines and contrast of a texture for it.
 
 Decision: the settings that are worth tuning move from code into three files of `data/`, next to `items.json`:
 `spells.json` (the name, cost and duration of each spell, by its key; since Mass Heal, a spell that takes effect at
@@ -2077,8 +2077,8 @@ Drawbacks:
 Status: **ACCEPTED**.
 
 Decision: a level never has ambient light, whatever its seed, if its texture shows horizontal lines less strongly than
-`min_horizontal_lines` (0.33) or has less contrast than `min_texture_contrast` (2.2), both of the `level_ambient` group of
-`data/constants.json`. Both are measured from the image when the level starts:
+`min_horizontal_lines` (0.33) or has less contrast than `min_texture_contrast` (2.2), both of the `level_ambient` group
+of `data/constants.json`. Both are measured from the image when the level starts:
 
 - `texture_horizontal_lines()`: for each row of pixels, the mean difference of lightness (CIE L*) to the row below
   (the last row to the first, as the texture repeats); then the standard deviation of these means over the rows,
@@ -2123,7 +2123,8 @@ Drawbacks:
 - The measure depends on how a texture is turned: walls show textures upright, so it measures what walls show, but a
   texture with lines only across its columns would count as without lines.
 - It misses some. Two red bricks with large blocks and thin light joints (Brick_01 and Brick_02 of the second pack)
-  and two metal textures with blotches (Metal_01 and Metal_02) look flat in ambient light but keep it, since they have
-  strong horizontal lines; nothing measured set them apart from good textures. 8 bricks and 7 tiles with faint joints
-  lose it.
+  look flat in ambient light but keep it, since they have strong horizontal lines (1.7), and nothing measured set them
+  apart from good bricks. Two metal textures with blotches (Metal_01 and Metal_02) keep it too, being just above the
+  threshold (0.38 and 0.35). 8 bricks and 7 tiles with faint joints lose it.
+- A level whose texture can't be loaded, and is plain grey, never has ambient light, while half of them had it.
 - The thresholds were chosen by eye, which is a matter of taste.

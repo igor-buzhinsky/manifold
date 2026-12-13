@@ -436,6 +436,8 @@ private:
 void start_level(std::optional<manifold::Renderer>& renderer, const manifold::Game& game, manifold::ViewSettings& view,
                  const manifold::AssetMapping& assets, const manifold::MonsterArts& monsters) {
     const manifold::Image texture = load_texture_of_level(game, assets);
+    // The plain grey texture of a level whose texture can't be loaded has no contrast, so such a level has no ambient
+    // light.
     view.level_texture = {.color = manifold::mean_linear_color(texture),
                           .contrast = manifold::texture_contrast(texture),
                           .horizontal_lines = manifold::texture_horizontal_lines(texture)};
