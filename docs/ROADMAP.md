@@ -534,8 +534,8 @@ Done:
   landing. Monsters don't attack a player who flies with noclip. Saves keep the time until each monster's next attack.
 - Saves keep where the monsters are and their hit points. The console commands `monster_info` and `navmesh` show them
   and their navigation mesh.
-- **Types of monsters** (see [DECISIONS.md](DECISIONS.md)): skeletons and zombies (`MonsterType`), so far only zombies
-  in the debug layout. Each type has its own sprites and `MonsterStats` (`types` of `monsters` in
+- **Types of monsters** (see [DECISIONS.md](DECISIONS.md)): skeletons and zombies (`MonsterType`), in groups of one type
+  in room levels (`monster_type_weights`). Each type has its own sprites and `MonsterStats` (`types` of `monsters` in
   `data/constants.json`): height (1.7 m, and 1.47 m for a zombie, which has no head), speed, acceleration, hit points,
   time between attacks and damage; the radius, the navigation mesh, made for 1.7 m, hearing and sight are the same for
   all. Saves keep the type of each monster (saves without it give the monsters of a level the types of their spawns, and
@@ -641,8 +641,7 @@ TODO:
     but a hurt monster only flashes white, and a dead one disappears after the flash.
   - **More types of monsters** with pictures and strengths of their own, from the other models of Flare (goblin,
     minotaur, ...) and elsewhere, also of other sizes, which need a navigation mesh for each size of body, and recolored
-    versions of one type, such as the dark zombie of Flare, by parameters of its JSON file. Zombies in room levels too,
-    and sounds of their own.
+    versions of one type, such as the dark zombie of Flare, by parameters of its JSON file.
   - **An attack that hurts in the middle of its swing**, not at its start, and is seen from all sides.
 - 3D objects
   - **Static 3D props** loaded from glTF, with simple collision shapes (boxes, cylinders, hulls): furniture and

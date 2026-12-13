@@ -152,18 +152,20 @@ screen turns red for a moment when a landing hurts, the more the worse the damag
 more than the hit points left.
 
 Monsters, thirty in a room level in groups of one to three, likelier near chests and the exit and none within 20 m of
-the start, stand dormant where they are until they notice the party: they hear it within 12 m, if the way to it isn't
-more than twice as long, e.g. around a wall, and they see it within 40 m, unless a wall or a closed door is in the way.
-A monster that notices the party, or that the party hurts, wakes those within 6 m of it, which wake others in turn.
-Awake monsters walk up to the party, and become dormant again where they are once the party has been more than 60 m away
-for 30 seconds. Each one that is close enough to touch the party, at the same height, attacks it once every 2 seconds,
-taking 3 to 6 hit points from a random living character. The screen turns red for a moment then too, with the sound of a
-strike. Walking away is faster than monsters walk, and a monster doesn't reach a party that stands on its head or flies
-above it, but it walks on the floor under water, so it reaches a party that swims in shallow water. Water slows
-monsters down in the proportion that it slows the party's walking: from their speed on dry ground to 48% of it where the
-water reaches their shoulders, from 2 m/s to 0.96 m/s, and no further in deeper water. A monster that the party kills
-with Burning Hands (see [Spells](#spells)) is gone, also from the saves made later. Restart last level brings it back,
-since it loads the save of the start of the level.
+the start, are skeletons and headless zombies: the monsters of a group are all of one type, and about half of the
+groups are zombies. They stand dormant where they are until they notice the party: they hear it within 12 m, if the way
+to it isn't more than twice as long, e.g. around a wall, and they see it within 40 m, unless a wall or a closed door is
+in the way. A monster that notices the party, or that the party hurts, wakes those within 6 m of it, which wake others
+in turn. Awake monsters walk up to the party, and become dormant again where they are once the party has been more than
+60 m away for 30 seconds. Each one that is close enough to touch the party, at the same height, attacks it, taking hit
+points from a random living character: a skeleton 3 to 6 once every 2 seconds, with the sound of a strike, and a zombie
+3 to 5 once every 2.5 seconds, with a growl. The screen turns red for a moment then too. Walking away is faster than
+monsters walk, skeletons at 2 m/s and zombies at 1.4 m/s, and a monster doesn't reach a party that stands on its head
+or flies above it, but it walks on the floor under water, so it reaches a party that swims in shallow water. Water slows
+monsters down in the proportion that it slows the party's walking: from their speed on dry ground to 48% of it where
+the water reaches their shoulders, e.g. from 2 m/s to 0.96 m/s for a skeleton, and no further in deeper water. A
+monster that the party kills with Burning Hands (see [Spells](#spells)) is gone, also from the saves made later.
+Restart last level brings it back, since it loads the save of the start of the level.
 
 A character without hit points left is dead, and its portrait turns gray. Nothing brings it back to life yet. Once all characters are dead, the game is
 over, see the Game over menu above.
@@ -201,7 +203,7 @@ are the party's mana, rounded down to whole points, and the Cast and Exit button
 | Levitate | 10 | No gravity: Page Up and Page Down fly up and down, and the party floats where it is. Walls, floors, ceilings and closed doors still stop it, unlike noclip. It makes no footsteps. Items can be dropped only with the feet on the floor: fly down onto it first. When the spell ends in the air, the party falls |
 | Waterbreathing | 10 | The party breathes under water and doesn't drown. It holds no breath there either, so when the spell ends under water, drowning starts at once. Above water, the breath comes back as usual |
 | Mass Heal | 20 | At once, each living character of the party gets 5 hit points back, up to its maximum. Dead characters stay dead. It can be cast also when no one is hurt, which only spends the mana |
-| Burning Hands | 10 | Not known from the start. At once, deals 35 damage to a monster in front of the party, within touch: up to 2 m from the eyes, as for opening doors, near the center of the view (up to 15° from it, so the spell needn't be aimed exactly), and not behind a wall or a closed door (ramps don't stop it, as they don't stop activating things). Of several such monsters, it hurts the closest. A skeleton has 100 hit points, so three casts kill it; a zombie, so far only in the debug layout, has 150 and needs five. A hurt monster roars and turns all white for 0.2 seconds. So does a killed one, which then disappears; while it flashes, it no longer moves, attacks or stands in the way. Without a monster within touch, the spell is cast all the same, and only spends the mana |
+| Burning Hands | 10 | Not known from the start. At once, deals 35 damage to a monster in front of the party, within touch: up to 2 m from the eyes, as for opening doors, near the center of the view (up to 15° from it, so the spell needn't be aimed exactly), and not behind a wall or a closed door (ramps don't stop it, as they don't stop activating things). Of several such monsters, it hurts the closest. A skeleton has 100 hit points, so three casts kill it; a zombie has 150 and needs five. A hurt monster turns all white for 0.2 seconds, and a skeleton roars, a zombie groans. So does a killed one, which then disappears; while it flashes, it no longer moves, attacks or stands in the way. Without a monster within touch, the spell is cast all the same, and only spends the mana |
 
 A new game starts without Candlelight. So that the party can see where it is, the first level always has a torch on
 one of the walls nearest to where the party starts, also if the room has other torches, unless every wall of the room
