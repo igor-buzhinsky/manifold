@@ -1,0 +1,15 @@
+diff --git a/src/audio/SDL_audio.c b/src/audio/SDL_audio.c
+index aed406cc..a7b0a645 100644
+--- a/src/audio/SDL_audio.c
++++ b/src/audio/SDL_audio.c
+@@ -1575,7 +1575,9 @@ SDL_AudioDevice *SDL_FindPhysicalAudioDeviceByCallback(bool (*callback)(SDL_Audi
+ 
+ static bool TestDeviceHandleCallback(SDL_AudioDevice *device, void *handle)
+ {
+-    return device->handle == handle;
++    // A disconnected device stays in the table until the main thread drops it, and the backend may give its handle to
++    // a new device before that (PipeWire reuses the id of a removed node at once), so it no longer owns the handle.
++    return device->handle == handle && SDL_GetAtomicInt(&device->zombie) == 0;
+ }
+ 
+ SDL_AudioDevice *SDL_FindPhysicalAudioDeviceByHandle(void *handle)
