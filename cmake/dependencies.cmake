@@ -1,8 +1,8 @@
 # The libraries that CMake downloads, with their versions. CMakeLists.txt includes this file and makes them available.
 #
-# CI caches the downloaded sources and keys the cache on this file's hash, so keep here only what decides what is
-# downloaded: any change to this file makes CI download every library again, and one to how a library is built
-# belongs in CMakeLists.txt.
+# CI caches the downloaded sources and keys the cache on the hash of this file and of the patches in cmake/patches/, so
+# keep here only what decides what is downloaded: any change to this file makes CI download every library again, and
+# one to how a library is built belongs in CMakeLists.txt.
 
 include(FetchContent)
 
@@ -14,10 +14,14 @@ FetchContent_Declare(glm
     SYSTEM
 )
 
+# SDL3 is patched against an assertion and a wrong device when an audio device is plugged in: see
+# cmake/patches/README.md.
 FetchContent_Declare(SDL3
     GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
     GIT_TAG release-3.4.16
     GIT_SHALLOW TRUE
+    PATCH_COMMAND ${CMAKE_COMMAND} -DPATCH_FILE=${CMAKE_CURRENT_LIST_DIR}/patches/sdl3-audio-handle-reuse.patch
+        -P ${CMAKE_CURRENT_LIST_DIR}/apply_patch.cmake
     SYSTEM
 )
 

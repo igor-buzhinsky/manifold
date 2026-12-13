@@ -10,9 +10,10 @@
 #   downloads the packages that Ubuntu updated since it was saved. When the date changes, the previous cache is
 #   restored, apt downloads only the packages updated since, and the new cache drops the outdated ones.
 # - The sources that FetchContent downloads (build/_deps/*-src, with the *-subbuild directories that record what was
-#   downloaded). The key holds the hash of cmake/dependencies.cmake and the CMake version, so it changes only when a
-#   library's version or the runner's CMake changes. Only the job that sets save-dependencies, which must download
-#   all the libraries, saves it, so that jobs running at the same time don't race to save the same key.
+#   downloaded). The key holds the hash of cmake/dependencies.cmake and of the patches of the libraries in
+#   cmake/patches/, which change the sources, and the CMake version, so it changes only when a library's version, a
+#   patch or the runner's CMake changes. Only the job that sets save-dependencies, which must download all the
+#   libraries, saves it, so that jobs running at the same time don't race to save the same key.
 #
 # A pull request can restore the caches saved on main, but the caches it saves are only seen by its own later runs.
 name: Prepare the build
@@ -43,8 +44,8 @@ runs:
         echo "apt-prefix=$apt_prefix" >> "$GITHUB_OUTPUT"
         echo "apt=$apt_prefix${ImageVersion%%.*}" >> "$GITHUB_OUTPUT"
         cmake_version=$(cmake --version | sed -n '1s/^cmake version //p')
-        echo "deps=fetchcontent-$ImageOS-cmake-$cmake_version-${{ hashFiles('cmake/dependencies.cmake') }}" \
-          >> "$GITHUB_OUTPUT"
+        deps_hash=${{ hashFiles('cmake/dependencies.cmake', 'cmake/patches/**') }}
+        echo "deps=fetchcontent-$ImageOS-cmake-$cmake_version-$deps_hash" >> "$GITHUB_OUTPUT"
 
     - name: Restore downloaded packages
       id: apt-cache
