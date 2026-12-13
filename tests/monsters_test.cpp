@@ -767,6 +767,20 @@ TEST(MonstersTest, AClosedDoorMufflesAlerts) {
         monsters.wake(0);
         EXPECT_EQ(monsters.monsters()[1].awake, y == 1.2f) << y;
     }
+    // Also where an open door elsewhere gives a way around, of about 12.4 m, too long for 6 m, while the way through
+    // the closed door at x = 2 is about 4.5 m.
+    World world = empty_world();
+    for (const auto& [x, half_length] : {std::pair{-8.5f, 1.5f}, std::pair{-2.0f, 3.0f}, std::pair{6.5f, 3.5f}}) {
+        world.add_obstacle({.base_center = {x, 0.0f, 0.0f}, .half_size = {half_length, 0.2f}, .height = 3.0f});
+    }
+    for (const float x : {-6.0f, 2.0f}) {
+        world.add_door({.base_center = {x, 0.0f, 0.0f}, .width = 2.0f, .height = 3.0f, .yaw = 0.0f, .sounds = {}});
+    }
+    Monsters monsters(world, MonsterConfig{},
+                      std::vector<MonsterSpawn>{{.position = {0.0f, -1.0f, 0.0f}}, {.position = {0.0f, 1.0f, 0.0f}}});
+    monsters.set_door_passable(1, false);
+    monsters.wake(0);
+    EXPECT_TRUE(monsters.monsters()[1].awake);
 }
 
 TEST(MonstersTest, AWakingMonsterAlertsThoseNearItInTurn) {

@@ -2261,10 +2261,8 @@ Decision: sound goes through closed doors, but each closed door on its way short
 `hear_distance` (12 m) in a straight line and a path of the navigation mesh to them is at most twice as long, as before,
 but with both reaches halved by each closed door on that path: within 6 m with a path of at most 12 m through one
 door. Alerts between monsters (`alert_distance`, 6 m) are muffled the same way. The path of sound
-(`NavMesh::find_sound_path()`) may cross the polygons of closed doors, which cost 10 times as much per metre as others,
-so that it goes around through open doors unless that is about 10 m longer or more. If it crosses a closed door and
-isn't heard, a path through open doors only, as monsters walk, is tried at the full reach. A closed door's polygons get
-an area of their own for this, besides their flag.
+(`NavMesh::find_sound_path()`) is the shortest, whether its doors are open or closed. If it crosses a closed door and
+isn't heard, the shortest path through open doors only, as monsters walk, is tried at the full reach.
 
 Gains:
 
@@ -2281,6 +2279,9 @@ Rejected alternatives:
   that muffles noticeably at 12 m would keep out all alerts, whose reach is 6 m; a share of the reach muffles both alike.
 - **Only the path of sound**: a closed door on it would hide the player from a monster that hears them along a way
   around through open doors, a little longer, so a nearer player could go unheard where a farther one is heard.
+- **A path of sound that avoids closed doors**, at a higher cost per metre on their polygons: it took a way around
+  through open doors, too long to hear, rather than a short way through a closed door, which would be heard, so opening
+  a door elsewhere could keep a monster from hearing an alert.
 
 Drawbacks:
 
@@ -2288,8 +2289,8 @@ Drawbacks:
 - A monster near a closed door that doesn't hear the player through it takes two path searches, the second as costly
   as before: where a closed door cuts the way to the player, it covers all that the monster can reach, up to 4096 nodes
   of the mesh.
-- With several closed doors, the path of sound may cross more of them than another way through fewer ones that would be
-  heard, since a closed door costs only about 10 m of the search, by the metre of its polygons, about 1 m deep.
+- With several closed doors, the shortest path may cross more of them than a longer way through fewer ones that would
+  be heard.
 - The movement simulation, whose monsters hear across the level, now also wakes those behind closed doors, which gather
   at them.
 
@@ -2328,4 +2329,3 @@ Drawbacks:
 - Away from the middle of the view, a monster's picture is wider on the screen than before, by 1 / cos of its angle
   from the middle, up to about 1.6 times at the edges of the view: it covers the same angle as in the middle, stretched
   by the perspective as the walls are, where a quad parallel to the view covered less.
-

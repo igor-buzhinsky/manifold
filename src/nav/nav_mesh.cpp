@@ -62,13 +62,8 @@ constexpr int kMaxSearchNodes = 4096;
 /// How many polygons a path may cross at most, and how many turns a straightened path may have.
 constexpr int kMaxPathLength = 512;
 
-/// The area of the polygons at a door that is passable, and at one that isn't. The others have RC_WALKABLE_AREA.
+/// The area of the polygons at a door. The others have RC_WALKABLE_AREA.
 constexpr unsigned char kDoorArea = 1;
-constexpr unsigned char kClosedDoorArea = 2;
-/// How many times a metre on the polygons of a closed door costs more than one elsewhere in a search for a path of
-/// sound, see NavMesh::find_sound_path(). Their zone is about 1 m deep, so a way through a closed door costs about
-/// 10 m more, and one through open doors is taken unless it is longer by more.
-constexpr float kClosedDoorCost = 10.0f;
 /// The flags of polygons: whether bodies may walk on them, or they are at a door that isn't passable.
 constexpr unsigned short kWalkFlag = 1;
 constexpr unsigned short kClosedDoorFlag = 2;
@@ -241,7 +236,7 @@ public:
 
     void process(const dtMeshTile* tile, dtPoly** polys, dtPolyRef* refs, int count) override {
         for (int i = 0; i < count; ++i) {
-            if (polys[i]->getArea() == kDoorArea || polys[i]->getArea() == kClosedDoorArea) {
+            if (polys[i]->getArea() == kDoorArea) {
                 polygons.push_back({.tile = tile, .polygon = polys[i], .reference = refs[i]});
             }
         }
@@ -492,7 +487,6 @@ NavMesh::NavMesh(const World& world, const NavAgent& agent)
     filter_->setExcludeFlags(0);
     sound_filter_->setIncludeFlags(kWalkFlag | kClosedDoorFlag);
     sound_filter_->setExcludeFlags(0);
-    sound_filter_->setAreaCost(kClosedDoorArea, kClosedDoorCost);
     build_tiles(world,
                 {.first_column = 0, .last_column = tile_columns_ - 1, .first_row = 0, .last_row = tile_rows_ - 1});
     find_door_polygons();
@@ -607,10 +601,9 @@ void NavMesh::find_door_polygons() {
 }
 
 void NavMesh::set_door_flags(std::size_t index) {
-    const bool passable = door_passable_[index];
+    const unsigned short flags = door_passable_[index] ? kWalkFlag : kClosedDoorFlag;
     for (const std::uint32_t polygon : door_polygons_[index]) {
-        mesh_->setPolyFlags(polygon, passable ? kWalkFlag : kClosedDoorFlag);
-        mesh_->setPolyArea(polygon, passable ? kDoorArea : kClosedDoorArea);
+        mesh_->setPolyFlags(polygon, flags);
     }
 }
 
