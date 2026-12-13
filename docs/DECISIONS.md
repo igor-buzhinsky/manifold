@@ -2056,7 +2056,7 @@ Gains:
 - A group fights alike: zombies, which are slower, come together rather than trailing behind the skeletons of their
   group.
 - A level mixes both types, so each fight differs, and the mix is tuned in the data files without building the game.
-- New types need only a weight.
+- A new type needs only a weight in the data file to appear in room levels.
 
 Rejected alternatives:
 

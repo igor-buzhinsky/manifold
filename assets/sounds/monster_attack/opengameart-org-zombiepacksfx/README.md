@@ -10,10 +10,12 @@ sound of a hurt zombie, from the same pack, is in `../../monster_hurt/opengamear
 - **File taken**: `zombieattacksfx.mp3`, 1.6 s, stereo, 44.1 kHz. It is not kept here. The pack's other sounds
   (wandering, defeated, brains, and damaged, which is used for hurt zombies) are not in this directory.
 - **Processing**: cut from 0.55 s, where the growl starts after quiet noise, so that it plays at once with the attack,
-  to 1.56 s, where the original ends, with a fade in over 0.02 s and a fade out over the last 0.15 s, since the original
-  stops while still audible. Not scaled: it is at -16.5 LUFS (EBU R128 loudness, as `ffmpeg -af ebur128` measures it),
-  as loud as the sound of a hurt skeleton, and its loudest sample is at -5.2 dBFS. Encoded as OGG Vorbis
-  (`zombie-attack.ogg`), since the game reads only OGG Vorbis, without the original's metadata:
+  to 1.56 s, where the sound ends before 0.07 s of silence, with a fade in over 0.02 s and a fade out over the last
+  0.15 s, since the sound stops abruptly there, though quietly (about -44 dB). Not scaled: it is at -16.5 LUFS (EBU
+  R128 loudness, as `ffmpeg -af ebur128` measures it), as loud as the roar of a hurt skeleton, the other voice of a
+  monster, and its loudest sample is at -5.2 dBFS. So it is about 3 dB louder than the strike of a skeleton's sword
+  (-19.3 LUFS), which was scaled by its peak. Encoded as OGG Vorbis (`zombie-attack.ogg`), since the game reads only
+  OGG Vorbis, without the original's metadata:
 
 ```sh
 ffmpeg -i zombieattacksfx.mp3 \

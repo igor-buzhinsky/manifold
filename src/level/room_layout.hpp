@@ -264,7 +264,7 @@ std::vector<TileRect> cover_with_rectangles(int width, int height, const std::fu
 /// The player starts in the center of a random tile, facing a random direction, and the exit is in the center of a
 /// random tile of another layer, see plan_layers(). The level info tells how tiles map to world coordinates, where the
 /// player starts and where the exit is, how many openings have doors, where the chests are, how many monsters there
-/// are, and draws the plan, see draw_plan().
+/// are, of each type too, and draws the plan, see draw_plan().
 class RoomLayout final : public LevelLayout {
 public:
     /// A layout with the settings `config`, whose torches and chests are chosen with `chances`.

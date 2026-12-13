@@ -1602,6 +1602,13 @@ TEST(RoomLayoutTest, TheWeightsOfTheTypesOfMonstersChangeOnlyTheirTypes) {
             EXPECT_EQ(skeleton.position, zombie.position) << "seed " << seed;
             EXPECT_EQ(skeleton.facing, zombie.facing) << "seed " << seed;
         }
+        const std::size_t count = skeleton_level.monsters.size();
+        EXPECT_NE(skeleton_level.info.find(std::format("Monsters: {} (skeleton {}, zombie 0)\n", count, count)),
+                  std::string::npos)
+            << skeleton_level.info;
+        EXPECT_NE(zombie_level.info.find(std::format("Monsters: {} (skeleton 0, zombie {})\n", count, count)),
+                  std::string::npos)
+            << zombie_level.info;
     }
 }
 
@@ -1655,7 +1662,7 @@ TEST(RoomLayoutTest, MonstersChangeNothingElseInTheLevel) {
         EXPECT_EQ(bare.player_start, full.player_start);
         EXPECT_EQ(bare.world.exit()->floor_point, full.world.exit()->floor_point);
         EXPECT_NE(bare.info.find("Monsters: 0\n"), std::string::npos) << bare.info;
-        EXPECT_NE(full.info.find("Monsters: 30\n"), std::string::npos) << full.info;
+        EXPECT_NE(full.info.find("Monsters: 30 ("), std::string::npos) << full.info;
     }
 }
 

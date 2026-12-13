@@ -1182,9 +1182,9 @@ constexpr float kCutBelowCeiling = 0.1f;
 /// \param doors  The doors, see add_doors().
 /// \param look   What the doors are made of.
 /// \param chests The chests, see add_chests().
-/// \param monsters How many monsters there are.
+/// \param monsters The monsters, see place_monsters(), whose number is told, and that of each type.
 std::string describe(const LayeredPlan& plan, const GridPlacement& grid, float height, const PlacedDoors& doors,
-                     DoorLook look, const std::vector<PlacedChest>& chests, std::size_t monsters) {
+                     DoorLook look, const std::vector<PlacedChest>& chests, const std::vector<MonsterSpawn>& monsters) {
     constexpr std::array<const char*, 4> kDirections{"+x", "+y", "-x", "-y"};
     const TileBox box = used_tiles(plan);
     std::string floors;
@@ -1192,6 +1192,18 @@ std::string describe(const LayeredPlan& plan, const GridPlacement& grid, float h
     for (const float z : grid.floor_z) {
         floors += std::format("{}{:.2f}", floors.empty() ? "" : ", ", z);
         cuts += std::format("{}{:.2f}", cuts.empty() ? "" : ", ", z + height - kCutBelowCeiling);
+    }
+    std::string monster_list = std::format("{}", monsters.size());
+    if (!monsters.empty()) {
+        std::array<std::size_t, kMonsterTypeCount> counts{};
+        for (const MonsterSpawn& monster : monsters) {
+            ++counts.at(monster_type_index(monster.type));
+        }
+        for (const MonsterType type : kMonsterTypes) {
+            monster_list += std::format("{}{} {}", type == kMonsterTypes.front() ? " (" : ", ", monster_type_name(type),
+                                        counts.at(monster_type_index(type)));
+        }
+        monster_list += ")";
     }
     std::string chest_list;
     for (const PlacedChest& chest : chests) {
@@ -1208,7 +1220,7 @@ std::string describe(const LayeredPlan& plan, const GridPlacement& grid, float h
         grid.y_min + grid.tile, grid.tile, floors, cuts, box.x_min, box.x_max, box.y_max, box.y_min, plan.start_layer,
         plan.start_x, plan.start_y, kDirections.at(static_cast<std::size_t>(plan.start_direction)), plan.exit_layer,
         plan.exit_x, plan.exit_y, door_look_name(look), doors.count, doors.openings, chests.size(), chest_list,
-        monsters, draw_plan(plan));
+        monster_list, draw_plan(plan));
 }
 
 }  // namespace
@@ -1273,7 +1285,7 @@ Level RoomLayout::generate(float clearance, LevelRng& rng) const {
     const glm::vec3 start =
         grid.tile_center(plan.start_x, plan.start_y, grid.floor_z.at(static_cast<std::size_t>(plan.start_layer)));
     std::vector<MonsterSpawn> monsters = place_monsters(plan, grid, config_, doors, chests, start, rng);
-    std::string info = describe(plan, grid, config_.height, doors, world.door_look(), chests, monsters.size());
+    std::string info = describe(plan, grid, config_.height, doors, world.door_look(), chests, monsters);
     world.set_exit({.floor_point = grid.tile_center(plan.exit_x, plan.exit_y,
                                                     grid.floor_z.at(static_cast<std::size_t>(plan.exit_layer)))});
 
