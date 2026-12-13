@@ -249,8 +249,8 @@ See [docs/CODING_STYLE.md](docs/CODING_STYLE.md) for all conventions, including 
 
 ## Credits
 
-Third-party assets in `assets/`, each listed in `assets/asset_mapping.json`, the sprites of monsters by the file of
-their animations. Each pack's directory has a `README.md`
+Third-party assets in `assets/`, each listed in `assets/asset_mapping.json`, the sprite sheets of monsters by the file
+of their animations. Each pack's directory has a `README.md`
 with its source, license, the files taken and how they were processed. A pack whose files are in several groups, such as `assets/textures/stone/` and
 `assets/textures/wood/`, has a directory in each.
 

@@ -1694,7 +1694,8 @@ Drawbacks:
 Status: **ACCEPTED**. Since 2026-12-12, monsters start a level facing random directions, see the drawbacks, and are
 1.7 m tall, 109 pixels, stretched vertically, in pictures of 214 x 123 pixels, see "Monsters are 1.7 m tall" below.
 Zombies of Flare joined the skeletons as a second type of monsters, with their own sprites, without heads, 1.47 m and
-94 pixels tall, see "Types of monsters" below.
+94 pixels tall, see "Types of monsters" below. Since 2026-12-13, the sprites of a type are the cells of one sheet
+reduced to 256 colors, which the JSON file describes, see "The sprites of a type of monsters are one sheet" below.
 
 Decision: monsters are drawn as upright billboards with pictures rendered ahead of time from Blender models, first the
 skeleton of Flare for all monsters. `scripts/render_monster_sprites.py` runs inside Blender without its window and
@@ -1986,3 +1987,53 @@ Drawbacks:
   a test checks for the defaults.
 - Monsters are drawn in one draw call per type, and copied by type every frame, which is cheap for tens of monsters.
 - All types have the same sounds, and a zombie hears and sees as far as a skeleton.
+
+## 2026-12-13: The sprites of a type of monsters are one sheet, reduced to 256 colors
+
+Status: **ACCEPTED**.
+
+Decision: `scripts/render_monster_sprites.py` writes the sprites of a type of monsters as the cells of one PNG file,
+the sheet, instead of one file per frame: a row for each animation and direction (stand and walk from 8 directions,
+the attack from the front, 17 rows), and a column for each frame of the model that the animation uses, each once, so
+that a stand played forth and back over 4 frames has 4 columns. Cells that no frame uses stay transparent. The JSON
+file names the sheet and its grid of `columns` and `rows`, and gives each animation the `rows` of its directions and
+its `frames`, each a `column` with its duration, instead of a file and a duration for each frame and direction. The
+game cuts the cells that the animations use out of the sheet into the layers of the array texture of the type, as it
+loaded the files before. The sheet is then reduced to a palette of 256 colors with transparency by `pngquant`, without
+dithering, as the `README.md` of each pack tells, which keeps the mean error of a color channel of the visible pixels
+below 1 of 255.
+
+Gains:
+
+- One PNG and one JSON file per type of monsters instead of 101 files, which matters as types are added.
+- The files are a third as large: 310 KB instead of 973 KB for the skeleton, 201 KB instead of 619 KB for the zombie.
+  The palette saves nearly all of it: one sheet with all colors would be 701 KB and 522 KB.
+- The JSON file is a sixth as long (1.8 KB instead of 11 KB) and lists the frames of an animation once for all
+  directions, so they can't differ by mistake.
+- Frames don't bleed into each other in mipmaps, which made the decision of 2026-12-11 reject sheets: each cell is
+  still a layer of its own.
+
+Rejected alternatives:
+
+- **Merging the frames without fewer colors**: one sheet per type, or one strip per animation and direction, saves
+  only 8 to 10 percent, since PNG compresses each frame about as well alone.
+- **Packing the frames cropped to what they show**: 15 percent smaller than a grid with all colors, but each frame
+  would need its offset in the JSON file and the loader would need to place it in a layer of the cell's size, while
+  the layers of an array texture all have one size anyway.
+- **One layer per cell of the sheet, also unused ones**: simpler, but 36 empty layers of the skeleton's 136 would
+  take memory on the GPU.
+- **Pillow's faster quantization (octree)**: 43 percent smaller still, but with about 10 times the error of
+  `pngquant`; **dithering**: hardly smaller, and it adds noise to blocky sprites.
+- **WebP or QOI**: the game would need another decoder, and lossless WebP saves less than the palette.
+- **Compressed GPU textures (KTX2, Basis)**: a large dependency, and the block compression blurs sprites that are
+  drawn without filtering.
+
+Drawbacks:
+
+- The palette loses a little color: pngquant 4.0.3 changed the color channels of the visible pixels by 0.34 of 255 on
+  average for the skeleton and 0.82 for the zombie, and by up to 93 only in a few dozen faint, nearly transparent
+  pixels at the edges. It made no pixel of the skeleton and 30 of the zombie fully transparent or visible.
+- Rendering again needs `pngquant` besides Blender, and another version of it may give other colors.
+- A change to one frame changes the whole sheet in git.
+- The skeleton was rendered again, which gave its shield the wood texture that its first sprites lacked: they match a
+  rendering without `wood.png`.

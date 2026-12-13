@@ -232,12 +232,11 @@ TEST(AssetMappingTest, MissingFileGivesNoFiles) {
     EXPECT_NE(log.find("[warning] Can't read the asset mapping, so no assets are used"), std::string::npos) << log;
 }
 
-/// Whether `path` is a file of the animations of a monster whose pictures all load and have the same size. Logs why
-/// not.
+/// Whether `path` is a file of the animations of a monster whose sheet loads and has whole cells. Logs why not.
 bool is_usable_monster_sprites(const std::filesystem::path& path) {
     const std::optional<MonsterSprites> sprites = load_monster_sprites(path);
     const MonsterArt art = load_monster_art(path);
-    return sprites && art.sprites == *sprites && art.images.size() == sprites->files.size();
+    return sprites && art.sprites == *sprites && art.images.size() == sprites->cells.size();
 }
 
 /// Whether `path` is a file of the type that `key` needs. Logs why not.
@@ -327,13 +326,11 @@ TEST(GameAssetMappingTest, EverySoundAndImageOfTheAssetsIsMapped) {
     for (const auto& [spell, path] : mapping.spell_sounds()) {
         mapped.insert(path.lexically_normal());
     }
-    // The sprites of monsters are mapped by their file of animations.
+    // The sheets of the sprites of monsters are mapped by their file of animations.
     for (const auto& [type, path] : mapping.monster_sprites()) {
         const std::optional<MonsterSprites> sprites = load_monster_sprites(path);
         ASSERT_TRUE(sprites.has_value()) << path;
-        for (const std::filesystem::path& sprite : sprites->files) {
-            mapped.insert(sprite.lexically_normal());
-        }
+        mapped.insert(sprites->sheet.lexically_normal());
     }
     for (const std::string_view extension : {".ogg", ".png"}) {
         for (const std::filesystem::path& path : find_asset_files(MANIFOLD_ASSETS_DIR, extension)) {
