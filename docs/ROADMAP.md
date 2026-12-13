@@ -586,7 +586,8 @@ Done:
 - **Monsters that wake** (see [DECISIONS.md](DECISIONS.md)): monsters start dormant (`Monster::awake`), standing
   where they are, so that those of a large room level don't all chase the player at once. Every 0.25 s
   (`kMonsterSenseInterval`), a dormant monster wakes if it hears the player, within `hear_distance` (12 m) with a path
-  of the mesh at most twice as long, or sees them, within `sight_distance` (40 m) from its eyes to theirs with no
+  of the mesh at most twice as long, both halved by each closed door on the path (`closed_door_muffling`, see
+  `NavMesh::find_sound_path()`), or sees them, within `sight_distance` (40 m) from its eyes to theirs with no
   wall, obstacle, chest or closed door in the way (`cast_ray()`), or at once if it is hurt. A monster that wakes wakes
   the dormant ones within `alert_distance` (6 m) that would hear it, and those wake others in turn. An awake monster
   becomes dormant again once the player has been more than `forget_distance` (60 m) away for `forget_time` (30 s).
@@ -666,6 +667,9 @@ TODO:
     minotaur, ...) and elsewhere, also of other sizes, which need a navigation mesh for each size of body, and recolored
     versions of one type, such as the dark zombie of Flare, by parameters of its JSON file.
   - **An attack that hurts in the middle of its swing**, not at its start, and is seen from all sides.
+- **Hearing by the player's activity**: how far monsters hear the player depends on how much noise the party makes:
+  running is heard farther than walking, standing still and flying with Levitate, which makes no footsteps, aren't
+  heard, so that the player can sneak past dormant monsters. Later, other sounds too, such as doors, chests and spells.
 - 3D objects
   - **Static 3D props** loaded from glTF, with simple collision shapes (boxes, cylinders, hulls): furniture and
     decoration such as tables, crates, pillars and statues, and models for braziers, crystals and items, made in

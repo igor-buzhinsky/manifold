@@ -559,6 +559,7 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     monsters.number("max_slope", game.monsters.max_slope, kSlopeDegrees);
     monsters.number("attack_reach", game.monsters.attack_reach, kNonNegative);
     monsters.number("hear_distance", game.monsters.hear_distance, kNonNegative);
+    monsters.number("closed_door_muffling", game.monsters.closed_door_muffling, kFraction);
     monsters.number("sight_distance", game.monsters.sight_distance, kNonNegative);
     monsters.number("forget_distance", game.monsters.forget_distance, kNonNegative);
     monsters.number("forget_time", game.monsters.forget_time, kNonNegative);

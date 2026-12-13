@@ -338,7 +338,8 @@ void Monsters::sense(float dt, const VerticalCylinder& player, const glm::vec3& 
             continue;
         }
         const float distance = glm::distance(monster.position, player.base);
-        const bool hearing = reachable && distance <= config_.hear_distance && hears(i, target, config_.hear_distance);
+        const bool hearing =
+            reachable && distance <= config_.hear_distance && hears(i, player.base, target, config_.hear_distance);
         const glm::vec3 eyes = monster.position + glm::vec3(0.0f, 0.0f, kMonsterEyeHeight * monster.height);
         if (hearing || (distance <= config_.sight_distance && sees(eyes, player_eyes))) {
             wake(i);
@@ -346,18 +347,25 @@ void Monsters::sense(float dt, const VerticalCylinder& player, const glm::vec3& 
     }
 }
 
-bool Monsters::hears(std::size_t index, const glm::vec3& point, float reach) const {
+bool Monsters::hears(std::size_t index, const glm::vec3& source, const glm::vec3& point, float reach) const {
     // The path ends at the point if it reaches it, or else at the point of the mesh nearest to it that it reaches.
     constexpr float kReached = 0.05f;
-    const std::optional<std::vector<glm::vec3>> path = nav_mesh_->find_path(monsters_[index].position, point);
-    if (!path || glm::distance(path->back(), point) > kReached) {
+    const glm::vec3& position = monsters_[index].position;
+    const std::optional<SoundPath> path = nav_mesh_->find_sound_path(position, point);
+    if (!path || glm::distance(path->points.back(), point) > kReached) {
+        return false;
+    }
+    // Each closed door on the way takes its share of what is left of the reach.
+    const float muffled_reach =
+        reach * std::pow(1.0f - config_.closed_door_muffling, static_cast<float>(path->closed_doors));
+    if (glm::distance(position, source) > muffled_reach) {
         return false;
     }
     float length = 0.0f;
-    for (std::size_t i = 1; i < path->size(); ++i) {
-        length += glm::distance((*path)[i - 1], (*path)[i]);
+    for (std::size_t i = 1; i < path->points.size(); ++i) {
+        length += glm::distance(path->points[i - 1], path->points[i]);
     }
-    return length <= 2.0f * reach;
+    return length <= 2.0f * muffled_reach;
 }
 
 void Monsters::wake(std::size_t index) {
@@ -374,7 +382,7 @@ void Monsters::wake(std::size_t index) {
         for (std::size_t i = 0; i < monsters_.size(); ++i) {
             Monster& monster = monsters_[i];
             if (monster.alive() && !monster.awake && glm::distance(monster.position, from) <= config_.alert_distance &&
-                hears(i, from, config_.alert_distance)) {
+                hears(i, from, from, config_.alert_distance)) {
                 monster.awake = true;
                 monster.far_time = 0.0f;
                 woken.push_back(i);

@@ -87,7 +87,8 @@ here doesn't break them, except a test that these files load without problems or
     together, so that a monster that stopped near the player reaches them, and below about 0.2 m, since nothing between
     the bodies stops an attack, so that monsters don't reach through closed doors), and when they wake (see `Monsters`
     in `src/nav/monsters.hpp`): how far a dormant monster hears the player (`hear_distance`, in metres, with a path at
-    most twice as long) and sees them (`sight_distance`, in metres), how far a waking monster wakes others
+    most twice as long), how much of that reach each closed door on the path takes away (`closed_door_muffling`, from 0
+    to 1, where 1 keeps out all sound) and sees them (`sight_distance`, in metres), how far a waking monster wakes others
     (`alert_distance`, in metres, heard as the player is), and how far (`forget_distance`, in metres, at least
     `hear_distance` and `sight_distance`) and how long (`forget_time`, in seconds) the player must be away for an awake
     monster to become dormant again. What differs between the types of monsters is in `types`, an object with one object

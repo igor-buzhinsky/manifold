@@ -62,8 +62,13 @@ constexpr int kMaxSearchNodes = 4096;
 /// How many polygons a path may cross at most, and how many turns a straightened path may have.
 constexpr int kMaxPathLength = 512;
 
-/// The area of the polygons at a door. The others have RC_WALKABLE_AREA.
+/// The area of the polygons at a door that is passable, and at one that isn't. The others have RC_WALKABLE_AREA.
 constexpr unsigned char kDoorArea = 1;
+constexpr unsigned char kClosedDoorArea = 2;
+/// How many times a metre on the polygons of a closed door costs more than one elsewhere in a search for a path of
+/// sound, see NavMesh::find_sound_path(). Their zone is about 1 m deep, so a way through a closed door costs about
+/// 10 m more, and one through open doors is taken unless it is longer by more.
+constexpr float kClosedDoorCost = 10.0f;
 /// The flags of polygons: whether bodies may walk on them, or they are at a door that isn't passable.
 constexpr unsigned short kWalkFlag = 1;
 constexpr unsigned short kClosedDoorFlag = 2;
@@ -236,7 +241,7 @@ public:
 
     void process(const dtMeshTile* tile, dtPoly** polys, dtPolyRef* refs, int count) override {
         for (int i = 0; i < count; ++i) {
-            if (polys[i]->getArea() == kDoorArea) {
+            if (polys[i]->getArea() == kDoorArea || polys[i]->getArea() == kClosedDoorArea) {
                 polygons.push_back({.tile = tile, .polygon = polys[i], .reference = refs[i]});
             }
         }
@@ -462,7 +467,8 @@ NavMesh::NavMesh(const World& world, const NavAgent& agent)
       door_passable_(world.doors().size(), true),
       mesh_(dtAllocNavMesh(), dtFreeNavMesh),
       query_(dtAllocNavMeshQuery(), dtFreeNavMeshQuery),
-      filter_(std::make_unique<dtQueryFilter>()) {
+      filter_(std::make_unique<dtQueryFilter>()),
+      sound_filter_(std::make_unique<dtQueryFilter>()) {
     check(mesh_ && query_, "allocation");
     tile_columns_ = std::max(1, static_cast<int>(std::ceil((bounds_.x_max - bounds_.x_min) / kNavTileSize)));
     tile_rows_ = std::max(1, static_cast<int>(std::ceil((bounds_.y_max - bounds_.y_min) / kNavTileSize)));
@@ -484,6 +490,9 @@ NavMesh::NavMesh(const World& world, const NavAgent& agent)
     check(dtStatusSucceed(query_->init(mesh_.get(), kMaxSearchNodes)), "dtNavMeshQuery::init");
     filter_->setIncludeFlags(kWalkFlag);
     filter_->setExcludeFlags(0);
+    sound_filter_->setIncludeFlags(kWalkFlag | kClosedDoorFlag);
+    sound_filter_->setExcludeFlags(0);
+    sound_filter_->setAreaCost(kClosedDoorArea, kClosedDoorCost);
     build_tiles(world,
                 {.first_column = 0, .last_column = tile_columns_ - 1, .first_row = 0, .last_row = tile_rows_ - 1});
     find_door_polygons();
@@ -598,9 +607,10 @@ void NavMesh::find_door_polygons() {
 }
 
 void NavMesh::set_door_flags(std::size_t index) {
-    const unsigned short flags = door_passable_[index] ? kWalkFlag : kClosedDoorFlag;
+    const bool passable = door_passable_[index];
     for (const std::uint32_t polygon : door_polygons_[index]) {
-        mesh_->setPolyFlags(polygon, flags);
+        mesh_->setPolyFlags(polygon, passable ? kWalkFlag : kClosedDoorFlag);
+        mesh_->setPolyArea(polygon, passable ? kDoorArea : kClosedDoorArea);
     }
 }
 
@@ -636,6 +646,28 @@ std::optional<glm::vec3> NavMesh::nearest_point(const glm::vec3& point, const gl
 }
 
 std::optional<std::vector<glm::vec3>> NavMesh::find_path(const glm::vec3& from, const glm::vec3& to) const {
+    std::optional<SearchedPath> path = search_path(from, to, *filter_);
+    return path ? std::optional(std::move(path->points)) : std::nullopt;
+}
+
+std::optional<SoundPath> NavMesh::find_sound_path(const glm::vec3& from, const glm::vec3& to) const {
+    std::optional<SearchedPath> path = search_path(from, to, *sound_filter_);
+    if (!path) {
+        return std::nullopt;
+    }
+    // Each closed door counts once, though the path crosses several of its polygons.
+    std::vector<std::size_t> doors;
+    for (const std::uint32_t polygon : path->corridor) {
+        const std::optional<std::size_t> door = polygon_door(polygon);
+        if (door && !door_passable_[*door] && std::ranges::find(doors, *door) == doors.end()) {
+            doors.push_back(*door);
+        }
+    }
+    return SoundPath{.points = std::move(path->points), .closed_doors = doors.size()};
+}
+
+std::optional<NavMesh::SearchedPath> NavMesh::search_path(const glm::vec3& from, const glm::vec3& to,
+                                                          const dtQueryFilter& filter) const {
     const std::array<float, 3> extents{kNavSearchExtents.x, kNavSearchExtents.z, kNavSearchExtents.y};
     const std::array<float, 3> from_point = to_recast(from);
     const std::array<float, 3> to_point = to_recast(to);
@@ -644,16 +676,15 @@ std::optional<std::vector<glm::vec3>> NavMesh::find_path(const glm::vec3& from, 
     std::array<float, 3> start_point{};
     std::array<float, 3> end_point{};
     if (dtStatusFailed(
-            query_->findNearestPoly(from_point.data(), extents.data(), filter_.get(), &start, start_point.data())) ||
-        dtStatusFailed(
-            query_->findNearestPoly(to_point.data(), extents.data(), filter_.get(), &end, end_point.data())) ||
+            query_->findNearestPoly(from_point.data(), extents.data(), &filter, &start, start_point.data())) ||
+        dtStatusFailed(query_->findNearestPoly(to_point.data(), extents.data(), &filter, &end, end_point.data())) ||
         start == 0 || end == 0) {
         return std::nullopt;
     }
     std::vector<dtPolyRef> corridor(kMaxPathLength);
     int corridor_length = 0;
-    if (dtStatusFailed(query_->findPath(start, end, start_point.data(), end_point.data(), filter_.get(),
-                                        corridor.data(), &corridor_length, kMaxPathLength)) ||
+    if (dtStatusFailed(query_->findPath(start, end, start_point.data(), end_point.data(), &filter, corridor.data(),
+                                        &corridor_length, kMaxPathLength)) ||
         corridor_length == 0) {
         return std::nullopt;
     }
@@ -681,7 +712,8 @@ std::optional<std::vector<glm::vec3>> NavMesh::find_path(const glm::vec3& from, 
     if (path.size() == 1) {
         path.push_back(path.front());  // From a point to itself.
     }
-    return path;
+    corridor.resize(static_cast<std::size_t>(corridor_length));
+    return SearchedPath{.points = std::move(path), .corridor = std::move(corridor)};
 }
 
 std::vector<NavEdge> NavMesh::edges() const {
