@@ -1,4 +1,4 @@
-r"""Renders the sprites of a monster from its Blender model, and writes the JSON file of its animations.
+r"""Renders the sprites of a monster from its Blender model into one sheet, and the JSON file that describes it.
 
 The model stands at the origin of its scene, on the ground at height 0, and its animations are ranges of frames of
 the scene, as the recipe of the model says, see RECIPES. Each frame of an animation is rendered from the height of the
@@ -10,14 +10,20 @@ the game lights the sprites itself.
 All sprites of a model have the same size: the smallest that holds every frame, with the model's axis in the middle and
 the ground at the bottom edge. A frame in which the model reaches below the ground, as its feet do a little in many
 frames of the skeleton, is lifted by that much, in whole pixels, so that its lowest point rests on the bottom edge and
-nothing of it is cut off: the game draws the bottom edge on the floor, which would hide what is below it. They are PNG
-files ``ANIMATION_DIRECTION_FRAME.png`` with a transparent background, without smoothing of the edges, so that they are
-as blocky as the textures of levels: the standing model is ``--body-height`` pixels high, 102 by default, which are
-1.6 m at 64 pixels per metre. ``--stretch`` makes the model taller than its own proportions, but not wider, e.g.
-``--body-height 109 --stretch 1.0686`` makes it as wide as with 102 pixels, but 109 pixels high, the 1.7 m of the
-skeleton. The file ``NAME.json`` lists the sprites: ``body_height`` and, under ``animations``, for each animation its
-``looks``, one per direction, each a list of frames with their ``sprite`` and ``duration`` in seconds, and whether it is
-played over and over (``loop``).
+nothing of it is cut off: the game draws the bottom edge on the floor, which would hide what is below it. They have a
+transparent background, without smoothing of the edges, so that they are as blocky as the textures of levels: the
+standing model is ``--body-height`` pixels high, 102 by default, which are 1.6 m at 64 pixels per metre.
+``--stretch`` makes the model taller than its own proportions, but not wider, e.g. ``--body-height 109 --stretch
+1.0686`` makes it as wide as with 102 pixels, but 109 pixels high, the 1.7 m of the skeleton.
+
+The sprites are the cells of one PNG file, the sheet ``NAME.png``: each row shows an animation from one direction,
+the animations in the order of the recipe, each with its directions from 0, and each column a frame of the scene, the
+frames of an animation in the order of their numbers, each once, from the left; cells that no frame uses stay
+transparent. The file ``NAME.json`` describes the sheet: ``sheet``, its name, the number of its ``columns`` and
+``rows``, ``body_height`` and, under ``animations``, for each animation the ``rows`` of its directions, its
+``frames``, each with its ``column`` and ``duration`` in seconds, in the order they are played, and whether it is
+played over and over (``loop``). The sheet is written with all its colors; the ``README.md`` beside it tells how it
+is then reduced to a palette.
 
 A recipe may remove parts of the model, such as the featureless head of the zombie, once the height of the whole model
 has been measured, so that the rest keeps its scale: ``--body-height`` is the height of the whole model, with those
@@ -40,8 +46,10 @@ For example::
 import argparse
 import json
 import math
+import struct
 import sys
 import tempfile
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -64,7 +72,7 @@ PROBE_BELOW = 0.2  # How far below the ground the pictures that are rendered to 
 class Animation:
     """One animation of a model."""
 
-    name: str  # Name of the animation in the JSON file, which starts the names of its sprites.
+    name: str  # Name of the animation in the JSON file.
     frames: tuple[int, ...]  # The frames of the scene that it shows, in the order they are played.
     duration: float  # How long each frame is shown, in seconds.
     loop: bool  # Whether the animation is played over and over.
@@ -75,7 +83,7 @@ class Animation:
 class Recipe:
     """How the sprites of one model are made."""
 
-    name: str  # Name of the JSON file, without its extension.
+    name: str  # Name of the JSON file and of the sheet, without their extensions.
     body: str  # Name of the object whose height at the first frame of the first animation is the body's height.
     hidden: tuple[str, ...]  # Names of the objects that aren't rendered, e.g. the ground that takes the shadow.
     animations: tuple[Animation, ...]
@@ -132,7 +140,7 @@ def parse_arguments() -> argparse.Namespace:
         description=(__doc__ or "").split("\n\n")[0],
     )
     parser.add_argument("recipe", choices=sorted(RECIPES), help="which model the file holds")
-    parser.add_argument("output_dir", type=Path, help="where the sprites and the JSON file are written")
+    parser.add_argument("output_dir", type=Path, help="where the sheet and the JSON file are written")
     parser.add_argument(
         "--body-height",
         type=int,
@@ -315,19 +323,28 @@ def render_frame(scene: bpy.types.Scene, camera: bpy.types.Object, frame: int, d
     bpy.ops.render.render(write_still=True)
 
 
+def read_pixels(path: Path, width: int, height: int) -> bytes:
+    """The pixels of the PNG file ``path``, of ``width`` x ``height`` pixels with 8 bits for each of R, G, B and A.
+
+    :returns: Four bytes (R, G, B, A) for each pixel, row by row from the bottom row.
+    """
+    image = bpy.data.images.load(str(path))
+    pixels = [0.0] * (width * height * 4)
+    image.pixels.foreach_get(pixels)
+    bpy.data.images.remove(image)
+    # Blender gives the bytes of the file divided by 255.
+    return bytes(round(value * 255.0) for value in pixels)
+
+
 def covered_box(path: Path, width: int, height: int) -> tuple[int, int, int, int] | None:
     """The pixels of the picture ``path``, of ``width`` x ``height`` pixels, that aren't fully transparent.
 
     :returns: Their least and greatest column, from the left, and their least and greatest row, from the bottom, or
         nothing if the picture is empty.
     """
-    image = bpy.data.images.load(str(path))
-    pixels = [0.0] * (width * height * 4)
-    image.pixels.foreach_get(pixels)
-    alpha = pixels[3::4]
-    bpy.data.images.remove(image)
-    columns = [x for x in range(width) if any(alpha[y * width + x] > 0.0 for y in range(height))]
-    rows = [y for y in range(height) if any(alpha[y * width + x] > 0.0 for x in range(width))]
+    alpha = read_pixels(path, width, height)[3::4]
+    columns = [x for x in range(width) if any(alpha[y * width + x] > 0 for y in range(height))]
+    rows = [y for y in range(height) if any(alpha[y * width + x] > 0 for x in range(width))]
     if not columns:
         return None
     return columns[0], columns[-1], rows[0], rows[-1]
@@ -379,8 +396,25 @@ def sprite_layout(
     return SpriteLayout(2 * (half_width + MARGIN), height + MARGIN, lifts)
 
 
+def write_png(path: Path, width: int, height: int, pixels: bytes | bytearray) -> None:
+    """Writes an RGBA PNG file of ``width`` x ``height`` pixels with 8 bits per channel, without metadata.
+
+    :param pixels: Four bytes (R, G, B, A) for each pixel, row by row from the top row.
+    """
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    stride = 4 * width
+    # Each row starts with the byte of its filter, 0 for none.
+    rows = b"".join(b"\0" + bytes(pixels[y * stride : (y + 1) * stride]) for y in range(height))
+    header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)  # 8 bits, RGBA, no interlacing.
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b"")
+    path.write_bytes(png)
+
+
 def main() -> None:
-    """Renders the sprites and writes the JSON file.
+    """Renders the sprites and writes the sheet and the JSON file.
 
     :raises SystemExit: if the arguments are wrong, the file has no scene, the model doesn't fit the recipe, or a frame
         is too large, see sprite_layout().
@@ -404,20 +438,47 @@ def main() -> None:
     layout = sprite_layout(scene, camera, recipe, arguments.body_height, scale)
     output_dir: Path = arguments.output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
+    rows = sum(animation.directions for animation in recipe.animations)
+    columns = max(len(set(animation.frames)) for animation in recipe.animations)
+    stride = 4 * columns * layout.width  # Bytes of a row of pixels of the sheet.
+    sheet = bytearray(stride * rows * layout.height)
     animations = {}
-    for animation in recipe.animations:
-        looks = []
-        for direction in range(animation.directions):
-            names = {frame: f"{animation.name}_{direction}_{frame}.png" for frame in sorted(set(animation.frames))}
-            for frame, name in names.items():
-                frame_picture(scene, camera, layout.width, layout.height, -layout.lifts.get(frame, 0) / scale, scale)
-                render_frame(scene, camera, frame, direction, output_dir / name)
-            looks.append([{"sprite": names[frame], "duration": animation.duration} for frame in animation.frames])
-        animations[animation.name] = {"loop": animation.loop, "looks": looks}
-    description = {"body_height": body_height, "animations": animations}
+    row = 0
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "frame.png"
+        for animation in recipe.animations:
+            frame_columns = {frame: column for column, frame in enumerate(sorted(set(animation.frames)))}
+            animation_rows = []
+            for direction in range(animation.directions):
+                for frame, column in frame_columns.items():
+                    frame_picture(
+                        scene, camera, layout.width, layout.height, -layout.lifts.get(frame, 0) / scale, scale
+                    )
+                    render_frame(scene, camera, frame, direction, path)
+                    pixels = read_pixels(path, layout.width, layout.height)
+                    cell_stride = 4 * layout.width
+                    for y in range(layout.height):
+                        # Blender's rows go up from the bottom, those of the sheet down from the top.
+                        start = (row * layout.height + layout.height - 1 - y) * stride + column * cell_stride
+                        sheet[start : start + cell_stride] = pixels[y * cell_stride : (y + 1) * cell_stride]
+                animation_rows.append(row)
+                row += 1
+            frames = [{"column": frame_columns[frame], "duration": animation.duration} for frame in animation.frames]
+            animations[animation.name] = {"loop": animation.loop, "rows": animation_rows, "frames": frames}
+    write_png(output_dir / f"{recipe.name}.png", columns * layout.width, rows * layout.height, sheet)
+    description = {
+        "sheet": f"{recipe.name}.png",
+        "columns": columns,
+        "rows": rows,
+        "body_height": body_height,
+        "animations": animations,
+    }
     (output_dir / f"{recipe.name}.json").write_text(json.dumps(description, indent=2) + "\n", encoding="utf-8")
     lifted = ", ".join(f"{frame}: {lift}" for frame, lift in sorted(layout.lifts.items()) if lift > 0)
-    print(f"Wrote sprites of {layout.width} x {layout.height} pixels and {recipe.name}.json to {output_dir}")
+    print(
+        f"Wrote {recipe.name}.png, {columns} x {rows} sprites of {layout.width} x {layout.height} pixels, and "
+        f"{recipe.name}.json to {output_dir}"
+    )
     print(f"Frames lifted, in pixels: {lifted or 'none'}")
 
 

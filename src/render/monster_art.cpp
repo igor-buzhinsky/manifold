@@ -1,5 +1,6 @@
 #include "render/monster_art.hpp"
 
+#include <cstddef>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -17,25 +18,42 @@ namespace manifold {
 
 namespace {
 
-/// Loads the pictures of `sprites`.
+/// The picture of `cell` of `sheet`, the sheet of `sprites`, whose size must be a whole number of cells.
+Image cell_picture(const Image& sheet, const MonsterSprites& sprites, const SpriteCell& cell) {
+    const int width = sheet.width / sprites.columns;
+    const int height = sheet.height / sprites.rows;
+    Image picture{.width = width, .height = height, .pixels = {}};
+    picture.pixels.reserve(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4);
+    for (int y = cell.row * height; y < (cell.row + 1) * height; ++y) {
+        const auto start =
+            sheet.pixels.begin() +
+            (((static_cast<std::ptrdiff_t>(y) * sheet.width) + (static_cast<std::ptrdiff_t>(cell.column) * width)) * 4);
+        picture.pixels.insert(picture.pixels.end(), start, start + (static_cast<std::ptrdiff_t>(width) * 4));
+    }
+    return picture;
+}
+
+/// Loads the sheet of `sprites` and cuts the pictures of its cells out of it.
 ///
-/// \return The pictures, or nothing, after logging a warning, if one can't be loaded or they differ in size.
+/// \return The pictures, in the order of MonsterSprites::cells, or nothing, after logging a warning, if the sheet can't
+///         be loaded or its size isn't a whole number of cells.
 std::optional<std::vector<Image>> load_images(const MonsterSprites& sprites) {
+    const std::optional<Image> sheet = load_image(sprites.sheet);
+    if (!sheet) {
+        return std::nullopt;
+    }
+    if (sheet->width % sprites.columns != 0 || sheet->height % sprites.rows != 0) {
+        log_warning("The monster sprite sheet {} is {}x{} pixels, which aren't {} columns and {} rows of whole cells",
+                    path_to_utf8(sprites.sheet), sheet->width, sheet->height, sprites.columns, sprites.rows);
+        return std::nullopt;
+    }
     std::vector<Image> images;
-    images.reserve(sprites.files.size());
-    for (const std::filesystem::path& file : sprites.files) {
-        std::optional<Image> image = load_image(file);
-        if (!image) {
-            return std::nullopt;
-        }
-        if (!images.empty() && (image->width != images.front().width || image->height != images.front().height)) {
-            log_warning("Monster sprite {} is {}x{} pixels, but the first one is {}x{}", path_to_utf8(file),
-                        image->width, image->height, images.front().width, images.front().height);
-            return std::nullopt;
-        }
+    images.reserve(sprites.cells.size());
+    for (const SpriteCell& cell : sprites.cells) {
+        const Image picture = cell_picture(*sheet, sprites, cell);
         // Scaled to its own size, the picture keeps its pixels, but the fully transparent ones get the mean color of
         // the others, so that the mipmaps of the renderer don't darken the edges of a distant monster.
-        images.push_back(downscale(*image, image->width, image->height));
+        images.push_back(downscale(picture, picture.width, picture.height));
     }
     return images;
 }

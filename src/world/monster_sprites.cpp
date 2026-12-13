@@ -51,27 +51,40 @@ void check_fields(const nlohmann::json& object, std::string_view what, std::init
     }
 }
 
-/// The index of `path` in `files`, where it is added if it isn't there yet.
-std::size_t file_index(std::vector<std::filesystem::path>& files, const std::filesystem::path& path) {
-    const auto found = std::ranges::find(files, path);
-    if (found != files.end()) {
-        return static_cast<std::size_t>(found - files.begin());
+/// Reads the whole number `value`, the field `name` of `what`, which must be from `least` to `most`.
+///
+/// \throws std::runtime_error if it isn't.
+int parse_int(const nlohmann::json& value, std::string_view what, std::string_view name, int least, int most) {
+    if (!value.is_number_integer() || value.get<double>() < least || value.get<double>() > most) {
+        throw std::runtime_error(
+            std::format("{} has the {} {}, not a whole number from {} to {}", what, name, value.dump(), least, most));
     }
-    files.push_back(path);
-    return files.size() - 1;
+    return value.get<int>();
 }
 
-/// Reads a frame of an animation, and adds its file to `files` if it isn't there yet.
+/// The index of `cell` in `cells`, where it is added if it isn't there yet.
+std::size_t cell_index(std::vector<SpriteCell>& cells, const SpriteCell& cell) {
+    const auto found = std::ranges::find(cells, cell);
+    if (found != cells.end()) {
+        return static_cast<std::size_t>(found - cells.begin());
+    }
+    cells.push_back(cell);
+    return cells.size() - 1;
+}
+
+/// A frame of an animation, read from the file: its column of the sheet and its duration.
+struct FrameEntry {
+    int column = 0;
+    float duration = 0.0f;
+};
+
+/// Reads a frame of the animation `animation`, in a sheet of `columns` columns.
 ///
 /// \throws std::runtime_error if it is wrong.
-SpriteFrame parse_frame(const nlohmann::json& object, std::string_view animation,
-                        const std::filesystem::path& directory, std::vector<std::filesystem::path>& files) {
+FrameEntry parse_frame(const nlohmann::json& object, std::string_view animation, int columns) {
     const std::string what = std::format("a frame of the animation {}", animation);
-    check_fields(object, what, {"sprite", "duration"});
-    const nlohmann::json& sprite = object["sprite"];
-    if (!sprite.is_string() || sprite.get<std::string>().empty()) {
-        throw std::runtime_error(std::format("{} has the sprite {}, not a path", what, sprite.dump()));
-    }
+    check_fields(object, what, {"column", "duration"});
+    const int column = parse_int(object["column"], what, "column", 0, columns - 1);
     const nlohmann::json& duration = object["duration"];
     // More than 0 as a float, so that a number too small for one isn't taken for more than 0, and checked only for a
     // number that fits into one.
@@ -80,35 +93,43 @@ SpriteFrame parse_frame(const nlohmann::json& object, std::string_view animation
         throw std::runtime_error(
             std::format("{} has the duration {}, not a number of seconds above 0", what, duration.dump()));
     }
-    return {.image = file_index(files, directory / utf8_to_path(sprite.get<std::string>())),
-            .duration = duration.get<float>()};
+    return {.column = column, .duration = duration.get<float>()};
 }
 
-/// Reads the animation `name` of `animations`.
+/// Reads the animation `name` of `animations`, and adds the cells that it shows to `sprites.cells`, whose `columns`
+/// and `rows` must be set.
 ///
 /// \throws std::runtime_error if it is wrong.
-MonsterAnimation parse_animation(const nlohmann::json& animations, std::string_view name,
-                                 const std::filesystem::path& directory, std::vector<std::filesystem::path>& files) {
+MonsterAnimation parse_animation(const nlohmann::json& animations, std::string_view name, MonsterSprites& sprites) {
     const nlohmann::json& object = animations[std::string(name)];
     const std::string what = std::format("the animation {}", name);
-    check_fields(object, what, {"loop", "looks"});
+    check_fields(object, what, {"loop", "rows", "frames"});
     if (!object["loop"].is_boolean()) {
         throw std::runtime_error(std::format("{} has the loop {}, not true or false", what, object["loop"].dump()));
     }
-    const nlohmann::json& looks = object["looks"];
-    if (!looks.is_array() || looks.empty()) {
-        throw std::runtime_error(std::format("{} has no array of looks", what));
+    const nlohmann::json& rows = object["rows"];
+    if (!rows.is_array() || rows.empty()) {
+        throw std::runtime_error(std::format("{} has no array of rows", what));
+    }
+    const nlohmann::json& frames = object["frames"];
+    if (!frames.is_array() || frames.empty()) {
+        throw std::runtime_error(std::format("{} has no array of frames", what));
+    }
+    std::vector<FrameEntry> entries;
+    entries.reserve(frames.size());
+    for (const nlohmann::json& frame : frames) {
+        entries.push_back(parse_frame(frame, name, sprites.columns));
     }
     MonsterAnimation animation{.loop = object["loop"].get<bool>(), .looks = {}};
-    for (const nlohmann::json& look : looks) {
-        if (!look.is_array() || look.empty()) {
-            throw std::runtime_error(std::format("{} has a look that isn't an array of frames", what));
+    for (const nlohmann::json& row : rows) {
+        const int index = parse_int(row, what, "row", 0, sprites.rows - 1);
+        std::vector<SpriteFrame> look;
+        look.reserve(entries.size());
+        for (const FrameEntry& entry : entries) {
+            look.push_back({.image = cell_index(sprites.cells, {.row = index, .column = entry.column}),
+                            .duration = entry.duration});
         }
-        std::vector<SpriteFrame> frames;
-        for (const nlohmann::json& frame : look) {
-            frames.push_back(parse_frame(frame, name, directory, files));
-        }
-        animation.looks.push_back(std::move(frames));
+        animation.looks.push_back(std::move(look));
     }
     return animation;
 }
@@ -129,20 +150,22 @@ std::optional<MonsterSprites> parse_monster_sprites(std::string_view json, const
                                                     std::string_view source) {
     try {
         const nlohmann::json object = nlohmann::json::parse(json);
-        check_fields(object, "the file", {"body_height", "animations"});
-        const nlohmann::json& body_height = object["body_height"];
-        if (!body_height.is_number_integer() || body_height.get<double>() < 1.0 ||
-            body_height.get<double>() > std::numeric_limits<int>::max()) {
-            throw std::runtime_error(
-                std::format("body_height is {}, not a whole number of at least 1", body_height.dump()));
+        check_fields(object, "the file", {"sheet", "columns", "rows", "body_height", "animations"});
+        const nlohmann::json& sheet = object["sheet"];
+        if (!sheet.is_string() || sheet.get<std::string>().empty()) {
+            throw std::runtime_error(std::format("the file has the sheet {}, not a path", sheet.dump()));
         }
+        constexpr int kMost = std::numeric_limits<int>::max();
+        MonsterSprites sprites;
+        sprites.sheet = directory / utf8_to_path(sheet.get<std::string>());
+        sprites.columns = parse_int(object["columns"], "the file", "columns", 1, kMost);
+        sprites.rows = parse_int(object["rows"], "the file", "rows", 1, kMost);
+        sprites.body_height = parse_int(object["body_height"], "the file", "body_height", 1, kMost);
         const nlohmann::json& animations = object["animations"];
         check_fields(animations, "animations", {"stand", "walk", "attack"});
-        MonsterSprites sprites;
-        sprites.body_height = body_height.get<int>();
-        sprites.stand = parse_animation(animations, "stand", directory, sprites.files);
-        sprites.walk = parse_animation(animations, "walk", directory, sprites.files);
-        sprites.attack = parse_animation(animations, "attack", directory, sprites.files);
+        sprites.stand = parse_animation(animations, "stand", sprites);
+        sprites.walk = parse_animation(animations, "walk", sprites);
+        sprites.attack = parse_animation(animations, "attack", sprites);
         return sprites;
     } catch (const nlohmann::json::exception& error) {
         log_warning("Monster sprites {} are not valid JSON: {}", source, error.what());
@@ -165,7 +188,14 @@ std::optional<MonsterSprites> load_monster_sprites(const std::filesystem::path& 
 
 MonsterSprites placeholder_monster_sprites(int body_height) {
     const MonsterAnimation still{.loop = true, .looks = {{SpriteFrame{.image = 0, .duration = 1.0f}}}};
-    return {.files = {}, .body_height = std::max(body_height, 1), .stand = still, .walk = still, .attack = still};
+    return {.sheet = {},
+            .columns = 1,
+            .rows = 1,
+            .cells = {},
+            .body_height = std::max(body_height, 1),
+            .stand = still,
+            .walk = still,
+            .attack = still};
 }
 
 std::size_t monster_look(float facing, const glm::vec2& to_viewer, std::size_t looks) {

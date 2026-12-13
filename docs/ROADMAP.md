@@ -544,10 +544,12 @@ Done:
   the texel density of the walls: 109 pixels for the 1.7 m of a skeleton's body (94 for the 1.47 m of a zombie), with
   the weapons reaching beside and above it. The skeleton is stretched to that height, 7% taller than its own
   proportions, without getting wider (the zombie has those proportions already, and has no head, since its face has no
-  features), and each frame whose feet reach below the ground is lifted onto it, so that they aren't cut off. A JSON
-  file beside the sprites (under its type in `MONSTER_SPRITES` of the asset mapping, `MonsterSprites` in
-  `src/world/monster_sprites.hpp`) lists the frames of standing, walking and attacking with their durations, the first
-  two as seen from 8 directions and the attack from the front. A monster faces the way it walks, or the player when it
+  features), and each frame whose feet reach below the ground is lifted onto it, so that they aren't cut off. The
+  sprites of a type are the cells of one sheet, a PNG reduced to 256 colors, one row per animation and direction; a
+  JSON file beside it (under its type in `MONSTER_SPRITES` of the asset mapping, `MonsterSprites` in
+  `src/world/monster_sprites.hpp`) gives its grid and the rows and columns of standing, walking and attacking with
+  their durations, the first two as seen from 8 directions and the attack from the front. The game cuts the cells that
+  are used into the layers of an array texture. A monster faces the way it walks, or the player when it
   attacks or stands within 2 m of them at about its height (`Monster::facing`, which saves keep), and the look nearest
   to the side that the camera sees is drawn (`monster_look()`). It walks above 0.4 m/s and stands again below 0.2 m/s,
   and the swing of an attack starts when the attack hurts. If the sprites can't be loaded, monsters are dark red

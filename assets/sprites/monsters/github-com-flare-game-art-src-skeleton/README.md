@@ -21,14 +21,16 @@ The sprites of the monsters, rendered from the Blender model of the skeleton of 
   `https://media.githubusercontent.com/media/flareteam/flare-game-art-src/COMMIT/PATH`. The model also names
   `leather.jpg`, used only by its other variants, and `steinbach_field_4k.hdr`, the surroundings that light it, which
   the rendering replaces; Blender reports them as missing.
-- **Processing**: rendered with Blender 5.3.1 by `scripts/render_monster_sprites.py`, which says how, then stripped of
-  metadata:
+- **Processing**: rendered with Blender 5.3.1 by `scripts/render_monster_sprites.py`, which says how, into one sheet,
+  which is then reduced to a palette of 256 colors with transparency by [pngquant](https://pngquant.org/) (tried with
+  4.0.3), without dithering, which also strips its metadata:
 
 ```sh
 blender -b --disable-autoexec art_src_hd/characters/skeleton/skeleton.blend \
     --python scripts/render_monster_sprites.py -- \
     flare-skeleton assets/sprites/monsters/github-com-flare-game-art-src-skeleton --body-height 109 --stretch 1.0686
-mogrify -strip assets/sprites/monsters/github-com-flare-game-art-src-skeleton/*.png
+pngquant --force --strip --nofs --ext .png 256 \
+    assets/sprites/monsters/github-com-flare-game-art-src-skeleton/skeleton.png
 ```
 
 ## Credit in the repository
@@ -44,20 +46,22 @@ Source: https://opengameart.org/content/skeleton-warrior
 
 ## Files
 
-All sprites are 214 x 123 pixels, in which the standing skeleton is 109 pixels high, the 1.7 m of a monster at 64 pixels
-per metre: it is stretched to that height, 1.0686 (109 / 102) times taller than its own proportions, but as wide as
-when 102 pixels high, its height unstretched at 1.6 m. Frames in which its feet reach below the ground are lifted by 1
-to 3 pixels, so that they aren't cut off, see the script. `skeleton.json` lists
-them with the time that each is shown; it is the file named under `skeleton` in `MONSTER_SPRITES` of `assets/asset_mapping.json`.
+`skeleton.png` holds all sprites, as cells of 214 x 123 pixels in 8 columns and 17 rows, in each of which the standing
+skeleton is 109 pixels high, the 1.7 m of a monster at 64 pixels per metre: it is stretched to that height, 1.0686 (109
+/ 102) times taller than its own proportions, but as wide as when 102 pixels high, its height unstretched at 1.6 m.
+Frames in which its feet reach below the ground are lifted by 1 to 3 pixels, so that they aren't cut off, see the
+script. `skeleton.json` tells which cells each animation shows, and for how long; it is the file named under `skeleton`
+in `MONSTER_SPRITES` of `assets/asset_mapping.json`.
 
-| Animation | Frames of the model | Files |
-| --------- | ------------------- | ----- |
-| Stand | 1 to 4 (stance), played forth and back, 0.2 s each | `stand_DIRECTION_FRAME.png`, 8 directions |
-| Walk | 5 to 12 (run), 0.1 s each | `walk_DIRECTION_FRAME.png`, 8 directions |
-| Attack | 13 to 16 (swing), 0.1 s each | `attack_0_FRAME.png`, from the front only |
+| Animation | Frames of the model, one per column from column 0 | Rows of the sheet |
+| --------- | ------------------------------------------------- | ----------------- |
+| Stand | 1 to 4 (stance), played forth and back, 0.2 s each | 0 to 7, 8 directions |
+| Walk | 5 to 12 (run), 0.1 s each | 8 to 15, 8 directions |
+| Attack | 13 to 16 (swing), 0.1 s each | 16, from the front only |
 
-Direction 0 shows the skeleton from the front, and each next one from 45 degrees further around it, counterclockwise
-as seen from above: 2 shows its left side and 4 its back. The model has more animations (cast, block, hit and die,
-shoot), which aren't rendered yet.
+Direction 0, the first row of an animation, shows the skeleton from the front, and each next one from 45 degrees further
+around it, counterclockwise as seen from above: 2 shows its left side and 4 its back. The cells right of the 4 frames
+of standing and attacking are empty. The model has more animations (cast, block, hit and die, shoot), which aren't
+rendered yet.
 
 [credits]: https://github.com/flareteam/flare-game-art-src/blob/8830c68b420b631e09a459e5b0bf87c0e068a558/CREDITS.txt

@@ -8,7 +8,7 @@
 #include <numbers>
 #include <optional>
 #include <string>
-#include <utility>
+#include <tuple>
 #include <vector>
 
 #include <glm/vec2.hpp>
@@ -25,18 +25,20 @@ namespace {
 
 constexpr float kPi = std::numbers::pi_v<float>;
 
-/// The text of a file of sprites whose animations are `stand`, `walk` and `attack`.
+/// The text of a file of sprites whose sheet `sheet.png` has 3 x 3 cells, and whose animations are `stand`, `walk` and
+/// `attack`.
 std::string sprites_json(const std::string& stand, const std::string& walk, const std::string& attack) {
-    return R"({"body_height": 100, "animations": {"stand": )" + stand + R"(, "walk": )" + walk + R"(, "attack": )" +
-           attack + "}}";
+    return R"({"sheet": "sheet.png", "columns": 3, "rows": 3, "body_height": 100, "animations": {"stand": )" + stand +
+           R"(, "walk": )" + walk + R"(, "attack": )" + attack + "}}";
 }
 
-const std::string kStand = R"({"loop": true, "looks": [[{"sprite": "stand.png", "duration": 0.5}]]})";
+// The cells that they show, in the order of MonsterSprites::cells: (0, 0), (1, 0), (1, 1), (2, 0), (2, 1), (0, 2), as
+// (row, column); the attack ends with the cell of the stand.
+const std::string kStand = R"({"loop": true, "rows": [0], "frames": [{"column": 0, "duration": 0.5}]})";
 const std::string kWalk =
-    R"({"loop": true, "looks": [[{"sprite": "front_1.png", "duration": 0.1}, {"sprite": "front_2.png", "duration": 0.3}],
-                                 [{"sprite": "back_1.png", "duration": 0.1}, {"sprite": "back_2.png", "duration": 0.3}]]})";
+    R"({"loop": true, "rows": [1, 2], "frames": [{"column": 0, "duration": 0.1}, {"column": 1, "duration": 0.3}]})";
 const std::string kAttack =
-    R"({"loop": false, "looks": [[{"sprite": "hit.png", "duration": 0.2}, {"sprite": "stand.png", "duration": 0.2}]]})";
+    R"({"loop": false, "rows": [0], "frames": [{"column": 2, "duration": 0.2}, {"column": 0, "duration": 0.2}]})";
 
 /// The log of parsing `json`, which must fail.
 std::string parse_error(const std::string& json) {
@@ -47,23 +49,36 @@ std::string parse_error(const std::string& json) {
     return log;
 }
 
-TEST(MonsterSpritesTest, ParsesAnimationsAndListsEachFileOnce) {
+/// The text of a file of sprites with kWalk and kAttack whose stand is `frames` from row 0.
+std::string stand_json(const std::string& frames) {
+    return sprites_json(R"({"loop": true, "rows": [0], "frames": [)" + frames + "]}", kWalk, kAttack);
+}
+
+TEST(MonsterSpritesTest, ParsesAnimationsAndListsEachCellOnce) {
     const std::optional<MonsterSprites> sprites =
         parse_monster_sprites(sprites_json(kStand, kWalk, kAttack), "dir", "test.json");
     ASSERT_TRUE(sprites.has_value());
+    EXPECT_EQ(sprites->sheet, std::filesystem::path("dir") / "sheet.png");
+    EXPECT_EQ(sprites->columns, 3);
+    EXPECT_EQ(sprites->rows, 3);
     EXPECT_EQ(sprites->body_height, 100);
-    const std::filesystem::path dir = "dir";
-    EXPECT_EQ(sprites->files,
-              (std::vector<std::filesystem::path>{dir / "stand.png", dir / "front_1.png", dir / "front_2.png",
-                                                  dir / "back_1.png", dir / "back_2.png", dir / "hit.png"}));
+    EXPECT_EQ(sprites->cells, (std::vector<SpriteCell>{{.row = 0, .column = 0},
+                                                       {.row = 1, .column = 0},
+                                                       {.row = 1, .column = 1},
+                                                       {.row = 2, .column = 0},
+                                                       {.row = 2, .column = 1},
+                                                       {.row = 0, .column = 2}}));
     EXPECT_TRUE(sprites->stand.loop);
     EXPECT_EQ(sprites->stand.looks, (std::vector<std::vector<SpriteFrame>>{{{.image = 0, .duration = 0.5f}}}));
+    // Each row is a look, with the same columns.
     ASSERT_EQ(sprites->walk.looks.size(), 2U);
+    EXPECT_EQ(sprites->walk.looks[0],
+              (std::vector<SpriteFrame>{{.image = 1, .duration = 0.1f}, {.image = 2, .duration = 0.3f}}));
     EXPECT_EQ(sprites->walk.looks[1],
               (std::vector<SpriteFrame>{{.image = 3, .duration = 0.1f}, {.image = 4, .duration = 0.3f}}));
     EXPECT_FLOAT_EQ(sprites->walk.duration(), 0.4f);
     EXPECT_FALSE(sprites->attack.loop);
-    // The attack ends with the picture of the stand, which is the same file.
+    // The attack ends with the picture of the stand, which is the same cell.
     EXPECT_EQ(sprites->attack.looks[0],
               (std::vector<SpriteFrame>{{.image = 5, .duration = 0.2f}, {.image = 0, .duration = 0.2f}}));
 }
@@ -71,38 +86,66 @@ TEST(MonsterSpritesTest, ParsesAnimationsAndListsEachFileOnce) {
 TEST(MonsterSpritesTest, WrongFilesGiveNothingWithAWarning) {
     EXPECT_NE(parse_error("{").find("[warning] Monster sprites test.json are not valid JSON"), std::string::npos);
     EXPECT_NE(parse_error("[]").find("the file is [], not an object"), std::string::npos);
-    EXPECT_NE(parse_error(R"({"body_height": 100})").find("the file has no animations"), std::string::npos);
-    EXPECT_NE(parse_error(R"({"body_height": 0, "animations": {}})").find("body_height is 0"), std::string::npos);
-    EXPECT_NE(parse_error(R"({"body_height": 1, "animations": {}, "x": 1})").find("the file has an unknown field x"),
+    EXPECT_NE(parse_error(R"({"sheet": "a.png", "columns": 1, "rows": 1, "body_height": 100})")
+                  .find("the file has no animations"),
               std::string::npos);
     EXPECT_NE(
-        parse_error(R"({"body_height": 1, "animations": {"stand": 1, "walk": 1}})").find("animations has no attack"),
+        parse_error(R"({"columns": 1, "rows": 1, "body_height": 100, "animations": {}})").find("the file has no sheet"),
         std::string::npos);
-    EXPECT_NE(parse_error(sprites_json(kStand, R"({"loop": true, "looks": []})", kAttack))
-                  .find("the animation walk has no array of looks"),
+    EXPECT_NE(parse_error(R"({"sheet": "", "columns": 1, "rows": 1, "body_height": 1, "animations": {}})")
+                  .find(R"(the file has the sheet "", not a path)"),
+              std::string::npos);
+    EXPECT_NE(parse_error(R"({"sheet": "a.png", "columns": 0, "rows": 1, "body_height": 1, "animations": {}})")
+                  .find("the file has the columns 0, not a whole number from 1 to"),
+              std::string::npos);
+    EXPECT_NE(parse_error(R"({"sheet": "a.png", "columns": 1, "rows": 1.5, "body_height": 1, "animations": {}})")
+                  .find("the file has the rows 1.5, not a whole number from 1 to"),
+              std::string::npos);
+    EXPECT_NE(parse_error(R"({"sheet": "a.png", "columns": 1, "rows": 1, "body_height": 0, "animations": {}})")
+                  .find("the file has the body_height 0, not a whole number from 1 to"),
+              std::string::npos);
+    EXPECT_NE(parse_error(R"({"sheet": "a.png", "columns": 1, "rows": 1, "body_height": 1, "animations": {}, "x": 1})")
+                  .find("the file has an unknown field x"),
+              std::string::npos);
+    EXPECT_NE(parse_error(R"({"sheet": "a.png", "columns": 1, "rows": 1, "body_height": 1,
+                              "animations": {"stand": 1, "walk": 1}})")
+                  .find("animations has no attack"),
+              std::string::npos);
+    EXPECT_NE(
+        parse_error(
+            sprites_json(kStand, R"({"loop": true, "rows": [], "frames": [{"column": 0, "duration": 1}]})", kAttack))
+            .find("the animation walk has no array of rows"),
+        std::string::npos);
+    EXPECT_NE(parse_error(sprites_json(kStand, R"({"loop": true, "rows": [0], "frames": []})", kAttack))
+                  .find("the animation walk has no array of frames"),
+              std::string::npos);
+    EXPECT_NE(parse_error(sprites_json(kStand, R"({"loop": 1, "rows": [0], "frames": [{"column": 0, "duration": 1}]})",
+                                       kAttack))
+                  .find("has the loop 1"),
               std::string::npos);
     EXPECT_NE(parse_error(sprites_json(kStand, R"({"loop": true, "looks": [[]]})", kAttack))
-                  .find("the animation walk has a look that isn't an array of frames"),
+                  .find("the animation walk has no rows"),
               std::string::npos);
-    EXPECT_NE(parse_error(sprites_json(kStand, R"({"loop": 1, "looks": [[]]})", kAttack)).find("has the loop 1"),
-              std::string::npos);
+    // Rows and columns outside the grid of 3 x 3 cells.
     EXPECT_NE(
-        parse_error(sprites_json(R"({"loop": true, "looks": [[{"sprite": "a.png", "duration": 0}]]})", kWalk, kAttack))
-            .find("a frame of the animation stand has the duration 0"),
+        parse_error(sprites_json(kStand, R"({"loop": true, "rows": [1, 3], "frames": [{"column": 0, "duration": 1}]})",
+                                 kAttack))
+            .find("the animation walk has the row 3, not a whole number from 0 to 2"),
         std::string::npos);
-    EXPECT_NE(parse_error(sprites_json(R"({"loop": true, "looks": [[{"sprite": "a.png", "duration": 1e-60}]]})", kWalk,
-                                       kAttack))
-                  .find("has the duration 1e-60"),
+    EXPECT_NE(parse_error(stand_json(R"({"column": -1, "duration": 1})"))
+                  .find("a frame of the animation stand has the column -1, not a whole number from 0 to 2"),
               std::string::npos);
-    EXPECT_NE(parse_error(
-                  sprites_json(R"({"loop": true, "looks": [[{"sprite": "a.png", "duration": 1e39}]]})", kWalk, kAttack))
-                  .find("has the duration 1e+39"),
+    EXPECT_NE(parse_error(stand_json(R"({"column": 3, "duration": 1})")).find("has the column 3"), std::string::npos);
+    EXPECT_NE(parse_error(stand_json(R"({"column": "0", "duration": 1})")).find(R"(has the column "0")"),
               std::string::npos);
-    EXPECT_NE(parse_error(sprites_json(R"({"loop": true, "looks": [[{"sprite": 5, "duration": 1}]]})", kWalk, kAttack))
-                  .find("has the sprite 5, not a path"),
+    EXPECT_NE(parse_error(stand_json(R"({"column": 0, "duration": 0})"))
+                  .find("a frame of the animation stand has the duration 0"),
               std::string::npos);
-    EXPECT_NE(parse_error(sprites_json(R"({"loop": true, "looks": [[{"sprite": "a.png"}]]})", kWalk, kAttack))
-                  .find("a frame of the animation stand has no duration"),
+    EXPECT_NE(parse_error(stand_json(R"({"column": 0, "duration": 1e-60})")).find("has the duration 1e-60"),
+              std::string::npos);
+    EXPECT_NE(parse_error(stand_json(R"({"column": 0, "duration": 1e39})")).find("has the duration 1e+39"),
+              std::string::npos);
+    EXPECT_NE(parse_error(stand_json(R"({"column": 0})")).find("a frame of the animation stand has no duration"),
               std::string::npos);
 }
 
@@ -125,54 +168,72 @@ TEST(MonsterSpritesTest, AMissingFileGivesThePlaceholderWithAWarning) {
     EXPECT_FLOAT_EQ(views[0].pixel_size * static_cast<float>(kMonsterPlaceholderSize), 1.6f);
 }
 
-/// Writes the file of sprites of sprites_json() and a PNG of `width` x `height` pixels for each of `sizes`, named
-/// after the sprites of kStand, kWalk and kAttack in the order of MonsterSprites::files, into an empty directory.
+/// The color of the pixels of the cell (`row`, `column`) of the sheets of write_art().
+std::vector<std::uint8_t> cell_color(int row, int column) {
+    return {static_cast<std::uint8_t>(10 + (row * 3) + column), 100, 200, 255};
+}
+
+/// Writes the file of sprites of sprites_json() and its sheet, of `width` x `height` pixels unless it is `missing`,
+/// into an empty directory. Each cell of 3 x 3 cells has its color, see cell_color(), as far as the size divides.
 ///
 /// \return The JSON file.
-std::filesystem::path write_art(const std::string& name, const std::vector<std::pair<int, int>>& sizes) {
+std::filesystem::path write_art(const std::string& name, int width, int height, bool missing = false) {
     const std::filesystem::path dir = std::filesystem::temp_directory_path() / ("manifold_MonsterSpritesTest_" + name);
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir);
-    const std::vector<std::string> names{"stand.png",  "front_1.png", "front_2.png",
-                                         "back_1.png", "back_2.png",  "hit.png"};
-    for (std::size_t i = 0; i < sizes.size(); ++i) {
-        const auto [width, height] = sizes[i];
-        const std::vector<std::uint8_t> pixels(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4,
-                                               200);
+    if (!missing) {
+        std::vector<std::uint8_t> pixels;
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < width; ++x) {
+                const std::vector<std::uint8_t> color = cell_color(y / (height / 3), x / (width / 3));
+                pixels.insert(pixels.end(), color.begin(), color.end());
+            }
+        }
         // stb's fopen() takes the path in the code page on Windows, which is fine for the ASCII names of the tests.
-        EXPECT_NE(stbi_write_png((dir / names.at(i)).string().c_str(), width, height, 4, pixels.data(), width * 4), 0);
+        EXPECT_NE(stbi_write_png((dir / "sheet.png").string().c_str(), width, height, 4, pixels.data(), width * 4), 0);
     }
     std::ofstream(dir / "sprites.json") << sprites_json(kStand, kWalk, kAttack);
     return dir / "sprites.json";
 }
 
-TEST(MonsterSpritesTest, ArtLoadsThePicturesOfItsSprites) {
-    const std::filesystem::path path = write_art("loads", std::vector<std::pair<int, int>>(6, {5, 3}));
+TEST(MonsterSpritesTest, ArtCutsThePicturesOfItsCellsOutOfTheSheet) {
+    const std::filesystem::path path = write_art("loads", 15, 9);
     testing::internal::CaptureStderr();
     const MonsterArt art = load_monster_art(path);
     const std::string log = testing::internal::GetCapturedStderr();
     EXPECT_EQ(log.find("[warning]"), std::string::npos) << log;
     EXPECT_EQ(art.sprites, load_monster_sprites(path));
     ASSERT_EQ(art.images.size(), 6U);
-    for (const Image& image : art.images) {
+    for (std::size_t i = 0; i < art.images.size(); ++i) {
+        const Image& image = art.images[i];
         EXPECT_EQ(image.width, 5);
         EXPECT_EQ(image.height, 3);
+        // Each picture is all of the color of its cell.
+        const SpriteCell& cell = art.sprites.cells.at(i);
+        const std::vector<std::uint8_t> color = cell_color(cell.row, cell.column);
+        ASSERT_EQ(image.pixels.size(), 5U * 3U * 4U);
+        for (std::size_t pixel = 0; pixel < image.pixels.size(); pixel += 4) {
+            EXPECT_EQ(std::vector<std::uint8_t>(image.pixels.begin() + static_cast<std::ptrdiff_t>(pixel),
+                                                image.pixels.begin() + static_cast<std::ptrdiff_t>(pixel) + 4),
+                      color)
+                << i << " " << pixel;
+        }
     }
     std::filesystem::remove_all(path.parent_path());
 }
 
-TEST(MonsterSpritesTest, ArtWithAMissingOrDifferentPictureIsThePlaceholder) {
-    // The last picture is missing, or the fourth is larger than the others.
-    const std::vector<std::vector<std::pair<int, int>>> cases{std::vector<std::pair<int, int>>(5, {5, 3}),
-                                                              {{5, 3}, {5, 3}, {5, 3}, {6, 3}, {5, 3}, {5, 3}}};
-    for (std::size_t i = 0; i < cases.size(); ++i) {
-        const std::filesystem::path path = write_art("unusable", cases[i]);
+TEST(MonsterSpritesTest, ArtWithAMissingOrWrongSheetIsThePlaceholder) {
+    // The sheet is missing, or its width or height isn't a multiple of 3 cells.
+    const std::vector<std::tuple<int, int, bool, std::string>> cases{
+        {15, 9, true, "[warning] Can't load "},
+        {16, 9, false, "sheet.png is 16x9 pixels, which aren't 3 columns and 3 rows of whole cells"},
+        {15, 10, false, "is 15x10 pixels"}};
+    for (const auto& [width, height, missing, warning] : cases) {
+        const std::filesystem::path path = write_art("unusable", width, height, missing);
         testing::internal::CaptureStderr();
         const MonsterArt art = load_monster_art(path);
         const std::string log = testing::internal::GetCapturedStderr();
-        EXPECT_NE(log.find(i == 0 ? "[warning] Can't load " : "back_1.png is 6x3 pixels, but the first one is 5x3"),
-                  std::string::npos)
-            << log;
+        EXPECT_NE(log.find(warning), std::string::npos) << log;
         EXPECT_NE(log.find("so these monsters are red squares"), std::string::npos) << log;
         EXPECT_EQ(art.sprites, placeholder_monster_sprites(kMonsterPlaceholderSize));
         EXPECT_EQ(art.images.size(), 1U);
