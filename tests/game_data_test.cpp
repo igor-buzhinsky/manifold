@@ -216,7 +216,7 @@ TEST(GameDataTest, NeedsAWeightOfEachTypeOfMonstersAndOneAboveZero) {
     const std::string problems = problems_of([&] { parse_level_layouts(json.dump(), "layouts.json", level); });
     EXPECT_TRUE(contains(problems, "rooms.monster_type_weights.skeleton is -1")) << problems;
     EXPECT_TRUE(contains(problems, "rooms.monster_type_weights.zombie is missing")) << problems;
-    EXPECT_TRUE(contains(problems, "imp")) << problems;
+    EXPECT_TRUE(contains(problems, "rooms.monster_type_weights.imp is unknown")) << problems;
 
     json["rooms"]["monster_type_weights"] = {{"skeleton", 0}, {"zombie", 0}};
     EXPECT_EQ(problems_of([&] { parse_level_layouts(json.dump(), "layouts.json", level); }),

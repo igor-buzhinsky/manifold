@@ -1938,8 +1938,8 @@ Drawbacks:
 ## 2026-12-12: Types of monsters share their navigation mesh and senses, and differ in their stats, heights and sprites
 
 Status: **ACCEPTED**. Since then, each type has its own sounds, by type in `MONSTER_ATTACK_SOUNDS` and
-`MONSTER_HURT_SOUNDS` of the asset mapping, and room levels have zombies too, see "Each group of monsters of a room
-level is of one type" (2026-12-13).
+`MONSTER_HURT_SOUNDS` of the asset mapping, so the drawback that all types have the same sounds no longer holds, and
+room levels have zombies too, see "Each group of monsters of a room level is of one type" (2026-12-13).
 
 Decision: monsters have a type (`MonsterType`): skeletons, as before, and zombies, rendered from the zombie of Flare
 with red blood and without its head, whose face has no features, with its neck closed by the material of its wounds.
@@ -2056,7 +2056,7 @@ Gains:
 - A group fights alike: zombies, which are slower, come together rather than trailing behind the skeletons of their
   group.
 - A level mixes both types, so each fight differs, and the mix is tuned in the data files without building the game.
-- A new type needs only a weight in the data file to appear in room levels.
+- Once a type exists, how often room levels have it is set by its weight in the data files.
 
 Rejected alternatives:
 
