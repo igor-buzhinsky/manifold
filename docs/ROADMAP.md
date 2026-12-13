@@ -319,8 +319,8 @@ faster rendering, and Windows support. Done:
   `false` in the game's `settings.json` (`true` since v0.5), says how the game starts; `mouse_sensitivity` is in degrees
   per unit of mouse motion. While it is on, SDL's relative mouse mode hides the pointer and keeps it in the window,
   mouse motion turns the view (`mouse_look_rotation()`, `PlayerInput::mouse_rotation`) within the same 40° (now 45°)
-  of pitch, and a left click activates at the center, as E does. Menus, the console and the debug overlay pause it, since they need the pointer.
-  Runs with `--exec` or `--screenshot` start with it off.
+  of pitch, and a left click activates at the center, as E does. Menus, the console and the debug overlay pause it,
+  since they need the pointer. Runs with `--exec` or `--screenshot` start with it off.
 - **Items and the party's inventory** (see [DECISIONS.md](DECISIONS.md)): `data/items.json` lists the kinds of items
   (`ItemCatalog`), each with a name, a value hidden from the player, a weight in grams and a chance, and `ITEM_ICONS` of
   the asset mapping gives their 64 × 64 icons. `data/` is a new directory for files that define the game rather than how
