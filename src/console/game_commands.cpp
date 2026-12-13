@@ -630,6 +630,31 @@ void add_view_commands(Console& console, CommandQueue& queue, ConsoleState& stat
     add_switch(console, "lighting", "Lighting", "Turns lights on, or off to show the plain texture colors.",
                state.view.lighting);
     add_switch(console, "shadows", "Shadows", "Turns shadows on or off.", state.view.shadows);
+    add_switch(console, "ao", "Ambient occlusion",
+               "Turns ambient occlusion on or off, which darkens the ambient light in corners and next to obstacles.",
+               state.view.lights.ambient_occlusion.enabled);
+    console.add("ao_quality", "ao_quality [SAMPLES DIVISOR]",
+                "Shows, or sets, how many points each pixel of the ambient occlusion tests (1 to 64) and by how much "
+                "its resolution is below that of the picture (1 to 8).",
+                [&state](std::span<const std::string> arguments) {
+                    AmbientOcclusionSettings& settings = state.view.lights.ambient_occlusion;
+                    if (!arguments.empty()) {
+                        expect_count(arguments, 2, "ao_quality [SAMPLES DIVISOR]");
+                        const int samples = parse_int_argument(arguments[0]);
+                        const int divisor = parse_int_argument(arguments[1]);
+                        if (samples < 1 || samples > 64 || divisor < 1 || divisor > 8) {
+                            throw CommandError("samples must be from 1 to 64 and the divisor from 1 to 8");
+                        }
+                        settings.samples = samples;
+                        settings.divisor = divisor;
+                    }
+                    log_info("Ambient occlusion: {} samples, resolution divided by {}", settings.samples,
+                             settings.divisor);
+                });
+    add_switch(console, "ao_only", "Ambient occlusion only",
+               "Shows only the ambient occlusion on the world, in grey from black (no ambient light arrives) to white, "
+               "or the world again.",
+               state.view.ambient_occlusion_only);
     add_switch(console, "vsync", "Vsync",
                "Lets showing a frame wait for the screen, as it does at first, or not, e.g. to profile without the "
                "limit of the screen's refresh rate.",

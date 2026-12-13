@@ -170,6 +170,20 @@ struct LevelTextureLook {
     float horizontal_lines = 0.0f;  ///< See texture_horizontal_lines().
 };
 
+/// How screen-space ambient occlusion darkens the ambient light in corners and next to obstacles, see
+/// AmbientOcclusion, so that the surfaces of a level can be told apart in ambient light, which comes from all
+/// directions.
+struct AmbientOcclusionSettings {
+    bool enabled = true;
+    float radius = 1.0f;    ///< How far from a point other surfaces occlude it, in metres.
+    float strength = 1.5f;  ///< The exponent of the share of ambient light that arrives: above 1 darkens more.
+    float bias = 0.03f;     ///< How far in front of a surface another one must be to occlude, in metres, against noise.
+    int samples = 16;       ///< How many points each pixel tests, from 1 to 64: fewer cost less but are noisier.
+    /// By how much the resolution is below that of the picture, in each dimension, from 1 to 8: higher costs less, and
+    /// the occlusion is soft anyway.
+    int divisor = 4;
+};
+
 /// The lights of a scene, which the debug overlay can change while the game runs.
 struct LightSettings {
     glm::vec3 ambient{0.0f};  ///< See Lighting::ambient. Each level sets it, see level_ambient().
@@ -183,6 +197,7 @@ struct LightSettings {
     /// Which levels have ambient light and how bright it is, see level_ambient(). Unlike `ambient`, which it sets, it
     /// matters only at the start of a level.
     LevelAmbientConfig level_ambient;
+    AmbientOcclusionSettings ambient_occlusion;  ///< How ambient occlusion darkens the ambient light.
     /// Most lights drawn at once, including the player's if there is one, from 1 to kMaxLights. Fewer show how lights
     /// fade out, see select_lights().
     std::size_t max_lights = kMaxLights;

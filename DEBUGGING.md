@@ -169,6 +169,9 @@ are. Keys that a US keyboard lacks, such as the one left of Z on European keyboa
 | `crosshair [on\|off]` | Show the crosshair at the center of the player's view, or not. It is hidden while the camera is put in place with `camera` |
 | `lighting [on\|off]` | Turn lights off to see the plain texture colors, or on again |
 | `shadows [on\|off]` | Turn shadows off or on |
+| `ao [on\|off]` | Turn ambient occlusion on or off, which darkens the ambient light in corners and next to obstacles. It starts as `ambient_occlusion` in `data/constants.json` sets it (see [data/README.md](data/README.md)), and the Lights section of the debug overlay has its settings |
+| `ao_only [on\|off]` | Show only the ambient occlusion on the world, in grey from black (no ambient light arrives) to white, or the world again. Only where it is computed: in levels with ambient light, with lighting on and without `cutaway` |
+| `ao_quality [SAMPLES DIVISOR]` | Show, or set, how many points each pixel of the ambient occlusion tests (1 to 64) and by how much its resolution is below that of the picture (1 to 8), e.g. to [profile](#profiling) them |
 | `vsync [on\|off]` | Let showing a frame wait for the screen's refresh, as it does at first, or not, e.g. to [profile](#profiling) without that limit |
 | `profile FRAMES` | Measure how long the phases of the next FRAMES frames take and log a summary, see [Profiling](#profiling). The commands after it run once it is done |
 | `imgui [on\|off]` | Show or hide the debug overlay, like F3 |
@@ -220,10 +223,11 @@ F3 or the `imgui` command shows a window in the top right corner that is used wi
 - **Player**: position, yaw and pitch, vertical speed, whether the player stands on something, the party's
   mana, whether Levitate is in effect, and a checkbox for noclip.
 - **View**: checkboxes for the arrow, the crosshair, lighting and shadows, as the commands of the same names
-  set them.
+  set them, and Only AO, as `ao_only` sets it.
 - **Lights**: the ambient light; the color, intensity and range of the player's light; the intensity and
-  range of the torches; the intensity and range of the exit's light; the most lights drawn at once, the
-  distance over which they fade out before they are left out, and the shadow bias. Reset lights puts them
+  range of the torches; the intensity and range of the exit's light; ambient occlusion: whether it is on, its
+  radius, strength, bias, samples and resolution divisor; the most lights drawn at once, the distance over which
+  they fade out before they are left out, and the shadow bias. Reset lights puts them
   back as `data/constants.json` sets them (the most lights and the shadow bias to their defaults in code), with the
   level's ambient light. Each new level sets the ambient light again.
 

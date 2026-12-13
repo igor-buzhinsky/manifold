@@ -211,6 +211,10 @@ in vec3 v_color;
 in float v_texture_weight;
 
 uniform sampler2D u_texture;
+uniform sampler2D u_occlusion;      // See AmbientOcclusion::result().
+uniform bool u_occlusion_on;        // Whether u_occlusion darkens the ambient light.
+uniform bool u_occlusion_show;      // Whether to show only u_occlusion, see DrawOptions::ambient_occlusion_only.
+uniform vec4 u_occlusion_viewport;  // The viewport that u_occlusion covers: x, y, width, height.
 uniform bool u_lighting;  // If false, the surface has its plain color, without lights or shadows.
 uniform bool u_cutaway;   // If true, back faces are the insides of solids that are cut open.
 
@@ -233,7 +237,17 @@ void main() {
         frag_color = vec4(through_water(linear_to_srgb(albedo), v_position), 1.0);
         return;
     }
-    vec3 color = display_color(albedo * irradiance(v_position, normalize(v_normal), 0.0)).rgb;
+    vec3 light = irradiance(v_position, normalize(v_normal), 0.0);
+    if (u_occlusion_on) {
+        vec2 uv = (gl_FragCoord.xy - u_occlusion_viewport.xy) / u_occlusion_viewport.zw;
+        float arrives = texture(u_occlusion, uv).r;
+        if (u_occlusion_show) {
+            frag_color = vec4(vec3(arrives), 1.0);
+            return;
+        }
+        light -= u_ambient * (1.0 - arrives);
+    }
+    vec3 color = display_color(albedo * light).rgb;
     frag_color = vec4(through_water(color, v_position), 1.0);
 }
 )glsl";
@@ -956,6 +970,8 @@ Renderer::Renderer(const World& world, const Image& texture, std::span<const Ima
         glUniform1i(glGetUniformLocation(lit, "u_texture"), 0);
         glUniform1i(glGetUniformLocation(lit, "u_shadow_maps"), 1);
     }
+    glUseProgram(program_);
+    glUniform1i(glGetUniformLocation(program_, "u_occlusion"), 2);
     // The water surface has no vertex attributes, but drawing needs a vertex array.
     glGenVertexArrays(1, &water_vertex_array_);
     glUseProgram(flame_program_);
@@ -1267,6 +1283,22 @@ void Renderer::draw(const Camera& camera, const Lighting& lighting, const Viewpo
     stats_.shadowed_lights = static_cast<std::size_t>(
         std::ranges::count_if(shadow_slots, [](const std::optional<std::size_t>& slot) { return slot.has_value(); }));
 
+    // Ambient occlusion only darkens the ambient light, so it is left out without it. Cutaways draw the insides of
+    // solids, which it would darken all over.
+    const bool occlusion = options.lighting && options.ambient_occlusion.enabled && !options.cut_height &&
+                           lighting.ambient != glm::vec3(0.0f) && viewport.width > 0 && viewport.height > 0;
+    if (occlusion) {
+        ambient_occlusion_.set_divisor(options.ambient_occlusion.divisor);
+        ambient_occlusion_.begin_geometry(viewport.width, viewport.height, camera.view(), camera.projection());
+        glBindVertexArray(vertex_array_);
+        glDrawArrays(GL_TRIANGLES, 0, vertex_count_);
+        if (!doors_.empty()) {
+            glBindVertexArray(door_vertex_array_);
+            glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(doors_.size() * kDoorVertexCount));
+        }
+        ambient_occlusion_.compute(camera.projection(), options.ambient_occlusion);
+    }
+
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glViewport(viewport.x, viewport.y, viewport.width, viewport.height);
@@ -1285,6 +1317,13 @@ void Renderer::draw(const Camera& camera, const Lighting& lighting, const Viewpo
     glUniform1i(glGetUniformLocation(program_, "u_cutaway"), options.cut_height ? 1 : 0);
     glUniform1f(glGetUniformLocation(program_, "u_shadow_bias"), options.shadow_bias);
     glUniform1f(glGetUniformLocation(program_, "u_cut_height"), options.cut_height.value_or(0.0f));
+    glUniform1i(glGetUniformLocation(program_, "u_occlusion_on"), occlusion ? 1 : 0);
+    glUniform1i(glGetUniformLocation(program_, "u_occlusion_show"), options.ambient_occlusion_only ? 1 : 0);
+    glUniform4f(glGetUniformLocation(program_, "u_occlusion_viewport"), static_cast<float>(viewport.x),
+                static_cast<float>(viewport.y), static_cast<float>(viewport.width),
+                static_cast<float>(viewport.height));
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, ambient_occlusion_.result());
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_CUBE_MAP_ARRAY, shadow_maps_);
     glActiveTexture(GL_TEXTURE0);

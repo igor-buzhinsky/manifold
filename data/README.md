@@ -106,8 +106,13 @@ here doesn't break them, except a test that these files load without problems or
     (see `texture_contrast()` in `src/render/texture_image.hpp`: grass, dirt and plaster mostly have from 1 to 6, and
     bricks from 3 to 15) and `min_horizontal_lines` (see `texture_horizontal_lines()` there: bricks and tiles mostly
     have from 0.25 to 2.5, grass, dirt, plaster, metal and wood mostly below 0.2). `level_info` shows both measures of
-    a level's texture. The debug overlay changes the lights while the game runs, and its Reset lights button puts back
-    these values.
+    a level's texture. `ambient_occlusion` darkens the ambient light in corners and next to obstacles, so that
+    surfaces can be told apart in it (`AmbientOcclusionSettings` in `src/render/lighting.hpp`): whether it is
+    `enabled`, the `radius` in metres within which surfaces occlude a point, the `strength` (an exponent: above 1
+    darkens more), the `bias` in metres by which an occluder must be in front, against noise, how many `samples`
+    (points, 1 to 64) each pixel tests, and the `divisor` (1 to 8) of the resolution at which it is computed: 4 costs
+    about 0.85 ms a frame at 1600 x 900 on an Intel UHD (TGL GT1), and 2 about 2.6 ms. The debug overlay changes the
+    lights while the game runs, and its Reset lights button puts back these values.
 
 Unlike `items.json`, `spells.json`, `level_layouts.json` and `constants.json` must be complete and right: each field
 must be there, with a value of the right type and range, and an unknown field, such as a misspelt one, is an error too.

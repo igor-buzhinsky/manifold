@@ -653,6 +653,14 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     ambient.number("min_texture_contrast", lights.level_ambient.min_texture_contrast, kNonNegative);
     ambient.number("min_horizontal_lines", lights.level_ambient.min_horizontal_lines, kNonNegative);
     ambient.finish();
+    FieldReader occlusion = lighting.object("ambient_occlusion");
+    occlusion.boolean("enabled", lights.ambient_occlusion.enabled);
+    occlusion.number("radius", lights.ambient_occlusion.radius, kPositive);
+    occlusion.number("strength", lights.ambient_occlusion.strength, kPositive);
+    occlusion.number("bias", lights.ambient_occlusion.bias, kNonNegative);
+    occlusion.number("samples", lights.ambient_occlusion.samples, Range{.min = 1.0, .max = 64.0});
+    occlusion.number("divisor", lights.ambient_occlusion.divisor, Range{.min = 1.0, .max = 8.0});
+    occlusion.finish();
     lighting.finish();
 
     file.finish();

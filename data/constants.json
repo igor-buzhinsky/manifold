@@ -130,6 +130,14 @@
       "luminance": 0.1,
       "min_texture_contrast": 2.2,
       "min_horizontal_lines": 0.33
+    },
+    "ambient_occlusion": {
+      "enabled": true,
+      "radius": 1.0,
+      "strength": 1.5,
+      "bias": 0.03,
+      "samples": 16,
+      "divisor": 4
     }
   }
 }
