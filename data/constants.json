@@ -128,8 +128,8 @@
     "level_ambient": {
       "chance": 0.5,
       "luminance": 0.1,
-      "min_texture_contrast": 2.0,
-      "min_horizontal_lines": 0.24
+      "min_texture_contrast": 2.2,
+      "min_horizontal_lines": 0.33
     }
   }
 }

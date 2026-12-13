@@ -2077,7 +2077,7 @@ Drawbacks:
 Status: **ACCEPTED**.
 
 Decision: a level never has ambient light, whatever its seed, if its texture shows horizontal lines less strongly than
-`min_horizontal_lines` (0.24) or has less contrast than `min_texture_contrast` (2), both of the `level_ambient` group of
+`min_horizontal_lines` (0.33) or has less contrast than `min_texture_contrast` (2.2), both of the `level_ambient` group of
 `data/constants.json`. Both are measured from the image when the level starts:
 
 - `texture_horizontal_lines()`: for each row of pixels, the mean difference of lightness (CIE L*) to the row below
@@ -2094,10 +2094,12 @@ Gains:
   most wood looked alike, and the level became hard to see rather than eerie. Those levels are now dark away from
   torches, where the light of torches and of Candlelight shows their shapes. The horizontal joints of bricks and tiles
   on the walls run towards the vanishing point and show the shape of a corridor or a room in uniform light.
-- Judged by looking at a level of every texture with and without ambient light, the rule agrees with 164 of the 177
+- Judged by looking at a level of every texture with and without ambient light, the rule agrees with 158 of the 177
   textures of grass, dirt, plaster, metal, wood (none of them good in ambient light), bricks and tiles (all good but two
-  bricks). Grass, dirt and plaster lose ambient light, and all but 3 of 44 bricks and 3 of 32 tiles keep it. The 19
-  textures of stone, which weren't judged, mostly look like rock or marble, and all but one lose it.
+  bricks). Grass, dirt, plaster and wood lose ambient light, and so do the 19 textures of stone, which weren't judged
+  and mostly look like rock or marble; 36 of 44 bricks and 25 of 32 tiles keep it. The thresholds were set a little
+  above those that agree most (0.24 and 2, which agree with 164 but keep ambient light for 2 wood and 1 more metal
+  texture), after looking at the levels in the game.
 - The rule follows from the image, so new textures need no flag, and both thresholds are tuned in the data file.
 - The choice of ambient light for a seed draws the same random number as before, so levels of textures that pass are
   lit as before.
@@ -2117,10 +2119,11 @@ Rejected alternatives:
 
 Drawbacks:
 
-- Fewer levels have ambient light: 76 of the 196 textures pass, so about 19% of levels have it rather than 50%.
+- Fewer levels have ambient light: 63 of the 196 textures pass, so about 16% of levels have it rather than 50%.
 - The measure depends on how a texture is turned: walls show textures upright, so it measures what walls show, but a
   texture with lines only across its columns would count as without lines.
-- It misses some: two red bricks with large blocks and thin light joints (Brick_01 and Brick_02 of the second pack)
-  look flat in ambient light but have strong horizontal lines, and a few wood and metal textures with strong
-  horizontal streaks keep ambient light; nothing measured set them apart from good textures.
+- It misses some. Two red bricks with large blocks and thin light joints (Brick_01 and Brick_02 of the second pack)
+  and two metal textures with blotches (Metal_01 and Metal_02) look flat in ambient light but keep it, since they have
+  strong horizontal lines; nothing measured set them apart from good textures. 8 bricks and 7 tiles with faint joints
+  lose it.
 - The thresholds were chosen by eye, which is a matter of taste.
