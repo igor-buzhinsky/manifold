@@ -258,6 +258,44 @@ TEST(NavMeshTest, EachDoorLetsPathsThroughItselfOnly) {
     EXPECT_GT(path_length(*rebuilt), 16.0f);
 }
 
+TEST(NavMeshTest, SoundGoesThroughClosedDoorsUnlessTheWayAroundIsShort) {
+    // A wall along x at y = 0 across the whole level, with doors 2 m wide at x = -4 and 4.
+    World world = empty_world();
+    for (const float x : {-7.5f, 0.0f, 7.5f}) {
+        const float half_length = x == 0.0f ? 3.0f : 2.5f;
+        world.add_obstacle({.base_center = {x, 0.0f, 0.0f}, .half_size = {half_length, 0.2f}, .height = 3.0f});
+    }
+    for (const float x : {-4.0f, 4.0f}) {
+        world.add_door({.base_center = {x, 0.0f, 0.0f}, .width = 2.0f, .height = 3.0f, .yaw = 0.0f, .sounds = {}});
+    }
+    NavMesh mesh(world, NavAgent{});
+    const std::optional<SoundPath> open = mesh.find_sound_path({-4.0f, -3.0f, 0.0f}, {-4.0f, 3.0f, 0.0f});
+    ASSERT_TRUE(open.has_value());
+    EXPECT_NEAR(path_length(open->points), 6.0f, 0.01f);
+    EXPECT_EQ(open->closed_doors, 0U);
+    // Through the closed door, not around through the other one, more than 10 m longer.
+    mesh.set_door_passable(0, false);
+    const std::optional<SoundPath> through = mesh.find_sound_path({-4.0f, -3.0f, 0.0f}, {-4.0f, 3.0f, 0.0f});
+    ASSERT_TRUE(through.has_value());
+    EXPECT_NEAR(path_length(through->points), 6.0f, 0.01f);
+    EXPECT_EQ(through->closed_doors, 1U);
+    // From the middle, the ways through both doors are as long: through the open one.
+    const std::optional<SoundPath> middle = mesh.find_sound_path({0.0f, -2.0f, 0.0f}, {0.0f, 2.0f, 0.0f});
+    ASSERT_TRUE(middle.has_value());
+    EXPECT_GT(middle->points[1].x, 2.0f);
+    EXPECT_EQ(middle->closed_doors, 0U);
+    // After tiles elsewhere are built again, the closed door is still known, and opens.
+    mesh.set_door_passable(1, false);
+    mesh.rebuild(world, {.min = {6.0f, -1.0f}, .max = {8.0f, 1.0f}});
+    const std::optional<SoundPath> closed = mesh.find_sound_path({0.0f, -2.0f, 0.0f}, {0.0f, 2.0f, 0.0f});
+    ASSERT_TRUE(closed.has_value());
+    EXPECT_EQ(closed->closed_doors, 1U);
+    mesh.set_door_passable(0, true);
+    const std::optional<std::vector<glm::vec3>> walked = mesh.find_path({-4.0f, -3.0f, 0.0f}, {-4.0f, 3.0f, 0.0f});
+    ASSERT_TRUE(walked.has_value());
+    EXPECT_NEAR(path_length(*walked), 6.0f, 0.01f);
+}
+
 TEST(NavMeshTest, TheMeshKeepsTheRadiusFromEachSideOfABlock) {
     // A block 2 m wide, whose sides lie on the borders of voxels.
     World world = empty_world();

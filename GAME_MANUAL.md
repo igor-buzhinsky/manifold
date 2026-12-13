@@ -154,7 +154,7 @@ more than the hit points left.
 Monsters, thirty in a room level in groups of one to three, likelier near chests and the exit and none within 20 m of
 the start, are skeletons and headless zombies: the monsters of a group are all of one type, and about half of the
 groups are zombies. They stand dormant where they are until they notice the party: they hear it within 12 m, if the way
-to it isn't more than twice as long, e.g. around a wall, and they see it within 40 m, unless a wall or a closed door is
+to it isn't more than twice as long, e.g. around a wall, and only half as far through a closed door, and they see it within 40 m, unless a wall or a closed door is
 in the way. A monster that notices the party, or that the party hurts, wakes those within 6 m of it, which wake others
 in turn. Awake monsters walk up to the party, and become dormant again where they are once the party has been more than
 60 m away for 30 seconds. Each one that is close enough to touch the party, at the same height, attacks it, taking hit

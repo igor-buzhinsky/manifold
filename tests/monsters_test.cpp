@@ -698,9 +698,10 @@ TEST(MonstersTest, AMonsterHearsThePlayerNearbyIfTheWayIsntTooLong) {
         run_seeing(monsters, player_at({8.0f, 2.0f, 0.0f}), 0.1f, kSeesNothing);
         EXPECT_EQ(monsters.monsters()[0].awake, hear_distance == 12.0f) << hear_distance;
     }
-    // Nor through a closed door, nor beyond the distance.
-    Monsters behind_door(world_with_door(), MonsterConfig{},
-                         std::vector<MonsterSpawn>{{.position = {0.0f, -2.0f, 0.0f}}});
+    // Nor through a closed door that keeps out all sound, nor beyond the distance.
+    MonsterConfig deafening;
+    deafening.closed_door_muffling = 1.0f;
+    Monsters behind_door(world_with_door(), deafening, std::vector<MonsterSpawn>{{.position = {0.0f, -2.0f, 0.0f}}});
     behind_door.set_door_passable(0, false);
     run_seeing(behind_door, player_at({0.0f, 2.0f, 0.0f}), 0.1f, kSeesNothing);
     EXPECT_FALSE(behind_door.monsters()[0].awake);
@@ -710,6 +711,44 @@ TEST(MonstersTest, AMonsterHearsThePlayerNearbyIfTheWayIsntTooLong) {
     Monsters near(large_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {11.0f, 0.0f, 0.0f}}});
     run_seeing(near, player_at({0.0f, 0.0f, 0.0f}), 0.1f, kSeesNothing);
     EXPECT_TRUE(near.monsters()[0].awake);
+}
+
+TEST(MonstersTest, AClosedDoorMufflesThePlayer) {
+    // Through the door in the middle of the wall at y = 0, which halves the reach of 12 m: within 6 m in a straight
+    // line, with a path of at most 12 m.
+    struct Case {
+        glm::vec3 monster;
+        glm::vec3 player;
+        bool hears_through_closed_door;
+    };
+    for (const Case& test :
+         {Case{.monster = {0.0f, -2.0f, 0.0f}, .player = {0.0f, 2.0f, 0.0f}, .hears_through_closed_door = true},
+          // 7 m away.
+          Case{.monster = {0.0f, -4.0f, 0.0f}, .player = {0.0f, 3.0f, 0.0f}, .hears_through_closed_door = false},
+          // 2 m away, with a path of about 2 * sqrt(5.1^2 + 1^2), 10.4 m, through the door.
+          Case{.monster = {5.5f, -1.0f, 0.0f}, .player = {5.5f, 1.0f, 0.0f}, .hears_through_closed_door = true},
+          // Of about 2 * sqrt(6.6^2 + 1^2), 13.4 m.
+          Case{.monster = {7.0f, -1.0f, 0.0f}, .player = {7.0f, 1.0f, 0.0f}, .hears_through_closed_door = false}}) {
+        for (const bool open : {true, false}) {
+            Monsters monsters(world_with_door(), MonsterConfig{},
+                              std::vector<MonsterSpawn>{{.position = test.monster}});
+            monsters.set_door_passable(0, open);
+            run_seeing(monsters, player_at(test.player), 0.1f, kSeesNothing);
+            EXPECT_EQ(monsters.monsters()[0].awake, open || test.hears_through_closed_door)
+                << test.monster.x << " " << test.monster.y << (open ? ", open" : ", closed");
+        }
+    }
+}
+
+TEST(MonstersTest, AClosedDoorMufflesAlerts) {
+    // Alerted within 6 m, and 3 m through the closed door.
+    for (const float y : {1.2f, 2.0f}) {
+        Monsters monsters(world_with_door(), MonsterConfig{},
+                          std::vector<MonsterSpawn>{{.position = {0.0f, -y, 0.0f}}, {.position = {0.0f, y, 0.0f}}});
+        monsters.set_door_passable(0, false);
+        monsters.wake(0);
+        EXPECT_EQ(monsters.monsters()[1].awake, y == 1.2f) << y;
+    }
 }
 
 TEST(MonstersTest, AWakingMonsterAlertsThoseNearItInTurn) {

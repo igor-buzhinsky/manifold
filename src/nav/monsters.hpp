@@ -40,11 +40,13 @@ using SightTest = std::function<bool(const glm::vec3& from, const glm::vec3& to)
 ///
 /// A monster is dormant or awake, see Monster::awake. A dormant monster stands where it is, until it notices the
 /// player: it hears them within MonsterConfig::hear_distance, if a path of the mesh from it to the point of the mesh
-/// under the player is at most twice as long, or it sees them within MonsterConfig::sight_distance, from its eyes to
-/// theirs, if nothing hides them, see SightTest, or it is hurt. Dormant monsters look out every kMonsterSenseInterval.
-/// A monster that wakes alerts the dormant monsters within MonsterConfig::alert_distance of it, as if they heard it,
-/// and those alert others in turn, so that a group wakes together. An awake monster becomes dormant again where it
-/// stands once the player has been more than MonsterConfig::forget_distance from it for MonsterConfig::forget_time.
+/// under the player is at most twice as long, where each closed door on the path, which the path may cross, shortens
+/// both reaches by MonsterConfig::closed_door_muffling (see NavMesh::find_sound_path()), or it sees them within
+/// MonsterConfig::sight_distance, from its eyes to theirs, if nothing hides them, see SightTest, or it is hurt. Dormant
+/// monsters look out every kMonsterSenseInterval. A monster that wakes alerts the dormant monsters within
+/// MonsterConfig::alert_distance of it, as if they heard it, and those alert others in turn, so that a group wakes
+/// together. An awake monster becomes dormant again where it stands once the player has been more than
+/// MonsterConfig::forget_distance from it for MonsterConfig::forget_time.
 ///
 /// The monsters are a crowd of Detour: each follows its path along the mesh (see NavMesh), keeping clear of the
 /// others, and steers around them. For now, each awake monster walks towards the player, the shortest way that the mesh
@@ -239,8 +241,9 @@ private:
     /// dtNavMeshQuery::moveAlongSurface(). Its corridor starts again at the new position, and update() sends it to the
     /// player again if it approaches them.
     void move_along_mesh(std::size_t index, const glm::vec3& position);
-    /// Whether monster `index` hears a sound at `point`, a point of the mesh, from up to `reach` away, see Monsters.
-    bool hears(std::size_t index, const glm::vec3& point, float reach) const;
+    /// Whether monster `index` hears a sound at `source`, whose point of the mesh is `point`, from up to `reach` away,
+    /// see Monsters.
+    bool hears(std::size_t index, const glm::vec3& source, const glm::vec3& point, float reach) const;
     /// Makes the dormant monsters that notice the player wake, see Monsters, if it is time for them to look out again
     /// after a frame of `dt` seconds, see kMonsterSenseInterval.
     ///

@@ -90,9 +90,14 @@ struct MonsterConfig {
     float attack_reach = 0.15f;
     /// How far a dormant monster hears the player, in metres, see Monsters: the player must be this near in a straight
     /// line, and a path of the mesh from the monster to them at most twice as long, so that a wall between them with a
-    /// door far away muffles the player. The same reach, from a monster that wakes, wakes other dormant monsters, see
-    /// `alert_distance`.
+    /// door far away muffles the player. Closed doors on the path shorten both, see `closed_door_muffling`. The same
+    /// reach, from a monster that wakes, wakes other dormant monsters, see `alert_distance`.
     float hear_distance = 12.0f;
+    /// How much of the reach of hearing, of `hear_distance` and `alert_distance`, each closed door on the path of the
+    /// sound takes away, from 0 to 1: a closed door between them halves it by default, and 1 makes closed doors keep
+    /// out all sound. The path goes around closed doors through open ones unless that is about 10 m longer, see
+    /// NavMesh::find_sound_path().
+    float closed_door_muffling = 0.5f;
     /// How far a dormant monster sees the player, in metres, if nothing is in the way, see Monsters.
     float sight_distance = 40.0f;
     /// How far an awake monster must be from the player, in metres, for `forget_time`, to become dormant again where it
@@ -103,7 +108,8 @@ struct MonsterConfig {
     /// seconds.
     float forget_time = 30.0f;
     /// How far a monster that wakes wakes other dormant monsters, in metres, as hearing does: in a straight line, and
-    /// with a path of the mesh at most twice as long. Those wake others in turn, see Monsters.
+    /// with a path of the mesh at most twice as long, both shortened by closed doors. Those wake others in turn, see
+    /// Monsters.
     float alert_distance = 6.0f;
     /// What each type of monsters is like, in the order of MonsterType, see stats(). A skeleton walks a little slower
     /// than the player, and a zombie slower still, has more hit points and deals less damage less often. A zombie has

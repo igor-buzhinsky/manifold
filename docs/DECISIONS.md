@@ -1765,7 +1765,8 @@ Drawbacks:
 ## 2026-12-12: Monsters are dormant until they hear or see the player, and alert each other
 
 Status: **ACCEPTED**. Room levels now have 30 monsters in groups of up to 3, not 10 alone (see "Monsters of room
-levels stand in groups, likelier near treasure and the exit"), so chained alerts wake more of them at once.
+levels stand in groups, likelier near treasure and the exit"), so chained alerts wake more of them at once. Closed doors
+now muffle sound rather than keep it out (see "Closed doors muffle the sound that monsters hear", 2026-12-13).
 
 Decision: a monster is **dormant** (`Monster::awake` false) until it notices the player, and stands where it is. Every
 0.25 s, a dormant monster wakes if it **hears** the player, within `hear_distance` (12 m) in a straight line and with
@@ -2246,3 +2247,44 @@ Drawbacks:
   in `src/render/renderer.cpp`), so their margin against shadowing themselves drops from 10 cm to 5 cm, divided by the
   sine of the angle at which the light meets them. No acne showed in the screenshots; if it does at grazing angles, the
   shell can be moved farther out.
+
+## 2026-12-13: Closed doors muffle the sound that monsters hear
+
+Status: **ACCEPTED**.
+
+Decision: sound goes through closed doors, but each closed door on its way shortens how far it is heard by
+`closed_door_muffling` of `data/constants.json` (0.5: half). A dormant monster hears the player if they are within
+`hear_distance` (12 m) in a straight line and a path of the navigation mesh to them is at most twice as long, as before,
+but with both reaches halved by each closed door on that path: within 6 m with a path of at most 12 m through one
+door. Alerts between monsters (`alert_distance`, 6 m) are muffled the same way. The path of sound
+(`NavMesh::find_sound_path()`) may cross the polygons of closed doors, which cost 10 times as much per metre as others,
+so that it goes around through open doors unless that is about 10 m longer or more. A closed door's polygons get an area
+of their own for this, besides their flag.
+
+Gains:
+
+- Noise right in front of a closed door wakes the monsters just behind it, as players expect, while those farther in the
+  room stay asleep. Opening a door may then meet awake monsters, which waited at it.
+- The search of a path of sound reaches the player through closed doors, rather than search all that the monster can
+  reach, up to 4096 nodes of the mesh, whenever a closed door cuts the way.
+- `closed_door_muffling` of 1 brings back doors that keep out all sound.
+
+Rejected alternatives:
+
+- **Hearing by the distance in a straight line only**: monsters would hear through walls and wake to walk the long way
+  around, or gather at the nearest closed door.
+- **Closed doors that keep out all sound**, as before: stomping at a door didn't wake a monster a metre behind it.
+- **A penalty in metres added to the path for each closed door**: with a path allowed to be twice the reach, a penalty
+  that muffles noticeably at 12 m would keep out all alerts, whose reach is 6 m; a share of the reach muffles both alike.
+- **Trying every way around, open or not**: two searches, one of them as costly as before, for the rare case where
+  a way around through open doors is a little longer than the way through a closed door and only it is heard.
+
+Drawbacks:
+
+- A monster woken behind a closed door can't reach the player, and stands as near as it can, at the door.
+- The search takes the way through a closed door when the way around is less than about 10 m longer, and then judges
+  hearing by that way only, so a monster may not hear the player along a way around that it would have heard.
+- The cost of a closed door is per metre of its polygons, about 1 m deep, so the extra length that a way around may
+  have is only about 10 m.
+- The movement simulation, whose monsters hear across the level, now also wakes those behind closed doors, which gather
+  at them.

@@ -33,6 +33,12 @@ struct NavAgent {
 /// A segment of the navigation mesh for drawing it, see NavMesh::edges(): from one point to the other.
 using NavEdge = std::array<glm::vec3, 2>;
 
+/// A path of sound on a NavMesh, see NavMesh::find_sound_path().
+struct SoundPath {
+    std::vector<glm::vec3> points;  ///< The points where it turns, as of NavMesh::find_path().
+    std::size_t closed_doors = 0;   ///< How many doors that aren't passable it goes through.
+};
+
 /// A navigation mesh: the floors of a level where a body of a given size can stand, as convex polygons, and paths on
 /// them. Built with Recast and searched with Detour.
 ///
@@ -47,7 +53,7 @@ using NavEdge = std::array<glm::vec3, 2>;
 ///
 /// Doors are built open: only their frames are obstacles. The polygons in the opening of each door, and up to a radius
 /// of the body away from its blocker on both sides, are the door's, see set_door_passable(), and paths don't go
-/// through those of a door that isn't passable.
+/// through those of a door that isn't passable, except those of sound, see find_sound_path().
 ///
 /// Positions are in the coordinates of the world. Paths are searched along the polygons that a body can walk on, and
 /// then straightened, so they turn only at corners.
@@ -102,6 +108,11 @@ public:
     ///
     /// \return The points, at least two, or nothing if `from` or `to` is not near the mesh.
     std::optional<std::vector<glm::vec3>> find_path(const glm::vec3& from, const glm::vec3& to) const;
+    /// A path of sound from `from` to `to`, as find_path() finds, which also goes through doors that aren't passable,
+    /// though it goes around them through passable ones, unless that way is about 10 m longer or more.
+    ///
+    /// \return The path, or nothing if `from` or `to` is not near the mesh.
+    std::optional<SoundPath> find_sound_path(const glm::vec3& from, const glm::vec3& to) const;
 
     /// The edges of all polygons, a little above them, for drawing the mesh. The edges between two polygons come twice.
     std::vector<NavEdge> edges() const;
@@ -129,6 +140,15 @@ private:
         int last_row = 0;
     };
 
+    /// A path of find_path() or find_sound_path(), with the polygons it crosses, in order.
+    struct SearchedPath {
+        std::vector<glm::vec3> points;
+        std::vector<std::uint32_t> corridor;
+    };
+
+    /// Finds a path as find_path() does, on the polygons that `filter` lets through, at their costs.
+    std::optional<SearchedPath> search_path(const glm::vec3& from, const glm::vec3& to,
+                                            const dtQueryFilter& filter) const;
     /// Builds the tiles of `range` from `world`, replacing the old ones, if any. The tiles are built on as many threads
     /// as the machine has, and then added to the mesh in order, so the mesh is the same however many there are. If
     /// building one fails, none is replaced; if Detour fails to add one, e.g. out of memory, the mesh is left partly
@@ -153,6 +173,8 @@ private:
     std::unique_ptr<dtNavMesh, void (*)(dtNavMesh*)> mesh_;
     std::unique_ptr<dtNavMeshQuery, void (*)(dtNavMeshQuery*)> query_;
     std::unique_ptr<dtQueryFilter> filter_;
+    /// The filter of find_sound_path(): all polygons, with those of doors that aren't passable costlier.
+    std::unique_ptr<dtQueryFilter> sound_filter_;
 };
 
 /// Side of the square tiles of a NavMesh, in metres.

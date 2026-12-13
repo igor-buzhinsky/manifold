@@ -296,6 +296,7 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["monsters"]["types"]["zombie"]["attack_interval"] = 1.5;
     json["monsters"]["types"]["skeleton"]["max_damage"] = 10;
     json["monsters"]["hear_distance"] = 8.0;
+    json["monsters"]["closed_door_muffling"] = 1.0;
     json["monsters"]["sight_distance"] = 25.0;
     json["monsters"]["forget_distance"] = 50.0;
     json["monsters"]["forget_time"] = 20.0;
@@ -347,6 +348,7 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_EQ(game.monsters.stats(MonsterType::kZombie).max_damage, 5);
     EXPECT_FLOAT_EQ(game.monsters.attack_reach, 0.15f);
     EXPECT_FLOAT_EQ(game.monsters.hear_distance, 8.0f);
+    EXPECT_FLOAT_EQ(game.monsters.closed_door_muffling, 1.0f);
     EXPECT_FLOAT_EQ(game.monsters.sight_distance, 25.0f);
     EXPECT_FLOAT_EQ(game.monsters.forget_distance, 50.0f);
     EXPECT_FLOAT_EQ(game.monsters.forget_time, 20.0f);
