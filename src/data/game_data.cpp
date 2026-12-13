@@ -651,6 +651,7 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     ambient.number("chance", lights.level_ambient.chance, kFraction);
     ambient.number("luminance", lights.level_ambient.luminance, kNonNegative);
     ambient.number("min_texture_contrast", lights.level_ambient.min_texture_contrast, kNonNegative);
+    ambient.number("min_horizontal_lines", lights.level_ambient.min_horizontal_lines, kNonNegative);
     ambient.finish();
     lighting.finish();
 

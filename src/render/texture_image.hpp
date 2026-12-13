@@ -53,6 +53,18 @@ inline constexpr int kContrastImageSize = 32;
 /// \return The contrast, or 0 for an empty image.
 float texture_contrast(const Image& image);
 
+/// How strongly a texture of a level shows horizontal lines across it, such as the joints between the courses of bricks
+/// or between tiles, as walls show it upright: the coefficient of variation (standard deviation divided by the mean)
+/// over the rows of pixels of the mean difference of lightness (CIE L*) between a pixel and the one below it, which
+/// for the last row is the first, as the texture repeats. Edges that gather in a few rows, as lines across the texture
+/// do, give much; edges spread evenly, as those of grass, dirt, plaster and most metal are, give little, as do the
+/// vertical lines of the grain and the planks of wood. In uniform ambient light, such lines on the walls run towards
+/// the vanishing point and show the shape of a level, which a texture without them doesn't. The level textures of
+/// bricks and tiles mostly have from 0.25 to 2.5, the others mostly below 0.2. Opacity is ignored.
+///
+/// \return The measure, or 0 for an image without edges or an empty one.
+float texture_horizontal_lines(const Image& image);
+
 /// `image` scaled down to `width` x `height` pixels, each the average of the pixels of `image` that it covers, also
 /// partly: their colors in linear RGB weighted by their opacity, and their opacity. A pixel that covers only fully
 /// transparent ones gets the mean color of the visible pixels of the image, so that mipmaps, which average colors

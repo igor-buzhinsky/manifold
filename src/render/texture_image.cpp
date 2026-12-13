@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <limits>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -46,6 +47,34 @@ const std::array<float, 256>& linear_values() {
 std::uint8_t srgb_byte(float linear) {
     const float srgb = linear <= 0.0031308f ? linear * 12.92f : (1.055f * std::pow(linear, 1.0f / 2.4f)) - 0.055f;
     return static_cast<std::uint8_t>(std::lround(std::clamp(srgb, 0.0f, 1.0f) * 255.0f));
+}
+
+/// CIE L* of a relative luminance `y` in [0, 1], from 0 for black to 100 for white: a cube root, with a straight line
+/// near black.
+double cie_lightness(double y) {
+    constexpr double kEpsilon = 216.0 / 24389.0;
+    constexpr double kKappa = 24389.0 / 27.0;
+    return y > kEpsilon ? (116.0 * std::cbrt(y)) - 16.0 : kKappa * y;
+}
+
+/// The mean of `values` and their standard deviation, or 0 and 0 if there are none. The mean comes first, and then
+/// the squares of the differences from it, which loses less precision than the mean of the squares less the square of
+/// the mean.
+std::pair<double, double> mean_and_deviation(std::span<const double> values) {
+    if (values.empty()) {
+        return {0.0, 0.0};
+    }
+    const auto count = static_cast<double>(values.size());
+    double mean = 0.0;
+    for (const double value : values) {
+        mean += value;
+    }
+    mean /= count;
+    double variance = 0.0;
+    for (const double value : values) {
+        variance += (value - mean) * (value - mean);
+    }
+    return {mean, std::sqrt(variance / count)};
 }
 
 /// A rectangle of pixels: [left, right) x [top, bottom).
@@ -170,30 +199,41 @@ float texture_contrast(const Image& image) {
         return 0.0f;
     }
     const std::array<float, 256>& linear = linear_values();
-    constexpr auto kStride = static_cast<std::size_t>(kChannels);
-    // CIE L* of a relative luminance in [0, 1]: a cube root, with a straight line near black.
-    constexpr double kEpsilon = 216.0 / 24389.0;
-    constexpr double kKappa = 24389.0 / 27.0;
-    const auto lightness = [](double y) { return y > kEpsilon ? (116.0 * std::cbrt(y)) - 16.0 : kKappa * y; };
-    std::vector<double> values(scaled.pixels.size() / kStride);
-    for (std::size_t pixel = 0; pixel < values.size(); ++pixel) {
-        const std::size_t at = pixel * kStride;
-        values[pixel] = lightness(luminance(
+    std::vector<double> lightness(scaled.pixels.size() / static_cast<std::size_t>(kChannels));
+    for (std::size_t pixel = 0; pixel < lightness.size(); ++pixel) {
+        const std::size_t at = pixel * static_cast<std::size_t>(kChannels);
+        lightness[pixel] = cie_lightness(luminance(
             {linear.at(scaled.pixels[at]), linear.at(scaled.pixels[at + 1]), linear.at(scaled.pixels[at + 2])}));
     }
-    // The mean first, and then the squares of the differences from it, which loses less precision than the mean of
-    // the squares less the square of the mean.
-    const auto count = static_cast<double>(values.size());
-    double mean = 0.0;
-    for (const double value : values) {
-        mean += value;
+    return static_cast<float>(mean_and_deviation(lightness).second);
+}
+
+float texture_horizontal_lines(const Image& image) {
+    if (image.width <= 0 || image.height <= 0) {
+        return 0.0f;
     }
-    mean /= count;
-    double variance = 0.0;
-    for (const double value : values) {
-        variance += (value - mean) * (value - mean);
+    const std::array<float, 256>& linear = linear_values();
+    const auto width = static_cast<std::size_t>(image.width);
+    const auto height = static_cast<std::size_t>(image.height);
+    std::vector<double> lightness(width * height);
+    for (std::size_t pixel = 0; pixel < lightness.size(); ++pixel) {
+        const std::size_t at = pixel * static_cast<std::size_t>(kChannels);
+        lightness[pixel] = cie_lightness(
+            luminance({linear.at(image.pixels[at]), linear.at(image.pixels[at + 1]), linear.at(image.pixels[at + 2])}));
     }
-    return static_cast<float>(std::sqrt(variance / count));
+    std::vector<double> row_edges(height);
+    for (std::size_t y = 0; y < height; ++y) {
+        const std::size_t below = (y + 1) % height;
+        double sum = 0.0;
+        for (std::size_t x = 0; x < width; ++x) {
+            sum += std::abs(lightness[(below * width) + x] - lightness[(y * width) + x]);
+        }
+        row_edges[y] = sum / static_cast<double>(width);
+    }
+    const auto [mean, deviation] = mean_and_deviation(row_edges);
+    // Below this, the image has no edges to speak of, only rounding.
+    constexpr double kMinMean = 1e-9;
+    return mean < kMinMean ? 0.0f : static_cast<float>(deviation / mean);
 }
 
 Image downscale(const Image& image, int width, int height) {

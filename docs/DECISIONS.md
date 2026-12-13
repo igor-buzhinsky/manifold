@@ -2072,41 +2072,54 @@ Drawbacks:
   without the types of monsters gives each monster of a level the type of its spawn, so some of its skeletons load as
   zombies, with the hit points that the save kept.
 
-## 2026-12-13: No ambient light in levels whose texture has little contrast
+## 2026-12-13: No ambient light in levels whose texture lacks horizontal lines or contrast
 
 Status: **ACCEPTED**.
 
-Decision: a level never has ambient light if the contrast of its texture is below `min_texture_contrast` (4) of the
-`level_ambient` group of `data/constants.json`, whatever its seed. The contrast is measured from the image when the
-level starts (`texture_contrast()`): the standard deviation of the lightness (CIE L*, from 0 to 100) of the pixels of
-the texture scaled down to 32 × 32 pixels, averaging in linear RGB. The other levels have ambient light for half of the
-seeds, as before; that chance is in the same group now.
+Decision: a level never has ambient light, whatever its seed, if its texture shows horizontal lines less strongly than
+`min_horizontal_lines` (0.24) or has less contrast than `min_texture_contrast` (2), both of the `level_ambient` group of
+`data/constants.json`. Both are measured from the image when the level starts:
+
+- `texture_horizontal_lines()`: for each row of pixels, the mean difference of lightness (CIE L*) to the row below
+  (the last row to the first, as the texture repeats); then the standard deviation of these means over the rows,
+  divided by their mean. The joints of bricks and tiles, which run across the texture, put the edges into a few rows.
+- `texture_contrast()`: the standard deviation of the lightness of the pixels of the texture scaled down to 32 × 32
+  pixels, averaging in linear RGB.
+
+The other levels have ambient light for half of the seeds, as before; that chance is in the same group now.
 
 Gains:
 
-- In ambient light, which comes from all directions, the walls, floors and ceilings of a texture of little contrast,
-  such as plaster, dirt, most grass and plain wood, looked alike, and the level became hard to see rather than eerie.
-  Those levels are now dark away from torches, where the light of torches and of Candlelight shows their shapes.
-- The rule follows from the image, so new textures need no flag, and the threshold is tuned in the data file. Scaling
-  down first averages out fine noise, which mipmaps blur at a distance, so grass, whose pixels vary a lot but which
-  looks uniform from a few metres away, counts as having little contrast, and bricks, whose gaps and stones of other
-  shades are larger than the scaled pixels, keep their contrast.
-- The choice of ambient light for a seed draws the same random number as before, so levels of textures with enough
-  contrast are lit as before.
+- In ambient light, which comes from all directions, the walls, floors and ceilings of grass, dirt, plaster, metal and
+  most wood looked alike, and the level became hard to see rather than eerie. Those levels are now dark away from
+  torches, where the light of torches and of Candlelight shows their shapes. The horizontal joints of bricks and tiles
+  on the walls run towards the vanishing point and show the shape of a corridor or a room in uniform light.
+- Judged by looking at a level of every texture with and without ambient light, the rule agrees with 165 of 177
+  textures of grass, dirt, plaster, metal, wood (none of them good in ambient light), bricks and tiles (all good but two
+  bricks). Grass, dirt and plaster lose ambient light, and all but 3 of 44 bricks and 3 of 32 tiles keep it.
+- The rule follows from the image, so new textures need no flag, and both thresholds are tuned in the data file.
+- The choice of ambient light for a seed draws the same random number as before, so levels of textures that pass are
+  lit as before.
 
 Rejected alternatives:
 
 - **A flag for each texture**: exact, but each of the about 200 textures needs one, and so does each new one.
-- **The contrast of the texture at full size**: grass and dirt have much contrast between neighboring pixels, which
-  disappears at a distance; it was a worse predictor of how the levels looked than the scaled-down contrast. Measures
-  of edges were worse too: the soft gaps of some bricks are faint, though their pattern shows.
+- **Contrast alone** (with 4 as the threshold, as first tried): it disagreed with 39 of the 177 textures. Bricks with
+  faint joints and tiles have little contrast after scaling down, and some wood and grass much.
+- **Lines in both directions**, i.e. the smaller of the measure for rows and for columns, which doesn't depend on how
+  the texture is turned: 23 disagreements, since the vertical joints of bricks are staggered from course to course and
+  don't run across the texture. **Lines in either direction**: the grain and planks of wood count as lines.
+- **The contrast at full size, the share of dark pixels (gaps), measures of edges**: worse predictors of how levels
+  looked.
 - **Directional ambient light**, e.g. darker ceilings than floors, or ambient occlusion: it would let the surfaces of
   any texture be told apart, but changes the look of every level and costs more in the shaders. It may still come.
 
 Drawbacks:
 
-- Fewer levels have ambient light: 93 of the 196 textures have a contrast below 4, so about 26% of levels have it
-  rather than 50%.
-- The contrast doesn't see structure as such: a few brick textures with faint gaps, whose pattern is clear in ambient
-  light, have little contrast and lose it.
-- The threshold was chosen by looking at levels of every texture in ambient light, which is a matter of taste.
+- Fewer levels have ambient light: 76 of the 196 textures pass, so about 19% of levels have it rather than 50%.
+- The measure depends on how a texture is turned: walls show textures upright, so it measures what walls show, but a
+  texture with lines only across its columns would count as without lines.
+- It misses some: two red bricks with large blocks and thin light joints (Brick_01 and Brick_02 of the second pack)
+  look flat in ambient light but have strong horizontal lines, and a few wood and metal textures with strong
+  horizontal streaks keep ambient light; nothing measured set them apart from good textures.
+- The thresholds were chosen by eye, which is a matter of taste.

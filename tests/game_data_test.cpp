@@ -280,6 +280,7 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["lighting"]["torch"]["range"] = 12;
     json["lighting"]["level_ambient"]["chance"] = 0.25;
     json["lighting"]["level_ambient"]["min_texture_contrast"] = 6.5;
+    json["lighting"]["level_ambient"]["min_horizontal_lines"] = 0.5;
     json["item_piles"]["drop_distance"] = 0.3;
     json["item_piles"]["bags"]["huge"]["size"] = 1;
     json["monsters"]["types"]["skeleton"]["speed"] = 1.5;
@@ -317,6 +318,7 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_FLOAT_EQ(lights.torch.range, 12.0f);
     EXPECT_FLOAT_EQ(lights.level_ambient.chance, 0.25f);
     EXPECT_FLOAT_EQ(lights.level_ambient.min_texture_contrast, 6.5f);
+    EXPECT_FLOAT_EQ(lights.level_ambient.min_horizontal_lines, 0.5f);
     EXPECT_FLOAT_EQ(game.monsters.stats(MonsterType::kSkeleton).speed, 1.5f);
     EXPECT_FLOAT_EQ(game.monsters.stats(MonsterType::kZombie).speed, 1.4f);
     EXPECT_EQ(game.monsters.stats(MonsterType::kSkeleton).max_hp, 100);

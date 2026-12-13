@@ -39,9 +39,9 @@ struct ViewSettings {
     /// The ambient light of the level, see level_ambient(), which resetting the lights in the debug overlay
     /// puts back.
     glm::vec3 level_ambient{0.0f};
-    /// The contrast of the level's texture, see texture_contrast(), which decides whether the level may have ambient
-    /// light.
-    float level_texture_contrast = 0.0f;
+    /// The measures of the level's texture, which decide whether the level may have ambient light, see
+    /// level_ambient().
+    LevelTextureLook level_texture;
     float shadow_bias = kShadowBias;  ///< See kShadowBias. Only the debug overlay changes it.
 };
 
