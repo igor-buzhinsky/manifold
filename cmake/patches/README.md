@@ -9,13 +9,20 @@ library's version, check that its patches are still needed.
 A build directory that has the unpatched sources of a library applies a new patch when it is configured again. After
 any other change, that is, to a patch, to the list of a library's patches (also when one is dropped) or to the version
 of a patched library, delete `_deps/NAME-src` and `_deps/NAME-subbuild` in every build directory (`build`,
-`build-windows`, `build-sanitize`) and configure again. Otherwise the sources keep the old patch, without a message
-if the patch was dropped, or configuring fails, since CMake carries the changed sources over to the new version. CI
-needs nothing: its cache of the sources is keyed on the patches.
+`build-windows`, `build-sanitize`) and configure again. Otherwise the sources may keep the old patch without a message
+(always when the patch was dropped, and after any of these changes when the build directory was configured with
+`FETCHCONTENT_UPDATES_DISCONNECTED=ON`, which skips the patching of sources that it already has), or configuring may
+fail, since CMake carries the changed sources over to the new version. CI needs nothing: its cache of the sources is
+keyed on the patches.
+
+A build that takes a library's sources from elsewhere (`FETCHCONTENT_SOURCE_DIR_NAME`) or downloads nothing
+(`FETCHCONTENT_FULLY_DISCONNECTED`) doesn't run the `PATCH_COMMAND`, so it builds the sources as they are.
 
 To write a patch, edit the sources in `build/_deps/NAME-src` and save `git diff` from there as a file here. A library's
 first patch is named in its `PATCH_COMMAND`. For another one, save only its own changes (`git diff` also shows those
-of the patches that are already applied), and run the script once more with a second `COMMAND` after the first.
+of the patches that are already applied), and run the script once more with a second `COMMAND` after the first. The
+patches of a library must not change lines within three lines of each other: the script couldn't tell then that the
+first one is already applied, and configuring would fail the second time. Put such changes into one file.
 
 ## sdl3-audio-handle-reuse.patch
 
@@ -36,8 +43,9 @@ headphones comes. Then:
 The patch makes the lookup by handle skip the disconnected devices, which no backend needs to find again. It also
 covers the ALSA backend, whose handles are pointers that can be reused. It doesn't change the PulseAudio backend, which
 finds devices by name and index on its own and may take a removed device for the default one when a device comes back
-under the same name; its handles are unique, so the assertion can't fail there. The game's build has no PulseAudio
-backend unless libpulse's headers are installed.
+under the same name; its handles are unique, so the assertion can't fail there. SDL has that backend when it is built
+with libpulse's headers installed (`libpulse-dev`, as in the release), and uses it only when PipeWire isn't running,
+is older than 1.0 or shows no devices.
 
 There is no automated test, since it needs a running PipeWire. To check by hand, run a program that opens the default
 audio device with SDL and handles its events, and meanwhile make and remove PipeWire sinks one right after another,

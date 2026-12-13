@@ -2,8 +2,8 @@
 #
 #     cmake -DPATCH_FILE=FILE.patch -P cmake/apply_patch.cmake
 #
-# FetchContent runs it as the PATCH_COMMAND of a library (see cmake/dependencies.cmake), and may run it again on
-# sources that are already patched, e.g. those of CI's cache, where a plain `git apply` would fail.
+# FetchContent runs it as the PATCH_COMMAND of a library (see cmake/dependencies.cmake), again each time the project is
+# configured, on sources that are already patched, where a plain `git apply` would fail.
 
 if(NOT PATCH_FILE)
     message(FATAL_ERROR "PATCH_FILE isn't set")
