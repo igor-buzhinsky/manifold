@@ -730,7 +730,8 @@ Drawbacks:
 
 ## 2026-11-24: Mouse look toggled with M, off by default, paused while the pointer is needed
 
-Status: **ACCEPTED**. Done in v0.4. (The limit of pitch is 45° since dropping items, 2026-11-29.)
+Status: **ACCEPTED**. Done in v0.4. (The limit of pitch is 45° since dropping items, 2026-11-29. Mouse look is on by
+default since 2026-12-13, see below.)
 
 Decision: the mouse can turn the view, as the arrow keys do, within the same 40° of pitch (45° since dropping items, see
 below). M turns mouse look on and off while playing, and the `mouse_look` setting, `false` in the game's
@@ -2172,3 +2173,30 @@ Drawbacks:
   edges of the picture get lighter as they leave it, and the blur over 4 × 4 low-resolution pixels can darken a little
   across the edges of near objects.
 - Monsters, bags and water get no ambient occlusion, and don't darken what is behind them.
+
+## 2026-12-13: Mouse look on by default
+
+Status: **ACCEPTED**.
+
+Decision: the game starts with mouse look on: the `mouse_look` setting is `true` in the game's `settings.json` and
+without any file. M still turns it on and off while playing, and a player's `settings.json` with `"mouse_look": false`
+starts the game with it off. Runs with `--exec` or `--screenshot` still start with it off, and the movement simulation
+and the tests don't read the settings.
+
+Gains:
+
+- The game is played as first-person games usually are, without first finding the key that turns the mouse on.
+- Scripted runs still leave the mouse to the desktop, as before.
+
+Rejected alternatives:
+
+- **Keeping it off by default**: new players would turn the view with the arrow keys, which is slower and coarser, and
+  might not know about M.
+- **Asking in the start menu**: one more question before every new player's first game, for what the setting and M
+  already change.
+
+Drawbacks:
+
+- Clicking anywhere in the view, rather than at the crosshair, now needs M first.
+- Commands piped into a normal run (see the Console section of DEBUGGING.md) take the mouse pointer once the start
+  menu is closed, as a normal run does.

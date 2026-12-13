@@ -17,8 +17,8 @@ TEST(ParseSettingsTest, ReadsFullscreen) {
 }
 
 TEST(ParseSettingsTest, ReadsMouseLook) {
-    EXPECT_FALSE(Settings{}.mouse_look);
-    EXPECT_TRUE(parse_settings(R"({"mouse_look": true})", {}).mouse_look);
+    EXPECT_TRUE(Settings{}.mouse_look);
+    EXPECT_TRUE(parse_settings(R"({"mouse_look": true})", {.mouse_look = false}).mouse_look);
     EXPECT_FALSE(parse_settings(R"({"mouse_look": false})", {.mouse_look = true}).mouse_look);
 }
 

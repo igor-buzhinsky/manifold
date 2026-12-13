@@ -86,7 +86,7 @@ down looks up or down, at most 45° each way. The mouse pointer is hidden and ke
 activates what the crosshair points at, as E does. The arrow keys still turn the view too. The click that gives the
 game's window the focus back doesn't activate.
 
-M turns mouse look on or off while playing. It starts as the `mouse_look` setting says (off by default, see Settings
+M turns mouse look on or off while playing. It starts as the `mouse_look` setting says (on by default, see Settings
 below), and M doesn't change the setting, so the next start is as the setting says again. Runs with `--exec` or
 `--screenshot` (see the Console section of [DEBUGGING.md](DEBUGGING.md#console)) start with mouse look off, so they
 don't take the mouse; M still turns it on.
@@ -107,7 +107,7 @@ The game reads its settings from two JSON files, if they exist:
 ```json
 {
   "fullscreen": true,
-  "mouse_look": false,
+  "mouse_look": true,
   "mouse_sensitivity": 0.1,
   "autosave": true,
   "autosave_interval": 10
@@ -119,7 +119,7 @@ The game reads its settings from two JSON files, if they exist:
   where the screen's aspect ratio differs. The game's own file sets `true`; without any file, the game runs in a
   window. Runs with `--exec` or `--screenshot` (see the Console section of [DEBUGGING.md](DEBUGGING.md#console))
   always open a window.
-- `mouse_look`: `true` starts the game with mouse look on, `false` with it off, as without any file. M turns it on
+- `mouse_look`: `true` starts the game with mouse look on, as without any file, `false` with it off. M turns it on
   or off while playing, see Mouse look above.
 - `mouse_sensitivity`: how far mouse look turns the view, in degrees per unit of mouse motion, a number greater than
   0. By default 0.1, so moving the mouse by 900 units turns the view by 90°. The units are those of the mouse, often

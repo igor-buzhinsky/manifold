@@ -316,7 +316,7 @@ faster rendering, and Windows support. Done:
   shows the player's position, view, velocity, whether they stand on the ground, noclip and Levitate; `level_info` no
   longer shows the player.
 - **Mouse look** (see [DECISIONS.md](DECISIONS.md)): M turns it on and off while playing, and the `mouse_look` setting,
-  `false` in the game's `settings.json`, says how the game starts; `mouse_sensitivity` is in degrees per unit of mouse
+  `false` in the game's `settings.json` (`true` since 2026-12-13), says how the game starts; `mouse_sensitivity` is in degrees per unit of mouse
   motion. While it is on, SDL's relative mouse mode hides the pointer and keeps it in the window, mouse motion turns the
   view (`mouse_look_rotation()`, `PlayerInput::mouse_rotation`) within the same 40° (now 45°) of pitch, and a left click
   activates at the center, as E does. Menus, the console and the debug overlay pause it, since they need the pointer.
