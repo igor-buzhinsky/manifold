@@ -546,7 +546,8 @@ Done:
   time between attacks and damage; the radius, the navigation mesh, made for 1.7 m, hearing and sight are the same for
   all. Saves keep the type of each monster (saves without it give the monsters of a level the types of their spawns, and
   added ones are skeletons), `level_info` and `monster_info` show it, and `spawn_monster` takes it.
-- **Monster sprites** (see [DECISIONS.md](DECISIONS.md)): monsters are upright billboards with pictures rendered from
+- **Monster sprites** (see [DECISIONS.md](DECISIONS.md)): monsters are upright billboards, each turned to the camera's
+  position, so that their wide pictures stay behind closed doors, with pictures rendered from
   the Blender models of the skeleton and the zombie of Flare (CC-BY-SA 3.0) by `scripts/render_monster_sprites.py`, at
   the texel density of the walls: 109 pixels for the 1.7 m of a skeleton's body (94 for the 1.47 m of a zombie), with
   the weapons reaching beside and above it. The skeleton is stretched to that height, 7% taller than its own
