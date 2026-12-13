@@ -62,7 +62,8 @@ float texture_contrast(const Image& image);
 /// the vanishing point and show the shape of a level, which a texture without them doesn't. The level textures of
 /// bricks and tiles mostly have from 0.25 to 2.5, the others mostly below 0.2. Opacity is ignored.
 ///
-/// \return The measure, or 0 for an image without edges or an empty one.
+/// \return The measure, or 0 for an image without edges, an empty one, one of a single row, which is compared with
+///         itself, or one with fewer pixels than its size needs.
 float texture_horizontal_lines(const Image& image);
 
 /// `image` scaled down to `width` x `height` pixels, each the average of the pixels of `image` that it covers, also

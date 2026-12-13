@@ -178,6 +178,28 @@ TEST(TextureHorizontalLinesTest, IsStrongForHorizontalLinesAndWeakForVerticalOne
     EXPECT_NEAR(texture_horizontal_lines(checkerboard), 0.0f, 1e-6f);
 }
 
+TEST(TextureHorizontalLinesTest, WorksForImagesThatArentSquare) {
+    // As in IsStrongForHorizontalLinesAndWeakForVerticalOnes, in a narrow image and in a wide one.
+    const auto lines = [](int, int y) { return y % 8 == 0 ? 0 : 200; };
+    Image narrow{.width = 8, .height = 32, .pixels = {}};
+    Image wide{.width = 32, .height = 8, .pixels = {}};
+    for (Image* image : {&narrow, &wide}) {
+        for (int y = 0; y < image->height; ++y) {
+            for (int x = 0; x < image->width; ++x) {
+                const auto byte = static_cast<std::uint8_t>(lines(x, y));
+                image->pixels.insert(image->pixels.end(), {byte, byte, byte, 255});
+            }
+        }
+        EXPECT_NEAR(texture_horizontal_lines(*image), std::sqrt(3.0f), 1e-4f) << image->width << "x" << image->height;
+    }
+    // A single row is compared with itself, so it has no edges.
+    const Image row{.width = 2, .height = 1, .pixels = {0, 0, 0, 255, 255, 255, 255, 255}};
+    EXPECT_FLOAT_EQ(texture_horizontal_lines(row), 0.0f);
+    // An image with fewer pixels than its size needs has none.
+    const Image broken{.width = 2, .height = 2, .pixels = {0, 0, 0, 255}};
+    EXPECT_FLOAT_EQ(texture_horizontal_lines(broken), 0.0f);
+}
+
 TEST(TextureHorizontalLinesTest, CountsTheEdgeBetweenTheLastRowAndTheFirst) {
     // The texture repeats, so the last row, which is dark, meets the first, which isn't: a line at the edge of the
     // texture counts as one inside it.

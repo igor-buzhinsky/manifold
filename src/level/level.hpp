@@ -47,7 +47,8 @@ TorchFlame choose_torch_flame(LevelRng& rng, const LevelObjectChances& chances =
 ChestLook choose_chest_look(LevelRng& rng, const LevelObjectChances& chances = {});
 
 /// Whether the level generated from `level_seed` may have ambient light, with the chance `chance` (see
-/// LevelAmbientConfig::chance), see level_ambient(), which also leaves it out for textures with too little contrast.
+/// LevelAmbientConfig::chance), see level_ambient(), which also leaves it out for textures without horizontal lines or
+/// with too little contrast.
 /// The choice depends only on the seed and the chance, and is independent of the other random choices made from the
 /// seed.
 bool level_has_ambient_light(std::uint64_t level_seed, float chance);

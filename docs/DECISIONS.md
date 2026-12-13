@@ -2094,9 +2094,10 @@ Gains:
   most wood looked alike, and the level became hard to see rather than eerie. Those levels are now dark away from
   torches, where the light of torches and of Candlelight shows their shapes. The horizontal joints of bricks and tiles
   on the walls run towards the vanishing point and show the shape of a corridor or a room in uniform light.
-- Judged by looking at a level of every texture with and without ambient light, the rule agrees with 165 of 177
+- Judged by looking at a level of every texture with and without ambient light, the rule agrees with 164 of the 177
   textures of grass, dirt, plaster, metal, wood (none of them good in ambient light), bricks and tiles (all good but two
-  bricks). Grass, dirt and plaster lose ambient light, and all but 3 of 44 bricks and 3 of 32 tiles keep it.
+  bricks). Grass, dirt and plaster lose ambient light, and all but 3 of 44 bricks and 3 of 32 tiles keep it. The 19
+  textures of stone, which weren't judged, mostly look like rock or marble, and all but one lose it.
 - The rule follows from the image, so new textures need no flag, and both thresholds are tuned in the data file.
 - The choice of ambient light for a seed draws the same random number as before, so levels of textures that pass are
   lit as before.
@@ -2104,7 +2105,7 @@ Gains:
 Rejected alternatives:
 
 - **A flag for each texture**: exact, but each of the about 200 textures needs one, and so does each new one.
-- **Contrast alone** (with 4 as the threshold, as first tried): it disagreed with 39 of the 177 textures. Bricks with
+- **Contrast alone** (with 4 as the threshold, as first tried): it disagreed with 47 of the 177 textures. Bricks with
   faint joints and tiles have little contrast after scaling down, and some wood and grass much.
 - **Lines in both directions**, i.e. the smaller of the measure for rows and for columns, which doesn't depend on how
   the texture is turned: 23 disagreements, since the vertical joints of bricks are staggered from course to course and
