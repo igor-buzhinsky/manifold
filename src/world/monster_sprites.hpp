@@ -57,7 +57,7 @@ struct MonsterSprites {
     int columns = 1;              ///< How many cells the sheet has side by side, at least 1.
     int rows = 1;                 ///< How many cells the sheet has one above the other, at least 1.
     /// The cells that the frames show, each once, in the order in which the animations name them: the pictures that
-    /// SpriteFrame::image counts. Unused cells of the sheet aren't loaded.
+    /// SpriteFrame::image counts. Unused cells of the sheet get no picture.
     std::vector<SpriteCell> cells;
     /// How many pixels of the pictures the standing monster is high. The pictures are drawn so large that these are
     /// Monster::height, the height of its type, see MonsterStats::height, so the monster's weapons may reach above its
