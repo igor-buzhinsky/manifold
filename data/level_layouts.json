@@ -28,7 +28,11 @@
     "monster_group_max": 3,
     "monster_golden_chest_weight": 3.0,
     "monster_wooden_chest_weight": 2.0,
-    "monster_exit_weight": 4.0
+    "monster_exit_weight": 4.0,
+    "monster_type_weights": {
+      "skeleton": 0.5,
+      "zombie": 0.5
+    }
   },
   "debug": {
     "probability": 0.0,

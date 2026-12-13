@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -8,6 +9,7 @@
 #include <vector>
 
 #include "level/level.hpp"
+#include "world/monster.hpp"
 
 namespace manifold {
 
@@ -58,6 +60,9 @@ struct RoomLayoutConfig {
     /// How much likelier a group of monsters is in the part of the level with the exit than in one with no chest and
     /// no exit, see RoomLayout. Above 0.
     float monster_exit_weight = 4.0f;
+    /// How likely a group of monsters is to be of each type, by type, in the order of kMonsterTypes, see RoomLayout: a
+    /// type is chosen with a chance proportional to its weight. Each 0 or more and finite, and at least one above 0.
+    std::array<float, kMonsterTypeCount> monster_type_weights{0.5f, 0.5f};
 };
 
 /// What a tile of the room grid contains.
@@ -252,8 +257,9 @@ std::vector<TileRect> cover_with_rectangles(int width, int height, const std::fu
 /// than one without a chest or the exit if it has the exit, `monster_golden_chest_weight` times if it has a golden
 /// chest and `monster_wooden_chest_weight` times if it has a wooden one; of several of these, the largest counts. The
 /// first monster of a group stands on a random free tile of the part, and each further one on a random free tile of the
-/// same room that shares a side with a tile of the group; a group with no such tile left stays smaller. If not all
-/// monsters fit, the level has fewer and a warning is logged.
+/// same room that shares a side with a tile of the group; a group with no such tile left stays smaller. All monsters of
+/// a group are of one type, chosen at random by `monster_type_weights`. If not all monsters fit, the level has fewer
+/// and a warning is logged.
 ///
 /// The player starts in the center of a random tile, facing a random direction, and the exit is in the center of a
 /// random tile of another layer, see plan_layers(). The level info tells how tiles map to world coordinates, where the
@@ -270,7 +276,8 @@ public:
     ///         gap between their frames (see Door::gap()) is too narrow for it.
     /// \throws std::invalid_argument if the torch, door or chest chances are not in [0, 1], or min_torch_chance >
     ///         max_torch_chance, or min_door_chance > max_door_chance, or monster_group_min < 1, or monster_group_min
-    ///         > monster_group_max, or a monster weight is not above 0 and finite.
+    ///         > monster_group_max, or a monster weight is not above 0 and finite, or a weight of a type of monsters is
+    ///         negative or not finite, or none is above 0.
     Level generate(float clearance, LevelRng& rng) const override;
 
 private:
