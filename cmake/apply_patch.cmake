@@ -8,11 +8,16 @@
 if(NOT PATCH_FILE)
     message(FATAL_ERROR "PATCH_FILE isn't set")
 endif()
+# In sources without a repository of their own, such as an unpacked archive, git would find the repository of the game
+# above them, skip the paths of the patch as being outside the directory, and report success.
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
+    message(FATAL_ERROR "${CMAKE_CURRENT_SOURCE_DIR} isn't a git checkout, so ${PATCH_FILE} can't be applied")
+endif()
 find_package(Git REQUIRED)
 
 # The patch can be taken back only from sources that have it.
 execute_process(
-    COMMAND ${GIT_EXECUTABLE} apply --reverse --check ${PATCH_FILE}
+    COMMAND "${GIT_EXECUTABLE}" apply --reverse --check "${PATCH_FILE}"
     RESULT_VARIABLE already_applied
     OUTPUT_QUIET ERROR_QUIET
 )
@@ -21,8 +26,12 @@ if(already_applied EQUAL 0)
     return()
 endif()
 
-execute_process(COMMAND ${GIT_EXECUTABLE} apply ${PATCH_FILE} RESULT_VARIABLE result)
+execute_process(COMMAND "${GIT_EXECUTABLE}" apply "${PATCH_FILE}" RESULT_VARIABLE result)
 if(NOT result EQUAL 0)
-    message(FATAL_ERROR "Can't apply ${PATCH_FILE}: does it match the library's version?")
+    message(FATAL_ERROR
+        "Can't apply ${PATCH_FILE}. Either it doesn't match the library's version, or the sources have an older "
+        "version of the patch: then delete the library's -src and -subbuild directories in _deps of the build "
+        "directory. See cmake/patches/README.md."
+    )
 endif()
 message(STATUS "Applied: ${PATCH_FILE}")

@@ -1,15 +1,21 @@
 # Patches of the downloaded libraries
 
 The patches here are applied to the sources that CMake downloads, by the `PATCH_COMMAND` of the library in
-[../dependencies.cmake](../dependencies.cmake), which runs [../apply_patch.cmake](../apply_patch.cmake). A patch is
-for a bug of a library that the game can't work around in its own code, and is dropped once a release of the library
-fixes it. After a change to a library's version, check that its patches still apply (configuring fails otherwise) and
-are still needed.
+[../dependencies.cmake](../dependencies.cmake), which runs [../apply_patch.cmake](../apply_patch.cmake). Only a
+library that is downloaded with git (`GIT_REPOSITORY`) can be patched so. A patch is for a bug of a library that the
+game can't work around in its own code, and is dropped once a release of the library fixes it. After a change to a
+library's version, check that its patches are still needed.
 
-To write a patch, edit the sources in `build/_deps/NAME-src`, save `git diff` from there as a file here, and add it to
-the library's `PATCH_COMMAND`. A build directory that has the library's sources applies a new patch when it is
-configured again, but not a change to a patch that it already applied: delete `build/_deps/NAME-src` and
-`build/_deps/NAME-subbuild` then.
+A build directory that has the unpatched sources of a library applies a new patch when it is configured again. After
+any other change, that is, to a patch, to the list of a library's patches (also when one is dropped) or to the version
+of a patched library, delete `_deps/NAME-src` and `_deps/NAME-subbuild` in every build directory (`build`,
+`build-windows`, `build-sanitize`) and configure again. Otherwise the sources keep the old patch, without a message
+if the patch was dropped, or configuring fails, since CMake carries the changed sources over to the new version. CI
+needs nothing: its cache of the sources is keyed on the patches.
+
+To write a patch, edit the sources in `build/_deps/NAME-src` and save `git diff` from there as a file here. A library's
+first patch is named in its `PATCH_COMMAND`. For another one, save only its own changes (`git diff` also shows those
+of the patches that are already applied), and run the script once more with a second `COMMAND` after the first.
 
 ## sdl3-audio-handle-reuse.patch
 
@@ -17,16 +23,21 @@ For SDL 3.4.16; not fixed in 3.4.22 or on SDL's `main` branch as of December 202
 
 SDL's audio backends name each device with a handle, which for PipeWire is the id of the device's node. When a device
 is removed, SDL only marks it as disconnected (a "zombie") and leaves the rest to the main thread, so the device stays
-in SDL's table for a while, and for as long as it is open. PipeWire gives the id of a removed node to the next new
-node at once, so SDL adds a device whose handle is still in the table. Plugging in headphones does it on sound cards
-whose speaker and headphones are separate devices: the speaker's node goes and the node of the headphones comes. Then:
+in SDL's table for a while, and for as long as it is open or the default device. PipeWire gives the id of a removed
+node to the next new node at once, so SDL adds a device whose handle is still in the table. Plugging in headphones
+does it on sound cards whose speaker and headphones are separate devices: the speaker's node goes and the node of the
+headphones comes. Then:
 
 - A debug build of SDL stops in an assertion:
   `Assertion failure at SDL_AddAudioDevice (SDL_audio.c:700): 'SDL_FindPhysicalAudioDeviceByHandle(handle) == NULL'`.
 - A release build has two devices with one handle, and a later lookup by the handle, e.g. of the new default device,
   may give the removed one.
 
-The patch makes the lookup by handle skip the disconnected devices, which no backend needs to find again.
+The patch makes the lookup by handle skip the disconnected devices, which no backend needs to find again. It also
+covers the ALSA backend, whose handles are pointers that can be reused. It doesn't change the PulseAudio backend, which
+finds devices by name and index on its own and may take a removed device for the default one when a device comes back
+under the same name; its handles are unique, so the assertion can't fail there. The game's build has no PulseAudio
+backend unless libpulse's headers are installed.
 
 There is no automated test, since it needs a running PipeWire. To check by hand, run a program that opens the default
 audio device with SDL and handles its events, and meanwhile make and remove PipeWire sinks one right after another,
