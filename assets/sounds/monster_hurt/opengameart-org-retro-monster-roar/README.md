@@ -1,7 +1,8 @@
 # Retro Monster Roar
 
 The sound [Retro Monster Roar](https://opengameart.org/content/retro-monster-roar) by greg300, on OpenGameArt
-("Little Sound effect I made for an enemy"), played when a monster is hurt (`MONSTER_HURT_SOUNDS`).
+("Little Sound effect I made for an enemy"), played when a skeleton is hurt (`skeleton` of
+`MONSTER_HURT_SOUNDS`).
 
 - **License**: CC0 ([public domain](https://creativecommons.org/publicdomain/zero/1.0/)), as stated on the sound's
   page. Credit is not required. OpenGameArt gives no license file with the download.

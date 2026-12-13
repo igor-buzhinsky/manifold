@@ -566,11 +566,14 @@ Done:
   `kMonsterHitFlash`). A monster without hit points is dead (`Monster::alive()`): it leaves the crowd at once and is no
   longer collided with, moved or attacking, and it is drawn only while it flashes white after the hurt that killed it
   (`Monster::shown()`), but it keeps its place in `Game::monsters()`, so that saves keep it dead with its 0 hit points.
-- **Monster sounds**: a sound of `MONSTER_ATTACK_SOUNDS` of the asset mapping plays for each attack that hurts the
-  party (`Game::take_monster_attacks()`), and one of `MONSTER_HURT_SOUNDS` for each hurt of a monster, along with the
-  sound of Burning Hands (`Game::take_monster_hurts()`, `MonsterSounds` in `main.cpp`). All monsters have the same
-  sounds: the strike of a sword, "Sword sound 1" (CC0 1.0) from `assets/sounds/monster_attack/`, and "Retro Monster
-  Roar" (CC0) from `assets/sounds/monster_hurt/`.
+- **Monster sounds**: a sound of the monster's type in `MONSTER_ATTACK_SOUNDS` of the asset mapping plays for each
+  attack that hurts the party (`Game::take_monster_attacks()`), and one in `MONSTER_HURT_SOUNDS` for each hurt of a
+  monster, along with the sound of Burning Hands (`Game::take_monster_hurts()`, `MonsterSounds`, played by
+  `MonsterSoundPlayer` in `main.cpp`). Skeletons strike with a sword, "Sword sound 1" (CC0 1.0) from
+  `assets/sounds/monster_attack/freesound-org/`, and roar when hurt, "Retro Monster Roar" (CC0) from
+  `assets/sounds/monster_hurt/opengameart-org-retro-monster-roar/`; zombies growl when they attack and groan when hurt,
+  with the sounds of "ZombiePackSFX" by Colodical (CC-BY 3.0) in the `opengameart-org-zombiepacksfx/` directories
+  there.
 - **Monster AI switch**: the `monster_ai` console command stops the monsters where they stand (`Monsters::stop()`) and
   keeps them from walking and attacking until it is turned on again (`Game::set_monster_ai()`).
 - **Monsters that wake** (see [DECISIONS.md](DECISIONS.md)): monsters start dormant (`Monster::awake`), standing
