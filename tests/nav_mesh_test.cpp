@@ -258,7 +258,7 @@ TEST(NavMeshTest, EachDoorLetsPathsThroughItselfOnly) {
     EXPECT_GT(path_length(*rebuilt), 16.0f);
 }
 
-TEST(NavMeshTest, SoundGoesThroughClosedDoorsUnlessTheWayAroundIsShort) {
+TEST(NavMeshTest, SoundTakesTheShortestWayThroughOpenOrClosedDoors) {
     // A wall along x at y = 0 across the whole level, with doors 2 m wide at x = -4 and 4.
     World world = empty_world();
     for (const float x : {-7.5f, 0.0f, 7.5f}) {
@@ -273,21 +273,21 @@ TEST(NavMeshTest, SoundGoesThroughClosedDoorsUnlessTheWayAroundIsShort) {
     ASSERT_TRUE(open.has_value());
     EXPECT_NEAR(path_length(open->points), 6.0f, 0.01f);
     EXPECT_EQ(open->closed_doors, 0U);
-    // Through the closed door, not around through the other one, more than 10 m longer.
+    // Through the closed door, not around through the other one.
     mesh.set_door_passable(0, false);
     const std::optional<SoundPath> through = mesh.find_sound_path({-4.0f, -3.0f, 0.0f}, {-4.0f, 3.0f, 0.0f});
     ASSERT_TRUE(through.has_value());
     EXPECT_NEAR(path_length(through->points), 6.0f, 0.01f);
     EXPECT_EQ(through->closed_doors, 1U);
-    // From the middle, the ways through both doors are as long: through the open one.
-    const std::optional<SoundPath> middle = mesh.find_sound_path({0.0f, -2.0f, 0.0f}, {0.0f, 2.0f, 0.0f});
-    ASSERT_TRUE(middle.has_value());
-    EXPECT_GT(middle->points[1].x, 2.0f);
-    EXPECT_EQ(middle->closed_doors, 0U);
-    // After tiles elsewhere are built again, the closed door is still known, and opens.
+    // Nearer to the open door, through it.
+    const std::optional<SoundPath> open_nearer = mesh.find_sound_path({2.0f, -2.0f, 0.0f}, {2.0f, 2.0f, 0.0f});
+    ASSERT_TRUE(open_nearer.has_value());
+    EXPECT_GT(open_nearer->points[1].x, 2.0f);
+    EXPECT_EQ(open_nearer->closed_doors, 0U);
+    // After tiles elsewhere are built again, the closed doors are still known, and open.
     mesh.set_door_passable(1, false);
     mesh.rebuild(world, {.min = {6.0f, -1.0f}, .max = {8.0f, 1.0f}});
-    const std::optional<SoundPath> closed = mesh.find_sound_path({0.0f, -2.0f, 0.0f}, {0.0f, 2.0f, 0.0f});
+    const std::optional<SoundPath> closed = mesh.find_sound_path({2.0f, -2.0f, 0.0f}, {2.0f, 2.0f, 0.0f});
     ASSERT_TRUE(closed.has_value());
     EXPECT_EQ(closed->closed_doors, 1U);
     mesh.set_door_passable(0, true);

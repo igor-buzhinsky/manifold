@@ -108,8 +108,8 @@ public:
     ///
     /// \return The points, at least two, or nothing if `from` or `to` is not near the mesh.
     std::optional<std::vector<glm::vec3>> find_path(const glm::vec3& from, const glm::vec3& to) const;
-    /// A path of sound from `from` to `to`, as find_path() finds, which also goes through doors that aren't passable,
-    /// though it goes around them through passable ones, unless that way is about 10 m longer or more.
+    /// A path of sound from `from` to `to`, as find_path() finds, but through doors that aren't passable too: the
+    /// shortest, whether its doors are passable or not.
     ///
     /// \return The path, or nothing if `from` or `to` is not near the mesh.
     std::optional<SoundPath> find_sound_path(const glm::vec3& from, const glm::vec3& to) const;
@@ -173,7 +173,7 @@ private:
     std::unique_ptr<dtNavMesh, void (*)(dtNavMesh*)> mesh_;
     std::unique_ptr<dtNavMeshQuery, void (*)(dtNavMeshQuery*)> query_;
     std::unique_ptr<dtQueryFilter> filter_;
-    /// The filter of find_sound_path(): all polygons, with those of doors that aren't passable costlier.
+    /// The filter of find_sound_path(): all polygons, those of doors that aren't passable too.
     std::unique_ptr<dtQueryFilter> sound_filter_;
 };
 

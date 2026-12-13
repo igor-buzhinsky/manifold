@@ -372,8 +372,7 @@ bool Monsters::hears(std::size_t index, const glm::vec3& source, const glm::vec3
     if (heard_along(sound->points, muffled_reach)) {
         return true;
     }
-    // The sound path takes a closed door rather than a way around through open ones up to about 10 m longer, which
-    // may still be short enough to hear along.
+    // A longer way around through open doors only may still be heard at the full reach.
     if (sound->closed_doors == 0) {
         return false;
     }
