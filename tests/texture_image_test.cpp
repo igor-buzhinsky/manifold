@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -157,6 +158,33 @@ TEST(TextureContrastTest, IsHalfTheLightnessApartOfTwoHalves) {
     // sRGB 119 is about lightness 50.
     const Image grey = grey_image(128, [](int x, int) { return x < 64 ? 119 : 255; });
     EXPECT_NEAR(texture_contrast(grey), 25.0f, 0.2f);
+}
+
+TEST(TextureHorizontalLinesTest, IsNoneForOneColorAndForAnEmptyImage) {
+    EXPECT_FLOAT_EQ(texture_horizontal_lines(grey_image(16, [](int, int) { return 90; })), 0.0f);
+    EXPECT_FLOAT_EQ(texture_horizontal_lines(Image{}), 0.0f);
+}
+
+TEST(TextureHorizontalLinesTest, IsStrongForHorizontalLinesAndWeakForVerticalOnes) {
+    // A dark line every 8 rows, as between courses of bricks: the edges are in 2 of every 8 rows, above and below the
+    // line, so the mean is 1/4 of the edge in those rows and the standard deviation sqrt(3)/4 of it.
+    const Image horizontal = grey_image(32, [](int, int y) { return y % 8 == 0 ? 0 : 200; });
+    EXPECT_NEAR(texture_horizontal_lines(horizontal), std::sqrt(3.0f), 1e-4f);
+    // The same lines run vertically, like the grain of wood: every row has the same edges, which is none here.
+    const Image vertical = grey_image(32, [](int x, int) { return x % 8 == 0 ? 0 : 200; });
+    EXPECT_FLOAT_EQ(texture_horizontal_lines(vertical), 0.0f);
+    // A fine checkerboard has edges in every row alike.
+    const Image checkerboard = grey_image(32, [](int x, int y) { return (x + y) % 2 == 0 ? 0 : 200; });
+    EXPECT_NEAR(texture_horizontal_lines(checkerboard), 0.0f, 1e-6f);
+}
+
+TEST(TextureHorizontalLinesTest, CountsTheEdgeBetweenTheLastRowAndTheFirst) {
+    // The texture repeats, so the last row, which is dark, meets the first, which isn't: a line at the edge of the
+    // texture counts as one inside it.
+    const Image at_edge = grey_image(32, [](int, int y) { return y == 31 ? 0 : 200; });
+    const Image inside = grey_image(32, [](int, int y) { return y == 15 ? 0 : 200; });
+    EXPECT_GT(texture_horizontal_lines(at_edge), 1.0f);
+    EXPECT_NEAR(texture_horizontal_lines(at_edge), texture_horizontal_lines(inside), 1e-5f);
 }
 
 TEST(TextureContrastTest, AveragesOutFineNoiseButKeepsLargerPatterns) {

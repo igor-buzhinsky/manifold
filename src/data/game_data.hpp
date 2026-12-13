@@ -74,7 +74,8 @@ void parse_level_layouts(std::string_view json, std::string_view source, LevelCo
 ///   ItemPileConfig;
 /// - `lighting`: `candlelight` with `color` (an array of 3 numbers, linear RGB), `intensity` and `range`, the
 ///   player's light of LightSettings; `torch` and `exit`, each with `intensity` and `range`; `fade_distance`; and
-///   `level_ambient` with `chance`, `luminance` and `min_texture_contrast`, see LevelAmbientConfig.
+///   `level_ambient` with `chance`, `luminance`, `min_texture_contrast` and `min_horizontal_lines`, see
+///   LevelAmbientConfig.
 ///
 /// Besides the type and range of each field, it checks that the walk isn't faster than the run, that the smallest of a
 /// range of the loot isn't above its largest, that each size of bags is larger and for heavier items than the one

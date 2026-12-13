@@ -180,8 +180,8 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
 - **Ambient light**: half of the levels (chosen from the level seed) have no ambient light, the others have
   ambient light of the hue of the level's texture (its mean linear color scaled to a set luminance, so that
   light and dark textures give equally bright light), which lights the level with no visible source.
-  `level_info` shows it. Since v0.5, levels whose texture has little contrast have none, see "Ambient light by
-  texture contrast" in v0.5.
+  `level_info` shows it. Since v0.5, levels whose texture lacks horizontal lines or contrast have none, see
+  "Ambient light by texture" in v0.5.
 - **Faster collision**: the world sorts its obstacles, ramps and doors into grids of 2 m cells (`SpatialGrid`), and
   collision tests only those in the cells under the player, instead of all of them (about 12k obstacles and 660
   doors in room levels; 1.7k to 2.9k obstacles since v0.4, see Faster rendering). A move takes about 0.5 µs instead of
@@ -593,12 +593,16 @@ Done:
 - **God mode**: the `god` console command keeps the party from losing hit points and spells from costing mana
   (`Game::set_god_mode()`). Damage is still drawn, on a copy of the party (`Game::hurt_party()`), so the red flashes
   and the sounds of attacks stay, and so do the random numbers, until a character would have died without god mode.
-- **Ambient light by texture contrast** (see [DECISIONS.md](DECISIONS.md)): a level whose texture has a contrast below
-  `min_texture_contrast` (4) never has ambient light, since all its surfaces would look alike in it. The contrast
-  (`texture_contrast()`) is the standard deviation of the lightness (CIE L*) of the texture scaled down to 32 × 32
-  pixels, which averages out fine noise, as mipmaps do at a distance, but keeps patterns such as bricks; it leaves out
-  most plaster, dirt, grass, plain wood and plain metal. The chance of ambient light (0.5) and its luminance are in the
-  `level_ambient` group of `data/constants.json` too, and `level_info` shows the contrast of the level's texture.
+- **Ambient light by texture** (see [DECISIONS.md](DECISIONS.md)): a level never has ambient light, since all its
+  surfaces would look alike in it, if its texture shows horizontal lines less strongly than `min_horizontal_lines`
+  (0.24) or has less contrast than `min_texture_contrast` (2). The horizontal lines (`texture_horizontal_lines()`) are
+  how much the edges between a row of pixels and the next gather in a few rows, as the joints of bricks and tiles do,
+  unlike grass, dirt, plaster, metal and the vertical grain of wood. The contrast (`texture_contrast()`) is the standard
+  deviation of the lightness (CIE L*) of the texture scaled down to 32 × 32 pixels, which averages out fine noise, as
+  mipmaps do at a distance. Ambient light is left out for all textures of grass, dirt and plaster, for all but 2 of 23
+  of wood, 3 of 17 of metal and 1 of 19 of stone, and for 3 of 44 of bricks and 3 of 32 of tiles, so about 19% of
+  levels have it. The chance of ambient light (0.5) and its luminance are in the `level_ambient` group of
+  `data/constants.json` too, and `level_info` shows both measures of the level's texture.
 
 TODO:
 - More monsters in room levels, now that they wake only near the player.

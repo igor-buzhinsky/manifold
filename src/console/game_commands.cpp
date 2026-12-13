@@ -269,11 +269,12 @@ void add_player_commands(Console& console, CommandQueue& queue, Game& game, Cons
                     const glm::vec3& ambient = state.view.level_ambient;
                     const LevelTexture& texture = game.level().texture;
                     log_info(
-                        "Level seed {}, layout {}:\n{}Texture {} {}, contrast {:.2f}\nAmbient light ({:.3f}, "
-                        "{:.3f}, {:.3f})\n{}",
+                        "Level seed {}, layout {}:\n{}Texture {} {}, contrast {:.2f}, horizontal lines {:.2f}\n"
+                        "Ambient light ({:.3f}, {:.3f}, {:.3f})\n{}",
                         game.seed(), layout_name(game.level().layout), game.level().info,
                         asset_key_name(level_textures_key(texture.kind)), texture.index,
-                        state.view.level_texture_contrast, ambient.r, ambient.g, ambient.b, describe_water(game));
+                        state.view.level_texture.contrast, state.view.level_texture.horizontal_lines, ambient.r,
+                        ambient.g, ambient.b, describe_water(game));
                 });
     console.add("monster_info", "monster_info",
                 "Describes the monsters: whether they are awake, where they are, how far from the player, how fast "
