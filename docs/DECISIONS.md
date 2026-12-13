@@ -2219,7 +2219,8 @@ Gains:
 - Light no longer leaks into thin strips where a surface in shadow meets the occluder whose back face goes on beyond
   it: the floor just behind a wall, and the bottom of walls that a torch on the layer below reaches through the floor
   slab under them. There, the bias and the texels next to the surface's own one counted it as lit. The midpoint is half
-  the occluder's thickness nearer to the light: 15 cm for a floor slab, 1 m for a wall of a 2 m tile.
+  the occluder's thickness nearer to the light: at least 15 cm for a floor slab and 1 m for a wall of a 2 m tile, more
+  along oblique rays.
 - Lit surfaces still never shadow themselves: their midpoint lies half the thickness of their solid behind them.
 - The lookup in the shaders doesn't change.
 
@@ -2241,3 +2242,7 @@ Drawbacks:
   seed 5, the GPU takes about 16 ms a frame rather than 10.6 ms on an Intel UHD (TGL GT1), and the first frame of a
   level takes longer.
 - Solids thinner than about two texels of a shadow map, such as the low end of a ramp, still get little margin.
+- The one-sided floor, ceiling and boundary walls of the level have only the shell 10 cm behind them (`kShellThickness`
+  in `src/render/renderer.cpp`), so their margin against shadowing themselves drops from 10 cm to 5 cm, divided by the
+  sine of the angle at which the light meets them. No acne showed in the screenshots; if it does at grazing angles, the
+  shell can be moved farther out.
