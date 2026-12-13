@@ -166,7 +166,8 @@ and tools for inspecting the game. Done:
   bottoms of blocks and ramps. Back faces alone let light leak into corners where a surface in shadow meets the
   occluder, such as the floor behind a wall, so now, by default (`lighting.shadows.midpoint` in
   `data/constants.json`), a map stores the midpoint between the nearest back face and the nearest front face, drawn
-  in two passes, which is half the occluder's thickness nearer to the light. Lookups use
+  in two depth passes that a full-screen pass combines, which is half the occluder's thickness nearer to the light.
+  Lookups use
   hardware comparison with 2 × 2 linear filtering. Torch handles and the player cast no shadows (see "Later
   (unordered, low priority, might not be done)").
 - **Textures**: each level uses one random texture (chosen from the level seed) for walls, floor and ceiling,
