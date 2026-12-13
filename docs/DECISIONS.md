@@ -277,7 +277,9 @@ Drawbacks:
 
 ## 2026-11-15: Sliding doors in openings, activated with E by a ray from the camera
 
-Status: **ACCEPTED**. Done in v0.2. The halves cast shadows since a later change.
+Status: **ACCEPTED**. Done in v0.2. The halves cast shadows since a later change. Since shadow maps hold midpoints
+(see "Shadow maps hold midpoints between front and back faces"), drawing the maps near a moving door costs about twice
+as much as the Drawbacks below say.
 
 Decision: openings between rooms get doors whose two halves slide sideways into the walls. The player opens and
 closes them with E, which acts on what the center of the view points at.
@@ -2201,3 +2203,41 @@ Drawbacks:
 - Clicking anywhere in the view, rather than at the crosshair, now needs M first.
 - Commands piped into a normal run (see the Console section of DEBUGGING.md) take the mouse pointer once the start
   menu is closed, as a normal run does.
+
+## 2026-12-13: Shadow maps hold midpoints between front and back faces
+
+Status: **ACCEPTED**.
+
+Decision: each texel of a shadow map holds the midpoint between the distances to the nearest surface that faces the
+light and the nearest one that faces away from it, rather than only the latter. Each face of a cube map is drawn twice
+into a scratch depth texture, front faces and back faces, and a full-screen pass writes their midpoint into the shadow
+map, or the back face's distance if no front face comes before it. The 5 mm bias and the hardware 2 × 2 filtering stay.
+`lighting.shadows.midpoint` in `data/constants.json` turns it on (the default) or off.
+
+Gains:
+
+- Light no longer leaks into thin strips where a surface in shadow meets the occluder whose back face goes on beyond
+  it: the floor just behind a wall, and the bottom of walls that a torch on the layer below reaches through the floor
+  slab under them. There, the bias and the texels next to the surface's own one counted it as lit. The midpoint is half
+  the occluder's thickness nearer to the light: 15 cm for a floor slab, 1 m for a wall of a 2 m tile.
+- Lit surfaces still never shadow themselves: their midpoint lies half the thickness of their solid behind them.
+- The lookup in the shaders doesn't change.
+
+Rejected alternatives:
+
+- **A negative bias**, which counts surfaces as farther from the light: −5 cm hid some seams but not those at the
+  bottom of walls under steep light, and it shadowed lit surfaces near the back faces of other solids in saw-toothed
+  triangles, e.g. the bottom of a wall next to the floor slab. No single bias fixes both.
+- **A smaller bias**: narrows the strips, but texels next to the surface's own one still find the back face beyond it.
+- **A bias that grows with the slope or the distance**: only a larger positive bias, which lets more light through.
+- **Front faces with a large bias**: shadow acne at grazing angles, shadows that come loose from their objects, and
+  light through doors, which are 10 cm thick.
+- **Moving the back faces into their solids in the shadow pass**: much like a negative bias, with the same shadows near
+  other solids, and it needs normals in the shadow pass.
+
+Drawbacks:
+
+- Drawing a shadow map costs about twice as much. Steady play doesn't change, but while a door moves near the start of
+  seed 5, the GPU takes about 16 ms a frame rather than 10.6 ms on an Intel UHD (TGL GT1), and the first frame of a
+  level takes longer.
+- Solids thinner than about two texels of a shadow map, such as the low end of a ramp, still get little margin.
