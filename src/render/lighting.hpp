@@ -156,11 +156,11 @@ struct LevelAmbientConfig {
     float luminance = 0.1f;  ///< Luminance of the light of the levels that have it.
     /// Levels whose texture has less contrast than this (see texture_contrast()) have no ambient light, which would
     /// make all their surfaces look alike.
-    float min_texture_contrast = 2.0f;
+    float min_texture_contrast = 2.2f;
     /// Levels whose texture shows horizontal lines less strongly than this (see texture_horizontal_lines()), such as
     /// those of grass, dirt, plaster, metal and wood, have no ambient light, which would make all their surfaces look
     /// alike, unlike those of bricks and tiles.
-    float min_horizontal_lines = 0.24f;
+    float min_horizontal_lines = 0.33f;
 };
 
 /// What decides whether a level may have ambient light, measured from its texture, see level_ambient().
