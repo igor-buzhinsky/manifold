@@ -49,9 +49,9 @@ TEST(ParseSettingsTest, ReadsAutosave) {
 TEST(ParseSettingsTest, KeepsMissingFieldsOfTheBase) {
     EXPECT_TRUE(parse_settings("{}", {.fullscreen = true}).fullscreen);
     EXPECT_FALSE(parse_settings("{}", {}).fullscreen);
-    const Settings base{.mouse_look = true, .mouse_sensitivity = 0.5f};
+    const Settings base{.mouse_look = false, .mouse_sensitivity = 0.5f};
     EXPECT_EQ(parse_settings(R"({"fullscreen": true})", base),
-              (Settings{.fullscreen = true, .mouse_look = true, .mouse_sensitivity = 0.5f}));
+              (Settings{.fullscreen = true, .mouse_look = false, .mouse_sensitivity = 0.5f}));
 }
 
 TEST(ParseSettingsTest, IgnoresUnknownFields) {
