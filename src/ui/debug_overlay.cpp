@@ -125,7 +125,8 @@ void light_section(ViewSettings& view) {
         lights.max_lights = static_cast<std::size_t>(std::max(max_lights, 1));
     }
     ImGui::SliderFloat("Fade distance", &lights.fade_distance, 0.0f, 10.0f, "%.2f m");
-    ImGui::SliderFloat("Shadow bias", &view.shadow_bias, 0.0f, 0.05f, "%.4f m");
+    // Negative values count surfaces as farther from the light than they are, see kShadowBias.
+    ImGui::SliderFloat("Shadow bias", &view.shadow_bias, -0.05f, 0.05f, "%.4f m");
 
     if (ImGui::Button("Reset lights")) {
         view.lights = view.data_lights;
