@@ -888,7 +888,8 @@ Drawbacks:
 
 ## 2026-11-27: Game settings in strict JSON files of `data/`, with defaults in code for tests
 
-Status: **ACCEPTED**. Done in v0.4.
+Status: **ACCEPTED**. Done in v0.4. In v0.5, the luminance of the levels' ambient light became the `level_ambient`
+group, with the chance of ambient light and the least contrast of a texture for it.
 
 Decision: the settings that are worth tuning move from code into three files of `data/`, next to `items.json`:
 `spells.json` (the name, cost and duration of each spell, by its key; since Mass Heal, a spell that takes effect at
@@ -896,7 +897,7 @@ once has no duration, and a spell may have an effect strength), `level_layouts.j
 `RoomLayoutConfig` and `DebugLayoutConfig` and the probability of each layout) and `constants.json` (the player's
 radius, height, speeds and jump height, the party's size, hit points, mana and regeneration, the weights of the flames
 of torches, the chance of golden chests, the loot limits of both kinds of chests, and the lights of `LightSettings` with
-the luminance of the levels' ambient light, which became a group with its chance and least texture contrast in v0.5). The game reads them at the start with `load_game_data()` into the structs
+the luminance of the levels' ambient light). The game reads them at the start with `load_game_data()` into the structs
 it already had (`GameConfig`, `LevelConfig`, `MagicConfig`, `LightSettings`). The files are strict: every field must be
 there, in its range, and no field may be unknown; the game also generates a level of each layout to check settings that
 only fail together. If anything is wrong, the game doesn't start and logs every problem with its file and field. The

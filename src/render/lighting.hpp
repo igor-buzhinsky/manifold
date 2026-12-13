@@ -189,7 +189,8 @@ float luminance(const glm::vec3& color);
 /// give equally bright light. A near-black texture, whose hue is uncertain, gives grey light. A very saturated texture
 /// can give a light with a component above 1, e.g. pure blue gives about 1.39 blue.
 ///
-/// \param level_seed       The seed of the level. The choice depends only on it and on the texture.
+/// \param level_seed       The seed of the level. The choice depends only on it, on `texture_contrast` and on
+///                         `config`.
 /// \param texture_color    The mean color of the level's texture, linear RGB, see mean_linear_color().
 /// \param texture_contrast The contrast of the level's texture, see texture_contrast().
 /// \param config           Which levels have ambient light and how bright it is.
