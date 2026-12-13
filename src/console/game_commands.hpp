@@ -29,6 +29,9 @@ struct ViewSettings {
     bool crosshair = true;
     bool lighting = true;  ///< If false, surfaces have their plain texture colors, without lights or shadows.
     bool shadows = true;   ///< Whether lights cast shadows.
+    /// Whether the world shows only how much ambient light arrives, see AmbientOcclusionSettings, in grey from black
+    /// (none) to white (all), to see what ambient occlusion does.
+    bool ambient_occlusion_only = false;
     /// If set, everything above this height is left out, so that a camera above can see into a layer.
     std::optional<float> cutaway;
     /// The lights, which only the debug overlay changes, except that each level sets the ambient light.

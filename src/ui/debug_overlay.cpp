@@ -86,6 +86,8 @@ void view_section(ViewSettings& view) {
     ImGui::Checkbox("Lighting", &view.lighting);
     ImGui::SameLine();
     ImGui::Checkbox("Shadows", &view.shadows);
+    ImGui::SameLine();
+    ImGui::Checkbox("Only AO", &view.ambient_occlusion_only);
 }
 
 /// Shows sliders for the lights and the shadow bias, and a button that resets them.
@@ -107,6 +109,15 @@ void light_section(ViewSettings& view) {
     ImGui::SeparatorText("Exit");
     ImGui::SliderFloat("Intensity##exit", &lights.exit.intensity, 0.0f, 20.0f, "%.2f");
     ImGui::SliderFloat("Range##exit", &lights.exit.range, 0.5f, 20.0f, "%.1f m");
+
+    ImGui::SeparatorText("Ambient occlusion");
+    AmbientOcclusionSettings& occlusion = lights.ambient_occlusion;
+    ImGui::Checkbox("On##occlusion", &occlusion.enabled);
+    ImGui::SliderFloat("Radius##occlusion", &occlusion.radius, 0.1f, 3.0f, "%.2f m");
+    ImGui::SliderFloat("Strength##occlusion", &occlusion.strength, 0.25f, 5.0f, "%.2f");
+    ImGui::SliderFloat("Bias##occlusion", &occlusion.bias, 0.0f, 0.2f, "%.3f m");
+    ImGui::SliderInt("Samples##occlusion", &occlusion.samples, 1, 64);
+    ImGui::SliderInt("Resolution divisor##occlusion", &occlusion.divisor, 1, 8);
 
     ImGui::SeparatorText("Selection and shadows");
     int max_lights = static_cast<int>(lights.max_lights);

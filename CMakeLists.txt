@@ -212,6 +212,7 @@ add_executable(manifold
     src/platform/audio.cpp
     src/platform/terminal_input.cpp
     src/platform/window.cpp
+    src/render/ambient_occlusion.cpp
     src/render/gl_util.cpp
     src/render/gpu_timer.cpp
     src/render/image_renderer.cpp

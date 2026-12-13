@@ -1395,10 +1395,14 @@ void draw_game(manifold::Renderer& renderer, const manifold::OverlayRenderer& ov
             bags.push_back(views[i]);
         }
     }
-    renderer.draw(
-        camera, lighting, viewport, game.animation_time(), game.doors(), bags, game.monsters(), game.water_level(),
-        torches_out,
-        {.lighting = view.lighting, .marker = marker, .cut_height = view.cutaway, .shadow_bias = view.shadow_bias});
+    renderer.draw(camera, lighting, viewport, game.animation_time(), game.doors(), bags, game.monsters(),
+                  game.water_level(), torches_out,
+                  {.lighting = view.lighting,
+                   .marker = marker,
+                   .cut_height = view.cutaway,
+                   .shadow_bias = view.shadow_bias,
+                   .ambient_occlusion = view.lights.ambient_occlusion,
+                   .ambient_occlusion_only = view.ambient_occlusion_only});
     // The crosshair shows where the player looks, which a camera put in place doesn't.
     if (view.crosshair && !view.camera) {
         manifold::OverlayMesh crosshair;

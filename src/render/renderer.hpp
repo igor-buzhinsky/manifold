@@ -10,6 +10,7 @@
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
 
+#include "render/ambient_occlusion.hpp"
 #include "render/camera.hpp"
 #include "render/lighting.hpp"
 #include "render/monster_art.hpp"
@@ -33,6 +34,11 @@ struct DrawOptions {
     /// layer. Where solids are cut open, their insides are drawn in a dark color. Shadows don't change.
     std::optional<float> cut_height;
     float shadow_bias = kShadowBias;  ///< See kShadowBias.
+    /// How ambient occlusion darkens the ambient light. It is left out for cutaways and without lighting or ambient
+    /// light.
+    AmbientOcclusionSettings ambient_occlusion;
+    /// If true, the world shows only how much ambient light arrives, in grey, where ambient occlusion is computed.
+    bool ambient_occlusion_only = false;
 };
 
 /// What the last Renderer::draw() did, e.g. to show it in the debug overlay.
@@ -190,6 +196,7 @@ private:
     std::vector<std::optional<std::size_t>> update_shadow_maps(std::span<const PointLight> lights);
 
     GLuint program_ = 0;
+    AmbientOcclusion ambient_occlusion_;  ///< Darkens the ambient light of the world, see DrawOptions.
     GLuint vertex_array_ = 0;
     GLuint vertex_buffer_ = 0;
     /// Vertices of the world and the chests, which come first in the vertex buffer.
