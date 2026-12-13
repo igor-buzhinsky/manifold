@@ -44,7 +44,7 @@ runs:
         echo "apt-prefix=$apt_prefix" >> "$GITHUB_OUTPUT"
         echo "apt=$apt_prefix${ImageVersion%%.*}" >> "$GITHUB_OUTPUT"
         cmake_version=$(cmake --version | sed -n '1s/^cmake version //p')
-        deps_hash=${{ hashFiles('cmake/dependencies.cmake', 'cmake/patches/**') }}
+        deps_hash=${{ hashFiles('cmake/dependencies.cmake', 'cmake/patches/*.patch') }}
         echo "deps=fetchcontent-$ImageOS-cmake-$cmake_version-$deps_hash" >> "$GITHUB_OUTPUT"
 
     - name: Restore downloaded packages
