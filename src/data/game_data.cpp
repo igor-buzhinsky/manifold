@@ -647,7 +647,11 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     read_light(lighting.object("torch"), lights.torch);
     read_light(lighting.object("exit"), lights.exit);
     lighting.number("fade_distance", lights.fade_distance, kNonNegative);
-    lighting.number("level_ambient_luminance", lights.level_ambient_luminance, kNonNegative);
+    FieldReader ambient = lighting.object("level_ambient");
+    ambient.number("chance", lights.level_ambient.chance, kFraction);
+    ambient.number("luminance", lights.level_ambient.luminance, kNonNegative);
+    ambient.number("min_texture_contrast", lights.level_ambient.min_texture_contrast, kNonNegative);
+    ambient.finish();
     lighting.finish();
 
     file.finish();

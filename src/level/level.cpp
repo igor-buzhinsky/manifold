@@ -23,11 +23,11 @@ ChestLook choose_chest_look(LevelRng& rng, const LevelObjectChances& chances) {
     return random_chance(rng, chances.golden_chest) ? ChestLook::kGold : ChestLook::kWood;
 }
 
-bool level_has_ambient_light(std::uint64_t level_seed) {
+bool level_has_ambient_light(std::uint64_t level_seed, float chance) {
     // Mixing the seed keeps the choice independent of the other random choices made from it.
     constexpr std::uint64_t kAmbientSeedSalt = 0xd1b54a32d192ed03ULL;
     Rng random(level_seed ^ kAmbientSeedSalt);
-    return random_chance(random, 0.5);
+    return random_chance(random, chance);
 }
 
 std::optional<float> choose_water_level(const LevelWaterConfig& config, float start_eye_height,

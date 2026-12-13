@@ -131,6 +131,45 @@ TEST(MeanLinearColorTest, ConvertsSrgbToLinear) {
 
 TEST(MeanLinearColorTest, EmptyImageIsBlack) { EXPECT_EQ(mean_linear_color(Image{}), glm::vec3(0.0f)); }
 
+/// A grey image of `size` x `size` pixels whose pixel (x, y) has the sRGB value `value(x, y)`.
+template <typename Value>
+Image grey_image(int size, Value value) {
+    Image image{.width = size, .height = size, .pixels = {}};
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            const auto byte = static_cast<std::uint8_t>(value(x, y));
+            image.pixels.insert(image.pixels.end(), {byte, byte, byte, 255});
+        }
+    }
+    return image;
+}
+
+TEST(TextureContrastTest, IsNoneForOneColorAndForAnEmptyImage) {
+    EXPECT_NEAR(texture_contrast(grey_image(128, [](int, int) { return 90; })), 0.0f, 1e-4f);
+    EXPECT_NEAR(texture_contrast(grey_image(1, [](int, int) { return 200; })), 0.0f, 1e-4f);
+    EXPECT_FLOAT_EQ(texture_contrast(Image{}), 0.0f);
+}
+
+TEST(TextureContrastTest, IsHalfTheLightnessApartOfTwoHalves) {
+    // Lightness 0 and 100, half of the pixels each.
+    const Image halves = grey_image(128, [](int x, int) { return x < 64 ? 0 : 255; });
+    EXPECT_NEAR(texture_contrast(halves), 50.0f, 1e-3f);
+    // sRGB 119 is about lightness 50.
+    const Image grey = grey_image(128, [](int x, int) { return x < 64 ? 119 : 255; });
+    EXPECT_NEAR(texture_contrast(grey), 25.0f, 0.2f);
+}
+
+TEST(TextureContrastTest, AveragesOutFineNoiseButKeepsLargerPatterns) {
+    // A checkerboard of single pixels averages to one grey, but one of 8 x 8 pixels, like bricks, stays.
+    const Image fine = grey_image(128, [](int x, int y) { return (x + y) % 2 == 0 ? 0 : 255; });
+    EXPECT_NEAR(texture_contrast(fine), 0.0f, 1e-3f);
+    const Image coarse = grey_image(128, [](int x, int y) { return ((x / 8) + (y / 8)) % 2 == 0 ? 0 : 255; });
+    EXPECT_NEAR(texture_contrast(coarse), 50.0f, 1e-3f);
+    // The same pattern in a smaller texture, which covers as much of a surface, has the same contrast.
+    const Image small = grey_image(64, [](int x, int y) { return ((x / 4) + (y / 4)) % 2 == 0 ? 0 : 255; });
+    EXPECT_NEAR(texture_contrast(small), 50.0f, 1e-3f);
+}
+
 /// The sRGB color of pixel (x, y) of an RGBA image.
 std::array<int, 3> pixel_at(const Image& image, int x, int y) {
     const auto index = static_cast<std::size_t>((y * image.width) + x) * 4;
