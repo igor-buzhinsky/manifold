@@ -279,6 +279,7 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["lighting"]["candlelight"]["color"] = {0.5, 0.25, 2};
     json["lighting"]["torch"]["range"] = 12;
     json["lighting"]["level_ambient"]["chance"] = 0.25;
+    json["lighting"]["level_ambient"]["luminance"] = 0.3;
     json["lighting"]["level_ambient"]["min_texture_contrast"] = 6.5;
     json["lighting"]["level_ambient"]["min_horizontal_lines"] = 0.5;
     json["item_piles"]["drop_distance"] = 0.3;
@@ -317,6 +318,7 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_EQ(lights.player_color, glm::vec3(0.5f, 0.25f, 2.0f));
     EXPECT_FLOAT_EQ(lights.torch.range, 12.0f);
     EXPECT_FLOAT_EQ(lights.level_ambient.chance, 0.25f);
+    EXPECT_FLOAT_EQ(lights.level_ambient.luminance, 0.3f);
     EXPECT_FLOAT_EQ(lights.level_ambient.min_texture_contrast, 6.5f);
     EXPECT_FLOAT_EQ(lights.level_ambient.min_horizontal_lines, 0.5f);
     EXPECT_FLOAT_EQ(game.monsters.stats(MonsterType::kSkeleton).speed, 1.5f);
@@ -403,6 +405,7 @@ TEST(GameDataTest, ListsEveryProblemOfTheConstants) {
     json["lighting"]["torch"]["range"] = 0.05;
     json["lighting"]["level_ambient"]["chance"] = 2;
     json["lighting"]["level_ambient"].erase("min_texture_contrast");
+    json["lighting"]["level_ambient"]["min_horizontal_lines"] = -0.5;
     json["monsters"]["max_slope"] = 0;
     json["monsters"]["types"]["skeleton"]["max_hp"] = 0;
     json["monsters"]["types"].erase("zombie");
@@ -425,6 +428,9 @@ TEST(GameDataTest, ListsEveryProblemOfTheConstants) {
     EXPECT_TRUE(contains(problems, "constants.json: lighting.torch.range is 0.05, not a number of 0.1 or more"));
     EXPECT_TRUE(contains(problems, "constants.json: lighting.level_ambient.chance is 2, not a number from 0 to 1"));
     EXPECT_TRUE(contains(problems, "constants.json: lighting.level_ambient.min_texture_contrast is missing"));
+    EXPECT_TRUE(contains(problems,
+                         "constants.json: lighting.level_ambient.min_horizontal_lines is -0.5, not a number "
+                         "of 0 or more"));
 }
 
 TEST(GameDataTest, ChecksTheLimitsOfTheConstants) {

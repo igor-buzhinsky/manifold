@@ -194,6 +194,11 @@ glm::vec3 mean_linear_color(const Image& image) {
 }
 
 float texture_contrast(const Image& image) {
+    if (image.width <= 0 || image.height <= 0 ||
+        image.pixels.size() < static_cast<std::size_t>(image.width) * static_cast<std::size_t>(image.height) *
+                                  static_cast<std::size_t>(kChannels)) {
+        return 0.0f;  // Not a whole image, which load_image() never gives, and which downscale() would read beyond.
+    }
     const Image scaled = downscale(image, kContrastImageSize, kContrastImageSize);
     if (scaled.pixels.empty()) {
         return 0.0f;

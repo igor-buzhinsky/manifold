@@ -160,6 +160,22 @@ TEST(TextureContrastTest, IsHalfTheLightnessApartOfTwoHalves) {
     EXPECT_NEAR(texture_contrast(grey), 25.0f, 0.2f);
 }
 
+TEST(TextureContrastTest, AveragesOutFineNoiseButKeepsLargerPatterns) {
+    // A checkerboard of single pixels averages to one grey, but one of 8 x 8 pixels, like bricks, stays.
+    const Image fine = grey_image(128, [](int x, int y) { return (x + y) % 2 == 0 ? 0 : 255; });
+    EXPECT_NEAR(texture_contrast(fine), 0.0f, 1e-3f);
+    const Image coarse = grey_image(128, [](int x, int y) { return ((x / 8) + (y / 8)) % 2 == 0 ? 0 : 255; });
+    EXPECT_NEAR(texture_contrast(coarse), 50.0f, 1e-3f);
+    // The same pattern in a smaller texture, which covers as much of a surface, has the same contrast.
+    const Image small = grey_image(64, [](int x, int y) { return ((x / 4) + (y / 4)) % 2 == 0 ? 0 : 255; });
+    EXPECT_NEAR(texture_contrast(small), 50.0f, 1e-3f);
+}
+
+TEST(TextureContrastTest, IsNoneForAnImageWithTooFewPixels) {
+    const Image broken{.width = 2, .height = 2, .pixels = {0, 0, 0, 255}};
+    EXPECT_FLOAT_EQ(texture_contrast(broken), 0.0f);
+}
+
 TEST(TextureHorizontalLinesTest, IsNoneForOneColorAndForAnEmptyImage) {
     EXPECT_FLOAT_EQ(texture_horizontal_lines(grey_image(16, [](int, int) { return 90; })), 0.0f);
     EXPECT_FLOAT_EQ(texture_horizontal_lines(Image{}), 0.0f);
@@ -207,17 +223,6 @@ TEST(TextureHorizontalLinesTest, CountsTheEdgeBetweenTheLastRowAndTheFirst) {
     const Image inside = grey_image(32, [](int, int y) { return y == 15 ? 0 : 200; });
     EXPECT_GT(texture_horizontal_lines(at_edge), 1.0f);
     EXPECT_NEAR(texture_horizontal_lines(at_edge), texture_horizontal_lines(inside), 1e-5f);
-}
-
-TEST(TextureContrastTest, AveragesOutFineNoiseButKeepsLargerPatterns) {
-    // A checkerboard of single pixels averages to one grey, but one of 8 x 8 pixels, like bricks, stays.
-    const Image fine = grey_image(128, [](int x, int y) { return (x + y) % 2 == 0 ? 0 : 255; });
-    EXPECT_NEAR(texture_contrast(fine), 0.0f, 1e-3f);
-    const Image coarse = grey_image(128, [](int x, int y) { return ((x / 8) + (y / 8)) % 2 == 0 ? 0 : 255; });
-    EXPECT_NEAR(texture_contrast(coarse), 50.0f, 1e-3f);
-    // The same pattern in a smaller texture, which covers as much of a surface, has the same contrast.
-    const Image small = grey_image(64, [](int x, int y) { return ((x / 4) + (y / 4)) % 2 == 0 ? 0 : 255; });
-    EXPECT_NEAR(texture_contrast(small), 50.0f, 1e-3f);
 }
 
 /// The sRGB color of pixel (x, y) of an RGBA image.

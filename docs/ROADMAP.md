@@ -593,15 +593,17 @@ Done:
 - **God mode**: the `god` console command keeps the party from losing hit points and spells from costing mana
   (`Game::set_god_mode()`). Damage is still drawn, on a copy of the party (`Game::hurt_party()`), so the red flashes
   and the sounds of attacks stay, and so do the random numbers, until a character would have died without god mode.
-- **Ambient light by texture** (see [DECISIONS.md](DECISIONS.md)): a level never has ambient light, since all its
-  surfaces would look alike in it, if its texture shows horizontal lines less strongly than `min_horizontal_lines`
-  (0.33) or has less contrast than `min_texture_contrast` (2.2). The horizontal lines (`texture_horizontal_lines()`) are
+- **Ambient light by texture** (see [DECISIONS.md](DECISIONS.md)): a level whose texture shows horizontal lines less
+  strongly than `min_horizontal_lines` (0.33) or has less contrast than `min_texture_contrast` (2.2) never has ambient
+  light, since all its surfaces would look alike in it. The horizontal lines (`texture_horizontal_lines()`) are
   how much the edges between a row of pixels and the next gather in a few rows, as the joints of bricks and tiles do,
   unlike grass, dirt, plaster, metal and the vertical grain of wood. The contrast (`texture_contrast()`) is the standard
   deviation of the lightness (CIE L*) of the texture scaled down to 32 × 32 pixels, which averages out fine noise, as
   mipmaps do at a distance. Ambient light is left out for all textures of grass, dirt, plaster, wood and stone, for all
-  but 2 of 17 of metal, and for 8 of 44 of bricks and 7 of 32 of tiles, so about 16% of levels have it. The chance of ambient light (0.5) and its luminance are in the `level_ambient` group of
-  `data/constants.json` too, and `level_info` shows both measures of the level's texture.
+  but 2 of 17 of metal, and for 8 of 44 of bricks and 7 of 32 of tiles, so about 16% of levels have it. A level whose
+  texture can't be loaded, and is plain grey, has none either. The chance of ambient light (0.5) and its luminance are
+  in the `level_ambient` group of `data/constants.json` too, and `level_info` shows both measures of the level's
+  texture.
 
 TODO:
 - More monsters in room levels, now that they wake only near the player.
