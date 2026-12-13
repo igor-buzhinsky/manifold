@@ -650,8 +650,6 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     FieldReader ambient = lighting.object("level_ambient");
     ambient.number("chance", lights.level_ambient.chance, kFraction);
     ambient.number("luminance", lights.level_ambient.luminance, kNonNegative);
-    ambient.number("min_texture_contrast", lights.level_ambient.min_texture_contrast, kNonNegative);
-    ambient.number("min_horizontal_lines", lights.level_ambient.min_horizontal_lines, kNonNegative);
     ambient.finish();
     FieldReader occlusion = lighting.object("ambient_occlusion");
     occlusion.boolean("enabled", lights.ambient_occlusion.enabled);

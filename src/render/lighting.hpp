@@ -150,24 +150,9 @@ std::vector<PointLight> select_lights(std::span<const PointLight> lights, const 
 
 /// Which levels have ambient light and how bright it is, see level_ambient().
 struct LevelAmbientConfig {
-    /// Chance that a level has ambient light, in [0, 1], unless its texture lacks horizontal lines or contrast, see
-    /// level_has_ambient_light().
+    /// Chance that a level has ambient light, in [0, 1], see level_has_ambient_light().
     float chance = 0.5f;
     float luminance = 0.1f;  ///< Luminance of the light of the levels that have it.
-    /// Levels whose texture has less contrast than this (see texture_contrast()) have no ambient light, which would
-    /// make all their surfaces look alike.
-    float min_texture_contrast = 2.2f;
-    /// Levels whose texture shows horizontal lines less strongly than this (see texture_horizontal_lines()), such as
-    /// those of grass, dirt, plaster, metal and wood, have no ambient light, which would make all their surfaces look
-    /// alike, unlike those of bricks and tiles.
-    float min_horizontal_lines = 0.33f;
-};
-
-/// What decides whether a level may have ambient light, measured from its texture, see level_ambient().
-struct LevelTextureLook {
-    glm::vec3 color{0.0f};          ///< The mean color, linear RGB, see mean_linear_color().
-    float contrast = 0.0f;          ///< See texture_contrast().
-    float horizontal_lines = 0.0f;  ///< See texture_horizontal_lines().
 };
 
 /// How screen-space ambient occlusion darkens the ambient light in corners and next to obstacles, see
@@ -207,19 +192,19 @@ struct LightSettings {
 float luminance(const glm::vec3& color);
 
 /// The ambient light of a level: none for the seeds that level_has_ambient_light() refuses with `config.chance` (half
-/// of them by default) and for textures whose surfaces would all look alike in it, those of less contrast than
-/// `config.min_texture_contrast` or with horizontal lines weaker than `config.min_horizontal_lines`, and for the others
-/// light of the hue of the level's texture, so that the level seems lit without a visible source.
+/// of them by default), and for the others light of the hue of the level's texture, so that the level seems lit
+/// without a visible source. Ambient occlusion darkens it in corners and next to obstacles, see
+/// AmbientOcclusionSettings, so that its surfaces can be told apart in it.
 ///
 /// The light has the color of the texture scaled to a luminance of `config.luminance`, so that light and dark textures
 /// give equally bright light. A near-black texture, whose hue is uncertain, gives grey light. A very saturated texture
 /// can give a light with a component above 1, e.g. pure blue gives about 1.39 blue.
 ///
-/// \param level_seed The seed of the level. The choice depends only on it, on `texture` and on `config`.
-/// \param texture    The measures of the level's texture.
-/// \param config     Which levels have ambient light and how bright it is.
+/// \param level_seed    The seed of the level. The choice depends only on it and on `config.chance`.
+/// \param texture_color The mean color of the level's texture, linear RGB, see mean_linear_color().
+/// \param config        Which levels have ambient light and how bright it is.
 /// \return The ambient light, linear RGB.
-glm::vec3 level_ambient(std::uint64_t level_seed, const LevelTextureLook& texture,
+glm::vec3 level_ambient(std::uint64_t level_seed, const glm::vec3& texture_color,
                         const LevelAmbientConfig& config = {});
 
 /// The light in the scene at a moment: the ambient light, the player's light if there is one, and the lights of the

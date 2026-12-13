@@ -889,7 +889,7 @@ Drawbacks:
 ## 2026-11-27: Game settings in strict JSON files of `data/`, with defaults in code for tests
 
 Status: **ACCEPTED**. Done in v0.4. In v0.5, the luminance of the levels' ambient light became the `level_ambient`
-group, with the chance of ambient light and the least horizontal lines and contrast of a texture for it.
+group, with the chance of ambient light, and the `ambient_occlusion` group came next to it.
 
 Decision: the settings that are worth tuning move from code into three files of `data/`, next to `items.json`:
 `spells.json` (the name, cost and duration of each spell, by its key; since Mass Heal, a spell that takes effect at
@@ -2074,7 +2074,9 @@ Drawbacks:
 
 ## 2026-12-13: No ambient light in levels whose texture lacks horizontal lines or contrast
 
-Status: **ACCEPTED**.
+Status: **ACCEPTED**, then replaced in v0.5 by ambient occlusion (see "Ambient occlusion lets every texture have
+ambient light" below): the measures of textures and their thresholds were removed, and every texture may have ambient
+light again.
 
 Decision: a level never has ambient light, whatever its seed, if its texture shows horizontal lines less strongly than
 `min_horizontal_lines` (0.33) or has less contrast than `min_texture_contrast` (2.2), both of the `level_ambient` group
@@ -2128,3 +2130,45 @@ Drawbacks:
   threshold (0.38 and 0.35). 8 bricks and 7 tiles with faint joints lose it.
 - A level whose texture can't be loaded, and is plain grey, never has ambient light, while half of them had it.
 - The thresholds were chosen by eye, which is a matter of taste.
+
+## 2026-12-14: Ambient occlusion lets every texture have ambient light
+
+Status: **ACCEPTED**.
+
+Decision: screen-space ambient occlusion (SSAO) darkens the ambient light in corners, along the edges between walls,
+floors and ceilings, and next to obstacles, and every texture may have ambient light again, for half of the seeds as
+before. It replaces the exclusion of textures that lack horizontal lines or contrast (see the entry above). Each frame
+with ambient light draws the depth and view-space normals of the world and the doors at a quarter of the resolution of
+the picture in each dimension (`divisor` 4), tests 16 points in the hemisphere above each pixel within 1 m (`radius`)
+against the depth, and blurs the result over 4 × 4 pixels. The lit pass of the world multiplies only the ambient
+light by the share that arrives, raised to the power 1.5 (`strength`). The settings are the `ambient_occlusion` group
+of `lighting` in `data/constants.json`, chosen by looking at levels of many textures in the game.
+
+Gains:
+
+- The surfaces of every texture can be told apart in ambient light, also those of grass, dirt, plaster, metal and wood,
+  which looked alike in it before; corners and the feet of walls show the shape of rooms and corridors.
+- Half of the levels have ambient light again, rather than about 16%, so fewer levels are dark away from torches.
+- No rule about textures that misjudges some of them, such as two flat red bricks that kept ambient light and bricks
+  and tiles with faint joints that lost it.
+- It works for any geometry, such as doors and the obstacles of the debug layout, without changing the world mesh.
+
+Rejected alternatives:
+
+- **Keeping the exclusion of textures by their measures**: about 16% of levels had ambient light, and the rule
+  disagreed with how 19 of 177 judged textures looked.
+- **Ambient occlusion baked into the world mesh**, per vertex or in a texture: free when drawing, but the large faces of
+  the mesh would need many more vertices or a lightmap, and moving doors would need it again.
+- **Directional ambient light**, e.g. darker ceilings than floors: cheap, but flat walls that meet at a corner would
+  still look alike, and it doesn't darken corners.
+- **The full resolution or half of it**: about 10 ms or 2.6 ms a frame at 1600 × 900 on an Intel UHD (TGL GT1) rather
+  than 0.85 ms, and looks about the same, since the occlusion is soft.
+
+Drawbacks:
+
+- It costs about 0.85 ms a frame at 1600 × 900 on an Intel UHD (TGL GT1), more at larger sizes, and it can only be
+  turned off in the data file, not in the game's settings.
+- Being in screen space, it misses what the picture doesn't show, e.g. a wall behind the camera, so corners near the
+  edges of the picture get lighter as they leave it, and the blur over 4 × 4 low-resolution pixels can darken a little
+  across the edges of near objects.
+- Monsters, bags and water get no ambient occlusion, and don't darken what is behind them.

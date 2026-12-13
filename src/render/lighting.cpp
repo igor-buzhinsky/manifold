@@ -100,12 +100,10 @@ std::vector<PointLight> select_lights(std::span<const PointLight> lights, const 
 
 float luminance(const glm::vec3& color) { return glm::dot(color, glm::vec3(0.2126f, 0.7152f, 0.0722f)); }
 
-glm::vec3 level_ambient(std::uint64_t level_seed, const LevelTextureLook& texture, const LevelAmbientConfig& config) {
-    if (!level_has_ambient_light(level_seed, config.chance) || texture.contrast < config.min_texture_contrast ||
-        texture.horizontal_lines < config.min_horizontal_lines) {
+glm::vec3 level_ambient(std::uint64_t level_seed, const glm::vec3& texture_color, const LevelAmbientConfig& config) {
+    if (!level_has_ambient_light(level_seed, config.chance)) {
         return glm::vec3(0.0f);
     }
-    const glm::vec3& texture_color = texture.color;
     const float ambient_luminance = config.luminance;
     // Below this (about sRGB 9 / 255), the hue is too uncertain to keep.
     constexpr float kMinLuminance = 3e-3f;

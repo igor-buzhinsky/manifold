@@ -40,33 +40,6 @@ std::optional<Image> load_level_texture(const std::filesystem::path& path);
 /// \return The mean color, or black for an empty image.
 glm::vec3 mean_linear_color(const Image& image);
 
-/// Width and height, in pixels, of the copy of a texture whose lightness texture_contrast() measures.
-inline constexpr int kContrastImageSize = 32;
-
-/// The contrast of a texture of a level as seen from a few metres away: the standard deviation of the lightness (CIE
-/// L*, from 0 for black to 100 for white) of its pixels, after scaling it to kContrastImageSize x kContrastImageSize
-/// pixels with downscale(). Scaling averages out fine noise, such as that of grass, dirt and plaster, which mipmaps
-/// blur at a distance, but keeps larger patterns, such as bricks and the gaps between them. A texture of a single color
-/// has none; one of black and white halves has 50. The level textures of grass, dirt and plaster mostly have from 1 to
-/// 6, and those of bricks from 3 to 15. The colors are those that downscale() gives, which weighs them by their
-/// opacity; the opacity of the result is not used.
-///
-/// \return The contrast, or 0 for an empty image or one with fewer pixels than its size needs.
-float texture_contrast(const Image& image);
-
-/// How strongly a texture of a level shows horizontal lines across it, such as the joints between the courses of bricks
-/// or between tiles, as walls show it upright: the coefficient of variation (standard deviation divided by the mean)
-/// over the rows of pixels of the mean difference of lightness (CIE L*) between a pixel and the one below it, which
-/// for the last row is the first, as the texture repeats. Edges that gather in a few rows, as lines across the texture
-/// do, give much; edges spread evenly, as those of grass, dirt, plaster and most metal are, give little, as do the
-/// vertical lines of the grain and the planks of wood. In uniform ambient light, such lines on the walls run towards
-/// the vanishing point and show the shape of a level, which a texture without them doesn't. The level textures of
-/// bricks and tiles mostly have from 0.25 to 2.5, the others mostly below 0.2. Opacity is ignored.
-///
-/// \return The measure, or 0 for an image without edges, an empty one, one of a single row, which is compared with
-///         itself, or one with fewer pixels than its size needs.
-float texture_horizontal_lines(const Image& image);
-
 /// `image` scaled down to `width` x `height` pixels, each the average of the pixels of `image` that it covers, also
 /// partly: their colors in linear RGB weighted by their opacity, and their opacity. A pixel that covers only fully
 /// transparent ones gets the mean color of the visible pixels of the image, so that mipmaps, which average colors
