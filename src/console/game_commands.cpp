@@ -26,6 +26,7 @@
 #include "party/party.hpp"
 #include "party/spells.hpp"
 #include "render/camera.hpp"
+#include "render/shadow_map.hpp"
 #include "render/viewport.hpp"
 #include "save/saved_game.hpp"
 #include "util/asset_mapping.hpp"
@@ -598,6 +599,46 @@ void add_activate_command(Console& console, Game& game) {
                 });
 }
 
+/// Adds the commands that change the lights for inspecting them: ambient, shadow_midpoint and shadow_bias.
+void add_light_commands(Console& console, ConsoleState& state) {
+    console.add("ambient", "ambient [R G B|level]",
+                "Shows, or sets, the ambient light in linear RGB, or puts back that of the level. A new level sets it "
+                "again.",
+                [&state](std::span<const std::string> arguments) {
+                    glm::vec3& ambient = state.view.lights.ambient;
+                    if (arguments.size() == 1 && arguments[0] == "level") {
+                        ambient = state.view.level_ambient;
+                    } else if (!arguments.empty()) {
+                        expect_count(arguments, 3, "ambient [R G B|level]");
+                        for (std::size_t i = 0; i < 3; ++i) {
+                            const float value = parse_float_argument(arguments[i]);
+                            if (value < 0.0f) {
+                                throw CommandError("the ambient light must not be negative: " + arguments[i]);
+                            }
+                            ambient[static_cast<glm::length_t>(i)] = value;
+                        }
+                    }
+                    log_info("Ambient light: ({:.4f}, {:.4f}, {:.4f})", ambient.r, ambient.g, ambient.b);
+                });
+    add_switch(console, "shadow_midpoint", "Shadow midpoints",
+               "Lets shadow maps hold the midpoints between the nearest surfaces that face each light and that face "
+               "away from it, or only the latter.",
+               state.view.lights.shadows.midpoint);
+    console.add("shadow_bias", "shadow_bias [METRES|default]",
+                "Shows, or sets, how much closer to a light surfaces count as than they are when they are compared "
+                "with its shadow map, or puts back the default. Negative values count them as farther.",
+                [&state](std::span<const std::string> arguments) {
+                    if (arguments.size() > 1) {
+                        throw CommandError("usage: shadow_bias [METRES|default]");
+                    }
+                    if (!arguments.empty()) {
+                        state.view.shadow_bias =
+                            arguments[0] == "default" ? kShadowBias : parse_float_argument(arguments[0]);
+                    }
+                    log_info("Shadow bias: {:.4f} m", state.view.shadow_bias);
+                });
+}
+
 /// Adds the commands that change how the game is shown, take screenshots and control the script: cutaway,
 /// arrow, navmesh, crosshair, lighting, shadows, imgui, screenshot, menu, wait and quit.
 void add_view_commands(Console& console, CommandQueue& queue, ConsoleState& state) {
@@ -950,6 +991,7 @@ void add_game_commands(Console& console, CommandQueue& queue, Game& game, Consol
     add_item_commands(console, queue, game, state);
     add_pile_commands(console, game);
     add_view_commands(console, queue, state);
+    add_light_commands(console, state);
 }
 
 }  // namespace manifold

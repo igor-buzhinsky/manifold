@@ -107,7 +107,10 @@ here doesn't break them, except a test that these files load without problems or
     which surfaces occlude a point, the `strength` (an exponent: above 1 darkens more), the `bias` in metres by which
     an occluder must be in front, against noise, how many `samples` (points, 1 to 64) each pixel tests, and the
     `divisor` (1 to 8) of the resolution at which it is computed: 4 costs about 0.85 ms a frame at 1600 x 900 on an
-    Intel UHD (TGL GT1), and 2 about 2.6 ms. The debug overlay changes the lights while the game runs, and its Reset
+    Intel UHD (TGL GT1), and 2 about 2.6 ms. `shadows`: whether shadow maps hold the `midpoint` between the nearest
+    surfaces that face each light and that face away from it, rather than only the latter (`ShadowSettings` in
+    `src/render/lighting.hpp`). Midpoints keep light from leaking into corners, such as the floor behind a wall, but
+    drawing a shadow map costs about twice as much, which shows while a door moves near torches. The debug overlay changes the lights while the game runs, and its Reset
     lights button puts back these values.
 
 Unlike `items.json`, `spells.json`, `level_layouts.json` and `constants.json` must be complete and right: each field

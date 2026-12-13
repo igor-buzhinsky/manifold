@@ -170,6 +170,9 @@ are. Keys that a US keyboard lacks, such as the one left of Z on European keyboa
 | `crosshair [on\|off]` | Show the crosshair at the center of the player's view, or not. It is hidden while the camera is put in place with `camera` |
 | `lighting [on\|off]` | Turn lights off to see the plain texture colors, or on again |
 | `shadows [on\|off]` | Turn shadows off or on |
+| `shadow_midpoint [on\|off]` | Let shadow maps hold the midpoints between the nearest surfaces that face each light and that face away from it, or only the latter, see `shadows` in [data/README.md](data/README.md). It starts as `data/constants.json` sets it. All shadow maps are drawn again when it changes |
+| `shadow_bias [METRES\|default]` | Show, or set, how much closer to a light surfaces count as than they are when they are compared with its shadow map (5 mm by default, see `kShadowBias`), as the debug overlay's slider does, or put back the default. A negative bias counts them as farther |
+| `ambient [R G B\|level]` | Show, or set, the ambient light in linear RGB, as the debug overlay does, e.g. `ambient 0 0 0` to see only the lights of torches, or put back the level's own. Each new level sets it again |
 | `ao [on\|off]` | Turn ambient occlusion on or off, which darkens the ambient light in corners and next to obstacles. It starts as `ambient_occlusion` in `data/constants.json` sets it (see [data/README.md](data/README.md)), and the Lights section of the debug overlay has its settings |
 | `ao_only [on\|off]` | Show only the ambient occlusion on the world, in grey from black (no ambient light arrives) to white, or the world again. Only where it is computed: in levels with ambient light, with lighting on and without `cutaway` |
 | `ao_quality [SAMPLES DIVISOR]` | Show, or set, how many points each pixel of the ambient occlusion tests (1 to 64) and by how much its resolution is below that of the picture (1 to 8), e.g. to [profile](#profiling) them |
@@ -228,8 +231,8 @@ F3 or the `imgui` command shows a window in the top right corner that is used wi
 - **Lights**: the ambient light; the color, intensity and range of the player's light; the intensity and
   range of the torches; the intensity and range of the exit's light; ambient occlusion: whether it is on, its
   radius, strength, bias, samples and resolution divisor; the most lights drawn at once, the distance over which
-  they fade out before they are left out, and the shadow bias (from -5 to 5 cm; a negative one counts surfaces as
-  farther from the light than they are). Reset lights puts them
+  they fade out before they are left out, the shadow bias (from -5 to 5 cm; a negative one counts surfaces as
+  farther from the light than they are), and Shadow midpoints, as `shadow_midpoint` sets it. Reset lights puts them
   back as `data/constants.json` sets them (the most lights and the shadow bias to their defaults in code), with the
   level's ambient light. Each new level sets the ambient light again.
 

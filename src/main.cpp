@@ -1397,6 +1397,7 @@ void draw_game(manifold::Renderer& renderer, const manifold::OverlayRenderer& ov
                    .marker = marker,
                    .cut_height = view.cutaway,
                    .shadow_bias = view.shadow_bias,
+                   .shadow_midpoint = view.lights.shadows.midpoint,
                    .ambient_occlusion = view.lights.ambient_occlusion,
                    .ambient_occlusion_only = view.ambient_occlusion_only});
     // The crosshair shows where the player looks, which a camera put in place doesn't.

@@ -136,6 +136,9 @@
       "bias": 0.03,
       "samples": 16,
       "divisor": 4
+    },
+    "shadows": {
+      "midpoint": true
     }
   }
 }

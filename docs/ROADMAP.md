@@ -161,7 +161,10 @@ and tools for inspecting the game. Done:
   in one of 48 slots of a 256 × 256 depth cube map array (about 38 MB). The slot used longest ago is reused.
   Drawing all 31 maps on the first frame takes about 0.2 s. A map stores the distance to the faces that point away
   from the light (back faces), divided by the range, so lit surfaces never shadow themselves and a 5 mm bias is
-  enough. For this, the shadow pass also draws faces that the visible mesh leaves out: a shell behind the
+  enough. That let light leak into corners where a surface in shadow meets the occluder, such as the floor behind a
+  wall, so now, by default (`lighting.shadows.midpoint` in `data/constants.json`), it stores the midpoint between the
+  nearest back face and the nearest front face, drawn in two passes, which is half the occluder's thickness nearer
+  to the light. For this, the shadow pass also draws faces that the visible mesh leaves out: a shell behind the
   one-sided floor, ceiling and boundary walls, and the hidden tops and bottoms of blocks and ramps. Lookups use
   hardware comparison with 2 × 2 linear filtering. Torch handles and the player cast no shadows (see "Later
   (unordered, low priority, might not be done)").

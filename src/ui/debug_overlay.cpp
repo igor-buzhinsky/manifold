@@ -127,6 +127,7 @@ void light_section(ViewSettings& view) {
     ImGui::SliderFloat("Fade distance", &lights.fade_distance, 0.0f, 10.0f, "%.2f m");
     // Negative values count surfaces as farther from the light than they are, see kShadowBias.
     ImGui::SliderFloat("Shadow bias", &view.shadow_bias, -0.05f, 0.05f, "%.4f m");
+    ImGui::Checkbox("Shadow midpoints", &view.lights.shadows.midpoint);
 
     if (ImGui::Button("Reset lights")) {
         view.lights = view.data_lights;

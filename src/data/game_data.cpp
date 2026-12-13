@@ -659,6 +659,9 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     occlusion.number("samples", lights.ambient_occlusion.samples, Range{.min = 1.0, .max = 64.0});
     occlusion.number("divisor", lights.ambient_occlusion.divisor, Range{.min = 1.0, .max = 8.0});
     occlusion.finish();
+    FieldReader shadows = lighting.object("shadows");
+    shadows.boolean("midpoint", lights.shadows.midpoint);
+    shadows.finish();
     lighting.finish();
 
     file.finish();
