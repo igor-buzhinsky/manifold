@@ -740,6 +740,24 @@ TEST(MonstersTest, AClosedDoorMufflesThePlayer) {
     }
 }
 
+TEST(MonstersTest, AMonsterHearsAroundAClosedDoorThroughAnOpenOne) {
+    // A wall along x at y = 0 across the level, with doors 2 m wide at x = -4, closed, and x = 4, open.
+    World world = empty_world();
+    for (const float x : {-7.5f, 0.0f, 7.5f}) {
+        const float half_length = x == 0.0f ? 3.0f : 2.5f;
+        world.add_obstacle({.base_center = {x, 0.0f, 0.0f}, .half_size = {half_length, 0.2f}, .height = 3.0f});
+    }
+    for (const float x : {-4.0f, 4.0f}) {
+        world.add_door({.base_center = {x, 0.0f, 0.0f}, .width = 2.0f, .height = 3.0f, .yaw = 0.0f, .sounds = {}});
+    }
+    // 7 m away, beyond the 6 m heard through the closed door, which is the shorter way, but with a way of about
+    // 2 * sqrt(8^2 + 3.5^2), 17.5 m, through the open door, less than twice 12 m.
+    Monsters monsters(world, MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {-4.0f, -3.5f, 0.0f}}});
+    monsters.set_door_passable(0, false);
+    run_seeing(monsters, player_at({-4.0f, 3.5f, 0.0f}), 0.1f, kSeesNothing);
+    EXPECT_TRUE(monsters.monsters()[0].awake);
+}
+
 TEST(MonstersTest, AClosedDoorMufflesAlerts) {
     // Alerted within 6 m, and 3 m through the closed door.
     for (const float y : {1.2f, 2.0f}) {

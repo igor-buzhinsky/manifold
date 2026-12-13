@@ -351,21 +351,34 @@ bool Monsters::hears(std::size_t index, const glm::vec3& source, const glm::vec3
     // The path ends at the point if it reaches it, or else at the point of the mesh nearest to it that it reaches.
     constexpr float kReached = 0.05f;
     const glm::vec3& position = monsters_[index].position;
-    const std::optional<SoundPath> path = nav_mesh_->find_sound_path(position, point);
-    if (!path || glm::distance(path->points.back(), point) > kReached) {
+    const float distance = glm::distance(position, source);
+    const auto heard_along = [&](const std::vector<glm::vec3>& path, float path_reach) {
+        if (distance > path_reach || glm::distance(path.back(), point) > kReached) {
+            return false;
+        }
+        float length = 0.0f;
+        for (std::size_t i = 1; i < path.size(); ++i) {
+            length += glm::distance(path[i - 1], path[i]);
+        }
+        return length <= 2.0f * path_reach;
+    };
+    const std::optional<SoundPath> sound = nav_mesh_->find_sound_path(position, point);
+    if (!sound) {
         return false;
     }
     // Each closed door on the way takes its share of what is left of the reach.
     const float muffled_reach =
-        reach * std::pow(1.0f - config_.closed_door_muffling, static_cast<float>(path->closed_doors));
-    if (glm::distance(position, source) > muffled_reach) {
+        reach * std::pow(1.0f - config_.closed_door_muffling, static_cast<float>(sound->closed_doors));
+    if (heard_along(sound->points, muffled_reach)) {
+        return true;
+    }
+    // The sound path takes a closed door rather than a way around through open ones up to about 10 m longer, which
+    // may still be short enough to hear along.
+    if (sound->closed_doors == 0) {
         return false;
     }
-    float length = 0.0f;
-    for (std::size_t i = 1; i < path->points.size(); ++i) {
-        length += glm::distance(path->points[i - 1], path->points[i]);
-    }
-    return length <= 2.0f * muffled_reach;
+    const std::optional<std::vector<glm::vec3>> around = nav_mesh_->find_path(position, point);
+    return around && heard_along(*around, reach);
 }
 
 void Monsters::wake(std::size_t index) {

@@ -1766,7 +1766,8 @@ Drawbacks:
 
 Status: **ACCEPTED**. Room levels now have 30 monsters in groups of up to 3, not 10 alone (see "Monsters of room
 levels stand in groups, likelier near treasure and the exit"), so chained alerts wake more of them at once. Closed doors
-now muffle sound rather than keep it out (see "Closed doors muffle the sound that monsters hear", 2026-12-13).
+now muffle sound rather than keep it out (see "Closed doors muffle the sound that monsters hear", 2026-12-13), so they
+keep out only sight.
 
 Decision: a monster is **dormant** (`Monster::awake` false) until it notices the player, and stands where it is. Every
 0.25 s, a dormant monster wakes if it **hears** the player, within `hear_distance` (12 m) in a straight line and with
@@ -2258,15 +2259,14 @@ Decision: sound goes through closed doors, but each closed door on its way short
 but with both reaches halved by each closed door on that path: within 6 m with a path of at most 12 m through one
 door. Alerts between monsters (`alert_distance`, 6 m) are muffled the same way. The path of sound
 (`NavMesh::find_sound_path()`) may cross the polygons of closed doors, which cost 10 times as much per metre as others,
-so that it goes around through open doors unless that is about 10 m longer or more. A closed door's polygons get an area
-of their own for this, besides their flag.
+so that it goes around through open doors unless that is about 10 m longer or more. If it crosses a closed door and
+isn't heard, a path through open doors only, as monsters walk, is tried at the full reach. A closed door's polygons get
+an area of their own for this, besides their flag.
 
 Gains:
 
 - Noise right in front of a closed door wakes the monsters just behind it, as players expect, while those farther in the
   room stay asleep. Opening a door may then meet awake monsters, which waited at it.
-- The search of a path of sound reaches the player through closed doors, rather than search all that the monster can
-  reach, up to 4096 nodes of the mesh, whenever a closed door cuts the way.
 - `closed_door_muffling` of 1 brings back doors that keep out all sound.
 
 Rejected alternatives:
@@ -2276,15 +2276,16 @@ Rejected alternatives:
 - **Closed doors that keep out all sound**, as before: stomping at a door didn't wake a monster a metre behind it.
 - **A penalty in metres added to the path for each closed door**: with a path allowed to be twice the reach, a penalty
   that muffles noticeably at 12 m would keep out all alerts, whose reach is 6 m; a share of the reach muffles both alike.
-- **Trying every way around, open or not**: two searches, one of them as costly as before, for the rare case where
-  a way around through open doors is a little longer than the way through a closed door and only it is heard.
+- **Only the path of sound**: a closed door on it would hide the player from a monster that hears them along a way
+  around through open doors, a little longer, so a nearer player could go unheard where a farther one is heard.
 
 Drawbacks:
 
 - A monster woken behind a closed door can't reach the player, and stands as near as it can, at the door.
-- The search takes the way through a closed door when the way around is less than about 10 m longer, and then judges
-  hearing by that way only, so a monster may not hear the player along a way around that it would have heard.
-- The cost of a closed door is per metre of its polygons, about 1 m deep, so the extra length that a way around may
-  have is only about 10 m.
+- A monster near a closed door that doesn't hear the player through it takes two path searches, the second as costly
+  as before: where a closed door cuts the way to the player, it covers all that the monster can reach, up to 4096 nodes
+  of the mesh.
+- With several closed doors, the path of sound may cross more of them than another way through fewer ones that would be
+  heard, since a closed door costs only about 10 m of the search, by the metre of its polygons, about 1 m deep.
 - The movement simulation, whose monsters hear across the level, now also wakes those behind closed doors, which gather
   at them.

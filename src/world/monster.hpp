@@ -95,8 +95,7 @@ struct MonsterConfig {
     float hear_distance = 12.0f;
     /// How much of the reach of hearing, of `hear_distance` and `alert_distance`, each closed door on the path of the
     /// sound takes away, from 0 to 1: a closed door between them halves it by default, and 1 makes closed doors keep
-    /// out all sound. The path goes around closed doors through open ones unless that is about 10 m longer, see
-    /// NavMesh::find_sound_path().
+    /// out all sound. A path through open doors only is still heard at the full reach, see Monsters.
     float closed_door_muffling = 0.5f;
     /// How far a dormant monster sees the player, in metres, if nothing is in the way, see Monsters.
     float sight_distance = 40.0f;

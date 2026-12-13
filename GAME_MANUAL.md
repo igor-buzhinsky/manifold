@@ -152,20 +152,21 @@ screen turns red for a moment when a landing hurts, the more the worse the damag
 more than the hit points left.
 
 Monsters, thirty in a room level in groups of one to three, likelier near chests and the exit and none within 20 m of
-the start, are skeletons and headless zombies: the monsters of a group are all of one type, and about half of the
-groups are zombies. They stand dormant where they are until they notice the party: they hear it within 12 m, if the way
-to it isn't more than twice as long, e.g. around a wall, and only half as far through a closed door, and they see it within 40 m, unless a wall or a closed door is
-in the way. A monster that notices the party, or that the party hurts, wakes those within 6 m of it, which wake others
-in turn. Awake monsters walk up to the party, and become dormant again where they are once the party has been more than
-60 m away for 30 seconds. Each one that is close enough to touch the party, at the same height, attacks it, taking hit
-points from a random living character: a skeleton 3 to 6 once every 2 seconds, with the sound of a strike, and a zombie
-3 to 5 once every 2.5 seconds, with a growl. The screen turns red for a moment then too. Walking away is faster than
-monsters walk, skeletons at 2 m/s and zombies at 1.4 m/s, and a monster doesn't reach a party that stands on its head
-or flies above it, but it walks on the floor under water, so it reaches a party that swims in shallow water. Water slows
-monsters down in the proportion that it slows the party's walking: from their speed on dry ground to 48% of it where
-the water reaches their shoulders, e.g. from 2 m/s to 0.96 m/s for a skeleton, and no further in deeper water. A
-monster that the party kills with Burning Hands (see [Spells](#spells)) is gone, also from the saves made later.
-Restart last level brings it back, since it loads the save of the start of the level.
+the start, are skeletons and headless zombies: the monsters of a group are all of one type, and about half of the groups
+are zombies. They stand dormant where they are until they notice the party: they hear it within 12 m, if the way to it
+isn't more than twice as long, e.g. around a wall, and only half as far through a closed door, and they see it within
+40 m, unless a wall or a closed door is in the way. A monster that notices the party, or that the party hurts, wakes
+those within 6 m of it, which wake others in turn. Awake monsters walk up to the party, and become dormant again where
+they are once the party has been more than 60 m away for 30 seconds. Each one that is close enough to touch the party,
+at the same height, attacks it, taking hit points from a random living character: a skeleton 3 to 6 once every
+2 seconds, with the sound of a strike, and a zombie 3 to 5 once every 2.5 seconds, with a growl. The screen turns red
+for a moment then too. Walking away is faster than monsters walk, skeletons at 2 m/s and zombies at 1.4 m/s, and a
+monster doesn't reach a party that stands on its head or flies above it, but it walks on the floor under water, so it
+reaches a party that swims in shallow water. Water slows monsters down in the proportion that it slows the party's
+walking: from their speed on dry ground to 48% of it where the water reaches their shoulders, e.g. from 2 m/s to
+0.96 m/s for a skeleton, and no further in deeper water. A monster that the party kills with Burning Hands (see
+[Spells](#spells)) is gone, also from the saves made later. Restart last level brings it back, since it loads the save
+of the start of the level.
 
 A character without hit points left is dead, and its portrait turns gray. Nothing brings it back to life yet. Once all characters are dead, the game is
 over, see the Game over menu above.
