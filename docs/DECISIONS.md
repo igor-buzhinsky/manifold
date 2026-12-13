@@ -1698,6 +1698,8 @@ Drawbacks:
 
 Status: **ACCEPTED**. Since 2026-12-12, monsters start a level facing random directions, see the drawbacks, and are
 1.7 m tall, 109 pixels, stretched vertically, in pictures of 214 x 123 pixels, see "Monsters are 1.7 m tall" below.
+Since 2026-12-13, each sprite turns to the camera's position, so that the weapons seldom show through a door or a wall,
+see "Each monster's sprite turns to the camera's position" below.
 Zombies of Flare joined the skeletons as a second type of monsters, with their own sprites, without heads, 1.47 m and
 94 pixels tall, see "Types of monsters" below. Since 2026-12-13, the sprites of a type are the cells of one sheet
 reduced to 256 colors, which the JSON file describes, see "The sprites of a type of monsters are one sheet" below.
@@ -1753,8 +1755,9 @@ Drawbacks:
 
 - The sprites are the first share-alike assets: they and what is made from them stay under CC-BY-SA 3.0, unlike the
   other assets.
-- The weapons reach beyond the body, so they can show through a wall or a door beside the monster, and Burning Hands
-  and collisions follow the cylinder, not the picture.
+- The weapons reach beyond the body, so they can show through a wall or a door beside the monster (since 2026-12-13
+  only beyond about 0.6 m to 0.8 m from the body, seen from aside), and Burning Hands and collisions follow the
+  cylinder, not the picture.
 - Monsters turn at once, between 8 looks, and walk at one pace whatever their speed, so their feet slide a little when
   they start and stop.
 - The attack is seen from the front from everywhere, and its swing begins when the damage is dealt.
@@ -2302,10 +2305,11 @@ from the camera's position as before.
 Gains:
 
 - A skeleton behind a closed door no longer shows its sword through the door when the player stands at the door and
-  turns aside: turned with the view, the quad reached through the door with the parts of the wide picture beside the
-  body, while one that faces the camera lies behind the door, parallel to it. In seed 5, with a skeleton pressed against
-  door 156 and the player at the door, 3 of 48 screenshots at yaws all around showed the sword before, and none after.
-- The same holds for walls.
+  turns aside, though one seen from aside still can, see the drawbacks: turned with the view, the quad reached through
+  the door with the parts of the wide picture beside the body, while one that faces the camera lies behind the door,
+  parallel to it. In seed 5, with a skeleton pressed against door 156 and the player at the door, 3 of 48 screenshots at
+  yaws all around showed the sword before, and none after.
+- The same holds for walls, within the same limits.
 
 Rejected alternatives:
 
@@ -2321,5 +2325,7 @@ Drawbacks:
 - A monster pressed against a closed door, seen from aside, can still reach through it with what its picture holds
   more than about 0.8 m beside the body when seen at 45° from the door, down to about 0.6 m when seen along it, since
   its quad then is at an angle to the door.
-- At the edges of the view, a monster's picture is a little narrower than before, as wide as in the middle.
+- Away from the middle of the view, a monster's picture is wider on the screen than before, by 1 / cos of its angle
+  from the middle, up to about 1.6 times at the edges of the view: it covers the same angle as in the middle, stretched
+  by the perspective as the walls are, where a quad parallel to the view covered less.
 

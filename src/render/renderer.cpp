@@ -255,8 +255,8 @@ void main() {
 }
 )glsl";
 
-/// Draws each sprite, e.g. the bag of a pile of items (see BagView), as a quad parallel to the picture's plane, which
-/// stands on its bottom edge: it turns around the vertical to face the camera, and, for a bag, leans back as the camera
+/// Draws each sprite, e.g. the bag of a pile of items (see BagView), as a quad that stands on its bottom edge. A bag's
+/// quad is parallel to the picture's plane: it turns around the vertical with the view, and leans back as the camera
 /// looks down, so that an object on the floor seen from above isn't flattened, as an upright quad would be. Monsters
 /// stay upright, as u_up says, and each turns to the camera's position rather than lie parallel to the view, see
 /// u_turn_to_camera. The picture, one layer of an array texture, is fitted into a square of the sprite's size, as wide
@@ -272,9 +272,11 @@ layout(location = 3) in float a_white;   // 1 to draw the sprite all white, see 
 layout(location = 4) in float a_layer;   // The layer of the texture that holds the sprite's picture.
 
 uniform mat4 u_view_projection;
-uniform vec3 u_right;        // Horizontal unit vector to the right of the camera.
+// Horizontal unit vector to the right of the camera, and unit vector towards the camera, against the direction it
+// looks: the plane of a sprite that doesn't turn to the camera, see u_turn_to_camera, or of one right below it.
+uniform vec3 u_right;
+uniform vec3 u_normal;
 uniform vec3 u_up;           // Unit vector along which the sprite stands.
-uniform vec3 u_normal;       // Unit vector towards the camera, against the direction it looks.
 uniform vec3 u_camera;       // Where the camera is.
 // Whether each sprite turns around the vertical through its bottom to face u_camera, rather than lie in a plane
 // parallel to the view along u_right. A wide picture parallel to the view, such as a monster's swinging sword, would
@@ -1268,7 +1270,7 @@ void Renderer::draw_sprites(const Camera& camera, const glm::mat4& view_projecti
     if ((bags.empty() || bag_textures_.empty()) && monsters.empty()) {
         return;
     }
-    // Parallel to the picture, see kSpriteVertexShader.
+    // Parallel to the view, for the sprites that don't turn to the camera, see kSpriteVertexShader.
     const glm::vec3 right{std::sin(camera.yaw), -std::cos(camera.yaw), 0.0f};
     use_with_water(sprite_program_);
     glUniformMatrix4fv(glGetUniformLocation(sprite_program_, "u_view_projection"), 1, GL_FALSE,
