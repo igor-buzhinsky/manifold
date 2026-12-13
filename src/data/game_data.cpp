@@ -334,6 +334,14 @@ void read_rooms(FieldReader& reader, RoomLayoutConfig& rooms) {
     reader.number("monster_golden_chest_weight", rooms.monster_golden_chest_weight, kPositive);
     reader.number("monster_wooden_chest_weight", rooms.monster_wooden_chest_weight, kPositive);
     reader.number("monster_exit_weight", rooms.monster_exit_weight, kPositive);
+    FieldReader type_weights = reader.object("monster_type_weights");
+    for (const MonsterType type : kMonsterTypes) {
+        const std::string name(monster_type_name(type));
+        type_weights.number(name.c_str(), rooms.monster_type_weights.at(monster_type_index(type)), kNonNegative);
+    }
+    type_weights.finish();
+    reader.check(std::ranges::any_of(rooms.monster_type_weights, [](float weight) { return weight > 0.0f; }),
+                 "has monster_type_weights that are all 0");
     reader.order("min_holes", rooms.min_holes, "max_holes", rooms.max_holes);
     reader.order("min_ramps", rooms.min_ramps, "max_ramps", rooms.max_ramps);
     reader.order("min_ramps", rooms.min_ramps, "min_holes", rooms.min_holes);

@@ -1133,6 +1133,7 @@ std::vector<MonsterSpawn> place_monsters(const LayeredPlan& plan, const GridPlac
         find_free_tiles(plan, grid, config, chests, start, part_of_room, numbers, part_count);
 
     std::vector<MonsterSpawn> spawns;
+    std::vector<std::size_t> group_sizes;
     std::vector<bool> has_group(part_count, false);
     while (std::cmp_less(spawns.size(), config.monster_count)) {
         const std::optional<std::size_t> part = choose_part(free_tiles, has_group, weights, rng);
@@ -1142,15 +1143,27 @@ std::vector<MonsterSpawn> place_monsters(const LayeredPlan& plan, const GridPlac
         has_group[*part] = true;
         const int missing = config.monster_count - static_cast<int>(spawns.size());
         const int size = std::min(random_int(rng, config.monster_group_min, config.monster_group_max), missing);
-        for (const MonsterTile& tile : place_group(free_tiles[*part], size, rng)) {
+        const std::vector<MonsterTile> group = place_group(free_tiles[*part], size, rng);
+        for (const MonsterTile& tile : group) {
             spawns.push_back({.position = tile.center});
         }
+        group_sizes.push_back(group.size());
     }
     if (std::cmp_less(spawns.size(), config.monster_count)) {
         log_warning("Room layout: only {} of {} monsters fit", spawns.size(), config.monster_count);
     }
     for (MonsterSpawn& spawn : spawns) {
         spawn.facing = random_float(rng, -std::numbers::pi_v<float>, std::numbers::pi_v<float>);
+    }
+    // The types come last, so that the weights of the types don't change where the monsters stand or face.
+    const std::vector<double> type_weights(config.monster_type_weights.begin(), config.monster_type_weights.end());
+    std::size_t first = 0;
+    for (const std::size_t size : group_sizes) {
+        const MonsterType type = kMonsterTypes.at(random_weighted_index(rng, type_weights));
+        for (std::size_t i = first; i < first + size; ++i) {
+            spawns[i].type = type;
+        }
+        first += size;
     }
     return spawns;
 }
@@ -1226,6 +1239,11 @@ Level RoomLayout::generate(float clearance, LevelRng& rng) const {
         if (!std::isfinite(weight) || weight <= 0.0f) {
             throw std::invalid_argument("monster weights must be above 0 and finite");
         }
+    }
+    if (!std::ranges::all_of(config_.monster_type_weights,
+                             [](float weight) { return std::isfinite(weight) && weight >= 0.0f; }) ||
+        !std::ranges::any_of(config_.monster_type_weights, [](float weight) { return weight > 0.0f; })) {
+        throw std::invalid_argument("the weights of the types of monsters must be 0 or more and finite, one above 0");
     }
     const LayeredPlan plan = plan_layers(config_, rng);
     const RoomPlan& bottom = plan.layers.at(0);

@@ -1806,7 +1806,8 @@ Drawbacks:
 
 ## 2026-12-12: Monsters of room levels stand in groups, likelier near treasure and the exit
 
-Status: **ACCEPTED**.
+Status: **ACCEPTED**. Since then, each group is of one type of monsters, see "Each group of monsters of a room level is of
+one type" (2026-12-13).
 
 Decision: a room level has `monster_count` (30, was 10) monsters, at least `monster_min_start_distance` (20 m, was 8 m)
 from the start, in groups of `monster_group_min` to `monster_group_max` (1 to 3) monsters, uniformly at random, the last
@@ -1937,7 +1938,8 @@ Drawbacks:
 ## 2026-12-12: Types of monsters share their navigation mesh and senses, and differ in their stats, heights and sprites
 
 Status: **ACCEPTED**. Since then, each type has its own sounds, by type in `MONSTER_ATTACK_SOUNDS` and
-`MONSTER_HURT_SOUNDS` of the asset mapping.
+`MONSTER_HURT_SOUNDS` of the asset mapping, and room levels have zombies too, see "Each group of monsters of a room
+level is of one type" (2026-12-13).
 
 Decision: monsters have a type (`MonsterType`): skeletons, as before, and zombies, rendered from the zombie of Flare
 with red blood and without its head, whose face has no features, with its neck closed by the material of its wounds.
@@ -2038,3 +2040,33 @@ Drawbacks:
 - A change to one frame changes the whole sheet in git.
 - The skeleton was rendered again, which gave its shield the wood texture that its first sprites lacked: they match a
   rendering without `wood.png`.
+
+## 2026-12-13: Each group of monsters of a room level is of one type, chosen by weights
+
+Status: **ACCEPTED**.
+
+Decision: room levels have zombies as well as skeletons. Each group of monsters (see "Monsters of room levels stand in
+groups", 2026-12-12) gets one type, chosen at random with a chance proportional to its weight in
+`monster_type_weights` of the room layout in `data/level_layouts.json` (0.5 for skeletons and 0.5 for zombies), and all
+of its monsters are of that type. The types are chosen after the places and facings of all monsters, so the weights
+change nothing else in a level of a seed.
+
+Gains:
+
+- A group fights alike: zombies, which are slower, come together rather than trailing behind the skeletons of their
+  group.
+- A level mixes both types, so each fight differs, and the mix is tuned in the data files without building the game.
+- New types need only a weight.
+
+Rejected alternatives:
+
+- **A type for each monster**: groups would mix the slow zombies and the fast skeletons, which then come one by one.
+- **A type for each level, or for each layer**: a level would play the same all through.
+- **Types by where a group stands**, e.g. zombies near treasure: nothing in the game sets the types apart enough yet
+  for it to matter.
+
+Drawbacks:
+
+- Room levels of a seed have other monsters than before: about half of their groups are zombies now. An older save
+  without the types of monsters gives each monster of a level the type of its spawn, so some of its skeletons load as
+  zombies, with the hit points that the save kept.

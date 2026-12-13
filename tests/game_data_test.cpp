@@ -185,6 +185,8 @@ TEST(GameDataTest, ReadsTheLevelLayouts) {
     json["rooms"]["monster_golden_chest_weight"] = 5.0;
     json["rooms"]["monster_wooden_chest_weight"] = 1.5;
     json["rooms"]["monster_exit_weight"] = 0.5;
+    json["rooms"]["monster_type_weights"]["skeleton"] = 0;
+    json["rooms"]["monster_type_weights"]["zombie"] = 2.5;
     LevelConfig level;
     parse_level_layouts(json.dump(), "level_layouts.json", level);
     EXPECT_FLOAT_EQ(level.rooms_probability, 0.75f);
@@ -202,6 +204,23 @@ TEST(GameDataTest, ReadsTheLevelLayouts) {
     EXPECT_FLOAT_EQ(level.rooms.monster_golden_chest_weight, 5.0f);
     EXPECT_FLOAT_EQ(level.rooms.monster_wooden_chest_weight, 1.5f);
     EXPECT_FLOAT_EQ(level.rooms.monster_exit_weight, 0.5f);
+    EXPECT_EQ(level.rooms.monster_type_weights, (std::array<float, kMonsterTypeCount>{0.0f, 2.5f}));
+}
+
+TEST(GameDataTest, NeedsAWeightOfEachTypeOfMonstersAndOneAboveZero) {
+    Json json = shipped(kLevelLayoutsFileName);
+    json["rooms"]["monster_type_weights"]["skeleton"] = -1;
+    json["rooms"]["monster_type_weights"].erase("zombie");
+    json["rooms"]["monster_type_weights"]["imp"] = 1;
+    LevelConfig level;
+    const std::string problems = problems_of([&] { parse_level_layouts(json.dump(), "layouts.json", level); });
+    EXPECT_TRUE(contains(problems, "rooms.monster_type_weights.skeleton is -1")) << problems;
+    EXPECT_TRUE(contains(problems, "rooms.monster_type_weights.zombie is missing")) << problems;
+    EXPECT_TRUE(contains(problems, "imp")) << problems;
+
+    json["rooms"]["monster_type_weights"] = {{"skeleton", 0}, {"zombie", 0}};
+    EXPECT_EQ(problems_of([&] { parse_level_layouts(json.dump(), "layouts.json", level); }),
+              "layouts.json: rooms has monster_type_weights that are all 0");
 }
 
 TEST(GameDataTest, ListsEveryProblemOfTheLevelLayouts) {

@@ -505,9 +505,10 @@ Done:
   theirs. Paths are searched and straightened with Detour.
 - **Monsters**: `monster_count` of them (`data/level_layouts.json`; `monster_counts` of each type in the debug layout)
   stand on each level, at least `monster_min_start_distance` from the start, facing random directions: 3 skeletons and 3
-  zombies at random places on the floor in the debug layout (8 m from the start), and 30 skeletons in room levels (20
-  m), in the centers of tiles of rooms other than the start room, one per tile, away from holes, the exit and chests, in
-  groups of 1 to 3 on neighboring tiles of a room. Each group goes into its own part of the level (rooms that openings
+  zombies at random places on the floor in the debug layout (8 m from the start), and 30 in room levels (20 m), in the
+  centers of tiles of rooms other than the start room, one per tile, away from holes, the exit and chests, in groups of
+  1 to 3 on neighboring tiles of a room, all of a group skeletons or all zombies, equally likely
+  (`monster_type_weights`). Each group goes into its own part of the level (rooms that openings
   without doors and holes connect) while there are parts with free tiles that have no group yet; a part with the exit is
   4 times as likely, one with a golden chest 3 times and one with a wooden chest 2 times (see
   [DECISIONS.md](DECISIONS.md)). `Monsters` (`src/nav/monsters.hpp`) moves the awake ones (see below) as a DetourCrowd

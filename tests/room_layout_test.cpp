@@ -1532,6 +1532,79 @@ TEST(RoomLayoutTest, MonstersAreLikelierInPartsWithAWoodenChest) {
     });
 }
 
+/// The groups of monsters of `level`, generated with groups of 3 monsters, as the indices of their first monsters:
+/// a monster starts a group when the one before fills one, or isn't in the same room on a tile beside one of its group.
+std::vector<std::size_t> group_starts(const LayeredPlan& plan, const Level& level) {
+    std::vector<std::size_t> starts;
+    std::vector<ChestTile> group;
+    for (std::size_t i = 0; i < level.monsters.size(); ++i) {
+        const ChestTile tile = tile_at(plan, level.monsters[i].position);
+        const bool beside = std::ranges::any_of(group, [&](const ChestTile& taken) {
+            return room_of(plan, taken) == room_of(plan, tile) &&
+                   std::abs(taken.x - tile.x) + std::abs(taken.y - tile.y) == 1;
+        });
+        if (group.size() < 3U && beside) {
+            group.push_back(tile);
+        } else {
+            starts.push_back(i);
+            group = {tile};
+        }
+    }
+    return starts;
+}
+
+TEST(RoomLayoutTest, AllMonstersOfAGroupAreOfOneTypeChosenByTheWeights) {
+    RoomLayoutConfig config = make_config();
+    config.monster_count = 12;
+    config.monster_group_min = 3;
+    config.monster_group_max = 3;
+    std::array<int, kMonsterTypeCount> groups{};
+    int mixed = 0;
+    for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
+        const LayeredPlan plan = make_layered_plan(seed);
+        const Level level = generate(seed, config);
+        ASSERT_EQ(level.monsters.size(), 12U) << "seed " << seed;
+        const std::vector<std::size_t> starts = group_starts(plan, level);
+        for (std::size_t group = 0; group < starts.size(); ++group) {
+            const std::size_t end = group + 1 < starts.size() ? starts[group + 1] : level.monsters.size();
+            const MonsterType type = level.monsters[starts[group]].type;
+            ++groups.at(monster_type_index(type));
+            for (std::size_t i = starts[group]; i < end; ++i) {
+                EXPECT_EQ(level.monsters[i].type, type) << "seed " << seed << ", monster " << i;
+            }
+            // Neighboring groups of the same type can't be told apart, but those of other types can.
+            mixed += group > 0 && level.monsters[starts[group] - 1].type != type ? 1 : 0;
+        }
+    }
+    // With equal weights, about half of the groups are of each type.
+    const int all = groups[0] + groups[1];
+    for (const int count : groups) {
+        EXPECT_GT(count, all / 3);
+    }
+    EXPECT_GT(mixed, 0);
+}
+
+TEST(RoomLayoutTest, TheWeightsOfTheTypesOfMonstersChangeOnlyTheirTypes) {
+    RoomLayoutConfig skeletons = make_config();
+    skeletons.monster_count = 12;
+    skeletons.monster_type_weights = {1.0f, 0.0f};
+    RoomLayoutConfig zombies = skeletons;
+    zombies.monster_type_weights = {0.0f, 2.0f};
+    for (std::uint64_t seed = 0; seed < 5; ++seed) {
+        const Level skeleton_level = generate(seed, skeletons);
+        const Level zombie_level = generate(seed, zombies);
+        ASSERT_EQ(skeleton_level.monsters.size(), zombie_level.monsters.size()) << "seed " << seed;
+        for (std::size_t i = 0; i < skeleton_level.monsters.size(); ++i) {
+            const MonsterSpawn& skeleton = skeleton_level.monsters[i];
+            const MonsterSpawn& zombie = zombie_level.monsters[i];
+            EXPECT_EQ(skeleton.type, MonsterType::kSkeleton) << "seed " << seed;
+            EXPECT_EQ(zombie.type, MonsterType::kZombie) << "seed " << seed;
+            EXPECT_EQ(skeleton.position, zombie.position) << "seed " << seed;
+            EXPECT_EQ(skeleton.facing, zombie.facing) << "seed " << seed;
+        }
+    }
+}
+
 TEST(RoomLayoutTest, RejectsWrongMonsterGroupsAndWeights) {
     for (const auto& [group_min, group_max] : {std::pair{0, 2}, std::pair{3, 2}}) {
         RoomLayoutConfig config = make_config();
@@ -1547,6 +1620,12 @@ TEST(RoomLayoutTest, RejectsWrongMonsterGroupsAndWeights) {
             config.*field = weight;
             EXPECT_THROW(generate(1, config), std::invalid_argument);
         }
+    }
+    for (const std::array<float, kMonsterTypeCount> weights :
+         {std::array{0.0f, 0.0f}, std::array{-1.0f, 2.0f}, std::array{1.0f, std::numeric_limits<float>::quiet_NaN()}}) {
+        RoomLayoutConfig config = make_config();
+        config.monster_type_weights = weights;
+        EXPECT_THROW(generate(1, config), std::invalid_argument);
     }
 }
 
