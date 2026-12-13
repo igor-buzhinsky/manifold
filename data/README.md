@@ -110,8 +110,8 @@ here doesn't break them, except a test that these files load without problems or
     Intel UHD (TGL GT1), and 2 about 2.6 ms. `shadows`: whether shadow maps hold the `midpoint` between the nearest
     surfaces that face each light and that face away from it, rather than only the latter (`ShadowSettings` in
     `src/render/lighting.hpp`). Midpoints keep light from leaking into corners, such as the floor behind a wall, but
-    drawing a shadow map costs about twice as much, which shows while a door moves near torches. The debug overlay changes the lights while the game runs, and its Reset
-    lights button puts back these values.
+    drawing a shadow map costs about twice as much, which shows while a door moves near torches. The debug overlay
+    changes the lights while the game runs, and its Reset lights button puts back these values.
 
 Unlike `items.json`, `spells.json`, `level_layouts.json` and `constants.json` must be complete and right: each field
 must be there, with a value of the right type and range, and an unknown field, such as a misspelt one, is an error too.

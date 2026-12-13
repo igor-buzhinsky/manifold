@@ -187,9 +187,9 @@ private:
     /// Gives each light that casts shadows a shadow map, and draws the maps that are new, whose light's range
     /// changed, or that update_doors() marked. All maps are drawn again when `midpoint` changes.
     ///
-    /// Changes the viewport, the current program, the bound vertex array and, if any map is drawn, the
-    /// depth attachment of the shadow framebuffers. The framebuffer that was bound before is bound again at the
-    /// end.
+    /// Changes the viewport, the current program, the bound vertex array and, if any map is drawn, what
+    /// draw_shadow_face() changes. The framebuffer that was bound before is bound again at the end, and back faces are
+    /// culled.
     ///
     /// Also counts the maps drawn in `stats_`.
     ///
@@ -200,8 +200,10 @@ private:
 
     /// Draws one face of a light's cube shadow map.
     ///
-    /// Changes the bound framebuffer, the current program, the bound vertex array and the culled faces, and leaves
-    /// culling of front faces on unless `midpoint`.
+    /// Changes the bound framebuffer and its depth attachment, the current program, the bound vertex array and the
+    /// culled faces, and leaves culling of front faces on unless `midpoint`. With `midpoint`, it also makes texture
+    /// unit 0 active, binds `shadow_scratch_` to its GL_TEXTURE_2D_ARRAY, and leaves the depth function GL_LESS, which
+    /// it must be before.
     ///
     /// \param light    The light.
     /// \param layer    The layer of `shadow_maps_` to draw into: the slot times kCubeFaces, plus `face`.

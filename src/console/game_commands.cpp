@@ -626,14 +626,17 @@ void add_light_commands(Console& console, ConsoleState& state) {
                state.view.lights.shadows.midpoint);
     console.add("shadow_bias", "shadow_bias [METRES|default]",
                 "Shows, or sets, how much closer to a light surfaces count as than they are when they are compared "
-                "with its shadow map, or puts back the default. Negative values count them as farther.",
+                "with its shadow map, from -1 to 1 m, or puts back the default. Negative values count them as farther.",
                 [&state](std::span<const std::string> arguments) {
                     if (arguments.size() > 1) {
                         throw CommandError("usage: shadow_bias [METRES|default]");
                     }
                     if (!arguments.empty()) {
-                        state.view.shadow_bias =
-                            arguments[0] == "default" ? kShadowBias : parse_float_argument(arguments[0]);
+                        const float bias = arguments[0] == "default" ? kShadowBias : parse_float_argument(arguments[0]);
+                        if (bias < -1.0f || bias > 1.0f) {
+                            throw CommandError("the shadow bias must be from -1 to 1 m: " + arguments[0]);
+                        }
+                        state.view.shadow_bias = bias;
                     }
                     log_info("Shadow bias: {:.4f} m", state.view.shadow_bias);
                 });

@@ -400,7 +400,7 @@ void main() {
 
 /// Writes, as the depth of each texel of a face of a shadow map, the midpoint between the distances to the nearest
 /// surfaces that face the light (layer 0 of u_depths) and that face away from it (layer 1), both divided by the
-/// range as kShadowFragmentShader writes them.
+/// range as kShadowFragmentShader writes them, or the latter if no front face comes before it.
 constexpr const char* kShadowResolveFragmentShader = R"glsl(
 #version 410 core
 uniform sampler2DArray u_depths;
@@ -409,7 +409,9 @@ void main() {
     ivec2 texel = ivec2(gl_FragCoord.xy);
     float front = texelFetch(u_depths, ivec3(texel, 0), 0).r;
     float back = texelFetch(u_depths, ivec3(texel, 1), 0).r;
-    gl_FragDepth = 0.5 * (front + back);
+    // Without a front face before the back face, e.g. one that the near plane cuts off, the midpoint would lie beyond
+    // the back face and let light through it.
+    gl_FragDepth = front < back ? 0.5 * (front + back) : back;
 }
 )glsl";
 
@@ -1112,7 +1114,6 @@ std::vector<std::optional<std::size_t>> Renderer::update_shadow_maps(std::span<c
 
     GLint previous_framebuffer = 0;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previous_framebuffer);
-    glBindFramebuffer(GL_FRAMEBUFFER, shadow_framebuffer_);
     glViewport(0, 0, kShadowMapSize, kShadowMapSize);
     for (std::size_t k = 0; k < ids.size(); ++k) {
         if (!to_draw[k]) {

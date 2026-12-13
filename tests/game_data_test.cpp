@@ -328,9 +328,9 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_FLOAT_EQ(lights.ambient_occlusion.radius, 0.5f);
     EXPECT_FLOAT_EQ(lights.ambient_occlusion.strength, 2.5f);
     EXPECT_FLOAT_EQ(lights.ambient_occlusion.bias, 0.07f);
-    EXPECT_FALSE(lights.shadows.midpoint);
     EXPECT_EQ(lights.ambient_occlusion.samples, 8);
     EXPECT_EQ(lights.ambient_occlusion.divisor, 2);
+    EXPECT_FALSE(lights.shadows.midpoint);
     EXPECT_FLOAT_EQ(game.monsters.stats(MonsterType::kSkeleton).speed, 1.5f);
     EXPECT_FLOAT_EQ(game.monsters.stats(MonsterType::kZombie).speed, 1.4f);
     EXPECT_EQ(game.monsters.stats(MonsterType::kSkeleton).max_hp, 100);
