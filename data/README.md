@@ -87,19 +87,19 @@ here doesn't break them, except a test that these files load without problems or
     together, so that a monster that stopped near the player reaches them, and below about 0.2 m, since nothing between
     the bodies stops an attack, so that monsters don't reach through closed doors), and when they wake (see `Monsters`
     in `src/nav/monsters.hpp`): how far a dormant monster hears the player (`hear_distance`, in metres, with a path at
-    most twice as long), how much of that reach each closed door on the path takes away (`closed_door_muffling`, from 0
-    to 1, where 1 keeps out all sound) and sees them (`sight_distance`, in metres), how far a waking monster wakes others
-    (`alert_distance`, in metres, heard as the player is), and how far (`forget_distance`, in metres, at least
-    `hear_distance` and `sight_distance`) and how long (`forget_time`, in seconds) the player must be away for an awake
-    monster to become dormant again. What differs between the types of monsters is in `types`, an object with one object
-    for each type, `skeleton` and `zombie` (`MonsterStats`): the `height` of their bodies in metres (at least 0.15 m,
-    and at most the `height` of the navigation mesh), which should fit the `body_height` of their sprites, so that these
-    have 64 pixels per metre, their fastest `speed` in metres per second and their `acceleration` in metres per second
-    squared, their `max_hp`, the least time between two attacks of a monster (`attack_interval`, in seconds, above 0),
-    and the least and the most hit points that an attack takes from a random living character (`min_damage` and
-    `max_damage`, integers of 1 or more). A zombie is lower than a skeleton, without a head (1.47 m, not 1.7 m), slower
-    (1.4 m/s, not 2 m/s), has more hit points (150, not 100), and deals 3 to 5 damage every 2.5 s rather than 3 to 6
-    every 2 s.
+    most twice as long) and sees them (`sight_distance`, in metres), how much of the reach of hearing each closed door
+    on the path takes away (`closed_door_muffling`, from 0 to 1, where 1 keeps out all sound), how far a waking monster
+    wakes others (`alert_distance`, in metres, heard as the player is), and how far (`forget_distance`, in metres, at
+    least `hear_distance` and `sight_distance`) and how long (`forget_time`, in seconds) the player must be away for an
+    awake monster to become dormant again. What differs between the types of monsters is in `types`, an object with one
+    object for each type, `skeleton` and `zombie` (`MonsterStats`): the `height` of their bodies in metres (at least
+    0.15 m, and at most the `height` of the navigation mesh), which should fit the `body_height` of their sprites, so
+    that these have 64 pixels per metre, their fastest `speed` in metres per second and their `acceleration` in metres
+    per second squared, their `max_hp`, the least time between two attacks of a monster (`attack_interval`, in seconds,
+    above 0), and the least and the most hit points that an attack takes from a random living character (`min_damage`
+    and `max_damage`, integers of 1 or more). A zombie is lower than a skeleton, without a head (1.47 m, not 1.7 m),
+    slower (1.4 m/s, not 2 m/s), has more hit points (150, not 100), and deals 3 to 5 damage every 2.5 s rather than 3
+    to 6 every 2 s.
   - `lighting`: the `candlelight` (`color` as linear RGB, `intensity` at 1 m, `range` in metres), the `intensity` and
     `range` of each `torch` and of the `exit`, the `fade_distance` over which lights fade out before they are left out,
     and the `level_ambient` light: the `chance` that a level has it and its `luminance`. `ambient_occlusion` darkens

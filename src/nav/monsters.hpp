@@ -40,8 +40,9 @@ using SightTest = std::function<bool(const glm::vec3& from, const glm::vec3& to)
 ///
 /// A monster is dormant or awake, see Monster::awake. A dormant monster stands where it is, until it notices the
 /// player: it hears them within MonsterConfig::hear_distance, if a path of the mesh from it to the point of the mesh
-/// under the player is at most twice as long, where each closed door on the path, which the path may cross, shortens
-/// both reaches by MonsterConfig::closed_door_muffling (see NavMesh::find_sound_path()), or it sees them within
+/// under the player is at most twice as long, where each closed door that the path crosses shortens both reaches by
+/// MonsterConfig::closed_door_muffling (see NavMesh::find_sound_path()), unless a path through open doors only is heard
+/// at the full reach, or it sees them within
 /// MonsterConfig::sight_distance, from its eyes to theirs, if nothing hides them, see SightTest, or it is hurt. Dormant
 /// monsters look out every kMonsterSenseInterval. A monster that wakes alerts the dormant monsters within
 /// MonsterConfig::alert_distance of it, as if they heard it, and those alert others in turn, so that a group wakes
