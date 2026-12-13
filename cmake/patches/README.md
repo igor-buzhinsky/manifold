@@ -26,7 +26,9 @@ first one is already applied, and configuring would fail the second time. Put su
 
 ## sdl3-audio-handle-reuse.patch
 
-For SDL 3.4.16; not fixed in 3.4.22 or on SDL's `main` branch as of December 2026.
+For SDL 3.4.16; not fixed in 3.4.22 or on SDL's `main` branch as of December 2026. SDL's
+[issue 16133](https://github.com/libsdl-org/SDL/issues/16133) reports the same assertion (there, when a PC wakes from
+sleep) and plans a fix for SDL 3.6.0: check it when updating SDL.
 
 SDL's audio backends name each device with a handle, which for PipeWire is the id of the device's node. When a device
 is removed, SDL only marks it as disconnected (a "zombie") and leaves the rest to the main thread, so the device stays
