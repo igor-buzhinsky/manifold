@@ -228,7 +228,8 @@ F3 or the `imgui` command shows a window in the top right corner that is used wi
 - **Lights**: the ambient light; the color, intensity and range of the player's light; the intensity and
   range of the torches; the intensity and range of the exit's light; ambient occlusion: whether it is on, its
   radius, strength, bias, samples and resolution divisor; the most lights drawn at once, the distance over which
-  they fade out before they are left out, and the shadow bias. Reset lights puts them
+  they fade out before they are left out, and the shadow bias (from -5 to 5 cm; a negative one counts surfaces as
+  farther from the light than they are). Reset lights puts them
   back as `data/constants.json` sets them (the most lights and the shadow bias to their defaults in code), with the
   level's ambient light. Each new level sets the ambient light again.
 
