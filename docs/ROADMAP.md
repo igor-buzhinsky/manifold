@@ -600,8 +600,8 @@ Done:
   unlike grass, dirt, plaster, metal and the vertical grain of wood. The contrast (`texture_contrast()`) is the standard
   deviation of the lightness (CIE L*) of the texture scaled down to 32 × 32 pixels, which averages out fine noise, as
   mipmaps do at a distance. Ambient light is left out for all textures of grass, dirt and plaster, for all but 2 of 23
-  of wood, 3 of 17 of metal and 1 of 19 of stone, and for 3 of 44 of bricks and 3 of 32 of tiles, so about 19% of
-  levels have it. The chance of ambient light (0.5) and its luminance are in the `level_ambient` group of
+  of wood, all but 3 of 17 of metal and all but 1 of 19 of stone, and for 3 of 44 of bricks and 3 of 32 of tiles, so
+  about 19% of levels have it. The chance of ambient light (0.5) and its luminance are in the `level_ambient` group of
   `data/constants.json` too, and `level_info` shows both measures of the level's texture.
 
 TODO:

@@ -150,7 +150,7 @@ std::vector<PointLight> select_lights(std::span<const PointLight> lights, const 
 
 /// Which levels have ambient light and how bright it is, see level_ambient().
 struct LevelAmbientConfig {
-    /// Chance that a level has ambient light, in [0, 1], unless its texture has too little contrast, see
+    /// Chance that a level has ambient light, in [0, 1], unless its texture lacks horizontal lines or contrast, see
     /// level_has_ambient_light().
     float chance = 0.5f;
     float luminance = 0.1f;  ///< Luminance of the light of the levels that have it.

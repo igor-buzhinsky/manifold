@@ -215,6 +215,9 @@ float texture_horizontal_lines(const Image& image) {
     const std::array<float, 256>& linear = linear_values();
     const auto width = static_cast<std::size_t>(image.width);
     const auto height = static_cast<std::size_t>(image.height);
+    if (image.pixels.size() < width * height * static_cast<std::size_t>(kChannels)) {
+        return 0.0f;  // Not a whole image, which load_image() never gives.
+    }
     std::vector<double> lightness(width * height);
     for (std::size_t pixel = 0; pixel < lightness.size(); ++pixel) {
         const std::size_t at = pixel * static_cast<std::size_t>(kChannels);
