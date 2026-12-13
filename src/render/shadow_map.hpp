@@ -23,8 +23,15 @@ inline constexpr float kShadowNearPlane = 0.05f;
 /// map, in metres.
 ///
 /// This keeps rounding in the shadow map from shadowing surfaces that should be lit. Lit surfaces are only
-/// compared with back faces behind them, so the bias can be small. A larger one would let light through
-/// where a floor meets a wall.
+/// compared with back faces behind them, or with midpoints between their own front face and a back face behind it
+/// (see ShadowSettings::midpoint), so the bias can be small.
+///
+/// Without midpoints, the bias lets light through where a surface in shadow meets the occluder, such as the floor
+/// behind a wall, whose back face is the wall's far side: the floor less than the bias away from it is lit. A
+/// texel next to the floor's own one can even find the back face farther away than the floor, where it goes on
+/// beyond the floor, e.g. a floor slab under a wall that a light below the slab reaches. A negative bias hides some
+/// of this, but shadows lit surfaces near the back faces of other solids, e.g. the bottom of a wall next to the floor
+/// slab.
 inline constexpr float kShadowBias = 0.005f;
 
 /// The matrix that draws one face of a point light's cube shadow map.

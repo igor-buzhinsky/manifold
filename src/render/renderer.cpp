@@ -143,8 +143,9 @@ const float kMinDistanceSquared = 0.09;
 
 // How much of light i reaches `position`: 1 if nothing is in the way, 0 if it is in shadow.
 //
-// The shadow map holds, for each direction, the distance from the light to the back faces of what is in
-// the way, divided by the range. Linear filtering mixes the results of the 2 x 2 nearest texels, which
+// The shadow map holds, for each direction, the distance from the light to the nearest back face of what is in
+// the way, or the midpoint between it and the nearest front face (see ShadowSettings::midpoint), divided by the
+// range. Linear filtering mixes the results of the 2 x 2 nearest texels, which
 // softens the edges of shadows.
 //
 // This is called in non-uniform control flow, where implicit derivatives are undefined. That is harmless
@@ -384,6 +385,31 @@ uniform float u_range;
 
 void main() {
     gl_FragDepth = length(v_position - u_light_position) / u_range;
+}
+)glsl";
+
+/// Covers the whole viewport with one triangle, for kShadowResolveFragmentShader.
+constexpr const char* kShadowResolveVertexShader = R"glsl(
+#version 410 core
+void main() {
+    // (-1, -1), (3, -1) and (-1, 3).
+    vec2 corner = vec2((gl_VertexID & 1) * 4 - 1, (gl_VertexID >> 1) * 4 - 1);
+    gl_Position = vec4(corner, 0.0, 1.0);
+}
+)glsl";
+
+/// Writes, as the depth of each texel of a face of a shadow map, the midpoint between the distances to the nearest
+/// surfaces that face the light (layer 0 of u_depths) and that face away from it (layer 1), both divided by the
+/// range as kShadowFragmentShader writes them.
+constexpr const char* kShadowResolveFragmentShader = R"glsl(
+#version 410 core
+uniform sampler2DArray u_depths;
+
+void main() {
+    ivec2 texel = ivec2(gl_FragCoord.xy);
+    float front = texelFetch(u_depths, ivec3(texel, 0), 0).r;
+    float back = texelFetch(u_depths, ivec3(texel, 1), 0).r;
+    gl_FragDepth = 0.5 * (front + back);
 }
 )glsl";
 
@@ -815,14 +841,32 @@ GLuint create_shadow_maps() {
     return texture;
 }
 
-/// Creates a framebuffer that draws only depth, into one face of `shadow_maps` at a time.
+/// Creates the depth texture array of two layers, each as large as a face of a shadow map, in which the nearest front
+/// faces and back faces are drawn before their midpoints go into a shadow map, see Renderer::update_shadow_maps().
+///
+/// \return The texture name. The texture stays bound to GL_TEXTURE_2D_ARRAY.
+GLuint create_shadow_scratch() {
+    GLuint texture = 0;
+    glGenTextures(1, &texture);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
+    // 32 bits, so that the midpoints don't lose precision before they are stored in 16 bits.
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_DEPTH_COMPONENT32F, kShadowMapSize, kShadowMapSize, 2, 0,
+                 GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, 0);
+    return texture;
+}
+
+/// Creates a framebuffer that draws only depth, into one layer of `depth` at a time: a face of a cube map array, or a
+/// layer of a texture array.
 ///
 /// \throws std::runtime_error if the framebuffer is incomplete.
-GLuint create_shadow_framebuffer(GLuint shadow_maps) {
+GLuint create_shadow_framebuffer(GLuint depth) {
     GLuint framebuffer = 0;
     glGenFramebuffers(1, &framebuffer);
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, shadow_maps, 0, 0);
+    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, depth, 0, 0);
     glDrawBuffer(GL_NONE);
     glReadBuffer(GL_NONE);
     const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
@@ -847,6 +891,9 @@ Renderer::Renderer(const World& world, const Image& texture, std::span<const Ima
       shadow_program_(link_program(kShadowVertexShader, kShadowFragmentShader)),
       shadow_maps_(create_shadow_maps()),
       shadow_framebuffer_(create_shadow_framebuffer(shadow_maps_)),
+      shadow_scratch_(create_shadow_scratch()),
+      shadow_scratch_framebuffer_(create_shadow_framebuffer(shadow_scratch_)),
+      shadow_resolve_program_(link_program(kShadowResolveVertexShader, kShadowResolveFragmentShader)),
       shadow_cache_(kShadowSlots),
       shadow_ranges_(kShadowSlots, 0.0f),
       shadow_positions_(kShadowSlots, glm::vec3(0.0f)),
@@ -978,6 +1025,9 @@ Renderer::Renderer(const World& world, const Image& texture, std::span<const Ima
     glGenVertexArrays(1, &water_vertex_array_);
     glUseProgram(flame_program_);
     glUniform2f(glGetUniformLocation(flame_program_, "u_size"), kFlameWidth, kFlameHeight);
+    glUseProgram(shadow_resolve_program_);
+    glUniform1i(glGetUniformLocation(shadow_resolve_program_, "u_depths"), 0);
+    glGenVertexArrays(1, &shadow_resolve_vertex_array_);
 
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
@@ -1005,6 +1055,10 @@ Renderer::~Renderer() {
     glDeleteBuffers(1, &exit_buffer_);
     glDeleteVertexArrays(1, &exit_vertex_array_);
     glDeleteProgram(exit_program_);
+    glDeleteVertexArrays(1, &shadow_resolve_vertex_array_);
+    glDeleteProgram(shadow_resolve_program_);
+    glDeleteFramebuffers(1, &shadow_scratch_framebuffer_);
+    glDeleteTextures(1, &shadow_scratch_);
     glDeleteFramebuffers(1, &shadow_framebuffer_);
     glDeleteTextures(1, &shadow_maps_);
     glDeleteProgram(shadow_program_);
@@ -1019,7 +1073,13 @@ Renderer::~Renderer() {
     glDeleteProgram(program_);
 }
 
-std::vector<std::optional<std::size_t>> Renderer::update_shadow_maps(std::span<const PointLight> lights) {
+std::vector<std::optional<std::size_t>> Renderer::update_shadow_maps(std::span<const PointLight> lights,
+                                                                     bool midpoint) {
+    if (midpoint != shadow_midpoint_) {
+        // The maps hold other distances: all are drawn again, as if their lights' ranges had changed.
+        std::ranges::fill(shadow_ranges_, 0.0f);
+        shadow_midpoint_ = midpoint;
+    }
     // The ids of the lights that cast shadows, and which light each belongs to.
     const std::size_t count = std::min(lights.size(), kMaxLights);
     std::vector<std::uint32_t> ids;
@@ -1054,14 +1114,6 @@ std::vector<std::optional<std::size_t>> Renderer::update_shadow_maps(std::span<c
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previous_framebuffer);
     glBindFramebuffer(GL_FRAMEBUFFER, shadow_framebuffer_);
     glViewport(0, 0, kShadowMapSize, kShadowMapSize);
-    glUseProgram(shadow_program_);
-    // Torch handles cast no shadows: a real flame is much larger than our point light, so the handle under
-    // it would cast a long, hard shadow down the wall that a real torch doesn't. Only the world with the chests, the
-    // faces from build_shadow_faces() and the door halves are drawn.
-    // Only back faces, as seen from the light, go into the shadow map. A lit surface is then never compared
-    // with itself, which would shadow parts of it at random (shadow acne). Surfaces that face away from the
-    // light are compared with themselves, but they get no light anyway.
-    glCullFace(GL_FRONT);
     for (std::size_t k = 0; k < ids.size(); ++k) {
         if (!to_draw[k]) {
             continue;
@@ -1070,27 +1122,70 @@ std::vector<std::optional<std::size_t>> Renderer::update_shadow_maps(std::span<c
         const PointLight& light = lights[owners[k]];
         shadow_ranges_[slot] = light.range;
         shadow_positions_[slot] = light.position;
-        glUniform3fv(glGetUniformLocation(shadow_program_, "u_light_position"), 1, glm::value_ptr(light.position));
-        glUniform1f(glGetUniformLocation(shadow_program_, "u_range"), light.range);
         for (int face = 0; face < kCubeFaces; ++face) {
-            const auto layer = (static_cast<GLint>(slot) * kCubeFaces) + face;
-            glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, shadow_maps_, 0, layer);
-            glClear(GL_DEPTH_BUFFER_BIT);
-            const glm::mat4 view_projection = cube_face_view_projection(light.position, light.range, face);
-            glUniformMatrix4fv(glGetUniformLocation(shadow_program_, "u_view_projection"), 1, GL_FALSE,
-                               glm::value_ptr(view_projection));
-            glBindVertexArray(vertex_array_);
-            glDrawArrays(GL_TRIANGLES, 0, world_vertex_count_);
-            glDrawArrays(GL_TRIANGLES, vertex_count_, shadow_face_vertex_count_);
-            if (!doors_.empty()) {
-                glBindVertexArray(door_vertex_array_);
-                glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(doors_.size() * kDoorVertexCount));
-            }
+            draw_shadow_face(light, (static_cast<GLint>(slot) * kCubeFaces) + face, face, midpoint);
         }
     }
     glCullFace(GL_BACK);
     glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(previous_framebuffer));
     return slots;
+}
+
+void Renderer::draw_shadow_face(const PointLight& light, GLint layer, int face, bool midpoint) {
+    glUseProgram(shadow_program_);
+    glUniform3fv(glGetUniformLocation(shadow_program_, "u_light_position"), 1, glm::value_ptr(light.position));
+    glUniform1f(glGetUniformLocation(shadow_program_, "u_range"), light.range);
+    const glm::mat4 view_projection = cube_face_view_projection(light.position, light.range, face);
+    glUniformMatrix4fv(glGetUniformLocation(shadow_program_, "u_view_projection"), 1, GL_FALSE,
+                       glm::value_ptr(view_projection));
+    // Only back faces, as seen from the light, go into a shadow map, or, with midpoints, the midpoint between the
+    // nearest front face and the nearest back face. A lit surface is then never compared with itself, which would
+    // shadow parts of it at random (shadow acne). Surfaces that face away from the light are compared with themselves,
+    // but they get no light anyway.
+    //
+    // Back faces alone let light leak into corners where a lit surface meets an occluder whose back face goes on
+    // beyond it, such as the floor behind a wall, whose back face is the wall's far side, or the bottom of a wall that
+    // a light below the floor slab under it reaches: there, a texel next to the surface's own one finds the back face
+    // farther away than the surface. Midpoints are half the occluder's thickness nearer to the light.
+    if (!midpoint) {
+        glBindFramebuffer(GL_FRAMEBUFFER, shadow_framebuffer_);
+        glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, shadow_maps_, 0, layer);
+        glClear(GL_DEPTH_BUFFER_BIT);
+        glCullFace(GL_FRONT);
+        draw_shadow_casters();
+        return;
+    }
+    // The front faces into layer 0 of the scratch texture, the back faces into layer 1.
+    glBindFramebuffer(GL_FRAMEBUFFER, shadow_scratch_framebuffer_);
+    for (const GLint scratch_layer : {0, 1}) {
+        glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, shadow_scratch_, 0, scratch_layer);
+        glClear(GL_DEPTH_BUFFER_BIT);
+        glCullFace(scratch_layer == 0 ? GL_BACK : GL_FRONT);
+        draw_shadow_casters();
+    }
+    // Then their midpoints into the shadow map, replacing what it held.
+    glBindFramebuffer(GL_FRAMEBUFFER, shadow_framebuffer_);
+    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, shadow_maps_, 0, layer);
+    glUseProgram(shadow_resolve_program_);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, shadow_scratch_);
+    glDepthFunc(GL_ALWAYS);
+    glCullFace(GL_BACK);  // The triangle faces the viewer.
+    glBindVertexArray(shadow_resolve_vertex_array_);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glDepthFunc(GL_LESS);
+}
+
+void Renderer::draw_shadow_casters() {
+    // Torch handles cast no shadows: a real flame is much larger than our point light, so the handle under
+    // it would cast a long, hard shadow down the wall that a real torch doesn't.
+    glBindVertexArray(vertex_array_);
+    glDrawArrays(GL_TRIANGLES, 0, world_vertex_count_);
+    glDrawArrays(GL_TRIANGLES, vertex_count_, shadow_face_vertex_count_);
+    if (!doors_.empty()) {
+        glBindVertexArray(door_vertex_array_);
+        glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(doors_.size() * kDoorVertexCount));
+    }
 }
 
 void Renderer::draw_exit(const Camera& camera, const glm::mat4& view_projection, float time,
@@ -1280,7 +1375,8 @@ void Renderer::draw(const Camera& camera, const Lighting& lighting, const Viewpo
     // Without lighting, no lights are needed, nor their shadow maps.
     const std::span<const PointLight> used_lights =
         options.lighting ? std::span<const PointLight>(lighting.lights) : std::span<const PointLight>();
-    const std::vector<std::optional<std::size_t>> shadow_slots = update_shadow_maps(used_lights);
+    const std::vector<std::optional<std::size_t>> shadow_slots =
+        update_shadow_maps(used_lights, options.shadow_midpoint);
     stats_.lights = std::min(used_lights.size(), kMaxLights);
     stats_.shadowed_lights = static_cast<std::size_t>(
         std::ranges::count_if(shadow_slots, [](const std::optional<std::size_t>& slot) { return slot.has_value(); }));

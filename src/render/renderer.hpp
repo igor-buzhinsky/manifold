@@ -34,6 +34,7 @@ struct DrawOptions {
     /// layer. Where solids are cut open, their insides are drawn in a dark color. Shadows don't change.
     std::optional<float> cut_height;
     float shadow_bias = kShadowBias;  ///< See kShadowBias.
+    bool shadow_midpoint = true;      ///< See ShadowSettings::midpoint.
     /// How ambient occlusion darkens the ambient light. It is left out for cutaways and without lighting or ambient
     /// light.
     AmbientOcclusionSettings ambient_occlusion;
@@ -184,16 +185,33 @@ private:
     void update_doors(std::span<const DoorState> doors);
 
     /// Gives each light that casts shadows a shadow map, and draws the maps that are new, whose light's range
-    /// changed, or that update_doors() marked.
+    /// changed, or that update_doors() marked. All maps are drawn again when `midpoint` changes.
     ///
     /// Changes the viewport, the current program, the bound vertex array and, if any map is drawn, the
-    /// depth attachment of the shadow framebuffer. The framebuffer that was bound before is bound again at the
+    /// depth attachment of the shadow framebuffers. The framebuffer that was bound before is bound again at the
     /// end.
     ///
     /// Also counts the maps drawn in `stats_`.
     ///
+    /// \param lights   The lights.
+    /// \param midpoint See ShadowSettings::midpoint.
     /// \return The shadow map slot of each of the first kMaxLights lights, if it has one.
-    std::vector<std::optional<std::size_t>> update_shadow_maps(std::span<const PointLight> lights);
+    std::vector<std::optional<std::size_t>> update_shadow_maps(std::span<const PointLight> lights, bool midpoint);
+
+    /// Draws one face of a light's cube shadow map.
+    ///
+    /// Changes the bound framebuffer, the current program, the bound vertex array and the culled faces, and leaves
+    /// culling of front faces on unless `midpoint`.
+    ///
+    /// \param light    The light.
+    /// \param layer    The layer of `shadow_maps_` to draw into: the slot times kCubeFaces, plus `face`.
+    /// \param face     The face, in [0, kCubeFaces), see cube_face_view_projection().
+    /// \param midpoint See ShadowSettings::midpoint.
+    void draw_shadow_face(const PointLight& light, GLint layer, int face, bool midpoint);
+
+    /// Draws what casts shadows into the depth attachment of the bound framebuffer, with the shadow program in use:
+    /// the world with the chests, the faces from build_shadow_faces() and the door halves.
+    void draw_shadow_casters();
 
     GLuint program_ = 0;
     AmbientOcclusion ambient_occlusion_;  ///< Darkens the ambient light of the world, see DrawOptions.
@@ -216,6 +234,14 @@ private:
     GLuint shadow_program_ = 0;
     GLuint shadow_maps_ = 0;  ///< Cube map array with the shadow map of each slot of `shadow_cache_`.
     GLuint shadow_framebuffer_ = 0;
+    /// Depth texture array of two layers, as large as a face of a shadow map: the distances to the nearest front faces
+    /// and back faces of one face, whose midpoints the resolve program writes into `shadow_maps_`.
+    GLuint shadow_scratch_ = 0;
+    GLuint shadow_scratch_framebuffer_ = 0;   ///< Draws into one layer of `shadow_scratch_` at a time.
+    GLuint shadow_resolve_program_ = 0;       ///< Writes the midpoints of `shadow_scratch_` as the depth.
+    GLuint shadow_resolve_vertex_array_ = 0;  ///< Empty: the resolve program needs no vertex attributes.
+    /// Whether the shadow maps in the slots hold midpoints, see ShadowSettings::midpoint.
+    bool shadow_midpoint_ = true;
     ShadowCache shadow_cache_;
     /// The range of the light whose shadow map is in each slot, when the map was drawn. Zero for no map, or for a
     /// map that must be drawn again because a door moved.

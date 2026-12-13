@@ -286,6 +286,7 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["lighting"]["ambient_occlusion"]["bias"] = 0.07;
     json["lighting"]["ambient_occlusion"]["samples"] = 8;
     json["lighting"]["ambient_occlusion"]["divisor"] = 2;
+    json["lighting"]["shadows"]["midpoint"] = false;
     json["item_piles"]["drop_distance"] = 0.3;
     json["item_piles"]["bags"]["huge"]["size"] = 1;
     json["monsters"]["types"]["skeleton"]["speed"] = 1.5;
@@ -327,6 +328,7 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_FLOAT_EQ(lights.ambient_occlusion.radius, 0.5f);
     EXPECT_FLOAT_EQ(lights.ambient_occlusion.strength, 2.5f);
     EXPECT_FLOAT_EQ(lights.ambient_occlusion.bias, 0.07f);
+    EXPECT_FALSE(lights.shadows.midpoint);
     EXPECT_EQ(lights.ambient_occlusion.samples, 8);
     EXPECT_EQ(lights.ambient_occlusion.divisor, 2);
     EXPECT_FLOAT_EQ(game.monsters.stats(MonsterType::kSkeleton).speed, 1.5f);
@@ -409,7 +411,8 @@ TEST(GameDataTest, ListsEveryProblemOfTheConstants) {
     json["level_objects"]["wooden_chest"]["max_draws"] = 3;
     json["lighting"]["candlelight"]["color"] = {1, 1};
     json["lighting"]["exit"].erase("range");
-    json["lighting"]["shadows"] = true;
+    json["lighting"]["shade"] = true;
+    json["lighting"]["shadows"]["midpoint"] = 1;
     json["lighting"]["torch"]["range"] = 0.05;
     json["lighting"]["level_ambient"]["chance"] = 2;
     json["lighting"]["level_ambient"].erase("luminance");
@@ -435,7 +438,8 @@ TEST(GameDataTest, ListsEveryProblemOfTheConstants) {
                          "level_objects.wooden_chest.max_draws 3"));
     EXPECT_TRUE(contains(problems, "constants.json: lighting.candlelight.color is [1,1], not an array of 3 numbers"));
     EXPECT_TRUE(contains(problems, "constants.json: lighting.exit.range is missing"));
-    EXPECT_TRUE(contains(problems, "constants.json: lighting.shadows is unknown"));
+    EXPECT_TRUE(contains(problems, "constants.json: lighting.shade is unknown"));
+    EXPECT_TRUE(contains(problems, "constants.json: lighting.shadows.midpoint is 1, not true or false"));
     EXPECT_TRUE(contains(problems, "constants.json: lighting.torch.range is 0.05, not a number of 0.1 or more"));
     EXPECT_TRUE(contains(problems, "constants.json: lighting.level_ambient.chance is 2, not a number from 0 to 1"));
     EXPECT_TRUE(contains(problems, "constants.json: lighting.level_ambient.luminance is missing"));

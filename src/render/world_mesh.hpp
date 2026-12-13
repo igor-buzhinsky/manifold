@@ -63,8 +63,9 @@ std::vector<Vertex> build_world_mesh(const World& world);
 
 /// Creates the faces that only shadow maps need, which build_world_mesh() leaves out.
 ///
-/// Shadow maps keep only the faces that point away from the light (back faces), so every surface that
-/// blocks light needs one behind it. These faces close the gaps:
+/// Shadow maps keep the faces that point away from the light (back faces), alone or with the faces that point towards
+/// it (see ShadowSettings::midpoint), so every surface that blocks light needs one behind it. These faces close the
+/// gaps:
 /// - the outer side of a shell around the level boundary: six quads `thickness` outside it, facing
 ///   outwards, behind the one-sided floor, ceiling and boundary walls;
 /// - the tops of obstacles that reach the ceiling;

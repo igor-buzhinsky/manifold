@@ -169,6 +169,14 @@ struct AmbientOcclusionSettings {
     int divisor = 4;
 };
 
+/// How lights cast shadows, see Renderer.
+struct ShadowSettings {
+    /// Whether each texel of a shadow map holds the midpoint between the nearest surfaces that face the light and that
+    /// face away from it, rather than only the latter. Midpoints keep light from leaking into corners where a lit
+    /// surface meets an occluder, such as the floor behind a wall, see kShadowBias.
+    bool midpoint = true;
+};
+
 /// The lights of a scene, which the debug overlay can change while the game runs.
 struct LightSettings {
     glm::vec3 ambient{0.0f};  ///< See Lighting::ambient. Each level sets it, see level_ambient().
@@ -183,6 +191,7 @@ struct LightSettings {
     /// matters only at the start of a level.
     LevelAmbientConfig level_ambient;
     AmbientOcclusionSettings ambient_occlusion;  ///< How ambient occlusion darkens the ambient light.
+    ShadowSettings shadows;                      ///< How lights cast shadows.
     /// Most lights drawn at once, including the player's if there is one, from 1 to kMaxLights. Fewer show how lights
     /// fade out, see select_lights().
     std::size_t max_lights = kMaxLights;
