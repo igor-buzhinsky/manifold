@@ -284,8 +284,6 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["lighting"]["ambient_occlusion"]["radius"] = 0.5;
     json["lighting"]["ambient_occlusion"]["samples"] = 8;
     json["lighting"]["ambient_occlusion"]["divisor"] = 2;
-    json["lighting"]["level_ambient"]["min_texture_contrast"] = 6.5;
-    json["lighting"]["level_ambient"]["min_horizontal_lines"] = 0.5;
     json["item_piles"]["drop_distance"] = 0.3;
     json["item_piles"]["bags"]["huge"]["size"] = 1;
     json["monsters"]["types"]["skeleton"]["speed"] = 1.5;
@@ -328,8 +326,6 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_FLOAT_EQ(lights.ambient_occlusion.strength, 1.5f);
     EXPECT_EQ(lights.ambient_occlusion.samples, 8);
     EXPECT_EQ(lights.ambient_occlusion.divisor, 2);
-    EXPECT_FLOAT_EQ(lights.level_ambient.min_texture_contrast, 6.5f);
-    EXPECT_FLOAT_EQ(lights.level_ambient.min_horizontal_lines, 0.5f);
     EXPECT_FLOAT_EQ(game.monsters.stats(MonsterType::kSkeleton).speed, 1.5f);
     EXPECT_FLOAT_EQ(game.monsters.stats(MonsterType::kZombie).speed, 1.4f);
     EXPECT_EQ(game.monsters.stats(MonsterType::kSkeleton).max_hp, 100);
@@ -413,8 +409,7 @@ TEST(GameDataTest, ListsEveryProblemOfTheConstants) {
     json["lighting"]["shadows"] = true;
     json["lighting"]["torch"]["range"] = 0.05;
     json["lighting"]["level_ambient"]["chance"] = 2;
-    json["lighting"]["level_ambient"].erase("min_texture_contrast");
-    json["lighting"]["level_ambient"]["min_horizontal_lines"] = -0.5;
+    json["lighting"]["level_ambient"].erase("luminance");
     json["lighting"]["ambient_occlusion"]["radius"] = 0;
     json["lighting"]["ambient_occlusion"]["samples"] = 65;
     json["lighting"]["ambient_occlusion"]["divisor"] = 1.5;
@@ -439,10 +434,7 @@ TEST(GameDataTest, ListsEveryProblemOfTheConstants) {
     EXPECT_TRUE(contains(problems, "constants.json: lighting.shadows is unknown"));
     EXPECT_TRUE(contains(problems, "constants.json: lighting.torch.range is 0.05, not a number of 0.1 or more"));
     EXPECT_TRUE(contains(problems, "constants.json: lighting.level_ambient.chance is 2, not a number from 0 to 1"));
-    EXPECT_TRUE(contains(problems, "constants.json: lighting.level_ambient.min_texture_contrast is missing"));
-    EXPECT_TRUE(contains(problems,
-                         "constants.json: lighting.level_ambient.min_horizontal_lines is -0.5, not a number "
-                         "of 0 or more"));
+    EXPECT_TRUE(contains(problems, "constants.json: lighting.level_ambient.luminance is missing"));
     EXPECT_TRUE(contains(problems, "constants.json: lighting.ambient_occlusion.radius is 0, not a positive number"));
     EXPECT_TRUE(
         contains(problems, "constants.json: lighting.ambient_occlusion.samples is 65, not an integer from 1 to 64"));

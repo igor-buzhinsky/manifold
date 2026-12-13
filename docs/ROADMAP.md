@@ -180,8 +180,8 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
 - **Ambient light**: half of the levels (chosen from the level seed) have no ambient light, the others have
   ambient light of the hue of the level's texture (its mean linear color scaled to a set luminance, so that
   light and dark textures give equally bright light), which lights the level with no visible source.
-  `level_info` shows it. Since v0.5, levels whose texture lacks horizontal lines or contrast have none, see
-  "Ambient light by texture" in v0.5.
+  `level_info` shows it. Since v0.5, ambient occlusion darkens it in corners and next to obstacles, see "Ambient
+  occlusion" in v0.5.
 - **Faster collision**: the world sorts its obstacles, ramps and doors into grids of 2 m cells (`SpatialGrid`), and
   collision tests only those in the cells under the player, instead of all of them (about 12k obstacles and 660
   doors in room levels; 1.7k to 2.9k obstacles since v0.4, see Faster rendering). A move takes about 0.5 µs instead of
@@ -593,17 +593,19 @@ Done:
 - **God mode**: the `god` console command keeps the party from losing hit points and spells from costing mana
   (`Game::set_god_mode()`). Damage is still drawn, on a copy of the party (`Game::hurt_party()`), so the red flashes
   and the sounds of attacks stay, and so do the random numbers, until a character would have died without god mode.
-- **Ambient light by texture** (see [DECISIONS.md](DECISIONS.md)): a level whose texture shows horizontal lines less
-  strongly than `min_horizontal_lines` (0.33) or has less contrast than `min_texture_contrast` (2.2) never has ambient
-  light, since all its surfaces would look alike in it. The horizontal lines (`texture_horizontal_lines()`) are
-  how much the edges between a row of pixels and the next gather in a few rows, as the joints of bricks and tiles do,
-  unlike grass, dirt, plaster, metal and the vertical grain of wood. The contrast (`texture_contrast()`) is the standard
-  deviation of the lightness (CIE L*) of the texture scaled down to 32 × 32 pixels, which averages out fine noise, as
-  mipmaps do at a distance. Ambient light is left out for all textures of grass, dirt, plaster, wood and stone, for all
-  but 2 of 17 of metal, and for 8 of 44 of bricks and 7 of 32 of tiles, so about 16% of levels have it. A level whose
-  texture can't be loaded, and is plain grey, has none either. The chance of ambient light (0.5) and its luminance are
-  in the `level_ambient` group of `data/constants.json` too, and `level_info` shows both measures of the level's
-  texture.
+- **Ambient occlusion** (see [DECISIONS.md](DECISIONS.md)): screen-space ambient occlusion (`AmbientOcclusion`,
+  `src/render/ambient_occlusion.hpp`) darkens the ambient light in corners, along the edges between walls, floors and
+  ceilings, and next to obstacles, so that the surfaces of every texture can be told apart in ambient light, which
+  comes from all directions. It draws the depth and view-space normals of the world and the doors at a quarter of the
+  resolution of the picture in each dimension, tests 16 points in the hemisphere above each pixel within 1 m against
+  the depth, each pixel of a 4 × 4 pattern turning and moving its points by its own amount, and blurs the result over
+  4 × 4 pixels; the lit pass of the world multiplies only the ambient light by it. Monsters, bags and water get none.
+  It costs about 0.85 ms a frame at 1600 × 900 on an Intel UHD (TGL GT1), and is left out in levels without ambient
+  light, without lighting and for cutaways. Its settings are the `ambient_occlusion` group of `lighting` in
+  `data/constants.json`, which the debug overlay changes; the console commands `ao`, `ao_only` and `ao_quality`
+  inspect it. It replaces the exclusion of textures by measures of their images (`texture_contrast()` and
+  `texture_horizontal_lines()`, first in this version), which left ambient light to about 16% of levels; the chance
+  of ambient light (0.5) and its luminance stay in the `level_ambient` group.
 
 TODO:
 - More monsters in room levels, now that they wake only near the player.

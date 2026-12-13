@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -131,99 +130,6 @@ TEST(MeanLinearColorTest, ConvertsSrgbToLinear) {
 }
 
 TEST(MeanLinearColorTest, EmptyImageIsBlack) { EXPECT_EQ(mean_linear_color(Image{}), glm::vec3(0.0f)); }
-
-/// A grey image of `size` x `size` pixels whose pixel (x, y) has the sRGB value `value(x, y)`.
-template <typename Value>
-Image grey_image(int size, Value value) {
-    Image image{.width = size, .height = size, .pixels = {}};
-    for (int y = 0; y < size; ++y) {
-        for (int x = 0; x < size; ++x) {
-            const auto byte = static_cast<std::uint8_t>(value(x, y));
-            image.pixels.insert(image.pixels.end(), {byte, byte, byte, 255});
-        }
-    }
-    return image;
-}
-
-TEST(TextureContrastTest, IsNoneForOneColorAndForAnEmptyImage) {
-    EXPECT_NEAR(texture_contrast(grey_image(128, [](int, int) { return 90; })), 0.0f, 1e-4f);
-    EXPECT_NEAR(texture_contrast(grey_image(1, [](int, int) { return 200; })), 0.0f, 1e-4f);
-    EXPECT_FLOAT_EQ(texture_contrast(Image{}), 0.0f);
-}
-
-TEST(TextureContrastTest, IsHalfTheLightnessApartOfTwoHalves) {
-    // Lightness 0 and 100, half of the pixels each.
-    const Image halves = grey_image(128, [](int x, int) { return x < 64 ? 0 : 255; });
-    EXPECT_NEAR(texture_contrast(halves), 50.0f, 1e-3f);
-    // sRGB 119 is about lightness 50.
-    const Image grey = grey_image(128, [](int x, int) { return x < 64 ? 119 : 255; });
-    EXPECT_NEAR(texture_contrast(grey), 25.0f, 0.2f);
-}
-
-TEST(TextureContrastTest, AveragesOutFineNoiseButKeepsLargerPatterns) {
-    // A checkerboard of single pixels averages to one grey, but one of 8 x 8 pixels, like bricks, stays.
-    const Image fine = grey_image(128, [](int x, int y) { return (x + y) % 2 == 0 ? 0 : 255; });
-    EXPECT_NEAR(texture_contrast(fine), 0.0f, 1e-3f);
-    const Image coarse = grey_image(128, [](int x, int y) { return ((x / 8) + (y / 8)) % 2 == 0 ? 0 : 255; });
-    EXPECT_NEAR(texture_contrast(coarse), 50.0f, 1e-3f);
-    // The same pattern in a smaller texture, which covers as much of a surface, has the same contrast.
-    const Image small = grey_image(64, [](int x, int y) { return ((x / 4) + (y / 4)) % 2 == 0 ? 0 : 255; });
-    EXPECT_NEAR(texture_contrast(small), 50.0f, 1e-3f);
-}
-
-TEST(TextureContrastTest, IsNoneForAnImageWithTooFewPixels) {
-    const Image broken{.width = 2, .height = 2, .pixels = {0, 0, 0, 255}};
-    EXPECT_FLOAT_EQ(texture_contrast(broken), 0.0f);
-}
-
-TEST(TextureHorizontalLinesTest, IsNoneForOneColorAndForAnEmptyImage) {
-    EXPECT_FLOAT_EQ(texture_horizontal_lines(grey_image(16, [](int, int) { return 90; })), 0.0f);
-    EXPECT_FLOAT_EQ(texture_horizontal_lines(Image{}), 0.0f);
-}
-
-TEST(TextureHorizontalLinesTest, IsStrongForHorizontalLinesAndWeakForVerticalOnes) {
-    // A dark line every 8 rows, as between courses of bricks: the edges are in 2 of every 8 rows, above and below the
-    // line, so the mean is 1/4 of the edge in those rows and the standard deviation sqrt(3)/4 of it.
-    const Image horizontal = grey_image(32, [](int, int y) { return y % 8 == 0 ? 0 : 200; });
-    EXPECT_NEAR(texture_horizontal_lines(horizontal), std::sqrt(3.0f), 1e-4f);
-    // The same lines run vertically, like the grain of wood: every row has the same edges, which is none here.
-    const Image vertical = grey_image(32, [](int x, int) { return x % 8 == 0 ? 0 : 200; });
-    EXPECT_FLOAT_EQ(texture_horizontal_lines(vertical), 0.0f);
-    // A fine checkerboard has edges in every row alike.
-    const Image checkerboard = grey_image(32, [](int x, int y) { return (x + y) % 2 == 0 ? 0 : 200; });
-    EXPECT_NEAR(texture_horizontal_lines(checkerboard), 0.0f, 1e-6f);
-}
-
-TEST(TextureHorizontalLinesTest, WorksForImagesThatArentSquare) {
-    // As in IsStrongForHorizontalLinesAndWeakForVerticalOnes, in a narrow image and in a wide one.
-    const auto lines = [](int, int y) { return y % 8 == 0 ? 0 : 200; };
-    Image narrow{.width = 8, .height = 32, .pixels = {}};
-    Image wide{.width = 32, .height = 8, .pixels = {}};
-    for (Image* image : {&narrow, &wide}) {
-        for (int y = 0; y < image->height; ++y) {
-            for (int x = 0; x < image->width; ++x) {
-                const auto byte = static_cast<std::uint8_t>(lines(x, y));
-                image->pixels.insert(image->pixels.end(), {byte, byte, byte, 255});
-            }
-        }
-        EXPECT_NEAR(texture_horizontal_lines(*image), std::sqrt(3.0f), 1e-4f) << image->width << "x" << image->height;
-    }
-    // A single row is compared with itself, so it has no edges.
-    const Image row{.width = 2, .height = 1, .pixels = {0, 0, 0, 255, 255, 255, 255, 255}};
-    EXPECT_FLOAT_EQ(texture_horizontal_lines(row), 0.0f);
-    // An image with fewer pixels than its size needs has none.
-    const Image broken{.width = 2, .height = 2, .pixels = {0, 0, 0, 255}};
-    EXPECT_FLOAT_EQ(texture_horizontal_lines(broken), 0.0f);
-}
-
-TEST(TextureHorizontalLinesTest, CountsTheEdgeBetweenTheLastRowAndTheFirst) {
-    // The texture repeats, so the last row, which is dark, meets the first, which isn't: a line at the edge of the
-    // texture counts as one inside it.
-    const Image at_edge = grey_image(32, [](int, int y) { return y == 31 ? 0 : 200; });
-    const Image inside = grey_image(32, [](int, int y) { return y == 15 ? 0 : 200; });
-    EXPECT_GT(texture_horizontal_lines(at_edge), 1.0f);
-    EXPECT_NEAR(texture_horizontal_lines(at_edge), texture_horizontal_lines(inside), 1e-5f);
-}
 
 /// The sRGB color of pixel (x, y) of an RGBA image.
 std::array<int, 3> pixel_at(const Image& image, int x, int y) {

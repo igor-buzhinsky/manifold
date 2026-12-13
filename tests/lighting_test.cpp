@@ -19,8 +19,6 @@
 namespace manifold {
 namespace {
 
-/// A texture of the color `color` whose measures are enough for ambient light, see LevelAmbientConfig.
-LevelTextureLook lined(const glm::vec3& color) { return {.color = color, .contrast = 20.0f, .horizontal_lines = 1.0f}; }
 /// The luminance of the ambient light by default.
 constexpr float kAmbientLuminance = LevelAmbientConfig{}.luminance;
 
@@ -36,8 +34,8 @@ TEST(LightingTest, LevelAmbientIsNoneOrTextureHueForAboutHalfOfSeeds) {
     int lit = 0;
     constexpr int kSeeds = 1000;
     for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
-        const glm::vec3 ambient = level_ambient(seed, lined(color));
-        EXPECT_EQ(level_ambient(seed, lined(color)), ambient) << "seed " << seed;
+        const glm::vec3 ambient = level_ambient(seed, color);
+        EXPECT_EQ(level_ambient(seed, color), ambient) << "seed " << seed;
         EXPECT_EQ(level_has_ambient_light(seed, LevelAmbientConfig{}.chance), ambient != glm::vec3(0.0f))
             << "seed " << seed;
         if (ambient == glm::vec3(0.0f)) {
@@ -57,9 +55,9 @@ TEST(LightingTest, LevelAmbientFollowsItsChance) {
     int lit = 0;
     constexpr int kSeeds = 1000;
     for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
-        EXPECT_EQ(level_ambient(seed, lined(color), {.chance = 0.0f}), glm::vec3(0.0f)) << "seed " << seed;
-        EXPECT_NE(level_ambient(seed, lined(color), {.chance = 1.0f}), glm::vec3(0.0f)) << "seed " << seed;
-        const glm::vec3 ambient = level_ambient(seed, lined(color), {.chance = 0.2f});
+        EXPECT_EQ(level_ambient(seed, color, {.chance = 0.0f}), glm::vec3(0.0f)) << "seed " << seed;
+        EXPECT_NE(level_ambient(seed, color, {.chance = 1.0f}), glm::vec3(0.0f)) << "seed " << seed;
+        const glm::vec3 ambient = level_ambient(seed, color, {.chance = 0.2f});
         EXPECT_EQ(level_has_ambient_light(seed, 0.2f), ambient != glm::vec3(0.0f)) << "seed " << seed;
         lit += ambient != glm::vec3(0.0f) ? 1 : 0;
     }
@@ -67,27 +65,10 @@ TEST(LightingTest, LevelAmbientFollowsItsChance) {
     EXPECT_LT(lit, 250);
 }
 
-TEST(LightingTest, LevelAmbientIsNoneForTexturesOfLittleContrastOrWithoutHorizontalLines) {
-    const glm::vec3 color{0.3f, 0.2f, 0.1f};
-    const LevelAmbientConfig config{
-        .chance = 1.0f, .luminance = 0.2f, .min_texture_contrast = 5.0f, .min_horizontal_lines = 0.3f};
-    const auto look = [&color](float contrast, float lines) {
-        return LevelTextureLook{.color = color, .contrast = contrast, .horizontal_lines = lines};
-    };
-    EXPECT_EQ(level_ambient(1, look(4.9f, 1.0f), config), glm::vec3(0.0f));
-    EXPECT_EQ(level_ambient(1, look(10.0f, 0.29f), config), glm::vec3(0.0f));
-    EXPECT_EQ(level_ambient(1, look(0.0f, 0.0f), config), glm::vec3(0.0f));
-    EXPECT_NEAR(luminance(level_ambient(1, look(5.0f, 0.3f), config)), 0.2f, 1e-6f);
-    // With minimums of 0, every texture may have ambient light.
-    EXPECT_NE(level_ambient(1, look(0.0f, 0.0f),
-                            {.chance = 1.0f, .min_texture_contrast = 0.0f, .min_horizontal_lines = 0.0f}),
-              glm::vec3(0.0f));
-}
-
 TEST(LightingTest, LevelAmbientIsAsBrightForDarkAndLightTextures) {
     for (std::uint64_t seed = 0; seed < 20; ++seed) {
-        const glm::vec3 dark = level_ambient(seed, lined(glm::vec3(0.05f)));
-        const glm::vec3 light = level_ambient(seed, lined(glm::vec3(0.8f)));
+        const glm::vec3 dark = level_ambient(seed, glm::vec3(0.05f));
+        const glm::vec3 light = level_ambient(seed, glm::vec3(0.8f));
         for (int i = 0; i < 3; ++i) {
             EXPECT_NEAR(dark[i], light[i], 1e-6f) << "seed " << seed;
         }
@@ -96,7 +77,7 @@ TEST(LightingTest, LevelAmbientIsAsBrightForDarkAndLightTextures) {
 
 TEST(LightingTest, LevelAmbientKeepsTheHueOfSaturatedTextures) {
     for (std::uint64_t seed = 0; seed < 20; ++seed) {
-        const glm::vec3 ambient = level_ambient(seed, lined({0.0f, 0.0f, 0.5f}));
+        const glm::vec3 ambient = level_ambient(seed, {0.0f, 0.0f, 0.5f});
         if (ambient != glm::vec3(0.0f)) {
             EXPECT_EQ(ambient.r, 0.0f);
             EXPECT_EQ(ambient.g, 0.0f);
@@ -107,7 +88,7 @@ TEST(LightingTest, LevelAmbientKeepsTheHueOfSaturatedTextures) {
 
 TEST(LightingTest, LevelAmbientOfNearBlackTextureIsGrey) {
     for (std::uint64_t seed = 0; seed < 20; ++seed) {
-        const glm::vec3 ambient = level_ambient(seed, lined({0.005f, 0.0f, 0.0f}));
+        const glm::vec3 ambient = level_ambient(seed, {0.005f, 0.0f, 0.0f});
         EXPECT_TRUE(ambient == glm::vec3(0.0f) || ambient == glm::vec3(kAmbientLuminance)) << "seed " << seed;
     }
 }
