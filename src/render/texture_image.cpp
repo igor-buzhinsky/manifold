@@ -17,6 +17,7 @@
 #include <glm/vec3.hpp>
 #include <stb_image.h>
 
+#include "render/lighting.hpp"
 #include "util/log.hpp"
 #include "util/text_file.hpp"
 #include "util/utf8_path.hpp"
@@ -161,6 +162,38 @@ glm::vec3 mean_linear_color(const Image& image) {
     }
     const auto count = static_cast<double>(pixel_count);
     return {static_cast<float>(sum[0] / count), static_cast<float>(sum[1] / count), static_cast<float>(sum[2] / count)};
+}
+
+float texture_contrast(const Image& image) {
+    const Image scaled = downscale(image, kContrastImageSize, kContrastImageSize);
+    if (scaled.pixels.empty()) {
+        return 0.0f;
+    }
+    const std::array<float, 256>& linear = linear_values();
+    constexpr auto kStride = static_cast<std::size_t>(kChannels);
+    // CIE L* of a relative luminance in [0, 1]: a cube root, with a straight line near black.
+    constexpr double kEpsilon = 216.0 / 24389.0;
+    constexpr double kKappa = 24389.0 / 27.0;
+    const auto lightness = [](double y) { return y > kEpsilon ? (116.0 * std::cbrt(y)) - 16.0 : kKappa * y; };
+    std::vector<double> values(scaled.pixels.size() / kStride);
+    for (std::size_t pixel = 0; pixel < values.size(); ++pixel) {
+        const std::size_t at = pixel * kStride;
+        values[pixel] = lightness(luminance(
+            {linear.at(scaled.pixels[at]), linear.at(scaled.pixels[at + 1]), linear.at(scaled.pixels[at + 2])}));
+    }
+    // The mean first, and then the squares of the differences from it, which loses less precision than the mean of
+    // the squares less the square of the mean.
+    const auto count = static_cast<double>(values.size());
+    double mean = 0.0;
+    for (const double value : values) {
+        mean += value;
+    }
+    mean /= count;
+    double variance = 0.0;
+    for (const double value : values) {
+        variance += (value - mean) * (value - mean);
+    }
+    return static_cast<float>(std::sqrt(variance / count));
 }
 
 Image downscale(const Image& image, int width, int height) {

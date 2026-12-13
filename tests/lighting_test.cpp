@@ -19,6 +19,11 @@
 namespace manifold {
 namespace {
 
+/// A contrast of a texture that is enough for ambient light, see LevelAmbientConfig::min_texture_contrast.
+constexpr float kContrasty = 20.0f;
+/// The luminance of the ambient light by default.
+constexpr float kAmbientLuminance = LevelAmbientConfig{}.luminance;
+
 TEST(LightingTest, LuminanceWeighsGreenMostAndBlueLeast) {
     EXPECT_FLOAT_EQ(luminance(glm::vec3(1.0f)), 1.0f);
     EXPECT_FLOAT_EQ(luminance({1.0f, 0.0f, 0.0f}), 0.2126f);
@@ -31,14 +36,14 @@ TEST(LightingTest, LevelAmbientIsNoneOrTextureHueForAboutHalfOfSeeds) {
     int lit = 0;
     constexpr int kSeeds = 1000;
     for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
-        const glm::vec3 ambient = level_ambient(seed, color);
-        EXPECT_EQ(level_ambient(seed, color), ambient) << "seed " << seed;
+        const glm::vec3 ambient = level_ambient(seed, color, kContrasty);
+        EXPECT_EQ(level_ambient(seed, color, kContrasty), ambient) << "seed " << seed;
         EXPECT_EQ(level_has_ambient_light(seed), ambient != glm::vec3(0.0f)) << "seed " << seed;
         if (ambient == glm::vec3(0.0f)) {
             continue;
         }
         ++lit;
-        EXPECT_NEAR(luminance(ambient), kLevelAmbientLuminance, 1e-6f) << "seed " << seed;
+        EXPECT_NEAR(luminance(ambient), kAmbientLuminance, 1e-6f) << "seed " << seed;
         EXPECT_NEAR(ambient.r / ambient.b, 3.0f, 1e-5f) << "seed " << seed;
         EXPECT_NEAR(ambient.g / ambient.b, 2.0f, 1e-5f) << "seed " << seed;
     }
@@ -46,10 +51,35 @@ TEST(LightingTest, LevelAmbientIsNoneOrTextureHueForAboutHalfOfSeeds) {
     EXPECT_LT(lit, 600);
 }
 
+TEST(LightingTest, LevelAmbientFollowsItsChance) {
+    const glm::vec3 color{0.3f, 0.2f, 0.1f};
+    int lit = 0;
+    constexpr int kSeeds = 1000;
+    for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
+        EXPECT_EQ(level_ambient(seed, color, kContrasty, {.chance = 0.0f}), glm::vec3(0.0f)) << "seed " << seed;
+        EXPECT_NE(level_ambient(seed, color, kContrasty, {.chance = 1.0f}), glm::vec3(0.0f)) << "seed " << seed;
+        const glm::vec3 ambient = level_ambient(seed, color, kContrasty, {.chance = 0.2f});
+        EXPECT_EQ(level_has_ambient_light(seed, 0.2f), ambient != glm::vec3(0.0f)) << "seed " << seed;
+        lit += ambient != glm::vec3(0.0f) ? 1 : 0;
+    }
+    EXPECT_GT(lit, 150);
+    EXPECT_LT(lit, 250);
+}
+
+TEST(LightingTest, LevelAmbientIsNoneForTexturesOfLittleContrast) {
+    const glm::vec3 color{0.3f, 0.2f, 0.1f};
+    const LevelAmbientConfig config{.chance = 1.0f, .luminance = 0.2f, .min_texture_contrast = 5.0f};
+    EXPECT_EQ(level_ambient(1, color, 4.9f, config), glm::vec3(0.0f));
+    EXPECT_EQ(level_ambient(1, color, 0.0f, config), glm::vec3(0.0f));
+    EXPECT_NEAR(luminance(level_ambient(1, color, 5.0f, config)), 0.2f, 1e-6f);
+    // With a minimum of 0, every texture may have ambient light.
+    EXPECT_NE(level_ambient(1, color, 0.0f, {.chance = 1.0f, .min_texture_contrast = 0.0f}), glm::vec3(0.0f));
+}
+
 TEST(LightingTest, LevelAmbientIsAsBrightForDarkAndLightTextures) {
     for (std::uint64_t seed = 0; seed < 20; ++seed) {
-        const glm::vec3 dark = level_ambient(seed, glm::vec3(0.05f));
-        const glm::vec3 light = level_ambient(seed, glm::vec3(0.8f));
+        const glm::vec3 dark = level_ambient(seed, glm::vec3(0.05f), kContrasty);
+        const glm::vec3 light = level_ambient(seed, glm::vec3(0.8f), kContrasty);
         for (int i = 0; i < 3; ++i) {
             EXPECT_NEAR(dark[i], light[i], 1e-6f) << "seed " << seed;
         }
@@ -58,19 +88,19 @@ TEST(LightingTest, LevelAmbientIsAsBrightForDarkAndLightTextures) {
 
 TEST(LightingTest, LevelAmbientKeepsTheHueOfSaturatedTextures) {
     for (std::uint64_t seed = 0; seed < 20; ++seed) {
-        const glm::vec3 ambient = level_ambient(seed, {0.0f, 0.0f, 0.5f});
+        const glm::vec3 ambient = level_ambient(seed, {0.0f, 0.0f, 0.5f}, kContrasty);
         if (ambient != glm::vec3(0.0f)) {
             EXPECT_EQ(ambient.r, 0.0f);
             EXPECT_EQ(ambient.g, 0.0f);
-            EXPECT_NEAR(ambient.b, kLevelAmbientLuminance / 0.0722f, 1e-5f);  // Above 1.
+            EXPECT_NEAR(ambient.b, kAmbientLuminance / 0.0722f, 1e-5f);  // Above 1.
         }
     }
 }
 
 TEST(LightingTest, LevelAmbientOfNearBlackTextureIsGrey) {
     for (std::uint64_t seed = 0; seed < 20; ++seed) {
-        const glm::vec3 ambient = level_ambient(seed, {0.005f, 0.0f, 0.0f});
-        EXPECT_TRUE(ambient == glm::vec3(0.0f) || ambient == glm::vec3(kLevelAmbientLuminance)) << "seed " << seed;
+        const glm::vec3 ambient = level_ambient(seed, {0.005f, 0.0f, 0.0f}, kContrasty);
+        EXPECT_TRUE(ambient == glm::vec3(0.0f) || ambient == glm::vec3(kAmbientLuminance)) << "seed " << seed;
     }
 }
 

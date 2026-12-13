@@ -436,8 +436,9 @@ private:
 void start_level(std::optional<manifold::Renderer>& renderer, const manifold::Game& game, manifold::ViewSettings& view,
                  const manifold::AssetMapping& assets, const manifold::MonsterArts& monsters) {
     const manifold::Image texture = load_texture_of_level(game, assets);
-    view.level_ambient =
-        manifold::level_ambient(game.seed(), manifold::mean_linear_color(texture), view.lights.level_ambient_luminance);
+    view.level_texture_contrast = manifold::texture_contrast(texture);
+    view.level_ambient = manifold::level_ambient(game.seed(), manifold::mean_linear_color(texture),
+                                                 view.level_texture_contrast, view.lights.level_ambient);
     view.lights.ambient = view.level_ambient;
     renderer.emplace(game.world(), texture, load_bag_sprites(assets, game.item_pile_config()), monsters);
 }

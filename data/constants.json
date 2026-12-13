@@ -125,6 +125,10 @@
       "range": 5.0
     },
     "fade_distance": 2.0,
-    "level_ambient_luminance": 0.1
+    "level_ambient": {
+      "chance": 0.5,
+      "luminance": 0.1,
+      "min_texture_contrast": 4.0
+    }
   }
 }

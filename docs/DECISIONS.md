@@ -896,7 +896,7 @@ once has no duration, and a spell may have an effect strength), `level_layouts.j
 `RoomLayoutConfig` and `DebugLayoutConfig` and the probability of each layout) and `constants.json` (the player's
 radius, height, speeds and jump height, the party's size, hit points, mana and regeneration, the weights of the flames
 of torches, the chance of golden chests, the loot limits of both kinds of chests, and the lights of `LightSettings` with
-the luminance of the levels' ambient light). The game reads them at the start with `load_game_data()` into the structs
+the luminance of the levels' ambient light, which became a group with its chance and least texture contrast in v0.5). The game reads them at the start with `load_game_data()` into the structs
 it already had (`GameConfig`, `LevelConfig`, `MagicConfig`, `LightSettings`). The files are strict: every field must be
 there, in its range, and no field may be unknown; the game also generates a level of each layout to check settings that
 only fail together. If anything is wrong, the game doesn't start and logs every problem with its file and field. The
@@ -2070,3 +2070,42 @@ Drawbacks:
 - Room levels of a seed have other monsters than before: about half of their groups are zombies now. An older save
   without the types of monsters gives each monster of a level the type of its spawn, so some of its skeletons load as
   zombies, with the hit points that the save kept.
+
+## 2026-12-13: No ambient light in levels whose texture has little contrast
+
+Status: **ACCEPTED**.
+
+Decision: a level never has ambient light if the contrast of its texture is below `min_texture_contrast` (4) of the
+`level_ambient` group of `data/constants.json`, whatever its seed. The contrast is measured from the image when the
+level starts (`texture_contrast()`): the standard deviation of the lightness (CIE L*, from 0 to 100) of the pixels of
+the texture scaled down to 32 × 32 pixels, averaging in linear RGB. The other levels have ambient light for half of the
+seeds, as before; that chance is in the same group now.
+
+Gains:
+
+- In ambient light, which comes from all directions, the walls, floors and ceilings of a texture of little contrast,
+  such as plaster, dirt, most grass and plain wood, looked alike, and the level became hard to see rather than eerie.
+  Those levels are now dark away from torches, where the light of torches and of Candlelight shows their shapes.
+- The rule follows from the image, so new textures need no flag, and the threshold is tuned in the data file. Scaling
+  down first averages out fine noise, which mipmaps blur at a distance, so grass, whose pixels vary a lot but which
+  looks uniform from a few metres away, counts as having little contrast, and bricks, whose gaps and stones of other
+  shades are larger than the scaled pixels, keep their contrast.
+- The choice of ambient light for a seed draws the same random number as before, so levels of textures with enough
+  contrast are lit as before.
+
+Rejected alternatives:
+
+- **A flag for each texture**: exact, but each of the about 200 textures needs one, and so does each new one.
+- **The contrast of the texture at full size**: grass and dirt have much contrast between neighboring pixels, which
+  disappears at a distance; it was a worse predictor of how the levels looked than the scaled-down contrast. Measures
+  of edges were worse too: the soft gaps of some bricks are faint, though their pattern shows.
+- **Directional ambient light**, e.g. darker ceilings than floors, or ambient occlusion: it would let the surfaces of
+  any texture be told apart, but changes the look of every level and costs more in the shaders. It may still come.
+
+Drawbacks:
+
+- Fewer levels have ambient light: 93 of the 196 textures have a contrast below 4, so about 26% of levels have it
+  rather than 50%.
+- The contrast doesn't see structure as such: a few brick textures with faint gaps, whose pattern is clear in ambient
+  light, have little contrast and lose it.
+- The threshold was chosen by looking at levels of every texture in ambient light, which is a matter of taste.
