@@ -1,8 +1,8 @@
 # Freesound: Sword sound 1
 
 The sound [Sword sound 1.wav](https://freesound.org/people/Merrick079/sounds/568170/) by Merrick079, from
-[Freesound](https://freesound.org/) ("The sound of the sword striking the armor"), played when a monster's attack hurts
-the party (`MONSTER_ATTACK_SOUNDS`).
+[Freesound](https://freesound.org/) ("The sound of the sword striking the armor"), played when a skeleton's attack hurts
+the party (`skeleton` of `MONSTER_ATTACK_SOUNDS`).
 
 - **License**: CC0 1.0 Universal ([public domain](https://creativecommons.org/publicdomain/zero/1.0/)), as stated on the
   sound's page. Credit is not required. Freesound gives no license file with the download.

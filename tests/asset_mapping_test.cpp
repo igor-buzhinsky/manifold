@@ -55,10 +55,6 @@ TEST(AssetMappingTest, EachTextureKindHasItsFootstepsAndTextures) {
     EXPECT_EQ(asset_key_name(AssetKey::kSurfacingSounds), "SURFACING_SOUNDS");
     EXPECT_EQ(asset_key_type(AssetKey::kSplashSounds), AssetType::kSound);
     EXPECT_EQ(asset_key_name(AssetKey::kSplashSounds), "SPLASH_SOUNDS");
-    EXPECT_EQ(asset_key_type(AssetKey::kMonsterAttackSounds), AssetType::kSound);
-    EXPECT_EQ(asset_key_name(AssetKey::kMonsterAttackSounds), "MONSTER_ATTACK_SOUNDS");
-    EXPECT_EQ(asset_key_type(AssetKey::kMonsterHurtSounds), AssetType::kSound);
-    EXPECT_EQ(asset_key_name(AssetKey::kMonsterHurtSounds), "MONSTER_HURT_SOUNDS");
     EXPECT_EQ(asset_key_type(AssetKey::kPileOpenSounds), AssetType::kSound);
     EXPECT_EQ(asset_key_name(AssetKey::kPileOpenSounds), "PILE_OPEN_SOUNDS");
     EXPECT_EQ(asset_key_type(AssetKey::kAnyPortraits), AssetType::kPortrait);
@@ -203,6 +199,40 @@ TEST(AssetMappingTest, ParsesTheSpritesOfMonsters) {
         << log;
 }
 
+TEST(AssetMappingTest, ParsesTheSoundsOfMonstersByType) {
+    constexpr const char* kJson = R"({
+        "EXIT_SOUNDS": ["a.ogg"],
+        "MONSTER_ATTACK_SOUNDS": {"skeleton": ["sword.ogg", "/elsewhere/axe.ogg"], "zombie": "bite.ogg", "imp": 3},
+        "MONSTER_HURT_SOUNDS": {"zombie": ["groan.ogg", 4, "moan.ogg"]}
+    })";
+    std::string log;
+    const AssetMapping mapping = parse(kJson, log);
+    using Paths = std::vector<std::filesystem::path>;
+    const auto sounds = [&](MonsterSoundKind kind, std::string_view type) {
+        const std::span<const std::filesystem::path> paths = mapping.monster_sounds(kind, type);
+        return Paths(paths.begin(), paths.end());
+    };
+    EXPECT_EQ(sounds(MonsterSoundKind::kAttack, "skeleton"), (Paths{"/assets/sword.ogg", "/elsewhere/axe.ogg"}));
+    EXPECT_EQ(sounds(MonsterSoundKind::kAttack, "zombie"), Paths{"/assets/bite.ogg"});
+    EXPECT_TRUE(sounds(MonsterSoundKind::kAttack, "imp").empty());
+    EXPECT_EQ(mapping.monster_sounds(MonsterSoundKind::kAttack).size(), 2U);
+    // A wrong entry keeps its position, as in the keys of AssetKey.
+    EXPECT_EQ(sounds(MonsterSoundKind::kHurt, "zombie"), (Paths{"/assets/groan.ogg", "", "/assets/moan.ogg"}));
+    EXPECT_TRUE(sounds(MonsterSoundKind::kHurt, "skeleton").empty());
+    EXPECT_NE(log.find("MONSTER_ATTACK_SOUNDS of imp is 3, not a path or an array of paths, so it is ignored"),
+              std::string::npos)
+        << log;
+    EXPECT_NE(log.find("MONSTER_HURT_SOUNDS of zombie has an entry 4 that is not a path, so asset 1 has no file"),
+              std::string::npos)
+        << log;
+    EXPECT_EQ(log.find("unknown key"), std::string::npos) << log;
+
+    const AssetMapping wrong = parse(R"({"MONSTER_HURT_SOUNDS": ["a.ogg"]})", log);
+    EXPECT_TRUE(wrong.monster_sounds(MonsterSoundKind::kHurt).empty());
+    EXPECT_NE(log.find(R"(MONSTER_HURT_SOUNDS is ["a.ogg"], not an object, so monsters have none)"), std::string::npos)
+        << log;
+}
+
 TEST(AssetMappingTest, TextThatIsNotAnObjectGivesNoFiles) {
     for (const std::string_view json : {"", "not json", R"(["a.ogg"])"}) {
         std::string log;
@@ -281,6 +311,19 @@ TEST(GameAssetMappingTest, EveryKeyHasFilesAndAllCanBeUsed) {
         log = testing::internal::GetCapturedStderr();
         EXPECT_EQ(log.find("[warning]"), std::string::npos) << log;
     }
+    for (const MonsterSoundKind kind : kMonsterSoundKinds) {
+        EXPECT_EQ(mapping.monster_sounds(kind).size(), kMonsterTypeCount) << monster_sounds_key(kind);
+        for (const MonsterType type : kMonsterTypes) {
+            EXPECT_FALSE(mapping.monster_sounds(kind, monster_type_name(type)).empty())
+                << monster_sounds_key(kind) << " " << monster_type_name(type);
+            for (const std::filesystem::path& path : mapping.monster_sounds(kind, monster_type_name(type))) {
+                testing::internal::CaptureStderr();
+                EXPECT_TRUE(load_sound(path).has_value()) << monster_type_name(type) << ": " << path;
+                log = testing::internal::GetCapturedStderr();
+                EXPECT_EQ(log.find("[warning]"), std::string::npos) << log;
+            }
+        }
+    }
     EXPECT_EQ(mapping.monster_sprites().size(), kMonsterTypeCount);
     for (const MonsterType type : kMonsterTypes) {
         const std::optional<std::filesystem::path> path = mapping.monster_sprites(monster_type_name(type));
@@ -325,6 +368,13 @@ TEST(GameAssetMappingTest, EverySoundAndImageOfTheAssetsIsMapped) {
     }
     for (const auto& [spell, path] : mapping.spell_sounds()) {
         mapped.insert(path.lexically_normal());
+    }
+    for (const MonsterSoundKind kind : kMonsterSoundKinds) {
+        for (const auto& [type, paths] : mapping.monster_sounds(kind)) {
+            for (const std::filesystem::path& path : paths) {
+                mapped.insert(path.lexically_normal());
+            }
+        }
     }
     // The sheets of the sprites of monsters are mapped by their file of animations.
     for (const auto& [type, path] : mapping.monster_sprites()) {

@@ -124,6 +124,7 @@ endif()
 # so that tests can link against it.
 add_library(manifold_core STATIC
     src/audio/fade.cpp
+    src/audio/monster_sounds.cpp
     src/audio/sound.cpp
     src/audio/sound_set.cpp
     src/audio/spell_sounds.cpp
@@ -324,6 +325,7 @@ if(MANIFOLD_BUILD_TESTS)
         tests/party_test.cpp
         tests/spells_test.cpp
         tests/spell_sounds_test.cpp
+        tests/monster_sounds_test.cpp
         tests/random_test.cpp
         tests/render_water_test.cpp
         tests/raycast_test.cpp

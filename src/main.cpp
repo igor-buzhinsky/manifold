@@ -36,6 +36,7 @@
 #endif
 
 #include "audio/fade.hpp"
+#include "audio/monster_sounds.hpp"
 #include "audio/sound.hpp"
 #include "audio/sound_set.hpp"
 #include "audio/spell_sounds.hpp"
@@ -286,40 +287,33 @@ void play_spell_sounds(manifold::Game& game, const manifold::SpellSounds& sounds
     }
 }
 
-/// The sounds of monsters, loaded once for all levels. All monsters have the same sounds for now.
-class MonsterSounds {
+/// Plays the sounds of monsters, loaded once for all levels.
+class MonsterSoundPlayer {
 public:
-    explicit MonsterSounds(const manifold::AssetMapping& assets)
-        : attack_(assets, manifold::AssetKey::kMonsterAttackSounds),
-          hurt_(assets, manifold::AssetKey::kMonsterHurtSounds),
-          random_(random_seed()) {}
+    explicit MonsterSoundPlayer(const manifold::AssetMapping& assets) : sounds_(assets), random_(random_seed()) {}
 
-    /// Plays a sound for each attack of a monster that hurt the party since the last call, see
+    /// Plays a sound of the monster's type for each attack of a monster that hurt the party since the last call, see
     /// manifold::Game::take_monster_attacks(), and for each monster that was hurt, see
-    /// manifold::Game::take_monster_hurts(). Two in a row of a kind sound different, if the kind has more than one
-    /// sound.
+    /// manifold::Game::take_monster_hurts(). Two in a row of a kind and a type sound different, if they have more than
+    /// one sound, see manifold::MonsterSounds::pick().
     void play(manifold::Game& game, manifold::AudioOutput& audio) {
-        play_each(game.take_monster_attacks().size(), attack_, previous_attack_, audio);
-        play_each(game.take_monster_hurts().size(), hurt_, previous_hurt_, audio);
+        play_each(game, game.take_monster_attacks(), manifold::MonsterSoundKind::kAttack, audio);
+        play_each(game, game.take_monster_hurts(), manifold::MonsterSoundKind::kHurt, audio);
     }
 
 private:
-    /// Plays `count` random sounds of `set`, each another than the one before, which `previous` keeps.
-    void play_each(std::size_t count, const manifold::SoundSet& set, manifold::AssetIndex& previous,
+    /// Plays a sound of `kind` for each of `monsters`, indices into manifold::Game::monsters().
+    void play_each(const manifold::Game& game, std::span<const std::size_t> monsters, manifold::MonsterSoundKind kind,
                    manifold::AudioOutput& audio) {
-        for (std::size_t i = 0; i < count; ++i) {
-            previous = set.pick_other(previous, random_());
-            if (const manifold::Sound* sound = set.get(previous)) {
+        for (const std::size_t monster : monsters) {
+            if (const manifold::Sound* sound = sounds_.pick(kind, game.monsters()[monster].type, random_())) {
                 audio.play(*sound);
             }
         }
     }
 
-    manifold::SoundSet attack_;
-    manifold::AssetIndex previous_attack_ = 0;  ///< The index of the attack sound played last.
-    manifold::SoundSet hurt_;
-    manifold::AssetIndex previous_hurt_ = 0;  ///< The index of the hurt sound played last.
-    manifold::Rng random_;                    ///< Picks the sounds. It doesn't depend on the seed.
+    manifold::MonsterSounds sounds_;
+    manifold::Rng random_;  ///< Picks the sounds. It doesn't depend on the seed.
 };
 
 /// The sounds that the screens of the interface ask for, see manifold::UiSound, loaded once.
@@ -1764,7 +1758,7 @@ void run(const Options& options) {
     manifold::AudioOutput audio;
     ObjectSounds object_sounds(assets);
     const manifold::SpellSounds spell_sounds(assets);
-    MonsterSounds monster_sounds(assets);
+    MonsterSoundPlayer monster_sounds(assets);
     FootstepSounds footsteps(assets);
     UiSounds ui_sounds(assets);
     WaterSounds water_sounds(assets);

@@ -12,6 +12,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -46,10 +47,6 @@ std::string_view asset_key_name(AssetKey key) {
             return "SURFACING_SOUNDS";
         case AssetKey::kSplashSounds:
             return "SPLASH_SOUNDS";
-        case AssetKey::kMonsterAttackSounds:
-            return "MONSTER_ATTACK_SOUNDS";
-        case AssetKey::kMonsterHurtSounds:
-            return "MONSTER_HURT_SOUNDS";
         case AssetKey::kGrassFootstepSounds:
             return "FOOTSTEP_SOUNDS_GRASS";
         case AssetKey::kWoodFootstepSounds:
@@ -98,8 +95,6 @@ AssetType asset_key_type(AssetKey key) {
         case AssetKey::kUnderwaterSounds:
         case AssetKey::kSurfacingSounds:
         case AssetKey::kSplashSounds:
-        case AssetKey::kMonsterAttackSounds:
-        case AssetKey::kMonsterHurtSounds:
         case AssetKey::kGrassFootstepSounds:
         case AssetKey::kWoodFootstepSounds:
         case AssetKey::kMetalFootstepSounds:
@@ -148,6 +143,16 @@ AssetKey level_textures_key(TextureKind kind) {
     return AssetKey::kStoneLevelTextures;
 }
 
+std::string_view monster_sounds_key(MonsterSoundKind kind) {
+    switch (kind) {
+        case MonsterSoundKind::kAttack:
+            return "MONSTER_ATTACK_SOUNDS";
+        case MonsterSoundKind::kHurt:
+            return "MONSTER_HURT_SOUNDS";
+    }
+    return "UNKNOWN";
+}
+
 AssetIndex choose_asset(Rng& rng, const AssetCounts& counts, AssetKey key) {
     const std::uint32_t count = counts.of(key);
     if (count == 0) {
@@ -188,6 +193,46 @@ void parse_named_files(const nlohmann::json& value, std::string_view field, cons
         } else {
             log_warning("Asset mapping {}: {} has {} {} for {} that is not a path, so it has none", source, field,
                         words.file, path.dump(), owner);
+        }
+    }
+}
+
+/// Reads a path or an array of paths, the value of a key of AssetKey or of a type of monsters in a field of
+/// monster_sounds_key(), into `paths`, see AssetMapping::parse(). `name` tells what the value is, in warnings, e.g.
+/// `DOOR_OPEN_SOUNDS`.
+void parse_paths(const nlohmann::json& value, std::string_view name, const std::filesystem::path& assets_dir,
+                 std::string_view source, std::vector<std::filesystem::path>& paths) {
+    if (value.is_string()) {
+        paths.push_back(assets_dir / utf8_to_path(value.get<std::string>()));
+    } else if (value.is_array()) {
+        for (const nlohmann::json& entry : value) {
+            if (entry.is_string()) {
+                paths.push_back(assets_dir / utf8_to_path(entry.get<std::string>()));
+            } else {
+                log_warning("Asset mapping {}: {} has an entry {} that is not a path, so asset {} has no file", source,
+                            name, entry.dump(), paths.size());
+                paths.emplace_back();
+            }
+        }
+    } else {
+        log_warning("Asset mapping {}: {} is {}, not a path or an array of paths, so it is ignored", source, name,
+                    value.dump());
+    }
+}
+
+/// Reads the value of a field of monster_sounds_key(), an object from the types of monsters to a path or an array of
+/// paths, into `files`, see AssetMapping::parse().
+void parse_monster_sounds(const nlohmann::json& value, std::string_view field, const std::filesystem::path& assets_dir,
+                          std::string_view source, MonsterSoundFiles& files) {
+    if (!value.is_object()) {
+        log_warning("Asset mapping {}: {} is {}, not an object, so monsters have none", source, field, value.dump());
+        return;
+    }
+    for (const auto& [type, paths] : value.items()) {
+        std::vector<std::filesystem::path> parsed;
+        parse_paths(paths, std::string(field) + " of " + type, assets_dir, source, parsed);
+        if (!parsed.empty()) {
+            files.emplace(type, std::move(parsed));
         }
     }
 }
@@ -235,28 +280,18 @@ AssetMapping AssetMapping::parse(std::string_view json, const std::filesystem::p
             parse_named_files(value, name, named->words, assets_dir, source, *named->files);
             continue;
         }
+        if (const auto* const kind = std::ranges::find(kMonsterSoundKinds, name, monster_sounds_key);
+            kind != kMonsterSoundKinds.end()) {
+            parse_monster_sounds(value, name, assets_dir, source,
+                                 mapping.monster_sounds_.at(static_cast<std::size_t>(*kind)));
+            continue;
+        }
         const std::optional<AssetKey> key = parse_asset_key_name(name);
         if (!key) {
             log_warning("Asset mapping {} has an unknown key {}, which is ignored", source, name);
             continue;
         }
-        std::vector<std::filesystem::path>& paths = mapping.paths_.at(static_cast<std::size_t>(*key));
-        if (value.is_string()) {
-            paths.push_back(assets_dir / utf8_to_path(value.get<std::string>()));
-        } else if (value.is_array()) {
-            for (const nlohmann::json& entry : value) {
-                if (entry.is_string()) {
-                    paths.push_back(assets_dir / utf8_to_path(entry.get<std::string>()));
-                } else {
-                    log_warning("Asset mapping {}: {} has an entry {} that is not a path, so asset {} has no file",
-                                source, name, entry.dump(), paths.size());
-                    paths.emplace_back();
-                }
-            }
-        } else {
-            log_warning("Asset mapping {}: {} is {}, not a path or an array of paths, so it is ignored", source, name,
-                        value.dump());
-        }
+        parse_paths(value, name, assets_dir, source, mapping.paths_.at(static_cast<std::size_t>(*key)));
     }
     for (const AssetKey key : kAssetKeys) {
         if (mapping.paths(key).empty()) {
@@ -280,10 +315,17 @@ AssetMapping AssetMapping::load(const std::filesystem::path& assets_dir) {
     for (const std::vector<std::filesystem::path>& paths : mapping.paths_) {
         count += paths.size();
     }
+    std::size_t monster_sounds = 0;
+    for (const MonsterSoundFiles& files : mapping.monster_sounds_) {
+        for (const auto& [type, paths] : files) {
+            monster_sounds += paths.size();
+        }
+    }
     log_info(
-        "Asset mapping {}: {} files for {} keys, {} item icons, {} spell sounds and {} files of monster animations",
+        "Asset mapping {}: {} files for {} keys, {} item icons, {} spell sounds, {} sounds of monsters and {} files of "
+        "monster animations",
         path_to_utf8(file), count, kAssetKeys.size(), mapping.item_icons_.size(), mapping.spell_sounds_.size(),
-        mapping.monster_sprites_.size());
+        monster_sounds, mapping.monster_sprites_.size());
     return mapping;
 }
 
@@ -302,6 +344,16 @@ std::optional<std::filesystem::path> AssetMapping::item_icon(std::string_view it
 
 std::optional<std::filesystem::path> AssetMapping::spell_sound(std::string_view spell_key) const {
     return find_named_file(spell_sounds_, spell_key);
+}
+
+std::span<const std::filesystem::path> AssetMapping::monster_sounds(MonsterSoundKind kind,
+                                                                    std::string_view monster_type) const {
+    const MonsterSoundFiles& files = monster_sounds(kind);
+    const auto found = files.find(monster_type);
+    if (found == files.end()) {
+        return {};
+    }
+    return found->second;
 }
 
 std::optional<std::filesystem::path> AssetMapping::monster_sprites(std::string_view monster_type) const {

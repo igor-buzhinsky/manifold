@@ -1936,7 +1936,8 @@ Drawbacks:
 
 ## 2026-12-12: Types of monsters share their navigation mesh and senses, and differ in their stats, heights and sprites
 
-Status: **ACCEPTED**.
+Status: **ACCEPTED**. Since then, each type has its own sounds, by type in `MONSTER_ATTACK_SOUNDS` and
+`MONSTER_HURT_SOUNDS` of the asset mapping.
 
 Decision: monsters have a type (`MonsterType`): skeletons, as before, and zombies, rendered from the zombie of Flare
 with red blood and without its head, whose face has no features, with its neck closed by the material of its wounds.
