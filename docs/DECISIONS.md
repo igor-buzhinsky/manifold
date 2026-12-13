@@ -2289,3 +2289,37 @@ Drawbacks:
   heard, since a closed door costs only about 10 m of the search, by the metre of its polygons, about 1 m deep.
 - The movement simulation, whose monsters hear across the level, now also wakes those behind closed doors, which gather
   at them.
+
+## 2026-12-13: Each monster's sprite turns to the camera's position
+
+Status: **ACCEPTED**.
+
+Decision: the quad of a monster's sprite turns around the vertical through its feet to face the camera's position,
+rather than lie parallel to the view, as the sprites of bags still do (`u_turn_to_camera` in `kSpriteVertexShader` of
+`src/render/renderer.cpp`). It is lit with its own normal, towards the camera, and the look of the 8 directions is chosen
+from the camera's position as before.
+
+Gains:
+
+- A skeleton behind a closed door no longer shows its sword through the door when the player stands at the door and
+  turns aside: turned with the view, the quad reached through the door with the parts of the wide picture beside the
+  body, while one that faces the camera lies behind the door, parallel to it. In seed 5, with a skeleton pressed against
+  door 156 and the player at the door, 3 of 48 screenshots at yaws all around showed the sword before, and none after.
+- The same holds for walls.
+
+Rejected alternatives:
+
+- **One depth for the whole picture**, that of the front of the body: the depth of a pixel is its distance along the
+  camera's direction, so where the camera looks past a door at an angle, the parts of the door at the side of the view
+  are farther than the body's front, and the sword was still drawn over them, as a screenshot showed.
+- **Cutting the picture at the plane of the nearest closed door**: exact for doors, but a plane per monster, and nothing
+  for walls.
+- **Keeping monsters farther from doors**: a margin of half the picture's width changes how they move.
+
+Drawbacks:
+
+- A monster pressed against a closed door, seen from aside, can still reach through it with what its picture holds
+  more than about 0.8 m beside the body when seen at 45° from the door, down to about 0.6 m when seen along it, since
+  its quad then is at an angle to the door.
+- At the edges of the view, a monster's picture is a little narrower than before, as wide as in the middle.
+
