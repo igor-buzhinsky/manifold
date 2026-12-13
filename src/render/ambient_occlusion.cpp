@@ -122,7 +122,10 @@ void main() {
 }
 )glsl";
 
-/// Averages the occlusion over 4 x 4 pixels, the size of the pattern of kOcclusionFragmentShader.
+/// Averages the occlusion over 4 x 4 pixels, the size of the pattern of kOcclusionFragmentShader: those from 2 before
+/// this one to 1 after it in each dimension, whose center is half a pixel before this one's, which the lit pass makes
+/// up for. At the edges of the frame, clamping reads the pixels of the edge more than once, so the pattern is averaged
+/// less evenly there.
 constexpr const char* kBlurFragmentShader = R"glsl(
 #version 410 core
 in vec2 v_uv;
@@ -224,9 +227,6 @@ void AmbientOcclusion::resize(int width, int height) {
 void AmbientOcclusion::begin_geometry(int frame_width, int frame_height, const glm::mat4& view,
                                       const glm::mat4& projection) {
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previous_framebuffer_);
-    std::array<GLint, 4> viewport{};
-    glGetIntegerv(GL_VIEWPORT, viewport.data());
-    previous_viewport_ = {.x = viewport[0], .y = viewport[1], .width = viewport[2], .height = viewport[3]};
     // A lower resolution costs less, and the occlusion is soft anyway.
     const int divisor = std::clamp(divisor_, 1, 8);
     const int width = std::max(1, frame_width / divisor);
@@ -270,7 +270,6 @@ void AmbientOcclusion::compute(const glm::mat4& projection, const AmbientOcclusi
 
     glEnable(GL_DEPTH_TEST);
     glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(previous_framebuffer_));
-    glViewport(previous_viewport_.x, previous_viewport_.y, previous_viewport_.width, previous_viewport_.height);
 }
 
 }  // namespace manifold

@@ -2131,7 +2131,7 @@ Drawbacks:
 - A level whose texture can't be loaded, and is plain grey, never has ambient light, while half of them had it.
 - The thresholds were chosen by eye, which is a matter of taste.
 
-## 2026-12-14: Ambient occlusion lets every texture have ambient light
+## 2026-12-13: Ambient occlusion lets every texture have ambient light
 
 Status: **ACCEPTED**.
 
@@ -2140,8 +2140,8 @@ floors and ceilings, and next to obstacles, and every texture may have ambient l
 before. It replaces the exclusion of textures that lack horizontal lines or contrast (see the entry above). Each frame
 with ambient light draws the depth and view-space normals of the world and the doors at a quarter of the resolution of
 the picture in each dimension (`divisor` 4), tests 16 points in the hemisphere above each pixel within 1 m (`radius`)
-against the depth, and blurs the result over 4 × 4 pixels. The lit pass of the world multiplies only the ambient
-light by the share that arrives, raised to the power 1.5 (`strength`). The settings are the `ambient_occlusion` group
+against the depth, raises the share that arrives to the power 1.5 (`strength`), and blurs the result over 4 × 4
+pixels. The lit pass of the world multiplies only the ambient light by it. The settings are the `ambient_occlusion` group
 of `lighting` in `data/constants.json`, chosen by looking at levels of many textures in the game.
 
 Gains:

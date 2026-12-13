@@ -239,7 +239,9 @@ void main() {
     }
     vec3 light = irradiance(v_position, normalize(v_normal), 0.0);
     if (u_occlusion_on) {
-        vec2 uv = (gl_FragCoord.xy - u_occlusion_viewport.xy) / u_occlusion_viewport.zw;
+        // Half a texel more: each texel of u_occlusion holds the average of a window centered half a texel before it.
+        vec2 uv = (gl_FragCoord.xy - u_occlusion_viewport.xy) / u_occlusion_viewport.zw +
+                  0.5 / vec2(textureSize(u_occlusion, 0));
         float arrives = texture(u_occlusion, uv).r;
         if (u_occlusion_show) {
             frag_color = vec4(vec3(arrives), 1.0);
