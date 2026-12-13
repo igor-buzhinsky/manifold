@@ -17,7 +17,7 @@ struct Settings {
     bool fullscreen = false;
     /// Whether the mouse turns the view when the game starts, see mouse_look_rotation(). M turns it on and off while
     /// the game runs.
-    bool mouse_look = false;
+    bool mouse_look = true;
     /// How far the view turns with mouse look, in degrees per unit of mouse motion. Greater than 0.
     float mouse_sensitivity = 0.1f;
     /// Whether the game is saved to `save.json` every `autosave_interval`, besides when the player quits and when a
