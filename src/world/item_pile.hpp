@@ -99,7 +99,7 @@ std::size_t bag_size_index(long long weight, const ItemPileConfig& config);
 /// Where and how large the bag of a pile is drawn.
 struct BagView {
     /// The middle of the bottom of the bag, on the floor. The bag's picture is fitted into a square of `size` that
-    /// stands upright here and faces the viewer, with its bottom edge on the floor.
+    /// stands here, with its bottom edge on the floor, and faces the viewer, leaning back if the viewer is above it.
     glm::vec3 bottom{0.0f};
     float size = 0.0f;           ///< The side of the square, in metres, see BagSize::size.
     std::size_t size_index = 0;  ///< Which of ItemPileConfig::bags, see bag_size_index().
@@ -111,7 +111,7 @@ BagView bag_view(const glm::vec3& center, std::size_t size_index, const ItemPile
 
 /// A box around a bag, e.g. for the ray of activation, turned to face `viewer`: as wide and as high as the bag's size,
 /// standing on the floor, from half its size in front of its bottom to its size behind it, so that it holds the bag's
-/// picture also when it leans back as the camera looks down (by up to 0.71 of its size at Player::kMaxPitch).
+/// picture also when it leans back to face a viewer above it (by up to its size, right below the viewer).
 Obstacle bag_box(const BagView& bag, const glm::vec3& viewer);
 
 }  // namespace manifold

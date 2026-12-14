@@ -258,11 +258,12 @@ void main() {
 /// Draws each sprite, e.g. the bag of a pile of items (see BagView), as a quad that stands on its bottom edge and turns
 /// around the vertical through it to face the camera's position, rather than lie parallel to the view. A wide picture
 /// parallel to the view, such as a monster's swinging sword, would reach through a door or a wall in front of the
-/// sprite where the camera looks past them at an angle, and would swing around its bottom as the camera turns in
-/// place, while one that faces the camera stays behind them, as its bottom does, and keeps still. A bag also leans
-/// back, about its bottom edge, to face the camera from above, see u_lean, so that an object on the floor seen from
-/// above isn't flattened, as an upright quad would be; monsters stay upright. The picture, one layer of an array
-/// texture, is fitted into a square of the sprite's size, as wide as the sprite's aspect says.
+/// sprite where the camera looks past them at an angle, and would swing around its bottom as the camera turns in place,
+/// while one that faces the camera stays behind them, as its bottom does, and keeps still. A bag also leans back, about
+/// its bottom edge, to face the camera from above, see u_lean, and stands upright where the camera is below it, so that
+/// an object on the floor seen from above isn't flattened, as an upright quad would be; monsters stay upright. The
+/// picture, one layer of an array texture, is fitted into a square of the sprite's size, as wide as the sprite's aspect
+/// says.
 ///
 /// It is drawn instanced: one instance per sprite, four vertices each, as a triangle strip.
 constexpr const char* kSpriteVertexShader = R"glsl(
@@ -303,8 +304,10 @@ void main() {
     }
     // Unit vector towards the camera, for the lighting.
     v_normal = vec3(right.y, -right.x, 0.0);
-    if (u_lean && dot(to_camera, to_camera) > 1e-8) {
-        v_normal = normalize(to_camera);
+    // A sprite above the camera stays upright rather than lean forward, out of its box, see bag_box().
+    vec3 lean_to = vec3(to_camera.xy, max(to_camera.z, 0.0));
+    if (u_lean && dot(lean_to, lean_to) > 1e-8) {
+        v_normal = normalize(lean_to);
     }
     vec3 up = cross(v_normal, right);
     v_position = a_bottom + right * ((corner.x - 0.5) * extent.x) + up * (corner.y * extent.y);

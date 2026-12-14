@@ -2344,8 +2344,9 @@ turns around the vertical through its bottom to face the camera, and leans back 
 above, so that a bag at the player's feet leans far back, and one far away stands almost upright, wherever the camera
 looks; before, a bag leaned back by as much as the camera looked down. Monsters stay upright (`u_lean` in
 `kSpriteVertexShader` of `src/render/renderer.cpp`), and so do flames, which turn only around the vertical
-(`kFlameVertexShader`). Right below the camera, a bag lies flat. Short-lived effects, many and see-through, such as
-smoke or sparks, may stay parallel to the view, where the difference doesn't show.
+(`kFlameVertexShader`). Right below the camera, a bag lies flat, and above it, it stands upright rather than lean
+forward out of its box of activation (`bag_box()`). Short-lived effects, many and see-through, such as smoke or sparks,
+may stay parallel to the view, where the difference doesn't show.
 
 Gains:
 
@@ -2363,7 +2364,7 @@ Rejected alternatives:
 Drawbacks:
 
 - Away from the middle of the view, bags and flames are wider on the screen than before, up to about 1.6 times at its
-  edges, and, as the camera looks down, they tilt outwards on the screen, as the vertical edges of the walls there do;
-  before, they stood straight up on it.
+  edges. As the camera looks down, bags also tilt outwards on the screen, as the vertical edges of the walls and the
+  flames there do; before, they stood straight up on it.
 - A bag almost right below the camera, such as one the player stands on, lies almost flat on the floor, its picture,
   made from the side, squashed; but looking down by 45°, the view reaches only about 0.3 m in front of the feet.
