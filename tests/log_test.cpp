@@ -1,5 +1,7 @@
 #include "util/log.hpp"
 
+#include <algorithm>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -15,13 +17,33 @@
 namespace manifold {
 namespace {
 
+/// The text of a log file without the time at the start of each line, and checks that each line has one.
+std::string without_times(const std::string& text) {
+    std::string result;
+    std::size_t start = 0;
+    while (start < text.size()) {
+        const std::size_t end = std::min(text.find('\n', start), text.size() - 1);
+        const std::string line = text.substr(start, end + 1 - start);
+        // "[" + 9 characters of seconds, or more after 27 hours + "] ".
+        const std::size_t close = line.find("] ");
+        EXPECT_TRUE(line.starts_with("[") && close != std::string::npos && close >= 10) << line;
+        // Seconds with milliseconds, e.g. "    0.012".
+        EXPECT_EQ(line.find_first_not_of(" 0123456789.", 1), close) << line;
+        EXPECT_EQ(line.find('.'), close - 4) << line;
+        result += close == std::string::npos ? line : line.substr(close + 2);
+        start = end + 1;
+    }
+    return result;
+}
+
 TEST(LogTest, MessagesArePrefixedWithLevel) {
     testing::internal::CaptureStderr();
+    log_debug("window {}", "shown");
     log_info("generated in {} attempts", 2);
     log_warning("slow");
     log_error("failed: {}", "reason");
     EXPECT_EQ(testing::internal::GetCapturedStderr(),
-              "[info] generated in 2 attempts\n[warning] slow\n[error] failed: reason\n");
+              "[debug] window shown\n[info] generated in 2 attempts\n[warning] slow\n[error] failed: reason\n");
 }
 
 TEST(LogTest, ListenerReceivesMessagesUntilRemoved) {
@@ -48,11 +70,11 @@ TEST(LogTest, LogFileGetsMessagesUntilClosed) {
     log_info("first");
     log_error("second {}", 2);
     // Written through, so it is there before the file is closed.
-    EXPECT_EQ(read_text_file(file), "[info] first\n[error] second 2\n");
+    EXPECT_EQ(without_times(read_text_file(file)), "[info] first\n[error] second 2\n");
     EXPECT_TRUE(set_log_file({}));
     log_info("not in the file");
     testing::internal::GetCapturedStderr();
-    EXPECT_EQ(read_text_file(file), "[info] first\n[error] second 2\n");
+    EXPECT_EQ(without_times(read_text_file(file)), "[info] first\n[error] second 2\n");
     std::filesystem::remove_all(dir);
 }
 
@@ -73,8 +95,8 @@ TEST(LogTest, LogOfThePreviousRunIsKept) {
     log_info("run 3");
     set_log_file({});
     testing::internal::GetCapturedStderr();
-    EXPECT_EQ(read_text_file(file), "[info] run 3\n");
-    EXPECT_EQ(read_text_file(previous), "[info] run 2\n");
+    EXPECT_EQ(without_times(read_text_file(file)), "[info] run 3\n");
+    EXPECT_EQ(without_times(read_text_file(previous)), "[info] run 2\n");
     std::filesystem::remove_all(dir);
 }
 

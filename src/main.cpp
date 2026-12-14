@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -26,9 +27,12 @@
 #include <SDL3/SDL_keycode.h>
 #include <SDL3/SDL_main.h>  // IWYU pragma: keep
 #include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_platform.h>
 #include <SDL3/SDL_scancode.h>
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_timer.h>
+#include <SDL3/SDL_version.h>
+#include <glad/gl.h>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #ifdef _WIN32
@@ -86,6 +90,7 @@
 #include "util/asset_files.hpp"
 #include "util/asset_index.hpp"
 #include "util/asset_mapping.hpp"
+#include "util/diagnostics.hpp"
 #include "util/frame_profile.hpp"
 #include "util/frame_times.hpp"
 #include "util/log.hpp"
@@ -591,6 +596,16 @@ void open_log_file(const std::optional<std::filesystem::path>& data_dir) {
     }
 }
 
+/// Logs which game this is and when it started: its version and commit, the platform, the version of SDL that runs,
+/// and the date and time, which the times of the log file count from, see manifold::log_message().
+void log_start() {
+    const int sdl = SDL_GetVersion();
+    manifold::log_info("Manifold {} (commit {}) for {}, SDL {}.{}.{}, started at {:%F %T} UTC", MANIFOLD_VERSION,
+                       MANIFOLD_COMMIT, SDL_GetPlatform(), SDL_VERSIONNUM_MAJOR(sdl), SDL_VERSIONNUM_MINOR(sdl),
+                       SDL_VERSIONNUM_MICRO(sdl),
+                       std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
+}
+
 /// Where the two saves are, see manifold::SaveKind: in the game's directory for user data, see user_data_dir().
 struct SavePaths {
     std::filesystem::path progress;     ///< `save.json`.
@@ -1076,6 +1091,7 @@ std::optional<manifold::EditKey> edit_key(SDL_Keycode key) {
 void set_console_open(manifold::ConsoleWindow& console_window, manifold::Window& window, bool open) {
     console_window.set_open(open);
     window.set_text_input(open);
+    manifold::log_debug("Console window {}", open ? "opened" : "closed");
 }
 
 /// Handles a key press while the console window is open: editing, history, scrolling, running commands, and the keys
@@ -1106,6 +1122,7 @@ void handle_console_key(const SDL_KeyboardEvent& key, manifold::ConsoleWindow& c
         console_window.input().apply(*edit);
     } else if (const std::optional<manifold::ConsoleKey> console = console_key(key.key)) {
         if (const std::optional<std::string> command = console_window.handle(*console)) {
+            manifold::log_debug("Command from the console window: {}", *command);
             commands.add(*command, false);
         }
     }
@@ -1258,6 +1275,62 @@ void update_mouse_look(Ui& ui, const manifold::ConsoleWindow& console_window, co
     }
 }
 
+/// Describes an event of the window, the screens or the keyboard layout for the log, e.g. "Window lost the focus", or
+/// gives nothing for other events, and for those that come all the time, such as the mouse entering the window.
+///
+/// A picture that froze or a window that vanished often follows one of these, so the log tells of them.
+std::optional<std::string> describe_window_event(const SDL_Event& event) {
+    switch (event.type) {
+        case SDL_EVENT_WINDOW_SHOWN:
+            return "Window shown";
+        case SDL_EVENT_WINDOW_HIDDEN:
+            return "Window hidden";
+        case SDL_EVENT_WINDOW_RESIZED:
+            return std::format("Window resized to {} x {}", event.window.data1, event.window.data2);
+        case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+            return std::format("Picture of the window resized to {} x {} pixels", event.window.data1,
+                               event.window.data2);
+        case SDL_EVENT_WINDOW_MINIMIZED:
+            return "Window minimized";
+        case SDL_EVENT_WINDOW_MAXIMIZED:
+            return "Window maximized";
+        case SDL_EVENT_WINDOW_RESTORED:
+            return "Window restored";
+        case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            return "Window got the focus";
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            return "Window lost the focus";
+        case SDL_EVENT_WINDOW_OCCLUDED:
+            return "Window covered by others";
+        case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+            return "Window fills the screen";
+        case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+            return "Window no longer fills the screen";
+        case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+            return std::format("Window moved to screen {}", event.window.data1);
+        case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+            return "Scale of the window changed";
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+            return "Window asked to close";
+        case SDL_EVENT_DISPLAY_ADDED:
+            return std::format("Screen {} added", event.display.displayID);
+        case SDL_EVENT_DISPLAY_REMOVED:
+            return std::format("Screen {} removed", event.display.displayID);
+        case SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED:
+            return std::format("Mode of screen {} changed", event.display.displayID);
+        case SDL_EVENT_DISPLAY_DESKTOP_MODE_CHANGED:
+            return std::format("Desktop mode of screen {} changed", event.display.displayID);
+        case SDL_EVENT_DISPLAY_CONTENT_SCALE_CHANGED:
+            return std::format("Scale of screen {} changed", event.display.displayID);
+        case SDL_EVENT_KEYMAP_CHANGED:
+            return "Keyboard layout changed";
+        case SDL_EVENT_QUIT:
+            return "Asked to quit";
+        default:
+            return std::nullopt;
+    }
+}
+
 /// Handles pending window, key and mouse events: quitting, the console window, the debug overlay, the screens of the
 /// interface, loading, casting spells and mouse look, which is updated after each event, see update_mouse_look(), so
 /// that the events after one that pauses it or turns it on are handled in the new way.
@@ -1282,6 +1355,9 @@ bool handle_events(manifold::Window& window, manifold::ConsoleWindow& console_wi
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         update_mouse_look(ui, console_window, state, window);
+        if (const std::optional<std::string> description = describe_window_event(event)) {
+            manifold::log_debug("{}", *description);
+        }
         if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) {
             ui.focus_time = event.window.timestamp;
         }
@@ -1551,6 +1627,96 @@ private:
     std::uint64_t draw_end_ = 0;    ///< When drawing the frame ended.
 };
 
+/// Logs the frames of the main loop that took long, with what their time went into, see
+/// manifold::describe_slow_frame(), so that the log of a game that froze or stuttered tells whether the loop still ran
+/// and where it waited. Loading a level may make such a frame too.
+class FrameWatch {
+public:
+    /// Marks the start of an iteration of the main loop, which ends the one before: logs that one if it was slow.
+    void begin_frame() {
+        const std::uint64_t now = SDL_GetTicksNS();
+        if (frame_ > 0) {
+            durations_.events = seconds(shown_, now);
+            if (const std::optional<std::string> text = manifold::describe_slow_frame(frame_, durations_)) {
+                manifold::log_debug("{}", *text);
+            }
+        }
+        ++frame_;
+        start_ = now;
+    }
+
+    /// Marks the start of drawing the frame, after everything else that the iteration does.
+    void begin_draw() {
+        draw_start_ = SDL_GetTicksNS();
+        durations_.update = seconds(start_, draw_start_);
+    }
+
+    /// Marks the end of drawing the frame, before showing it.
+    void end_draw() {
+        draw_end_ = SDL_GetTicksNS();
+        durations_.draw = seconds(draw_start_, draw_end_);
+    }
+
+    /// Marks that the frame was shown. Handling the events follows.
+    void end_show() {
+        shown_ = SDL_GetTicksNS();
+        durations_.show = seconds(draw_end_, shown_);
+    }
+
+private:
+    static float seconds(std::uint64_t from, std::uint64_t to) { return static_cast<float>(to - from) * 1e-9f; }
+
+    std::uint64_t frame_ = 0;             ///< The number of the iteration that runs, from 1, or 0 before the first.
+    manifold::FrameDurations durations_;  ///< Of the iteration that runs, as far as it got.
+    std::uint64_t start_ = 0;             ///< When the iteration started, from SDL_GetTicksNS().
+    std::uint64_t draw_start_ = 0;        ///< When drawing started.
+    std::uint64_t draw_end_ = 0;          ///< When drawing ended.
+    std::uint64_t shown_ = 0;             ///< When the frame was shown.
+};
+
+/// Logs the errors that OpenGL has reported since the last call, by their names, each kind when it first occurs and
+/// then now and then, see manifold::RepeatedProblems.
+///
+/// The game's drawing makes no such errors, so one tells of a bug, of a driver that ran out of memory or of a lost
+/// context, after which nothing is drawn anymore.
+void log_gl_errors(manifold::RepeatedProblems& problems) {
+    // A lost context reports its error forever, so only some are read per call.
+    constexpr int kMaxErrors = 8;
+    for (int i = 0; i < kMaxErrors; ++i) {
+        const GLenum error = glGetError();
+        if (error == GL_NO_ERROR) {
+            return;
+        }
+        if (const std::optional<std::string> text =
+                problems.add(std::format("OpenGL error {}", manifold::gl_error_name(error)))) {
+            manifold::log_error("{}", *text);
+        }
+    }
+}
+
+/// Shows the frame that was drawn, see manifold::Window::swap_buffers(). If that fails, logs why, the first time and
+/// then now and then, see manifold::RepeatedProblems: the game goes on, since a later frame may be shown again, but
+/// the screen keeps its old picture meanwhile.
+void show_frame(manifold::Window& window, manifold::RepeatedProblems& problems) {
+    if (window.swap_buffers()) {
+        return;
+    }
+    if (const std::optional<std::string> text = problems.add(std::format("Can't show the frame: {}", SDL_GetError()))) {
+        manifold::log_error("{}", *text);
+    }
+}
+
+/// Adds the lines typed into the terminal since the last call to `commands`, and logs those that aren't blank, so
+/// that the log file tells what was run.
+void add_terminal_commands(manifold::TerminalInput& terminal, manifold::CommandQueue& commands) {
+    for (const std::string& line : terminal.read_lines()) {
+        if (line.find_first_not_of(" \t\r") != std::string::npos) {
+            manifold::log_debug("Command from the terminal: {}", line);
+        }
+        commands.add(line, false);
+    }
+}
+
 /// Removes the log listener when it goes out of scope, before what the listener uses is gone.
 struct LogListenerReset {
     LogListenerReset() = default;
@@ -1737,11 +1903,15 @@ void run(const Options& options) {
     // The console window shows the log, from the start.
     manifold::ConsoleWindow console_window;
     manifold::set_log_listener([&console_window](manifold::LogLevel level, std::string_view message) {
-        console_window.add_output(level, message);
+        // Debug messages are for the log file. Here they would bury what commands print.
+        if (level != manifold::LogLevel::kDebug) {
+            console_window.add_output(level, message);
+        }
     });
     const LogListenerReset reset_log_listener;
     const std::optional<std::filesystem::path> data_dir = user_data_dir();
     open_log_file(data_dir);
+    log_start();
 
     const GameAssets game_assets = load_assets();
     const manifold::AssetMapping& assets = game_assets.mapping;
@@ -1796,15 +1966,16 @@ void run(const Options& options) {
     manifold::DebugOverlay overlay(window);
     manifold::FrameTimes frame_times;
     Profiler profiler;
+    FrameWatch frame_watch;
+    manifold::RepeatedProblems problems;
 
     bool console_key_held = false;
     std::uint64_t previous_ticks = SDL_GetTicksNS();
     do {
         const std::uint64_t loop_start = SDL_GetTicksNS();
+        frame_watch.begin_frame();
         apply_requests(ui, state, level, game, options.layout);
-        for (const std::string& line : terminal.read_lines()) {
-            commands.add(line, false);
-        }
+        add_terminal_commands(terminal, commands);
         commands.run_frame(console);
         window.set_vsync(state.vsync);
         state.vsync = window.vsync();  // As it is if setting it failed.
@@ -1848,6 +2019,7 @@ void run(const Options& options) {
         const manifold::Viewport viewport = manifold::fit_viewport(window_size, manifold::kAspectRatio);
         ui.picture = {.width = viewport.width, .height = viewport.height};
         profiler.begin_draw();
+        frame_watch.begin_draw();
         draw_scene(level.renderer(), overlay_renderer, portraits, icons, game, state.view, ui.screens, window_size);
         // The stats of this draw, before screenshots draw again.
         const manifold::RenderStats render_stats = level.renderer().stats();
@@ -1862,10 +2034,13 @@ void run(const Options& options) {
         take_screenshots(level.renderer(), overlay_renderer, portraits, icons, game, ui.screens, state.screenshots,
                          window_size);
         state.screenshots.clear();
+        log_gl_errors(problems);
+        frame_watch.end_draw();
         if (state.quit) {
             break;
         }
-        window.swap_buffers();
+        show_frame(window, problems);
+        frame_watch.end_show();
         profiler.end_frame(loop_start, viewport, state.vsync, render_stats);
         // The console window has the keys while it is open, and the screens have the keys and the mouse, so the
         // overlay gets no events then.
