@@ -2340,12 +2340,14 @@ Status: **ACCEPTED**.
 
 Decision: the sprites of objects that stand in the world face the camera's position, rather than lie parallel to the
 view, as monsters do since 2026-12-13: now also bags and the flames of torches, and so should later props. A bag's quad
-turns around the vertical through its bottom to face the camera, and leans back about its bottom edge to face it from
-above, so that a bag at the player's feet leans far back, and one far away stands almost upright, wherever the camera
-looks; before, a bag leaned back by as much as the camera looked down. Monsters stay upright (`u_lean` in
-`kSpriteVertexShader` of `src/render/renderer.cpp`), and so do flames, which turn only around the vertical
-(`kFlameVertexShader`). Right below the camera, a bag lies flat, and above it, it stands upright rather than lean
-forward out of its box of activation (`bag_box()`). Short-lived effects, many and see-through, such as smoke or sparks,
+turns around the vertical through its bottom to face the camera, and leans back about its bottom edge towards it by the
+camera's elevation above the bottom, at most 45°, so that a bag at the player's feet leans back by 45°, and one far
+away stands almost upright, wherever the camera looks; before, a bag leaned back by as much as the camera looked down,
+also at most 45°, the limit of the pitch. Leaning back further, a bag would sink into a floor that rises away from the
+camera, such as a ramp: one dropped up a ramp of 37° in a debug level was hidden but for a line. Below the camera, a
+bag stands upright rather than lean forward out of its box of activation (`bag_box()`). Monsters stay upright
+(`u_lean` in `kSpriteVertexShader` of `src/render/renderer.cpp`), and so do flames, which turn only around the vertical
+(`kFlameVertexShader`). Short-lived effects, many and see-through, such as smoke or sparks,
 may stay parallel to the view, where the difference doesn't show.
 
 Gains:
@@ -2360,11 +2362,16 @@ Rejected alternatives:
 
 - **Bags parallel to the view**, as before: they swung around their bottoms as the camera turned, unlike monsters.
 - **Bags that only turn, upright, as monsters do**: seen from above, they would be flattened.
+- **Bags that lean back all the way to face the camera**: up to lying flat right below it, but sunk into ramps.
+- **Bags that lean back as far as the floor under them allows**: would need the slope of the floor at each bag.
 
 Drawbacks:
 
 - Away from the middle of the view, bags and flames are wider on the screen than before, up to about 1.6 times at its
   edges. As the camera looks down, bags also tilt outwards on the screen, as the vertical edges of the walls and the
   flames there do; before, they stood straight up on it.
-- A bag almost right below the camera, such as one the player stands on, lies almost flat on the floor, its picture,
-  made from the side, squashed; but looking down by 45°, the view reaches only about 0.3 m in front of the feet.
+- Near the player's feet, a bag leans back only by 45°, so it looks flattened from above, as it did before when looking
+  down by 45°.
+- On a floor that rises away from the camera by more than 45°, a bag near the feet still sinks into it. The ramps of
+  levels are less steep (about 40° in room levels and 37° in debug ones), but leave a bag near the feet only a few
+  degrees above them, as before.
