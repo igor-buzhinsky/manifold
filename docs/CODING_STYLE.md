@@ -39,9 +39,13 @@ splitting them into functions with one job each, rather than splitting them only
 
 ## Logging
 
-- Write messages with `log_info`, `log_warning` and `log_error` from `src/util/log.hpp`, not with `std::cout`.
-  They take `std::format` arguments and go to stderr, and to the log file (`manifold.log`, see `set_log_file()`), with a
-  `[info]`, `[warning]` or `[error]` prefix.
+- Write messages with `log_debug`, `log_info`, `log_warning` and `log_error` from `src/util/log.hpp`, not with
+  `std::cout`. They take `std::format` arguments and go to stderr, and to the log file (`manifold.log`, see
+  `set_log_file()`), with a `[debug]`, `[info]`, `[warning]` or `[error]` prefix, in the file after the seconds since
+  the start.
+- Use a debug message for what only helps to find out later how a run went, such as an event of the window: the
+  console window doesn't show these. What may come back every frame is logged through `RepeatedProblems` of
+  `src/util/diagnostics.hpp`.
 - Use a warning for something unusual that still works, such as a level that needed many generation attempts.
 
 ## Random numbers

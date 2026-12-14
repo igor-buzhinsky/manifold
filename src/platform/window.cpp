@@ -85,7 +85,8 @@ Window::Window(const std::string& title, int width, int height, bool fullscreen)
     if (!vsync_) {
         log_warning("Turning vsync on failed: {}", SDL_GetError());
     }
-    log_info("OpenGL {}, {}", gl_string(GL_VERSION), gl_string(GL_RENDERER));
+    log_info("OpenGL {}, {}, {}", gl_string(GL_VERSION), gl_string(GL_RENDERER), gl_string(GL_VENDOR));
+    log_info("{}", describe());
 }
 
 Window::~Window() {
@@ -120,7 +121,22 @@ PixelSize Window::framebuffer_size() const {
     return size;
 }
 
-void Window::swap_buffers() { SDL_GL_SwapWindow(window_); }
+bool Window::swap_buffers() { return SDL_GL_SwapWindow(window_); }
+
+std::string Window::describe() const {
+    const PixelSize units = size();
+    const PixelSize pixels = framebuffer_size();
+    const bool fullscreen = (SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN) != 0;
+    std::string text = std::format("Window: {} x {}, picture of {} x {} pixels, {}", units.width, units.height,
+                                   pixels.width, pixels.height, fullscreen ? "full screen" : "windowed");
+    const SDL_DisplayID display = SDL_GetDisplayForWindow(window_);
+    if (const SDL_DisplayMode* mode = display != 0 ? SDL_GetCurrentDisplayMode(display) : nullptr) {
+        text += std::format(", screen {} of {} x {} at {:.0f} Hz, scale {:.2f}", display, mode->w, mode->h,
+                            mode->refresh_rate, SDL_GetDisplayContentScale(display));
+    }
+    const char* driver = SDL_GetCurrentVideoDriver();
+    return text + std::format(", video driver {}", driver != nullptr ? driver : "unknown");
+}
 
 void Window::set_vsync(bool on) {
     if (on == vsync_) {

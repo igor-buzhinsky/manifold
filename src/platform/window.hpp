@@ -58,7 +58,13 @@ public:
     void set_relative_mouse_mode(bool on);
 
     /// Shows the frame drawn since the last call. Waits for vsync, if it is on.
-    void swap_buffers();
+    ///
+    /// \return Whether it worked. If it didn't, SDL_GetError() tells why, and the screen keeps its picture.
+    [[nodiscard]] bool swap_buffers();
+
+    /// Describes the window and its screen for the log: the sizes of the window and of its picture, whether it fills
+    /// the screen, the screen's mode and scale, and the video driver of SDL.
+    std::string describe() const;
 
     /// Turns vsync on, as it is at first, or off, e.g. to measure how fast frames can be drawn. Does nothing if it is
     /// on or off already. Logs a warning if it fails, and vsync() then stays as it was.

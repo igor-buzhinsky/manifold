@@ -1,6 +1,8 @@
 #include "util/log.hpp"
 
+#include <chrono>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <ios>
 #include <iostream>
@@ -17,6 +19,8 @@ namespace {
 /// The prefix that shows the level of a message.
 std::string_view level_prefix(LogLevel level) {
     switch (level) {
+        case LogLevel::kDebug:
+            return "[debug] ";
         case LogLevel::kInfo:
             return "[info] ";
         case LogLevel::kWarning:
@@ -39,12 +43,19 @@ std::ofstream& log_file() {
     return instance;
 }
 
+/// When the file of set_log_file() was set.
+std::chrono::steady_clock::time_point& log_file_start() {
+    static std::chrono::steady_clock::time_point instance;
+    return instance;
+}
+
 }  // namespace
 
 void log_message(LogLevel level, std::string_view message) {
     std::cerr << level_prefix(level) << message << '\n';
     if (std::ofstream& file = log_file(); file.is_open()) {
-        file << level_prefix(level) << message << '\n' << std::flush;
+        const std::chrono::duration<double> time = std::chrono::steady_clock::now() - log_file_start();
+        file << std::format("[{:9.3f}] ", time.count()) << level_prefix(level) << message << '\n' << std::flush;
     }
     if (current_listener()) {
         current_listener()(level, message);
@@ -72,6 +83,7 @@ bool set_log_file(const std::filesystem::path& path, const std::filesystem::path
         log_warning("Can't write the log to {}", path_to_utf8(path));
         return false;
     }
+    log_file_start() = std::chrono::steady_clock::now();
     return true;
 }
 

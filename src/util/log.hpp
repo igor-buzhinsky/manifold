@@ -11,6 +11,9 @@ namespace manifold {
 
 /// How important a log message is.
 enum class LogLevel : std::uint8_t {
+    /// What tells how a run went, for the log file of a bug report: events of the window, slow frames, commands that
+    /// were typed. The console window leaves these out.
+    kDebug,
     kInfo,     ///< Normal progress, e.g. what level was generated.
     kWarning,  ///< Something unusual that still works, e.g. a slow level generation.
     kError,    ///< Something failed.
@@ -21,6 +24,9 @@ using LogListener = std::function<void(LogLevel level, std::string_view message)
 
 /// Writes a message to stderr and to the log file, if one is set, each prefixed with its level, e.g. "[warning] ...",
 /// and passes it to the listener.
+///
+/// In the file, the seconds since the file was set come first, e.g. "[   12.345] [warning] ...", so that a log tells
+/// when things happened and how long they took.
 void log_message(LogLevel level, std::string_view message);
 
 /// Sets the one listener that receives every log message after it is written to stderr, or removes it.
@@ -38,6 +44,12 @@ void set_log_listener(LogListener listener);
 ///                 the log of a crash survives the next start; or an empty path to drop it.
 /// \return Whether the file could be opened. If it couldn't, a warning is logged and messages go only to stderr.
 bool set_log_file(const std::filesystem::path& path, const std::filesystem::path& previous = {});
+
+/// Writes a debug message, see LogLevel::kDebug, formatted like std::format().
+template <typename... Args>
+void log_debug(std::format_string<Args...> format, Args&&... args) {
+    log_message(LogLevel::kDebug, std::format(format, std::forward<Args>(args)...));
+}
 
 /// Writes an info message, formatted like std::format().
 template <typename... Args>

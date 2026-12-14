@@ -182,6 +182,7 @@ add_library(manifold_core STATIC
     src/ui/ui_style.cpp
     src/util/asset_files.cpp
     src/util/asset_mapping.cpp
+    src/util/diagnostics.cpp
     src/util/frame_profile.cpp
     src/util/frame_times.cpp
     src/util/log.cpp
@@ -241,6 +242,22 @@ target_compile_definitions(manifold PRIVATE MANIFOLD_ASSETS_DIR="${CMAKE_SOURCE_
 # The game's own settings are read the same way: `settings.json` next to the executable, or else the one in the source
 # tree. The player's settings in the directory of the saves take priority over them.
 target_compile_definitions(manifold PRIVATE MANIFOLD_SETTINGS_FILE="${CMAKE_SOURCE_DIR}/settings.json")
+# The log starts with the game's version and commit, so that a log in a bug report tells which game wrote it. The
+# commit is that of when CMake last configured the build, with "-dirty" if files were changed then; a release is built
+# in a new build directory, so its commit is right. Without git, e.g. when built from an archive, it is "unknown".
+find_package(Git QUIET)
+set(MANIFOLD_COMMIT "unknown")
+if(Git_FOUND)
+    execute_process(COMMAND ${GIT_EXECUTABLE} describe --always --dirty
+        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+        OUTPUT_VARIABLE MANIFOLD_GIT_DESCRIBE OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET
+        RESULT_VARIABLE MANIFOLD_GIT_RESULT)
+    if(MANIFOLD_GIT_RESULT EQUAL 0 AND MANIFOLD_GIT_DESCRIBE)
+        set(MANIFOLD_COMMIT "${MANIFOLD_GIT_DESCRIBE}")
+    endif()
+endif()
+target_compile_definitions(manifold PRIVATE MANIFOLD_VERSION="${PROJECT_VERSION}"
+                                            MANIFOLD_COMMIT="${MANIFOLD_COMMIT}")
 # `cmake --install build --prefix DIR` makes a copy of the game that runs from anywhere: DIR/manifold and DIR/assets,
 # with the game manual, DEBUGGING.md, the game's settings and the licenses of the game and of the libraries built into
 # it. Releases are such copies.
@@ -303,6 +320,7 @@ if(MANIFOLD_BUILD_TESTS)
         tests/item_catalog_test.cpp
         tests/geometry_test.cpp
         tests/debug_layout_test.cpp
+        tests/diagnostics_test.cpp
         tests/frame_profile_test.cpp
         tests/frame_times_test.cpp
         tests/game_data_test.cpp
