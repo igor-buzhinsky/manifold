@@ -1677,16 +1677,19 @@ private:
 /// Logs the errors that OpenGL has reported since the last call, by their names, each kind when it first occurs and
 /// then now and then, see manifold::RepeatedProblems.
 ///
-/// The game's drawing makes no such errors, so one tells of a bug, of a driver that ran out of memory or of a lost
-/// context, after which nothing is drawn anymore.
+/// The game's drawing makes no such errors, so one tells of a bug or of a driver that ran out of memory. A reset of
+/// the driver may go unnoticed: the context doesn't ask to be told of it, see SDL_GL_CONTEXT_RESET_NOTIFICATION.
 void log_gl_errors(manifold::RepeatedProblems& problems) {
-    // A lost context reports its error forever, so only some are read per call.
+    // An error may never clear, e.g. that of a lost context, so the same one twice in a row ends the call, counted
+    // once, and only some errors are read per call.
     constexpr int kMaxErrors = 8;
+    GLenum previous = GL_NO_ERROR;
     for (int i = 0; i < kMaxErrors; ++i) {
         const GLenum error = glGetError();
-        if (error == GL_NO_ERROR) {
+        if (error == GL_NO_ERROR || error == previous) {
             return;
         }
+        previous = error;
         if (const std::optional<std::string> text =
                 problems.add(std::format("OpenGL error {}", manifold::gl_error_name(error)))) {
             manifold::log_error("{}", *text);
@@ -1961,6 +1964,10 @@ void run(const Options& options) {
     manifold::Console console;
     manifold::CommandQueue commands;
     manifold::add_game_commands(console, commands, game, state);
+    if (!options.commands.empty()) {
+        // Each option's commands start with a line break, see parse_options().
+        manifold::log_debug("Commands from the command line:{}", options.commands);
+    }
     commands.add(options.commands, true);
     manifold::TerminalInput terminal;
     manifold::DebugOverlay overlay(window);

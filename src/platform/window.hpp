@@ -64,6 +64,9 @@ public:
 
     /// Describes the window and its screen for the log: the sizes of the window and of its picture, whether it fills
     /// the screen, the screen's mode and scale, and the video driver of SDL.
+    ///
+    /// The sizes are those of now: right after the window was opened, they may still be those from before it filled
+    /// the screen, where that takes a while, as on Linux.
     std::string describe() const;
 
     /// Turns vsync on, as it is at first, or off, e.g. to measure how fast frames can be drawn. Does nothing if it is
