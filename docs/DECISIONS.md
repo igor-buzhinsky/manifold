@@ -150,7 +150,8 @@ Drawbacks:
 ## 2026-11-12: Torches as a mesh handle and a shader flame, with the nearest lights in a uniform buffer
 
 Status: **ACCEPTED**. Done in v0.2. Shadows followed in a separate change, which also stopped the light
-from moving with the flicker.
+from moving with the flicker. Since 2026-12-14, a flame faces the camera's position rather than turn with the view, see
+"Sprites of objects in the world face the camera's position".
 
 Decision: a torch is a static wall decoration made of two parts, and its light is one of a few dozen
 point lights that the CPU chooses each frame.
@@ -2338,11 +2339,12 @@ Drawbacks:
 Status: **ACCEPTED**.
 
 Decision: the sprites of objects that stand in the world face the camera's position, rather than lie parallel to the
-view, as monsters do since 2026-12-13: now also bags, and so should later props. A bag's quad turns around the
-vertical through its bottom to face the camera, and leans back about its bottom edge to face it from above, so that a
-bag at the player's feet leans far back, and one far away stands almost upright, wherever the camera looks; before, a
-bag leaned back by as much as the camera looked down. Monsters stay upright (`u_lean` in `kSpriteVertexShader` of
-`src/render/renderer.cpp`). Right below the camera, a bag lies flat. Short-lived effects, many and see-through, such as
+view, as monsters do since 2026-12-13: now also bags and the flames of torches, and so should later props. A bag's quad
+turns around the vertical through its bottom to face the camera, and leans back about its bottom edge to face it from
+above, so that a bag at the player's feet leans far back, and one far away stands almost upright, wherever the camera
+looks; before, a bag leaned back by as much as the camera looked down. Monsters stay upright (`u_lean` in
+`kSpriteVertexShader` of `src/render/renderer.cpp`), and so do flames, which turn only around the vertical
+(`kFlameVertexShader`). Right below the camera, a bag lies flat. Short-lived effects, many and see-through, such as
 smoke or sparks, may stay parallel to the view, where the difference doesn't show.
 
 Gains:
@@ -2360,8 +2362,8 @@ Rejected alternatives:
 
 Drawbacks:
 
-- Away from the middle of the view, bags are wider on the screen than before, up to about 1.6 times at its edges, and,
-  as the camera looks down, they tilt outwards on the screen, as the vertical edges of the walls there do; before, they
-  stood straight up on it.
+- Away from the middle of the view, bags and flames are wider on the screen than before, up to about 1.6 times at its
+  edges, and, as the camera looks down, they tilt outwards on the screen, as the vertical edges of the walls there do;
+  before, they stood straight up on it.
 - A bag almost right below the camera, such as one the player stands on, lies almost flat on the floor, its picture,
   made from the side, squashed; but looking down by 45°, the view reaches only about 0.3 m in front of the feet.
