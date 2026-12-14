@@ -5,9 +5,9 @@ bottom edge. They are PNG files with a transparent background, whose bottom edge
 as blocky as the walls, which have 64 pixels per metre. They are grouped by what they show:
 
 - `item_piles/`: the bags that show items lying on the floor, listed under `ITEM_PILE_SPRITES` of
-  `assets/asset_mapping.json`. The game uses the first. They are cropped to what they show, lean back as the camera
-  looks down, and the game scales them down to the texel density of the textures of levels (`bag_texels_per_metre` in
-  `data/constants.json`).
+  `assets/asset_mapping.json`. The game uses the first. They are cropped to what they show, turn and lean back to face
+  the camera's position, and the game scales them down to the texel density of the textures of levels
+  (`bag_texels_per_metre` in `data/constants.json`).
 - `monsters/`: the monsters, which stay upright, one pack for each type of monsters (skeleton, zombie). Each pack has a
   JSON file of its animations, listed under its type in `MONSTER_SPRITES` of `assets/asset_mapping.json`, which names
   the sprites of each animation as seen from each direction, and how long each is shown, see `MonsterSprites` in
