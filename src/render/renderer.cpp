@@ -434,7 +434,8 @@ void main() {
 }
 )glsl";
 
-/// Draws each flame as an upright quad that turns around the vertical to face the camera.
+/// Draws each flame as an upright quad that turns around the vertical through its bottom to face the camera's position,
+/// as sprites do, see kSpriteVertexShader.
 ///
 /// It is drawn instanced: one instance per flame, four vertices each, as a triangle strip.
 constexpr const char* kFlameVertexShader = R"glsl(
@@ -444,8 +445,9 @@ layout(location = 1) in float a_phase;
 layout(location = 2) in int a_flame;
 
 uniform mat4 u_view_projection;
-uniform vec3 u_right;  // Horizontal unit vector to the right of the camera.
-uniform vec2 u_size;   // Width and height of a flame, in metres.
+uniform vec3 u_right;   // Horizontal unit vector to the right of the camera, for a flame right below it.
+uniform vec3 u_camera;  // Where the camera is.
+uniform vec2 u_size;    // Width and height of a flame, in metres.
 uniform float u_cut_height;  // See DrawOptions::cut_height. Only used while GL_CLIP_DISTANCE0 is on.
 
 out vec3 v_position;
@@ -459,7 +461,13 @@ void main() {
     vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
     v_uv = corner;
     v_phase = a_phase;
-    vec3 position = a_bottom + u_right * ((corner.x - 0.5) * u_size.x) + vec3(0.0, 0.0, corner.y * u_size.y);
+    vec3 right = u_right;
+    vec2 to_camera = u_camera.xy - a_bottom.xy;
+    if (dot(to_camera, to_camera) > 1e-8) {
+        vec2 across = normalize(to_camera);
+        right = vec3(-across.y, across.x, 0.0);
+    }
+    vec3 position = a_bottom + right * ((corner.x - 0.5) * u_size.x) + vec3(0.0, 0.0, corner.y * u_size.y);
     v_position = position;
     gl_ClipDistance[0] = u_cut_height - position.z;
     gl_Position = u_view_projection * vec4(position, 1.0);
@@ -1494,12 +1502,13 @@ void Renderer::draw(const Camera& camera, const Lighting& lighting, const Viewpo
     draw_sprites(camera, view_projection, bags, monsters, lighting, options);
 
     if (flame_count_ > 0) {
-        // Flames turn to the camera only around the vertical, so they stay upright when looking up or down.
+        // Flames turn to the camera's position only around the vertical, so they stay upright when looking up or down.
         const glm::vec3 right{std::sin(camera.yaw), -std::cos(camera.yaw), 0.0f};
         use_with_water(flame_program_);
         glUniformMatrix4fv(glGetUniformLocation(flame_program_, "u_view_projection"), 1, GL_FALSE,
                            glm::value_ptr(view_projection));
         glUniform3fv(glGetUniformLocation(flame_program_, "u_right"), 1, glm::value_ptr(right));
+        glUniform3fv(glGetUniformLocation(flame_program_, "u_camera"), 1, glm::value_ptr(camera.position));
         glUniform1f(glGetUniformLocation(flame_program_, "u_time"), time);
         glUniform1f(glGetUniformLocation(flame_program_, "u_cut_height"), options.cut_height.value_or(0.0f));
         glBindVertexArray(flame_vertex_array_);
