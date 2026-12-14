@@ -1121,7 +1121,9 @@ Drawbacks:
 ## 2026-11-29: Dropped items in piles in front of the party, drawn as bags of four sizes
 
 Status: **ACCEPTED**. Done in v0.4. Since then, a drop also works while levitating or swimming with the feet on a floor.
-Since 2026-12-12, the player is 1.7 m tall, so looking down by 45° meets the floor 2.2 m from the eyes.
+Since 2026-12-12, the player is 1.7 m tall, so looking down by 45° meets the floor 2.2 m from the eyes. Since
+2026-12-14, a bag turns and leans back to face the camera's position rather than lie parallel to the view, see "Sprites
+of objects in the world face the camera's position".
 
 Decision: the Drop items button of the party's inventory shows the party's items next to those of a pile on the floor,
 where they are moved as into a chest. A drop puts its pile 0.4 m in front of the player, in the direction they face, on
@@ -2296,10 +2298,11 @@ Drawbacks:
 
 ## 2026-12-13: Each monster's sprite turns to the camera's position
 
-Status: **ACCEPTED**.
+Status: **ACCEPTED**. Since 2026-12-14, bags face the camera's position too, and `u_turn_to_camera` gave way to
+`u_lean`, see "Sprites of objects in the world face the camera's position".
 
 Decision: the quad of a monster's sprite turns around the vertical through its feet to face the camera's position,
-rather than lie parallel to the view, as the sprites of bags still do (`u_turn_to_camera` in `kSpriteVertexShader` of
+rather than lie parallel to the view, as the sprites of bags still did (`u_turn_to_camera` in `kSpriteVertexShader` of
 `src/render/renderer.cpp`). It is lit with its own normal, towards the camera, and the look of the 8 directions is chosen
 from the camera's position as before.
 
@@ -2329,3 +2332,36 @@ Drawbacks:
 - Away from the middle of the view, a monster's picture is wider on the screen than before, by 1 / cos of its angle
   from the middle, up to about 1.6 times at the edges of the view: it covers the same angle as in the middle, stretched
   by the perspective as the walls are, where a quad parallel to the view covered less.
+
+## 2026-12-14: Sprites of objects in the world face the camera's position
+
+Status: **ACCEPTED**.
+
+Decision: the sprites of objects that stand in the world face the camera's position, rather than lie parallel to the
+view, as monsters do since 2026-12-13: now also bags, and so should later props. A bag's quad turns around the
+vertical through its bottom to face the camera, and leans back about its bottom edge to face it from above, so that a
+bag at the player's feet leans far back, and one far away stands almost upright, wherever the camera looks; before, a
+bag leaned back by as much as the camera looked down. Monsters stay upright (`u_lean` in `kSpriteVertexShader` of
+`src/render/renderer.cpp`). Right below the camera, a bag lies flat. Short-lived effects, many and see-through, such as
+smoke or sparks, may stay parallel to the view, where the difference doesn't show.
+
+Gains:
+
+- One rule for objects: they keep still in the world as the camera turns in place, rather than swing around their
+  bottoms, and are as wide on the screen as solid objects in their place.
+- A bag next to a wall or a chest no longer swings into it as the camera turns.
+- How far a bag leans follows where it is seen from, not where the player looks, so a bag looked at from the corner of
+  the eye looks as it does when looked at.
+
+Rejected alternatives:
+
+- **Bags parallel to the view**, as before: they swung around their bottoms as the camera turned, unlike monsters.
+- **Bags that only turn, upright, as monsters do**: seen from above, they would be flattened.
+
+Drawbacks:
+
+- Away from the middle of the view, bags are wider on the screen than before, up to about 1.6 times at its edges, and,
+  as the camera looks down, they tilt outwards on the screen, as the vertical edges of the walls there do; before, they
+  stood straight up on it.
+- A bag almost right below the camera, such as one the player stands on, lies almost flat on the floor, its picture,
+  made from the side, squashed; but looking down by 45°, the view reaches only about 0.3 m in front of the feet.

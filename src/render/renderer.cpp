@@ -255,12 +255,14 @@ void main() {
 }
 )glsl";
 
-/// Draws each sprite, e.g. the bag of a pile of items (see BagView), as a quad that stands on its bottom edge. A bag's
-/// quad is parallel to the picture's plane: it turns around the vertical with the view, and leans back as the camera
-/// looks down, so that an object on the floor seen from above isn't flattened, as an upright quad would be. Monsters
-/// stay upright, as u_up says, and each turns to the camera's position rather than lie parallel to the view, see
-/// u_turn_to_camera. The picture, one layer of an array texture, is fitted into a square of the sprite's size, as wide
-/// as the sprite's aspect says.
+/// Draws each sprite, e.g. the bag of a pile of items (see BagView), as a quad that stands on its bottom edge and turns
+/// around the vertical through it to face the camera's position, rather than lie parallel to the view. A wide picture
+/// parallel to the view, such as a monster's swinging sword, would reach through a door or a wall in front of the
+/// sprite where the camera looks past them at an angle, and would swing around its bottom as the camera turns in
+/// place, while one that faces the camera stays behind them, as its bottom does, and keeps still. A bag also leans
+/// back, about its bottom edge, to face the camera from above, see u_lean, so that an object on the floor seen from
+/// above isn't flattened, as an upright quad would be; monsters stay upright. The picture, one layer of an array
+/// texture, is fitted into a square of the sprite's size, as wide as the sprite's aspect says.
 ///
 /// It is drawn instanced: one instance per sprite, four vertices each, as a triangle strip.
 constexpr const char* kSpriteVertexShader = R"glsl(
@@ -272,17 +274,10 @@ layout(location = 3) in float a_white;   // 1 to draw the sprite all white, see 
 layout(location = 4) in float a_layer;   // The layer of the texture that holds the sprite's picture.
 
 uniform mat4 u_view_projection;
-// Horizontal unit vector to the right of the camera, and unit vector towards the camera, against the direction it
-// looks: the plane of a sprite that doesn't turn to the camera, see u_turn_to_camera, or of one right below it.
-uniform vec3 u_right;
-uniform vec3 u_normal;
-uniform vec3 u_up;           // Unit vector along which the sprite stands.
-uniform vec3 u_camera;       // Where the camera is.
-// Whether each sprite turns around the vertical through its bottom to face u_camera, rather than lie in a plane
-// parallel to the view along u_right. A wide picture parallel to the view, such as a monster's swinging sword, would
-// reach through a door or a wall in front of the sprite where the camera looks past them at an angle, while one that
-// faces the camera stays behind them, as its bottom does.
-uniform bool u_turn_to_camera;
+uniform vec3 u_right;   // Horizontal unit vector to the right of the camera, for a sprite right below it.
+uniform vec3 u_camera;  // Where the camera is.
+// Whether each sprite leans back to face u_camera, or stays upright.
+uniform bool u_lean;
 uniform float u_cut_height;  // See DrawOptions::cut_height. Only used while GL_CLIP_DISTANCE0 is on.
 
 out vec3 v_position;
@@ -299,15 +294,20 @@ void main() {
     vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
     // The rows of the picture are uploaded from the top down, so v grows downwards.
     v_uv = vec2(corner.x, 1.0 - corner.y);
+    // Right below the camera, the sprite's sides follow the view.
+    vec3 to_camera = u_camera - a_bottom;
     vec3 right = u_right;
-    v_normal = u_normal;
-    vec2 to_camera = u_camera.xy - a_bottom.xy;
-    // Right above the sprite, it keeps the plane of the view.
-    if (u_turn_to_camera && dot(to_camera, to_camera) > 1e-8) {
-        v_normal = vec3(normalize(to_camera), 0.0);
-        right = vec3(-v_normal.y, v_normal.x, 0.0);
+    if (dot(to_camera.xy, to_camera.xy) > 1e-8) {
+        vec2 across = normalize(to_camera.xy);
+        right = vec3(-across.y, across.x, 0.0);
     }
-    v_position = a_bottom + right * ((corner.x - 0.5) * extent.x) + u_up * (corner.y * extent.y);
+    // Unit vector towards the camera, for the lighting.
+    v_normal = vec3(right.y, -right.x, 0.0);
+    if (u_lean && dot(to_camera, to_camera) > 1e-8) {
+        v_normal = normalize(to_camera);
+    }
+    vec3 up = cross(v_normal, right);
+    v_position = a_bottom + right * ((corner.x - 0.5) * extent.x) + up * (corner.y * extent.y);
     gl_ClipDistance[0] = u_cut_height - v_position.z;
     gl_Position = u_view_projection * vec4(v_position, 1.0);
 }
@@ -1270,14 +1270,13 @@ void Renderer::draw_sprites(const Camera& camera, const glm::mat4& view_projecti
     if ((bags.empty() || bag_textures_.empty()) && monsters.empty()) {
         return;
     }
-    // Parallel to the view, for the sprites that don't turn to the camera, see kSpriteVertexShader.
+    // For a sprite right below the camera, see kSpriteVertexShader.
     const glm::vec3 right{std::sin(camera.yaw), -std::cos(camera.yaw), 0.0f};
     use_with_water(sprite_program_);
     glUniformMatrix4fv(glGetUniformLocation(sprite_program_, "u_view_projection"), 1, GL_FALSE,
                        glm::value_ptr(view_projection));
     glUniform3fv(glGetUniformLocation(sprite_program_, "u_right"), 1, glm::value_ptr(right));
     glUniform3fv(glGetUniformLocation(sprite_program_, "u_camera"), 1, glm::value_ptr(camera.position));
-    glUniform1i(glGetUniformLocation(sprite_program_, "u_turn_to_camera"), 0);
     glUniform3fv(glGetUniformLocation(sprite_program_, "u_ambient"), 1, glm::value_ptr(lighting.ambient));
     glUniform1i(glGetUniformLocation(sprite_program_, "u_lighting"), options.lighting ? 1 : 0);
     glUniform1f(glGetUniformLocation(sprite_program_, "u_shadow_bias"), options.shadow_bias);
@@ -1291,11 +1290,8 @@ void Renderer::draw_sprites(const Camera& camera, const glm::mat4& view_projecti
                      GL_STREAM_DRAW);
         glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, static_cast<GLsizei>(instances.size()));
     };
-    // Bags lean back with the view.
-    const glm::vec3 normal = -camera.forward();
-    const glm::vec3 up = glm::cross(right, camera.forward());
-    glUniform3fv(glGetUniformLocation(sprite_program_, "u_normal"), 1, glm::value_ptr(normal));
-    glUniform3fv(glGetUniformLocation(sprite_program_, "u_up"), 1, glm::value_ptr(up));
+    // Bags lean back to face the camera.
+    glUniform1i(glGetUniformLocation(sprite_program_, "u_lean"), 1);
     // The bags of each size have a picture of their own, made for their size, so they are drawn by size.
     for (std::size_t size = 0; size < bag_textures_.size(); ++size) {
         std::vector<SpriteInstance> instances;
@@ -1312,13 +1308,9 @@ void Renderer::draw_sprites(const Camera& camera, const glm::mat4& view_projecti
             draw(bag_textures_[size], instances);
         }
     }
-    // Monsters stand upright, so they turn to the camera around the vertical.
+    // Monsters stand upright, so they turn to the camera around the vertical only.
     if (!monsters.empty()) {
-        const glm::vec3 upright{0.0f, 0.0f, 1.0f};
-        const glm::vec3 facing = glm::cross(right, upright);
-        glUniform3fv(glGetUniformLocation(sprite_program_, "u_normal"), 1, glm::value_ptr(facing));
-        glUniform3fv(glGetUniformLocation(sprite_program_, "u_up"), 1, glm::value_ptr(upright));
-        glUniform1i(glGetUniformLocation(sprite_program_, "u_turn_to_camera"), 1);
+        glUniform1i(glGetUniformLocation(sprite_program_, "u_lean"), 0);
         // Each type of monsters has its own pictures, so they are drawn by type.
         std::vector<Monster> of_type;
         for (std::size_t type = 0; type < monster_textures_.size(); ++type) {
