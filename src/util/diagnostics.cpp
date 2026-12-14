@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace manifold {
 
@@ -12,7 +13,11 @@ std::optional<std::string> RepeatedProblems::add(std::string_view problem) {
     auto found = counts_.find(problem);
     if (found == counts_.end()) {
         if (counts_.size() >= kMaxProblems) {
-            return std::nullopt;
+            if (std::exchange(full_, true)) {
+                return std::nullopt;
+            }
+            return std::format("{}, and further kinds of problems aren't logged, after {} kinds", problem,
+                               kMaxProblems);
         }
         counts_.emplace(std::string(problem), 1);
         return std::string(problem);

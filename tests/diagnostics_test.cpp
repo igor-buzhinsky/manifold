@@ -40,8 +40,10 @@ TEST(RepeatedProblemsTest, IgnoresNewProblemsAfterTheLimit) {
         const std::string problem = std::format("problem {}", i);
         EXPECT_EQ(problems.add(problem), problem);
     }
+    // The log tells once that it leaves problems out.
+    EXPECT_EQ(problems.add("one more"), "one more, and further kinds of problems aren't logged, after 64 kinds");
     EXPECT_EQ(problems.add("one more"), std::nullopt);
-    EXPECT_EQ(problems.add("one more"), std::nullopt);
+    EXPECT_EQ(problems.add("another"), std::nullopt);
     // Those already counted still are.
     for (int count = 2; count < 10; ++count) {
         EXPECT_EQ(problems.add("problem 0"), std::nullopt);

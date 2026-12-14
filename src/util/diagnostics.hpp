@@ -18,8 +18,9 @@ public:
     ///
     /// \param problem What happened. Occurrences with the same text are the same problem.
     /// \return The text to log: `problem` at its 1st occurrence, and `problem` with the count at the 10th, the 100th
-    ///         and so on. Nothing for the other occurrences, and for the first occurrence of a problem after
-    ///         kMaxProblems others, which aren't counted.
+    ///         and so on. Nothing for the other occurrences. A problem that comes after kMaxProblems others isn't
+    ///         counted: the first such gives a text that says that further problems aren't logged, the later ones
+    ///         nothing.
     std::optional<std::string> add(std::string_view problem);
 
     /// How many problems with different texts are counted, so that texts that keep changing don't take more and more
@@ -28,6 +29,7 @@ public:
 
 private:
     std::map<std::string, std::uint64_t, std::less<>> counts_;  ///< How often each problem occurred.
+    bool full_ = false;                                         ///< Whether a problem came that wasn't counted.
 };
 
 /// The name of an error code of glGetError(), e.g. "GL_OUT_OF_MEMORY", or its number in hex if it has none.

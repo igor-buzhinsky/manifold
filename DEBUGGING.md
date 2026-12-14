@@ -113,19 +113,21 @@ every message, so it holds everything up to a crash. When the game starts, also 
 previous run is kept as `manifold.old.log`, so that the log of a crash survives one more start.
 
 The log is what a bug report needs, with a save if there is one. It starts with the game's version and commit, the
-platform, and the date and time in UTC. In the file, each message starts with the seconds since then, e.g.
+platform, and the date and time in UTC. The commit is that of when CMake last configured the build, so it is right for
+a release, which is built in a new build directory, but may be an older one in a build directory used for a while. In the file, each message starts with the seconds since then, e.g.
 `[   12.345] [info] ...`. Besides what the console window shows, the file and stderr have `[debug]` messages that
 tell how the run went:
 
 - the events of the window, the screens and the keyboard layout, e.g. `Window lost the focus`;
-- the console window being opened and closed, and the commands typed into it or into the terminal;
+- the console window being opened and closed, and the commands given with `--exec` or typed into the console window
+  or the terminal;
 - frames that took a second or longer, with what the time went into, e.g.
   `Slow frame 1234: 2.50 s (update 0.01, draw 0.02, showing 2.46, events 0.01)`. Loading a level may make one too.
 
 If the picture freezes while the game goes on, look for these errors, each logged when it first occurs and again at
 its 10th, 100th, ... occurrence: `Can't show the frame: ...`, when the frame that was drawn can't be shown, and
-`OpenGL error ...`, which is checked once per frame, e.g. `GL_OUT_OF_MEMORY`, or `GL_CONTEXT_LOST` after the graphics
-driver was reset.
+`OpenGL error ...`, which is checked once per frame, e.g. `GL_OUT_OF_MEMORY`. A reset of the graphics driver may
+leave neither: the game doesn't ask OpenGL to report it.
 
 Keys of the console window:
 
