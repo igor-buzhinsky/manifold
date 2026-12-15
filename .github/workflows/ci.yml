@@ -233,10 +233,16 @@ jobs:
           cmake --install build --prefix "$name"
           cmake -E tar cf "$name.zip" --format=zip "$name"
           echo "archive=$name.zip" >> "$GITHUB_OUTPUT"
+          # The debug information of manifold.exe, which the build moves out of it. It isn't part of the archive, but
+          # of the release, since it turns the stacks in the log of a crash into functions and lines.
+          cp build/manifold.debug "$name.debug"
+          echo "debug=$name.debug" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
           name: windows-archive
-          path: ${{ steps.package.outputs.archive }}
+          path: |
+            ${{ steps.package.outputs.archive }}
+            ${{ steps.package.outputs.debug }}
           if-no-files-found: error
           # The release keeps its own copy, but a re-run of only the release job needs this one; GitHub allows
           # re-runs for 30 days.
@@ -312,12 +318,19 @@ jobs:
             - **Windows x86_64** (`.zip`): run `manifold.exe` in its directory. It isn't signed, so Windows may warn
             about an unknown publisher: choose "More info", then "Run anyway". The game writes its log to
             `%APPDATA%\manifold\manifold.log`, next to its saves.
-        # The Windows archive is the one file that release-windows passed on, whatever its name.
+        # The Windows archive is the one .zip file that release-windows passed on, whatever its name, and the debug
+        # information of its executable the one .debug file.
         run: |
           windows_archives=(windows/*.zip)
           if [ "${#windows_archives[@]}" -ne 1 ] || [ ! -f "${windows_archives[0]}" ]; then
             echo "::error::Expected one Windows archive, found: ${windows_archives[*]}"
             exit 1
           fi
-          gh release create "$TAG" "$ARCHIVE" "${windows_archives[0]}" --repo "$GITHUB_REPOSITORY" --verify-tag \
+          windows_debug=(windows/*.debug)
+          if [ "${#windows_debug[@]}" -ne 1 ] || [ ! -f "${windows_debug[0]}" ]; then
+            echo "::error::Expected one file of Windows debug information, found: ${windows_debug[*]}"
+            exit 1
+          fi
+          gh release create "$TAG" "$ARCHIVE" "${windows_archives[0]}" "${windows_debug[0]}" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
             --draft --title "Manifold $VERSION" --notes "$NOTES" --generate-notes

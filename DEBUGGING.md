@@ -114,9 +114,9 @@ previous run is kept as `manifold.old.log`, so that the log of a crash survives 
 
 The log is what a bug report needs, with a save if there is one. It starts with the game's version and commit, the
 platform, and the date and time in UTC. The commit is that of when CMake last configured the build, so it is right for
-a release, which is built in a new build directory, but may be an older one in a build directory used for a while. In the file, each message starts with the seconds since then, e.g.
-`[   12.345] [info] ...`. Besides what the console window shows, the file and stderr have `[debug]` messages that
-tell how the run went:
+a release, which is built in a new build directory, but may be an older one in a build directory used for a while. In
+the file, each message starts with the seconds since then, e.g. `[   12.345] [info] ...`. Besides what the console
+window shows, the file and stderr have `[debug]` messages that tell how the run went:
 
 - the events of the window, the screens and the keyboard layout, e.g. `Window lost the focus`;
 - the console window being opened and closed, and the commands given with `--exec` or typed into the console window
@@ -126,8 +126,36 @@ tell how the run went:
 
 If the picture freezes while the game goes on, look for these errors, each logged when it first occurs and again at
 its 10th, 100th, ... occurrence: `Can't show the frame: ...`, when the frame that was drawn can't be shown, and
-`OpenGL error ...`, which is checked once per frame, e.g. `GL_OUT_OF_MEMORY`. A reset of the graphics driver may
-leave neither: the game doesn't ask OpenGL to report it.
+`OpenGL error ...`, which is checked once per frame, e.g. `GL_OUT_OF_MEMORY`.
+
+When the graphics driver is reset, e.g. after it crashed or was updated, everything that OpenGL held is lost and
+nothing more can be drawn. The game asks OpenGL to tell of that, and the log says at the start whether the driver does
+(`OpenGL tells when the graphics driver is reset`, or `doesn't tell`). If it tells of a reset, the game saves as when
+it is quit and stops with an error that says so, on Windows in a message box.
+
+If the main loop gets no further for 5 seconds, a warning tells what it was doing, `Main loop: Stuck for 5.0 s in:
+draw` (or `update`, `showing the frame`, `events`), on Windows with the stack of the main thread, and another when it
+goes on. On Windows, dragging the window holds the loop up in `events`. The console window doesn't show these.
+
+### Crashes
+
+An exception that nothing catches is logged with its message before the game ends: `The game ends by a bug: ...`. On
+Windows, so is a crash, with its kind and the address it read or wrote, e.g.
+`The game crashed: access violation (0xC0000005), writing 0x0000000000000008`; a minidump of it is written to
+`manifold.dmp` next to the log, replacing that of an earlier crash; and a message box tells the player. On Linux, a
+crash is left to the system and its core dumps.
+
+On Windows, these reports and that of a stuck main loop come with a stack: where the thread was, then its callers,
+each as a file and an offset in it, e.g. `manifold.exe+0x1a2b3c`. The Windows build moves its debug information into
+`manifold.debug`, next to `manifold.exe` in the build directory, which isn't part of a copy of the game; a release has
+it as a file of its own. With the `manifold.debug` of the same build as the game that wrote the log, this prints the
+log with the function, file and line after each frame of `manifold.exe`:
+
+```sh
+scripts/symbolize_log.py manifold.log build-windows/manifold.debug
+```
+
+To try these reports, see the `fail` command below.
 
 Keys of the console window:
 
@@ -199,6 +227,7 @@ are. Keys that a US keyboard lacks, such as the one left of Z on European keyboa
 | `menu start\|game\|help\|close` | Show the start menu (the one with a save if there is one), the game menu, or the quick help over the game menu (see Menus in [GAME_MANUAL.md](GAME_MANUAL.md#menus)) instead of the open menus, or close them. The commands after it run in the next frame, when the menu is open, so that a screenshot shows it. The game is paused while a menu is open, but commands still run. While the whole party is dead, the Game over menu opens again after `close` |
 | `screenshot FILE [WIDTH HEIGHT]` | Save the view as a PNG file after this frame, by default as large as the window, in full screen the whole screen in its pixels, with black bars if it isn't 16:9. The commands after it run in the next frame, so they don't change the picture. The game goes on for that frame, as with `wait 1`. Other sizes keep the 16:9 view, with black bars |
 | `wait FRAMES` | Run the next commands this many frames later: with 1 in the next frame. E.g. to let the player fall |
+| `fail crash\|terminate\|reset\|hang SECONDS` | Make the game fail, to try how it reports that, see [Crashes](#crashes): crash by writing to memory that isn't there; end by an exception that nothing catches; act as if the graphics driver was reset; or stop the main loop for SECONDS, at most 3600 |
 | `quit` | Quit the game after this frame, without running the commands after it |
 
 Commands that take `[on|off]` toggle the setting when run without it, and log the new state. Numbers may

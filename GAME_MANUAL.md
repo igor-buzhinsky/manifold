@@ -327,7 +327,7 @@ chest holds more items than a wooden one on average, and more valuable ones.
 
 The game keeps two saves, both in the game's data directory: `$XDG_DATA_HOME/manifold/` on Linux, by default
 `~/.local/share/manifold/`, and `%APPDATA%\manifold\` on Windows. Its log, `manifold.log`, and the log of the previous
-run, `manifold.old.log`, are there too.
+run, `manifold.old.log`, are there too, and on Windows `manifold.dmp` after a crash: a bug report needs these files.
 
 - `save.json` holds the game as it was when it was last saved: when a level starts, every 10 seconds of play (see
   `autosave` and `autosave_interval` in Settings above) and when the game quits, by Exit game, Ctrl+Q or closing the

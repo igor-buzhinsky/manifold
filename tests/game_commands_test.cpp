@@ -304,6 +304,32 @@ TEST(GameCommandsTest, ScreenshotRejectsWrongSizes) {
     EXPECT_TRUE(fixture.state.screenshots.empty());
 }
 
+TEST(GameCommandsTest, FailAsksForAFailure) {
+    Fixture fixture;
+    EXPECT_FALSE(fixture.state.failure);
+    using Kind = FailureRequest::Kind;
+    fixture.queue.add("fail crash", true);
+    fixture.queue.run_frame(fixture.console);
+    EXPECT_EQ(fixture.state.failure, FailureRequest{.kind = Kind::kCrash});
+    fixture.queue.add("fail terminate", true);
+    fixture.queue.run_frame(fixture.console);
+    EXPECT_EQ(fixture.state.failure, FailureRequest{.kind = Kind::kTerminate});
+    fixture.queue.add("fail reset", true);
+    fixture.queue.run_frame(fixture.console);
+    EXPECT_EQ(fixture.state.failure, FailureRequest{.kind = Kind::kGraphicsReset});
+    fixture.queue.add("fail hang 2.5", true);
+    fixture.queue.run_frame(fixture.console);
+    EXPECT_EQ(fixture.state.failure, (FailureRequest{.kind = Kind::kHang, .seconds = 2.5f}));
+
+    fixture.state.failure.reset();
+    for (const char* command :
+         {"fail", "fail burn", "fail crash now", "fail hang", "fail hang -1", "fail hang 4000", "fail hang x"}) {
+        fixture.queue.add(command, true);
+        EXPECT_THROW(fixture.queue.run_frame(fixture.console), CommandError) << command;
+    }
+    EXPECT_FALSE(fixture.state.failure);
+}
+
 TEST(GameCommandsTest, WaitDelaysTheNextCommandsAndQuitAsksToQuit) {
     Fixture fixture;
     fixture.queue.add("wait 1; quit; arrow on", true);

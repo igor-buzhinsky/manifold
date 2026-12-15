@@ -6,6 +6,7 @@
 #include <fstream>
 #include <ios>
 #include <iostream>
+#include <mutex>
 #include <string_view>
 #include <system_error>
 #include <utility>
@@ -52,6 +53,9 @@ std::chrono::steady_clock::time_point& log_file_start() {
 }  // namespace
 
 void log_message(LogLevel level, std::string_view message) {
+    // One message at a time, so that those of two threads don't mix.
+    static std::mutex mutex;
+    const std::scoped_lock lock(mutex);
     std::cerr << level_prefix(level) << message << '\n';
     if (std::ofstream& file = log_file(); file.is_open()) {
         const std::chrono::duration<double> time = std::chrono::steady_clock::now() - log_file_start();

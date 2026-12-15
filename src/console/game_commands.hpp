@@ -66,6 +66,22 @@ enum class MenuRequest : std::uint8_t {
     kClose,  ///< No menu.
 };
 
+/// A failure that the `fail` command asks the main loop to make, to try how the game reports it, see
+/// ConsoleState::failure.
+struct FailureRequest {
+    /// What fails.
+    enum class Kind : std::uint8_t {
+        kCrash,          ///< The game reads memory that it mustn't, as a bug with a pointer does.
+        kTerminate,      ///< An exception that nothing catches ends the game.
+        kHang,           ///< The main loop stops for `seconds`.
+        kGraphicsReset,  ///< The game acts as if the graphics driver was reset.
+    };
+    Kind kind = Kind::kCrash;
+    float seconds = 0.0f;  ///< How long a hang lasts.
+
+    bool operator==(const FailureRequest&) const = default;
+};
+
 /// Which inventory the `open` command or the inventory key (I) asks the main loop to show, see ConsoleState::inventory.
 struct InventoryRequest {
     // Without the initializers, GCC warns about requests that leave them out, such as `{.drop = true}`.
@@ -85,8 +101,10 @@ struct ConsoleState {
     ViewSettings view;                           ///< How the game is shown.
     std::vector<ScreenshotRequest> screenshots;  ///< To take after this frame is drawn, in order.
     bool quit = false;                           ///< Whether to quit after this frame.
-    bool debug_overlay = false;                  ///< Whether the debug overlay is shown.
-    bool vsync = true;                           ///< Whether showing a frame waits for the screen.
+    /// The failure to make in this frame, as the `fail` command asks, or nothing.
+    std::optional<FailureRequest> failure;
+    bool debug_overlay = false;  ///< Whether the debug overlay is shown.
+    bool vsync = true;           ///< Whether showing a frame waits for the screen.
     /// For how many frames to measure the phases of frames, as the `profile` command asks, or nothing. The main loop
     /// starts the profile right after running the commands, so it measures their frame too, and resets this.
     std::optional<int> profile;

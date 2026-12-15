@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_video.h>
 
 #include "render/viewport.hpp"
@@ -22,6 +23,9 @@ class Window {
 public:
     /// Opens a window that can't be resized, or one that fills the screen, makes its OpenGL context current with
     /// vsync on (or logs a warning if that fails), and loads the OpenGL functions.
+    ///
+    /// The context is asked to tell when the graphics driver was reset, see graphics_reset(), which not every driver
+    /// can; the log says whether this one does.
     ///
     /// \param title      Text in the title bar.
     /// \param width      Width in screen units, which may differ from pixels on high-DPI screens.
@@ -62,6 +66,13 @@ public:
     /// \return Whether it worked. If it didn't, SDL_GetError() tells why, and the screen keeps its picture.
     [[nodiscard]] bool swap_buffers();
 
+    /// Whether the graphics driver was reset since the context was made, e.g. after it crashed or was updated, or the
+    /// computer changed its graphics card. Everything that OpenGL held is then lost, and it draws nothing more with
+    /// this context, so the game can only stop.
+    ///
+    /// Always false with a driver that doesn't tell, see the constructor. Cheap enough to call every frame.
+    bool graphics_reset() const;
+
     /// Describes the window and its screen for the log: the sizes of the window and of its picture, whether it fills
     /// the screen, the screen's mode and scale, and the video driver of SDL.
     ///
@@ -85,6 +96,8 @@ private:
     SDL_Window* window_ = nullptr;
     SDL_GLContext context_ = nullptr;
     bool vsync_ = true;
+    /// glGetGraphicsResetStatus of the context, or null if the driver doesn't tell of resets.
+    SDL_FunctionPointer reset_status_ = nullptr;
 };
 
 }  // namespace manifold

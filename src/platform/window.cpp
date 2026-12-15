@@ -3,11 +3,13 @@
 #include <format>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_video.h>
 #include <glad/gl.h>
 
@@ -34,6 +36,54 @@ std::string gl_string(GLenum name) {
     return result;
 }
 
+// Of OpenGL 4.5 and of the extensions GL_KHR_robustness and GL_ARB_robustness, which the headers of OpenGL 4.1 lack.
+constexpr GLenum kResetNotificationStrategy = 0x8256;  // GL_RESET_NOTIFICATION_STRATEGY
+constexpr GLint kLoseContextOnReset = 0x8252;          // GL_LOSE_CONTEXT_ON_RESET
+
+/// glGetGraphicsResetStatus(), which gives GL_NO_ERROR until the driver was reset.
+using ResetStatusFunction = GLenum(GLAD_API_PTR*)();
+
+/// Whether the context has the extension `name`.
+bool has_gl_extension(std::string_view name) {
+    GLint count = 0;
+    glGetIntegerv(GL_NUM_EXTENSIONS, &count);
+    for (GLint i = 0; i < count; ++i) {
+        const GLubyte* extension = glGetStringi(GL_EXTENSIONS, static_cast<GLuint>(i));
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): OpenGL gives text as unsigned bytes.
+        if (extension != nullptr && name == reinterpret_cast<const char*>(extension)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// The function that tells whether the driver was reset, if the current context loses its state on a reset and tells
+/// of it, as the window asks, or null.
+///
+/// \param version The context's version, as gladLoadGL() gives it.
+SDL_FunctionPointer find_reset_status(int version) {
+    const bool core =
+        GLAD_VERSION_MAJOR(version) > 4 || (GLAD_VERSION_MAJOR(version) == 4 && GLAD_VERSION_MINOR(version) >= 5);
+    const bool khr = has_gl_extension("GL_KHR_robustness");
+    const bool arb = has_gl_extension("GL_ARB_robustness");
+    if (!core && !khr && !arb) {
+        return nullptr;
+    }
+    GLint strategy = 0;
+    glGetIntegerv(kResetNotificationStrategy, &strategy);
+    if (strategy != kLoseContextOnReset) {
+        return nullptr;
+    }
+    SDL_FunctionPointer function = nullptr;
+    if (core || khr) {
+        function = SDL_GL_GetProcAddress("glGetGraphicsResetStatus");
+    }
+    if (function == nullptr && arb) {
+        function = SDL_GL_GetProcAddress("glGetGraphicsResetStatusARB");
+    }
+    return function;
+}
+
 }  // namespace
 
 Window::Window(const std::string& title, int width, int height, bool fullscreen) {
@@ -48,6 +98,9 @@ Window::Window(const std::string& title, int width, int height, bool fullscreen)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+    // So that a reset of the graphics driver can be noticed, see graphics_reset(). SDL leaves this out where the
+    // driver can't do it.
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_RESET_NOTIFICATION, SDL_GL_CONTEXT_RESET_LOSE_CONTEXT);
 
     // Without a fullscreen mode set, SDL fills the screen at the desktop's resolution. A full-screen picture is drawn
     // in the screen's pixels, also where the desktop is scaled; the black bars come from fit_viewport().
@@ -60,6 +113,15 @@ Window::Window(const std::string& title, int width, int height, bool fullscreen)
         throw std::runtime_error(error);
     }
     context_ = SDL_GL_CreateContext(window_);
+    if (context_ == nullptr) {
+        // In case a driver refuses a context that tells of resets: one without is as good for playing.
+        const std::string error = SDL_GetError();
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_RESET_NOTIFICATION, SDL_GL_CONTEXT_RESET_NO_NOTIFICATION);
+        context_ = SDL_GL_CreateContext(window_);
+        if (context_ != nullptr) {
+            log_warning("Made the OpenGL context without notifications of driver resets, since with them: {}", error);
+        }
+    }
     if (context_ == nullptr) {
         const std::string error = sdl_error(
             std::format("SDL_GL_CreateContext failed (OpenGL {}.{} core is needed)", kGlMajorVersion, kGlMinorVersion));
@@ -86,6 +148,8 @@ Window::Window(const std::string& title, int width, int height, bool fullscreen)
         log_warning("Turning vsync on failed: {}", SDL_GetError());
     }
     log_info("OpenGL {}, {}, {}", gl_string(GL_VERSION), gl_string(GL_RENDERER), gl_string(GL_VENDOR));
+    reset_status_ = find_reset_status(version);
+    log_info("OpenGL {} when the graphics driver is reset", reset_status_ != nullptr ? "tells" : "doesn't tell");
     log_info("{}", describe());
 }
 
@@ -119,6 +183,14 @@ PixelSize Window::framebuffer_size() const {
     PixelSize size;
     SDL_GetWindowSizeInPixels(window_, &size.width, &size.height);
     return size;
+}
+
+bool Window::graphics_reset() const {
+    if (reset_status_ == nullptr) {
+        return false;
+    }
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): SDL gives OpenGL functions as plain pointers.
+    return reinterpret_cast<ResetStatusFunction>(reset_status_)() != GL_NO_ERROR;
 }
 
 bool Window::swap_buffers() { return SDL_GL_SwapWindow(window_); }
