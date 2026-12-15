@@ -1,11 +1,14 @@
 #include "util/log.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -75,6 +78,57 @@ TEST(LogTest, LogFileGetsMessagesUntilClosed) {
     log_info("not in the file");
     testing::internal::GetCapturedStderr();
     EXPECT_EQ(without_times(read_text_file(file)), "[info] first\n[error] second 2\n");
+    std::filesystem::remove_all(dir);
+}
+
+TEST(LogTest, MessagesOfSeveralThreadsStayWhole) {
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "manifold_LogTest_threads";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const std::filesystem::path file = dir / "manifold.log";
+    constexpr int kThreads = 4;
+    constexpr int kMessages = 200;
+    std::atomic<int> heard = 0;
+    set_log_listener([&heard](LogLevel, std::string_view) { ++heard; });
+    testing::internal::CaptureStderr();
+    ASSERT_TRUE(set_log_file(file));
+    {
+        std::vector<std::thread> threads;
+        threads.reserve(kThreads);
+        for (int thread = 0; thread < kThreads; ++thread) {
+            threads.emplace_back([thread] {
+                for (int i = 0; i < kMessages; ++i) {
+                    log_info("thread {} says {} and goes on", thread, i);
+                }
+            });
+        }
+        for (std::thread& thread : threads) {
+            thread.join();
+        }
+    }
+    set_log_file({});
+    set_log_listener({});
+    testing::internal::GetCapturedStderr();
+    EXPECT_EQ(heard, kThreads * kMessages);
+    // Every line is one whole message, and each thread's messages are in its order.
+    std::vector<int> next(kThreads, 0);
+    std::istringstream lines(without_times(read_text_file(file)));
+    int count = 0;
+    for (std::string line; std::getline(lines, line); ++count) {
+        int thread = -1;
+        int message = -1;
+        std::string says;
+        std::string rest;
+        std::istringstream words(line);
+        std::string level;
+        std::string word;
+        words >> level >> word >> thread >> says >> message;
+        std::getline(words, rest);
+        ASSERT_TRUE(level == "[info]" && word == "thread" && says == "says" && rest == " and goes on") << line;
+        ASSERT_TRUE(thread >= 0 && thread < kThreads) << line;
+        EXPECT_EQ(message, next[static_cast<std::size_t>(thread)]++) << line;
+    }
+    EXPECT_EQ(count, kThreads * kMessages);
     std::filesystem::remove_all(dir);
 }
 

@@ -109,6 +109,39 @@ jobs:
       - name: Movement simulation
         run: ./build/manifold_sim
 
+  # Builds with ThreadSanitizer (MANIFOLD_SANITIZE_THREADS), which can't be combined with the sanitizers above, and runs
+  # the tests and the movement simulation, for data races between the game's threads: those that build the tiles of
+  # navigation meshes, which every level of the simulation starts, and the watchdog and the log, which the tests use
+  # from several threads. A race is reported with the stacks of both threads, and makes its test or the simulation
+  # fail when it ends. The game itself isn't run: there is no display, and the system libraries that open a window
+  # aren't built with ThreadSanitizer, so it reports their threads.
+  thread-sanitizer:
+    name: Build and test with ThreadSanitizer
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      CC: clang-21
+      CXX: clang++-21
+      # As in build-and-test: keeps Clang on the libstdc++ of GCC 15.
+      CFLAGS: --gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/15
+      CXXFLAGS: --gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/15
+      TSAN_OPTIONS: second_deadlock_stack=1  # Both stacks of a lock order that may deadlock.
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false  # No step pushes, so the token needn't stay in .git/config.
+      - name: Install packages and configure
+        uses: ./.github/actions/prepare
+        with:
+          packages: ${{ env.APT_PACKAGES }} clang-21
+          cmake-args: -DMANIFOLD_WARNINGS_AS_ERRORS=ON -DMANIFOLD_SANITIZE_THREADS=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+      - name: Movement simulation
+        run: ./build/manifold_sim
+
   # Cross-builds for Windows x86_64 with cmake/mingw-w64.cmake, which makes Wine run the tests: CMake lists them right
   # after linking them, in the Build step, and runs them in the Test step, each test in a process of its own. Wine is
   # started in a step of its own before, and kept running: its server with -p (persistent), and the services that its
@@ -207,7 +240,7 @@ jobs:
   release-windows:
     name: Release archive (Windows x86_64)
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-and-test, sanitizers, windows, lint, python]
+    needs: [build-and-test, sanitizers, thread-sanitizer, windows, lint, python]
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -251,7 +284,7 @@ jobs:
   release:
     name: Release (Linux x86_64, with the Windows archive)
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-and-test, sanitizers, windows, lint, python, release-windows]
+    needs: [build-and-test, sanitizers, thread-sanitizer, windows, lint, python, release-windows]
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:

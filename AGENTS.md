@@ -85,6 +85,14 @@ sanitizers see the rendering code only when the sanitized game runs, e.g. with `
 `ASAN_OPTIONS=detect_leaks=0`, since the system libraries that open the window (GTK, fontconfig and pango, which
 libdecor loads on Wayland) leak, which reports thousands of leaks at exit and makes it exit with 1.
 
+Another CI job builds with ThreadSanitizer (`-DMANIFOLD_SANITIZE_THREADS=ON`) and runs the tests and the movement
+simulation, which fail if two threads race for the same data. A change to code that runs on several threads (the
+building of navigation meshes, the watchdog, the log, the sound that the audio thread reads) or that adds a thread is
+worth that build locally too, in `build-tsan` as in "Tests" of [README.md](README.md), and comes with a test that
+uses the code from several threads, since ThreadSanitizer only sees the races that happen in a run. The game itself
+isn't worth running under it: the system libraries that open the window aren't built with it, so it reports their
+threads.
+
 - Python scripts in `scripts/` follow [docs/CODING_STYLE.md](docs/CODING_STYLE.md#python-scripts). After
   changing one, run the Python checks, which must pass:
 

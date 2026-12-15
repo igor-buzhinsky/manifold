@@ -28,6 +28,23 @@ if(MANIFOLD_SANITIZE)
     add_link_options(-fsanitize=address,undefined)
 endif()
 
+# ThreadSanitizer, which another CI job turns on, for data races between threads: those that build the tiles of
+# navigation meshes, the watchdog of the main loop with the log that it writes, and the thread that plays the sound. It
+# can't be combined with AddressSanitizer, so it is an option and a build of its own. Set before the libraries are
+# added, like the sanitizers above, so that they are built with it too: it only sees the accesses of code built with
+# it. A data race stops the program with exit code 66 once it ends, so that a test that runs into one fails.
+option(MANIFOLD_SANITIZE_THREADS "Build with ThreadSanitizer (GCC or Clang, not MinGW, not with MANIFOLD_SANITIZE)" OFF)
+if(MANIFOLD_SANITIZE_THREADS)
+    if(MINGW OR NOT CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang)$")
+        message(FATAL_ERROR "MANIFOLD_SANITIZE_THREADS needs GCC or Clang, and doesn't work with MinGW")
+    endif()
+    if(MANIFOLD_SANITIZE)
+        message(FATAL_ERROR "MANIFOLD_SANITIZE_THREADS can't be combined with MANIFOLD_SANITIZE: use two build directories")
+    endif()
+    add_compile_options(-fsanitize=thread -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=thread)
+endif()
+
 # Windows builds have debug information in every build type, also in the libraries, for the stacks that the crash
 # handler logs, see below where it is moved out of manifold.exe. It doesn't change the code that is generated.
 if(MINGW)
