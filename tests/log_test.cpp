@@ -89,9 +89,9 @@ TEST(LogTest, MessagesOfSeveralThreadsStayWhole) {
     constexpr int kThreads = 4;
     constexpr int kMessages = 200;
     std::atomic<int> heard = 0;
-    set_log_listener([&heard](LogLevel, std::string_view) { ++heard; });
     testing::internal::CaptureStderr();
     ASSERT_TRUE(set_log_file(file));
+    set_log_listener([&heard](LogLevel, std::string_view) { ++heard; });
     {
         std::vector<std::thread> threads;
         threads.reserve(kThreads);
@@ -109,7 +109,7 @@ TEST(LogTest, MessagesOfSeveralThreadsStayWhole) {
     set_log_file({});
     set_log_listener({});
     testing::internal::GetCapturedStderr();
-    EXPECT_EQ(heard, kThreads * kMessages);
+    EXPECT_EQ(heard.load(), kThreads * kMessages);
     // Every line is one whole message, and each thread's messages are in its order.
     std::vector<int> next(kThreads, 0);
     std::istringstream lines(without_times(read_text_file(file)));

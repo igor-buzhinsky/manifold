@@ -29,19 +29,21 @@ if(MANIFOLD_SANITIZE)
 endif()
 
 # ThreadSanitizer, which another CI job turns on, for data races between threads: those that build the tiles of
-# navigation meshes, the watchdog of the main loop with the log that it writes, and the thread that plays the sound. It
-# can't be combined with AddressSanitizer, so it is an option and a build of its own. Set before the libraries are
-# added, like the sanitizers above, so that they are built with it too: it only sees the accesses of code built with
-# it. A data race stops the program with exit code 66 once it ends, so that a test that runs into one fails.
+# navigation meshes, and the watchdog of the main loop with the log that it writes. (The thread that plays the sound
+# only runs in the game itself, which CI doesn't run.) It can't be combined with AddressSanitizer, so it is an option
+# and a build of its own. Set before the libraries are added, like the sanitizers above, so that they are built with it
+# too: it only sees the accesses of code built with it. A data race is reported, and makes the program exit with 66
+# when it ends, so that a test that runs into one fails.
 option(MANIFOLD_SANITIZE_THREADS "Build with ThreadSanitizer (GCC or Clang, not MinGW, not with MANIFOLD_SANITIZE)" OFF)
 if(MANIFOLD_SANITIZE_THREADS)
     if(MINGW OR NOT CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang)$")
         message(FATAL_ERROR "MANIFOLD_SANITIZE_THREADS needs GCC or Clang, and doesn't work with MinGW")
     endif()
     if(MANIFOLD_SANITIZE)
-        message(FATAL_ERROR "MANIFOLD_SANITIZE_THREADS can't be combined with MANIFOLD_SANITIZE: use two build directories")
+        message(FATAL_ERROR
+            "MANIFOLD_SANITIZE_THREADS can't be combined with MANIFOLD_SANITIZE: use two build directories")
     endif()
-    add_compile_options(-fsanitize=thread -fno-omit-frame-pointer)
+    add_compile_options(-fsanitize=thread)
     add_link_options(-fsanitize=thread)
 endif()
 
