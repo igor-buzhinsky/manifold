@@ -87,11 +87,12 @@ libdecor loads on Wayland) leak, which reports thousands of leaks at exit and ma
 
 Another CI job builds with ThreadSanitizer (`-DMANIFOLD_SANITIZE_THREADS=ON`) and runs the tests and the movement
 simulation, which fail if two threads race for the same data. A change to code that runs on several threads (the
-building of navigation meshes, the watchdog, the log, the sound that the audio thread reads) or that adds a thread is
-worth that build locally too, in `build-tsan` as in "Tests" of [README.md](README.md), and comes with a test that
-uses the code from several threads, since ThreadSanitizer only sees the races that happen in a run. The game itself
-isn't worth running under it: the system libraries that open the window aren't built with it, so it reports their
-threads.
+building of navigation meshes, the watchdog, the log) or that adds a thread is worth that build locally too, in
+`build-tsan` as in "Tests" of [README.md](README.md), and comes with a test that uses the code from several threads,
+since ThreadSanitizer only sees the races that happen in a run. Code that only the game itself runs, such as the sound
+that the audio thread reads (`src/platform/audio.cpp`), has no such test: there, run the game built this way, and read
+only the reports whose two stacks both end in the game's or SDL's code, since the system libraries that open the
+window aren't built with ThreadSanitizer, which reports their threads by the hundred.
 
 - Python scripts in `scripts/` follow [docs/CODING_STYLE.md](docs/CODING_STYLE.md#python-scripts). After
   changing one, run the Python checks, which must pass:

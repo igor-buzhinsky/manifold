@@ -6,10 +6,10 @@ library that is downloaded with git (`GIT_REPOSITORY`) can be patched so. A patc
 game can't work around in its own code, and is dropped once a release of the library fixes it. After a change to a
 library's version, check that its patches are still needed.
 
-A build directory that has the unpatched sources of a library applies a new patch when it is configured again. After
-any other change, that is, to a patch, to the list of a library's patches (also when one is dropped) or to the version
-of a patched library, delete `_deps/NAME-src` and `_deps/NAME-subbuild` in every build directory (`build`,
-`build-windows`, `build-sanitize`) and configure again. Otherwise the sources may keep the old patch without a message
+A build directory that has the unpatched sources of a library applies a new patch when it is configured again. After any
+other change, that is, to a patch, to the list of a library's patches (also when one is dropped) or to the version of a
+patched library, delete `_deps/NAME-src` and `_deps/NAME-subbuild` in every build directory (`build`, `build-windows`,
+`build-sanitize`, `build-tsan`) and configure again. Otherwise the sources may keep the old patch without a message
 (always when the patch was dropped, and after any of these changes when the build directory was configured with
 `FETCHCONTENT_UPDATES_DISCONNECTED=ON`, which skips the patching of sources that it already has), or configuring may
 fail, since CMake carries the changed sources over to the new version. CI needs nothing: its cache of the sources is
