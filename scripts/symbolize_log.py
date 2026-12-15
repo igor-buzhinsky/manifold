@@ -4,7 +4,10 @@
 The game's crash handler and its watchdog log stacks as offsets in the executable, such as ``manifold.exe+0x1a2b3c``
 (see DEBUGGING.md). This prints the log with the function, file and line after each such frame, looked up in the debug
 information of that build: the file ``manifold.debug`` that the Windows build leaves next to ``manifold.exe`` in its
-build directory. It must be of the same build as the game that wrote the log, whose first line names its commit.
+build directory. It must be of the same build as the game that wrote the log: the debug information of another build,
+also of the same commit, gives other functions and lines without a sign that they are wrong. The log's first line has
+the id of its build, the time when the executable was linked, which the file has too, and the script stops if they
+differ. A log without the id, as older versions of the game wrote, is taken as it is, with a warning.
 
 Frames in other files, such as ``ntdll.dll+0x1234``, stay as they are. Needs ``addr2line`` and ``objdump`` of
 MinGW-w64, which the package of the Windows compiler has.
@@ -16,12 +19,15 @@ Usage::
 
 import argparse
 import re
+import struct
 import subprocess
 import sys
 from pathlib import Path
 
 TOOL_PREFIX = "x86_64-w64-mingw32-"
 FRAME = re.compile(r"^(\s*)manifold\.exe\+0x([0-9a-fA-F]+)\s*$")
+# The id of the build in the line that starts the log, see log_start() in src/main.cpp.
+BUILD_ID = re.compile(r"\] Manifold \S+ \(commit [^)]*build ([0-9a-f]{8})\)")
 # A frame in any file, or one that is in none.
 ANY_FRAME = re.compile(r"^\s+(\S+\+)?0x[0-9a-fA-F]+\s*$")
 
@@ -35,6 +41,43 @@ def run_tool(name: str, arguments: list[str]) -> subprocess.CompletedProcess[str
         return subprocess.run([TOOL_PREFIX + name, *arguments], capture_output=True, text=True, check=False)
     except OSError as error:
         sys.exit(f"Can't run {TOOL_PREFIX}{name}, of the package binutils-mingw-w64-x86-64: {error}")
+
+
+def file_build_id(debug_file: Path) -> int:
+    """Read the time when the executable was linked from the header that its debug information keeps.
+
+    :raises SystemExit: if the file can't be read or isn't of a Windows executable.
+    """
+    try:
+        with debug_file.open("rb") as file:
+            header = file.read(0x40)
+            # The DOS header ends with the offset of the PE header, whose third field is the time.
+            (offset,) = struct.unpack_from("<I", header, 0x3C)
+            file.seek(offset)
+            signature, _machine, _sections, time = struct.unpack("<4sHHI", file.read(12))
+    except OSError as error:
+        sys.exit(f"Can't read {debug_file}: {error}")
+    except struct.error:
+        sys.exit(f"{debug_file} isn't the debug information of a Windows executable")
+    if header[:2] != b"MZ" or signature != b"PE\0\0":
+        sys.exit(f"{debug_file} isn't the debug information of a Windows executable")
+    return time
+
+
+def check_build(lines: list[str], debug_file: Path) -> None:
+    """Stop if the log names another build than the one that the debug information is of; warn if it names none.
+
+    :raises SystemExit: if they differ, or the file can't be read, see file_build_id().
+    """
+    file_id = file_build_id(debug_file)
+    log_id = next((int(match.group(1), 16) for line in lines[:20] if (match := BUILD_ID.search(line))), None)
+    if log_id is None:
+        print("Warning: the log doesn't name its build, so the debug information may be of another", file=sys.stderr)
+    elif log_id != file_id:
+        sys.exit(
+            f"{debug_file} is of another build ({file_id:08x}) than the game that wrote the log ({log_id:08x}), "
+            "so its functions and lines would be wrong"
+        )
 
 
 def image_base(debug_file: Path) -> int:
@@ -77,7 +120,8 @@ def symbolize(offsets: list[int], debug_file: Path, base: int) -> list[str]:
 def main() -> None:
     """Print the log with its frames of the executable symbolized.
 
-    :raises SystemExit: if a file can't be read or a tool fails, see image_base() and symbolize().
+    :raises SystemExit: if a file can't be read, the debug information is of another build than the log, or a tool
+        fails, see check_build(), image_base() and symbolize().
     """
     parser = argparse.ArgumentParser(
         description=(__doc__ or "").split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter
@@ -91,6 +135,7 @@ def main() -> None:
         sys.exit(f"Can't read {arguments.log}: {error}")
     if not arguments.debug_file.is_file():
         sys.exit(f"No such file: {arguments.debug_file}")
+    check_build(lines, arguments.debug_file)
     matches = [FRAME.match(line) for line in lines]
     # The first frame of a stack is where the thread was. The others are where their functions go on after a call,
     # which may be the next line or, after a call that never returns, another function: one byte back is in the call.

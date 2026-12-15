@@ -590,12 +590,17 @@ std::optional<std::filesystem::path> user_data_dir() {
     return path;
 }
 
-/// Logs which game this is and when it started: its version and commit, the platform, the version of SDL that runs,
-/// and the date and time, which the times of the log file count from, see manifold::log_message().
+/// Logs which game this is and when it started: its version, commit and build type, on Windows with the id of the
+/// build, see manifold::executable_build_id(), the platform, the version of SDL that runs, and the date and time, which
+/// the times of the log file count from, see manifold::log_message().
+///
+/// scripts/symbolize_log.py reads the id of the build from this line, so keep the two in step.
 void log_start() {
     const int sdl = SDL_GetVersion();
-    manifold::log_info("Manifold {} (commit {}) for {}, SDL {}.{}.{}, started at {:%F %T} UTC", MANIFOLD_VERSION,
-                       MANIFOLD_COMMIT, SDL_GetPlatform(), SDL_VERSIONNUM_MAJOR(sdl), SDL_VERSIONNUM_MINOR(sdl),
+    const std::optional<std::uint32_t> id = manifold::executable_build_id();
+    manifold::log_info("Manifold {} (commit {}, {} build{}) for {}, SDL {}.{}.{}, started at {:%F %T} UTC",
+                       MANIFOLD_VERSION, MANIFOLD_COMMIT, MANIFOLD_BUILD_TYPE, id ? std::format(" {:08x}", *id) : "",
+                       SDL_GetPlatform(), SDL_VERSIONNUM_MAJOR(sdl), SDL_VERSIONNUM_MINOR(sdl),
                        SDL_VERSIONNUM_MICRO(sdl),
                        std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
 }

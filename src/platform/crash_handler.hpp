@@ -1,6 +1,8 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -24,6 +26,12 @@ namespace manifold {
 ///
 /// \param dump_file Where a minidump goes, replacing the one of an earlier crash, or an empty path for none.
 void install_crash_handlers(const std::filesystem::path& dump_file);
+
+/// A number that tells one build of the game's executable from another, also of the same commit: on Windows, the time
+/// when it was linked, from its header, which the file of its debug information has too, so that
+/// scripts/symbolize_log.py can refuse debug information of another build, whose functions and lines would be wrong.
+/// Nothing on other platforms.
+std::optional<std::uint32_t> executable_build_id();
 
 /// Whether a handler of install_crash_handlers() is reporting the game's end, e.g. while its message box is open, so
 /// that others don't take the wait for a hang. Any thread may ask.

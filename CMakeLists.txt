@@ -240,10 +240,15 @@ if(MINGW)
     # lines, see DEBUGGING.md. It would make the executable several times larger, so it is moved into manifold.debug
     # next to the executable in the build directory, which isn't part of a copy of the game: keep it for each build
     # that is given to others. The executable names it, so that debuggers find it there.
+    # With -p, the tools keep the time of linking in the headers of both files, which they would otherwise set to the
+    # time when they run: it is the id of the build that the game logs and scripts/symbolize_log.py compares, see
+    # executable_build_id() in src/platform/crash_handler.hpp.
     add_custom_command(TARGET manifold POST_BUILD
-        COMMAND ${CMAKE_OBJCOPY} --only-keep-debug $<TARGET_FILE:manifold> $<TARGET_FILE_DIR:manifold>/manifold.debug
-        COMMAND ${CMAKE_STRIP} --strip-debug $<TARGET_FILE:manifold>
-        COMMAND ${CMAKE_OBJCOPY} --add-gnu-debuglink=$<TARGET_FILE_DIR:manifold>/manifold.debug $<TARGET_FILE:manifold>
+        COMMAND ${CMAKE_OBJCOPY} -p --only-keep-debug $<TARGET_FILE:manifold>
+                $<TARGET_FILE_DIR:manifold>/manifold.debug
+        COMMAND ${CMAKE_STRIP} -p --strip-debug $<TARGET_FILE:manifold>
+        COMMAND ${CMAKE_OBJCOPY} -p --add-gnu-debuglink=$<TARGET_FILE_DIR:manifold>/manifold.debug
+                $<TARGET_FILE:manifold>
         COMMENT "Moving the debug information of manifold.exe into manifold.debug"
         VERBATIM)
 endif()
@@ -281,7 +286,8 @@ if(Git_FOUND)
     endif()
 endif()
 target_compile_definitions(manifold PRIVATE MANIFOLD_VERSION="${PROJECT_VERSION}"
-                                            MANIFOLD_COMMIT="${MANIFOLD_COMMIT}")
+                                            MANIFOLD_COMMIT="${MANIFOLD_COMMIT}"
+                                            MANIFOLD_BUILD_TYPE="$<CONFIG>")
 # `cmake --install build --prefix DIR` makes a copy of the game that runs from anywhere: DIR/manifold and DIR/assets,
 # with the game manual, DEBUGGING.md, the game's settings and the licenses of the game and of the libraries built into
 # it. Releases are such copies.

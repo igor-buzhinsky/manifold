@@ -6,12 +6,23 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "util/log.hpp"
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 #if defined(_WIN32) && defined(__x86_64__)
 #define MANIFOLD_WINDOWS_STACKS 1
@@ -21,13 +32,6 @@
 
 #include "util/utf8_path.hpp"
 
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
 // After windows.h, which it needs.
 #include <dbghelp.h>
 #endif
@@ -293,6 +297,21 @@ void install_crash_handlers([[maybe_unused]] const std::filesystem::path& dump_f
     ULONG stack_for_overflow = 64 * 1024;
     SetThreadStackGuarantee(&stack_for_overflow);
     SetUnhandledExceptionFilter(on_crash);
+#endif
+}
+
+std::optional<std::uint32_t> executable_build_id() {
+#ifdef _WIN32
+    // The headers of the executable as it is loaded: the DOS header tells where the PE header is.
+    const auto* base = reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr));
+    if (base == nullptr) {
+        return std::nullopt;
+    }
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    const auto* pe = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    return pe->FileHeader.TimeDateStamp;
+#else
+    return std::nullopt;
 #endif
 }
 
