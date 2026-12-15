@@ -242,7 +242,8 @@ if(MINGW)
     # that is given to others. The executable names it, so that debuggers find it there.
     # With -p, the tools keep the time of linking in the headers of both files, which they would otherwise set to the
     # time when they run: it is the id of the build that the game logs and scripts/symbolize_log.py compares, see
-    # executable_build_id() in src/platform/crash_handler.hpp.
+    # executable_build_id() in src/platform/crash_handler.hpp. `cmake --install --strip` would strip the copy without
+    # -p and so give it another id; a plain install copies the file as it is.
     add_custom_command(TARGET manifold POST_BUILD
         COMMAND ${CMAKE_OBJCOPY} -p --only-keep-debug $<TARGET_FILE:manifold>
                 $<TARGET_FILE_DIR:manifold>/manifold.debug

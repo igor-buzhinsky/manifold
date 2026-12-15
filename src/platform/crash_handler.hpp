@@ -30,7 +30,8 @@ void install_crash_handlers(const std::filesystem::path& dump_file);
 /// A number that tells one build of the game's executable from another, also of the same commit: on Windows, the time
 /// when it was linked, from its header, which the file of its debug information has too, so that
 /// scripts/symbolize_log.py can refuse debug information of another build, whose functions and lines would be wrong.
-/// Nothing on other platforms.
+/// Nothing on other platforms, nor if the linker left the time out (then it is 0). Builds linked with the environment
+/// variable SOURCE_DATE_EPOCH set all get its time, so they can't be told apart.
 std::optional<std::uint32_t> executable_build_id();
 
 /// Whether a handler of install_crash_handlers() is reporting the game's end, e.g. while its message box is open, so

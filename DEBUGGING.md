@@ -159,8 +159,11 @@ scripts/symbolize_log.py manifold.log build-windows/manifold.debug
 
 The debug information of another build, also of the same commit, would give other functions and lines without a sign
 that they are wrong, so the script compares the id of the build in the log's first line with that of the file and
-stops if they differ. A log without the id, of an older version of the game, is symbolized with a warning: there, a
-stack that doesn't end in `SDL_main` and `SDL_RunApp_REAL` tells that the file is the wrong one.
+stops if they differ; `--any-build` makes it go on with a warning, for an executable whose header was written again
+after the build, e.g. by `cmake --install --strip`. A log without the id, of an older version of the game, is
+symbolized with a warning: there, a stack that doesn't end in `SDL_main` and `SDL_RunApp_REAL` tells that the file is
+the wrong one. Builds made with the environment variable `SOURCE_DATE_EPOCH` set all have the same id, so the check
+can't tell them apart.
 
 To try these reports, see the `fail` command below.
 
