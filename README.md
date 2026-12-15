@@ -175,7 +175,9 @@ cmake --install build-windows --prefix manifold-windows  # a copy of the game to
 The executables are linked statically, so they need only the DLLs of Windows itself. Under Wine,
 `wine build-windows/manifold.exe 42` runs the game, with the OpenGL driver of Linux. On Windows, the game has no console
 window: it writes its log to `manifold.log` in `%APPDATA%\manifold\`, where its saves are (the log of the previous run
-is `manifold.old.log` there), and shows an error that stops it in a message box. Console commands can't be typed into
+is `manifold.old.log` there), and shows an error that stops it in a message box. A crash is logged with its stack, and
+`manifold.debug` in the build directory turns that into functions and lines, see Crashes in
+[DEBUGGING.md](DEBUGGING.md#crashes): keep it for a build that you give to others. Console commands can't be typed into
 its terminal or piped into it, but `--exec` works.
 
 ## Tests
@@ -189,6 +191,7 @@ ctest --test-dir build --output-on-failure
 Each test fails after 60 s. `./build/manifold_sim` plays many levels with random input and checks the player's
 movement after every frame, see [AGENTS.md](AGENTS.md); CI runs it in the build with sanitizers.
 `scripts/scratch_build.py` builds a throwaway program against the game's library, for experiments.
+`scripts/symbolize_log.py` turns the stacks in a log of the Windows build into functions and lines.
 
 Pass `-DMANIFOLD_BUILD_TESTS=OFF` to the first `cmake` command to skip building the tests,
 `-DMANIFOLD_WARNINGS_AS_ERRORS=ON` to fail on compiler warnings in Manifold's own code, or `-DMANIFOLD_SANITIZE=ON` to
@@ -219,8 +222,9 @@ git fetch origin && git tag v0.4.0 origin/main && git push origin v0.4.0
 ```
 
 CI then runs its checks on the tag and, if they pass, makes a draft release with two archives of a Release build of
-the game, as `cmake --install` makes it: a `.tar.gz` for Linux and a `.zip` for Windows. It fails if the tag doesn't
-match the version. Check the draft on GitHub, try the Windows archive on a Windows computer, and publish it. To run the
+the game, as `cmake --install` makes it: a `.tar.gz` for Linux and a `.zip` for Windows, and the debug information of
+the Windows build, `manifold-VERSION-windows-x86_64.debug`, which turns the stacks in a log of a crash into functions
+and lines (see Crashes in [DEBUGGING.md](DEBUGGING.md#crashes)). It fails if the tag doesn't match the version. Check the draft on GitHub, try the Windows archive on a Windows computer, and publish it. To run the
 release jobs again for the same tag, delete its draft first, since the release job fails if a release of that tag
 exists.
 

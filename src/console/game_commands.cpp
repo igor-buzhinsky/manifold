@@ -979,6 +979,39 @@ void add_pile_commands(Console& console, Game& game) {
                 });
 }
 
+/// Adds the command that makes the game fail, see FailureRequest.
+void add_fail_command(Console& console, ConsoleState& state) {
+    const std::string fail_usage = "fail crash|terminate|reset|hang SECONDS";
+    console.add("fail", fail_usage,
+                "Makes the game fail, to try how it reports that: crash, end by an exception that nothing catches, act "
+                "as if the graphics driver was reset, or hang for some seconds.",
+                [&state, fail_usage](std::span<const std::string> arguments) {
+                    if (arguments.empty()) {
+                        throw CommandError("usage: " + fail_usage);
+                    }
+                    const std::string& kind = arguments[0];
+                    if (kind == "hang") {
+                        expect_count(arguments, 2, fail_usage);
+                        const float seconds = parse_float_argument(arguments[1]);
+                        if (seconds < 0.0f || seconds > 3600.0f) {
+                            throw CommandError("seconds must be from 0 to 3600: " + arguments[1]);
+                        }
+                        state.failure = FailureRequest{.kind = FailureRequest::Kind::kHang, .seconds = seconds};
+                        return;
+                    }
+                    expect_count(arguments, 1, fail_usage);
+                    if (kind == "crash") {
+                        state.failure = FailureRequest{.kind = FailureRequest::Kind::kCrash};
+                    } else if (kind == "terminate") {
+                        state.failure = FailureRequest{.kind = FailureRequest::Kind::kTerminate};
+                    } else if (kind == "reset") {
+                        state.failure = FailureRequest{.kind = FailureRequest::Kind::kGraphicsReset};
+                    } else {
+                        throw CommandError("usage: " + fail_usage);
+                    }
+                });
+}
+
 }  // namespace
 
 Camera view_camera(const ViewSettings& view, const Player& player) {
@@ -994,6 +1027,7 @@ void add_game_commands(Console& console, CommandQueue& queue, Game& game, Consol
     add_item_commands(console, queue, game, state);
     add_pile_commands(console, game);
     add_view_commands(console, queue, state);
+    add_fail_command(console, state);
     add_light_commands(console, state);
 }
 

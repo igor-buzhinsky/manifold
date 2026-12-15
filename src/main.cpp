@@ -17,6 +17,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -57,6 +58,7 @@
 #include "party/party.hpp"
 #include "party/spells.hpp"
 #include "platform/audio.hpp"
+#include "platform/crash_handler.hpp"
 #include "platform/terminal_input.hpp"
 #include "platform/window.hpp"
 #include "render/camera.hpp"
@@ -96,6 +98,7 @@
 #include "util/log.hpp"
 #include "util/random.hpp"
 #include "util/utf8_path.hpp"
+#include "util/watchdog.hpp"
 #include "world/chest.hpp"
 #include "world/door.hpp"
 #include "world/item_pile.hpp"
@@ -568,6 +571,8 @@ void log_game(const manifold::Game& game) {
 constexpr std::string_view kLogFileName = "manifold.log";
 /// The log of the previous run, next to kLogFileName.
 constexpr std::string_view kPreviousLogFileName = "manifold.old.log";
+/// The minidump of a crash on Windows, next to kLogFileName, see manifold::install_crash_handlers().
+constexpr std::string_view kCrashDumpFileName = "manifold.dmp";
 
 /// The game's directory for user data, of the saves, the player's settings and the log, which SDL_GetPrefPath() gives
 /// and creates: on Linux `$XDG_DATA_HOME/manifold/`, by default `~/.local/share/manifold/`, and on Windows
@@ -585,17 +590,6 @@ std::optional<std::filesystem::path> user_data_dir() {
     return path;
 }
 
-/// Writes the log also to kLogFileName in `data_dir`, since on Windows the game has no console window, and keeps the
-/// log of the previous run, e.g. of a crash, as kPreviousLogFileName. The file stays open after run(), for the error
-/// that may end the game.
-///
-/// \param data_dir See user_data_dir(). Without it, the log goes only to stderr.
-void open_log_file(const std::optional<std::filesystem::path>& data_dir) {
-    if (data_dir) {
-        manifold::set_log_file(*data_dir / kLogFileName, *data_dir / kPreviousLogFileName);
-    }
-}
-
 /// Logs which game this is and when it started: its version and commit, the platform, the version of SDL that runs,
 /// and the date and time, which the times of the log file count from, see manifold::log_message().
 void log_start() {
@@ -604,6 +598,20 @@ void log_start() {
                        MANIFOLD_COMMIT, SDL_GetPlatform(), SDL_VERSIONNUM_MAJOR(sdl), SDL_VERSIONNUM_MINOR(sdl),
                        SDL_VERSIONNUM_MICRO(sdl),
                        std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
+}
+
+/// Writes the log also to kLogFileName in `data_dir`, since on Windows the game has no console window, and keeps the
+/// log of the previous run, e.g. of a crash, as kPreviousLogFileName. The file stays open after run(), for the error
+/// that may end the game. Then logs which game this is, see log_start(), and makes the game report its own crashes, on
+/// Windows with a minidump in kCrashDumpFileName there, see manifold::install_crash_handlers().
+///
+/// \param data_dir See user_data_dir(). Without it, the log goes only to stderr, and no minidump is written.
+void open_log_file(const std::optional<std::filesystem::path>& data_dir) {
+    if (data_dir) {
+        manifold::set_log_file(*data_dir / kLogFileName, *data_dir / kPreviousLogFileName);
+    }
+    log_start();
+    manifold::install_crash_handlers(data_dir ? *data_dir / kCrashDumpFileName : std::filesystem::path());
 }
 
 /// Where the two saves are, see manifold::SaveKind: in the game's directory for user data, see user_data_dir().
@@ -1720,6 +1728,51 @@ void add_terminal_commands(manifold::TerminalInput& terminal, manifold::CommandQ
     }
 }
 
+/// The main loop may go this long without getting on before the log tells that it is stuck, see make_watchdog(): longer
+/// than anything it does while the game runs well, such as making the next level.
+constexpr std::chrono::seconds kStuckTime{5};
+
+/// The report of a watchdog of the main loop: logs that the loop is stuck, with the stack of the main thread where
+/// manifold::main_thread_stack() gives it, and that it goes on again, as warnings.
+///
+/// A loop that is stuck is reported from the watchdog's thread, so the log listener of run() leaves the messages of
+/// other threads out of the console window.
+void report_main_loop(std::string_view message, bool stuck) {
+    // The main thread waits in the message box of a crash: its report has the stack that matters.
+    if (manifold::crash_reported()) {
+        return;
+    }
+    const std::string stack = stuck ? manifold::format_stack(manifold::main_thread_stack()) : std::string();
+    manifold::log_warning("Main loop: {}{}{}", message, stack.empty() ? "" : ". Stack:", stack);
+}
+
+/// Makes the failure that the `fail` command asked for, if any, see manifold::FailureRequest, and resets the request.
+///
+/// \return Whether to act as if the graphics driver was reset.
+bool make_failure(manifold::ConsoleState& state) {
+    const std::optional<manifold::FailureRequest> failure = std::exchange(state.failure, std::nullopt);
+    if (!failure) {
+        return false;
+    }
+    using Kind = manifold::FailureRequest::Kind;
+    switch (failure->kind) {
+        case Kind::kCrash:
+            manifold::log_info("Crashing, as the fail command asked");
+            manifold::crash_for_test();
+        case Kind::kTerminate:
+            manifold::log_info("Ending by an exception, as the fail command asked");
+            manifold::terminate_for_test();
+        case Kind::kHang:
+            manifold::log_info("Hanging for {:.1f} s, as the fail command asked", failure->seconds);
+            std::this_thread::sleep_for(std::chrono::duration<float>(failure->seconds));
+            return false;
+        case Kind::kGraphicsReset:
+            manifold::log_info("Acting as if the graphics driver was reset, as the fail command asked");
+            return true;
+    }
+    return false;
+}
+
 /// Removes the log listener when it goes out of scope, before what the listener uses is gone.
 struct LogListenerReset {
     LogListenerReset() = default;
@@ -1897,24 +1950,48 @@ void apply_requests(Ui& ui, manifold::ConsoleState& state, LevelSession& level, 
     }
 }
 
-/// Runs the game until the player quits or a console command does.
+/// Shows the log in the console window from now on, until a LogListenerReset is gone.
 ///
-/// \throws manifold::CommandError if one of the commands of `options` fails.
-/// \throws std::runtime_error if a level can't be generated, also the next one when the player reaches the exit, or if
-///         a `load` among the commands of `options` fails.
-void run(const Options& options) {
-    // The console window shows the log, from the start.
-    manifold::ConsoleWindow console_window;
-    manifold::set_log_listener([&console_window](manifold::LogLevel level, std::string_view message) {
-        // Debug messages are for the log file. Here they would bury what commands print.
-        if (level != manifold::LogLevel::kDebug) {
+/// Debug messages are left out: they are for the log file, and would bury what commands print. So are the messages of
+/// other threads, such as the watchdog's of a main loop that is stuck, since the console window is this thread's.
+void show_log_in(manifold::ConsoleWindow& console_window) {
+    const std::thread::id main_thread = std::this_thread::get_id();
+    manifold::set_log_listener([&console_window, main_thread](manifold::LogLevel level, std::string_view message) {
+        if (level != manifold::LogLevel::kDebug && std::this_thread::get_id() == main_thread) {
             console_window.add_output(level, message);
         }
     });
+}
+
+/// Stops the game if the graphics driver was reset: nothing can be drawn anymore, and making everything that OpenGL
+/// held again isn't worth its code for something this rare, so the game is saved as when it is quit, and an error
+/// says why it stops.
+///
+/// \param reset Whether the driver was reset, see manifold::Window::graphics_reset().
+/// \throws std::runtime_error if it was.
+void stop_after_graphics_reset(bool reset, LevelSession& level, const manifold::Game& game) {
+    if (!reset) {
+        return;
+    }
+    level.save_on_exit(game);
+    throw std::runtime_error(
+        "The graphics driver was reset, so the game can't draw anymore and stops, saved as when "
+        "it is quit. Start it again to go on.");
+}
+
+/// Runs the game until the player quits or a console command does.
+///
+/// \throws manifold::CommandError if one of the commands of `options` fails.
+/// \throws std::runtime_error if a level can't be generated, also the next one when the player reaches the exit, if
+///         a `load` among the commands of `options` fails, or if the graphics driver was reset, see
+///         manifold::Window::graphics_reset(), after saving the game as on exit.
+void run(const Options& options) {
+    // The console window shows the log, from the start.
+    manifold::ConsoleWindow console_window;
+    show_log_in(console_window);
     const LogListenerReset reset_log_listener;
     const std::optional<std::filesystem::path> data_dir = user_data_dir();
     open_log_file(data_dir);
-    log_start();
 
     const GameAssets game_assets = load_assets();
     const manifold::AssetMapping& assets = game_assets.mapping;
@@ -1978,12 +2055,16 @@ void run(const Options& options) {
 
     bool console_key_held = false;
     std::uint64_t previous_ticks = SDL_GetTicksNS();
+    // Last, so that it stops watching before what the loop uses is gone.
+    manifold::Watchdog watchdog(kStuckTime, report_main_loop);
     do {
         const std::uint64_t loop_start = SDL_GetTicksNS();
+        watchdog.beat("update");
         frame_watch.begin_frame();
         apply_requests(ui, state, level, game, options.layout);
         add_terminal_commands(terminal, commands);
         commands.run_frame(console);
+        const bool reset_asked = make_failure(state);
         window.set_vsync(state.vsync);
         state.vsync = window.vsync();  // As it is if setting it failed.
         profiler.start(state);
@@ -2027,6 +2108,7 @@ void run(const Options& options) {
         ui.picture = {.width = viewport.width, .height = viewport.height};
         profiler.begin_draw();
         frame_watch.begin_draw();
+        watchdog.beat("draw");
         draw_scene(level.renderer(), overlay_renderer, portraits, icons, game, state.view, ui.screens, window_size);
         // The stats of this draw, before screenshots draw again.
         const manifold::RenderStats render_stats = level.renderer().stats();
@@ -2046,8 +2128,11 @@ void run(const Options& options) {
         if (state.quit) {
             break;
         }
+        stop_after_graphics_reset(reset_asked || window.graphics_reset(), level, game);
+        watchdog.beat("showing the frame");
         show_frame(window, problems);
         frame_watch.end_show();
+        watchdog.beat("events");
         profiler.end_frame(loop_start, viewport, state.vsync, render_stats);
         // The console window has the keys while it is open, and the screens have the keys and the mouse, so the
         // overlay gets no events then.

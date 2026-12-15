@@ -28,6 +28,12 @@ if(MANIFOLD_SANITIZE)
     add_link_options(-fsanitize=address,undefined)
 endif()
 
+# Windows builds have debug information in every build type, also in the libraries, for the stacks that the crash
+# handler logs, see below where it is moved out of manifold.exe. It doesn't change the code that is generated.
+if(MINGW)
+    add_compile_options(-g)
+endif()
+
 include(cmake/dependencies.cmake)
 FetchContent_MakeAvailable(glm)
 
@@ -189,6 +195,7 @@ add_library(manifold_core STATIC
     src/util/random.cpp
     src/util/text_file.cpp
     src/util/utf8_path.cpp
+    src/util/watchdog.cpp
     src/world/chest.cpp
     src/world/door.cpp
     src/world/geometry.cpp
@@ -211,6 +218,7 @@ target_compile_options(manifold_core PRIVATE ${MANIFOLD_WARNINGS})
 add_executable(manifold
     src/main.cpp
     src/platform/audio.cpp
+    src/platform/crash_handler.cpp
     src/platform/terminal_input.cpp
     src/platform/window.cpp
     src/render/ambient_occlusion.cpp
@@ -223,6 +231,22 @@ add_executable(manifold
     src/ui/debug_overlay.cpp
 )
 target_link_libraries(manifold PRIVATE manifold_core SDL3::SDL3 glad imgui)
+if(WIN32)
+    # MiniDumpWriteDump() of the crash handler, see src/platform/crash_handler.hpp.
+    target_link_libraries(manifold PRIVATE dbghelp)
+endif()
+if(MINGW)
+    # The crash handler logs stacks as offsets in manifold.exe, which only debug information turns into functions and
+    # lines, see DEBUGGING.md. It would make the executable several times larger, so it is moved into manifold.debug
+    # next to the executable in the build directory, which isn't part of a copy of the game: keep it for each build
+    # that is given to others. The executable names it, so that debuggers find it there.
+    add_custom_command(TARGET manifold POST_BUILD
+        COMMAND ${CMAKE_OBJCOPY} --only-keep-debug $<TARGET_FILE:manifold> $<TARGET_FILE_DIR:manifold>/manifold.debug
+        COMMAND ${CMAKE_STRIP} --strip-debug $<TARGET_FILE:manifold>
+        COMMAND ${CMAKE_OBJCOPY} --add-gnu-debuglink=$<TARGET_FILE_DIR:manifold>/manifold.debug $<TARGET_FILE:manifold>
+        COMMENT "Moving the debug information of manifold.exe into manifold.debug"
+        VERBATIM)
+endif()
 # On Windows, the game is a windowed program without a console window: SDL_main.h gives it the WinMain() that this
 # needs, and the log goes to a file, see manifold::set_log_file().
 set_target_properties(manifold PROPERTIES WIN32_EXECUTABLE ON)
@@ -362,6 +386,7 @@ if(MANIFOLD_BUILD_TESTS)
         tests/texture_image_test.cpp
         tests/torch_test.cpp
         tests/viewport_test.cpp
+        tests/watchdog_test.cpp
         tests/world_mesh_test.cpp
         tests/world_test.cpp
     )
