@@ -7,7 +7,9 @@ information of that build: the file ``manifold.debug`` that the Windows build le
 build directory. It must be of the same build as the game that wrote the log: the debug information of another build,
 also of the same commit, gives other functions and lines without a sign that they are wrong. The log's first line has
 the id of its build, the time when the executable was linked, which the file has too, and the script stops if they
-differ. A log without the id, as older versions of the game wrote, is taken as it is, with a warning.
+differ. A log without the id, as older versions of the game wrote, is taken as it is, with a warning, and so is one
+of another build with ``--any-build``, for an executable whose header was written again after the build, e.g. by
+``cmake --install --strip``.
 
 Frames in other files, such as ``ntdll.dll+0x1234``, stay as they are. Needs ``addr2line`` and ``objdump`` of
 MinGW-w64, which the package of the Windows compiler has.
@@ -64,20 +66,23 @@ def file_build_id(debug_file: Path) -> int:
     return time
 
 
-def check_build(lines: list[str], debug_file: Path) -> None:
+def check_build(lines: list[str], debug_file: Path, any_build: bool) -> None:
     """Stop if the log names another build than the one that the debug information is of; warn if it names none.
 
-    :raises SystemExit: if they differ, or the file can't be read, see file_build_id().
+    An id of 0 is none: a linker that is told to leave the time out writes it.
+
+    :param any_build: Whether another build only gives a warning.
+    :raises SystemExit: if they differ and ``any_build`` isn't set, or the file can't be read, see file_build_id().
     """
     file_id = file_build_id(debug_file)
     log_id = next((int(match.group(1), 16) for line in lines[:20] if (match := BUILD_ID.search(line))), None)
-    if log_id is None:
+    if not log_id or not file_id:
         print("Warning: the log doesn't name its build, so the debug information may be of another", file=sys.stderr)
     elif log_id != file_id:
-        sys.exit(
-            f"{debug_file} is of another build ({file_id:08x}) than the game that wrote the log ({log_id:08x}), "
-            "so its functions and lines would be wrong"
-        )
+        message = f"{debug_file} is of another build ({file_id:08x}) than the game that wrote the log ({log_id:08x})"
+        if not any_build:
+            sys.exit(f"{message}, so its functions and lines would be wrong (--any-build symbolizes anyway)")
+        print(f"Warning: {message}", file=sys.stderr)
 
 
 def image_base(debug_file: Path) -> int:
@@ -120,14 +125,17 @@ def symbolize(offsets: list[int], debug_file: Path, base: int) -> list[str]:
 def main() -> None:
     """Print the log with its frames of the executable symbolized.
 
-    :raises SystemExit: if a file can't be read, the debug information is of another build than the log, or a tool
-        fails, see check_build(), image_base() and symbolize().
+    :raises SystemExit: if a file can't be read, the debug information is of another build than the log (without
+        ``--any-build``), or a tool fails, see check_build(), image_base() and symbolize(); also from argparse.
     """
     parser = argparse.ArgumentParser(
         description=(__doc__ or "").split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("log", type=Path, help="the log, e.g. manifold.log")
     parser.add_argument("debug_file", type=Path, help="manifold.debug of the build that wrote the log")
+    parser.add_argument(
+        "--any-build", action="store_true", help="only warn if the debug information is of another build than the log"
+    )
     arguments = parser.parse_args()
     try:
         lines = arguments.log.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -135,7 +143,7 @@ def main() -> None:
         sys.exit(f"Can't read {arguments.log}: {error}")
     if not arguments.debug_file.is_file():
         sys.exit(f"No such file: {arguments.debug_file}")
-    check_build(lines, arguments.debug_file)
+    check_build(lines, arguments.debug_file, arguments.any_build)
     matches = [FRAME.match(line) for line in lines]
     # The first frame of a stack is where the thread was. The others are where their functions go on after a call,
     # which may be the next line or, after a call that never returns, another function: one byte back is in the call.

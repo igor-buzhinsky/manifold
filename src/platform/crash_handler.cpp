@@ -309,7 +309,8 @@ std::optional<std::uint32_t> executable_build_id() {
     }
     const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
     const auto* pe = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
-    return pe->FileHeader.TimeDateStamp;
+    const DWORD time = pe->FileHeader.TimeDateStamp;
+    return time != 0 ? std::optional<std::uint32_t>(time) : std::nullopt;
 #else
     return std::nullopt;
 #endif
