@@ -112,8 +112,9 @@ to the saves (`~/.local/share/manifold/` on Linux, `%APPDATA%\manifold\` on Wind
 every message, so it holds everything up to a crash. When the game starts, also for runs with `--exec`, the log of the
 previous run is kept as `manifold.old.log`, so that the log of a crash survives one more start.
 
-The log is what a bug report needs, with a save if there is one. It starts with the game's version and commit, the
-platform, and the date and time in UTC. The commit is that of when CMake last configured the build, so it is right for
+The log is what a bug report needs, with a save if there is one. It starts with the game's version, commit and build
+type, on Windows with the id of the build (the time when the executable was linked, in hex), the platform, and the
+date and time in UTC. The commit is that of when CMake last configured the build, so it is right for
 a release, which is built in a new build directory, but may be an older one in a build directory used for a while. In
 the file, each message starts with the seconds since then, e.g. `[   12.345] [info] ...`. Besides what the console
 window shows, the file and stderr have `[debug]` messages that tell how the run went:
@@ -155,6 +156,11 @@ log with the function, file and line after each frame of `manifold.exe`:
 ```sh
 scripts/symbolize_log.py manifold.log build-windows/manifold.debug
 ```
+
+The debug information of another build, also of the same commit, would give other functions and lines without a sign
+that they are wrong, so the script compares the id of the build in the log's first line with that of the file and
+stops if they differ. A log without the id, of an older version of the game, is symbolized with a warning: there, a
+stack that doesn't end in `SDL_main` and `SDL_RunApp_REAL` tells that the file is the wrong one.
 
 To try these reports, see the `fail` command below.
 
