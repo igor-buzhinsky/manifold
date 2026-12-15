@@ -142,8 +142,9 @@ goes on. On Windows, dragging the window holds the loop up in `events`. The cons
 An exception that nothing catches is logged with its message before the game ends: `The game ends by a bug: ...`. On
 Windows, so is a crash, with its kind and the address it read or wrote, e.g.
 `The game crashed: access violation (0xC0000005), writing 0x0000000000000008`; a minidump of it is written to
-`manifold.dmp` next to the log, replacing that of an earlier crash; and a message box tells the player. On Linux, a
-crash is left to the system and its core dumps.
+`manifold.dmp` next to the log, replacing that of an earlier crash; and a message box tells the player, while the
+game's other threads go on until it is closed. A stack overflow may leave no report, where the system has too little
+stack left to start one (under Wine, it sometimes hangs then). On Linux, a crash is left to the system and its core dumps.
 
 On Windows, these reports and that of a stuck main loop come with a stack: where the thread was, then its callers,
 each as a file and an offset in it, e.g. `manifold.exe+0x1a2b3c`. The Windows build moves its debug information into
@@ -227,7 +228,7 @@ are. Keys that a US keyboard lacks, such as the one left of Z on European keyboa
 | `menu start\|game\|help\|close` | Show the start menu (the one with a save if there is one), the game menu, or the quick help over the game menu (see Menus in [GAME_MANUAL.md](GAME_MANUAL.md#menus)) instead of the open menus, or close them. The commands after it run in the next frame, when the menu is open, so that a screenshot shows it. The game is paused while a menu is open, but commands still run. While the whole party is dead, the Game over menu opens again after `close` |
 | `screenshot FILE [WIDTH HEIGHT]` | Save the view as a PNG file after this frame, by default as large as the window, in full screen the whole screen in its pixels, with black bars if it isn't 16:9. The commands after it run in the next frame, so they don't change the picture. The game goes on for that frame, as with `wait 1`. Other sizes keep the 16:9 view, with black bars |
 | `wait FRAMES` | Run the next commands this many frames later: with 1 in the next frame. E.g. to let the player fall |
-| `fail crash\|terminate\|reset\|hang SECONDS` | Make the game fail, to try how it reports that, see [Crashes](#crashes): crash by writing to memory that isn't there; end by an exception that nothing catches; act as if the graphics driver was reset; or stop the main loop for SECONDS, at most 3600 |
+| `fail crash\|overflow\|terminate\|reset\|hang SECONDS` | Make the game fail, to try how it reports that, see [Crashes](#crashes): crash by writing to memory that isn't there; crash by calls that go on until the stack is full; end by an exception that nothing catches; act as if the graphics driver was reset; or stop the main loop for SECONDS, at most 3600. On Windows and under Wine, all but the last end with a message box that waits for a click, also in a run with `--exec` |
 | `quit` | Quit the game after this frame, without running the commands after it |
 
 Commands that take `[on|off]` toggle the setting when run without it, and log the new state. Numbers may

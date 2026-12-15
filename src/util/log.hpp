@@ -19,11 +19,13 @@ enum class LogLevel : std::uint8_t {
     kError,    ///< Something failed.
 };
 
-/// Receives every log message, e.g. to show it in the console window, on the thread that logs it.
+/// Receives every log message, e.g. to show it in the console window, on the thread that logs it, so for messages of
+/// two threads possibly at the same time.
 using LogListener = std::function<void(LogLevel level, std::string_view message)>;
 
 /// Writes a message to stderr and to the log file, if one is set, each prefixed with its level, e.g. "[warning] ...",
-/// and passes it to the listener. Any thread may call it: messages are written one at a time.
+/// and passes it to the listener. Any thread may call it: messages are written one at a time, unless a thread has
+/// waited seconds for its turn, as when another one crashed or is stuck while writing.
 ///
 /// In the file, the seconds since the file was set come first, e.g. "[   12.345] [warning] ...", so that a log tells
 /// when things happened and how long they took.

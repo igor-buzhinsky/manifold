@@ -47,6 +47,8 @@ void Watchdog::beat(std::string_view phase) {
         phase_ = phase;
     }
     if (!message.empty()) {
+        // After the report that it was stuck, which the watchdog's thread may still be making.
+        const std::scoped_lock lock(report_mutex_);
         report_(message, false);
     }
 }
@@ -66,9 +68,13 @@ void Watchdog::watch() {
         }
         reported_ = true;
         const std::string message = describe_stuck(time, phase_);
-        // Not under the lock, so that a report that takes long doesn't hold up beat().
-        lock.unlock();
-        report_(message, true);
+        // Not under the lock of the members, so that a report that takes long doesn't hold up every beat(), only the
+        // one that has to report in turn, which waits for the lock of the reports, taken first here.
+        {
+            const std::scoped_lock report_lock(report_mutex_);
+            lock.unlock();
+            report_(message, true);
+        }
         lock.lock();
     }
 }

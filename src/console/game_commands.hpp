@@ -71,7 +71,8 @@ enum class MenuRequest : std::uint8_t {
 struct FailureRequest {
     /// What fails.
     enum class Kind : std::uint8_t {
-        kCrash,          ///< The game reads memory that it mustn't, as a bug with a pointer does.
+        kCrash,          ///< The game writes to memory that it mustn't, as a bug with a pointer does.
+        kStackOverflow,  ///< The game crashes by calls that go on until the stack is full.
         kTerminate,      ///< An exception that nothing catches ends the game.
         kHang,           ///< The main loop stops for `seconds`.
         kGraphicsReset,  ///< The game acts as if the graphics driver was reset.
