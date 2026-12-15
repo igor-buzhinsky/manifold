@@ -49,6 +49,8 @@ private:
 
     const std::chrono::steady_clock::duration limit_;
     const Report report_;
+    /// Held while a report is made, so that the report of a stuck thread comes before the one that it goes on.
+    std::mutex report_mutex_;
     std::mutex mutex_;                            ///< Guards the members below.
     std::condition_variable wake_;                ///< Wakes the thread to stop it.
     std::chrono::steady_clock::time_point beat_;  ///< When beat() was last called.

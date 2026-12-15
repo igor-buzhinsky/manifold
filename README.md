@@ -224,9 +224,9 @@ git fetch origin && git tag v0.4.0 origin/main && git push origin v0.4.0
 CI then runs its checks on the tag and, if they pass, makes a draft release with two archives of a Release build of
 the game, as `cmake --install` makes it: a `.tar.gz` for Linux and a `.zip` for Windows, and the debug information of
 the Windows build, `manifold-VERSION-windows-x86_64.debug`, which turns the stacks in a log of a crash into functions
-and lines (see Crashes in [DEBUGGING.md](DEBUGGING.md#crashes)). It fails if the tag doesn't match the version. Check the draft on GitHub, try the Windows archive on a Windows computer, and publish it. To run the
-release jobs again for the same tag, delete its draft first, since the release job fails if a release of that tag
-exists.
+and lines (see Crashes in [DEBUGGING.md](DEBUGGING.md#crashes)). It fails if the tag doesn't match the version. Check
+the draft on GitHub, try the Windows archive on a Windows computer, and publish it. To run the release jobs again for
+the same tag, delete its draft first, since the release job fails if a release of that tag exists.
 
 ## Code style
 

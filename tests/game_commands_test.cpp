@@ -311,6 +311,9 @@ TEST(GameCommandsTest, FailAsksForAFailure) {
     fixture.queue.add("fail crash", true);
     fixture.queue.run_frame(fixture.console);
     EXPECT_EQ(fixture.state.failure, FailureRequest{.kind = Kind::kCrash});
+    fixture.queue.add("fail overflow", true);
+    fixture.queue.run_frame(fixture.console);
+    EXPECT_EQ(fixture.state.failure, FailureRequest{.kind = Kind::kStackOverflow});
     fixture.queue.add("fail terminate", true);
     fixture.queue.run_frame(fixture.console);
     EXPECT_EQ(fixture.state.failure, FailureRequest{.kind = Kind::kTerminate});

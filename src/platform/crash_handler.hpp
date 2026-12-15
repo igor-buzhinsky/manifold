@@ -17,8 +17,10 @@ namespace manifold {
 ///
 /// On other platforms, a crash is left to the system, whose core dumps and debuggers tell more.
 ///
-/// The reports allocate memory and write the log, which a crash in the middle of either can break; then the report
-/// is cut short, and the game still ends.
+/// A crash is reported on a thread of its own, so that a stack overflow can be reported too, where the system still
+/// gets to call the handler: under Wine, some overflows hang the thread before that. The reports allocate
+/// memory and write the log, which a crash in the middle of either can break; then the report is cut short or
+/// missing. While the message box is open, the other threads go on.
 ///
 /// \param dump_file Where a minidump goes, replacing the one of an earlier crash, or an empty path for none.
 void install_crash_handlers(const std::filesystem::path& dump_file);
@@ -41,6 +43,9 @@ std::string format_stack(std::span<const std::string> frames);
 
 /// Crashes the game by writing to memory that isn't there, to try the handler of install_crash_handlers().
 [[noreturn]] void crash_for_test();
+
+/// Crashes the game by calls that go on until the stack is full, to try the handler of install_crash_handlers().
+[[noreturn]] void overflow_stack_for_test();
 
 /// Ends the game by an exception that nothing catches, to try the handler of install_crash_handlers().
 [[noreturn]] void terminate_for_test();

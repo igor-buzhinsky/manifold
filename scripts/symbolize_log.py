@@ -6,8 +6,7 @@ The game's crash handler and its watchdog log stacks as offsets in the executabl
 information of that build: the file ``manifold.debug`` that the Windows build leaves next to ``manifold.exe`` in its
 build directory. It must be of the same build as the game that wrote the log, whose first line names its commit.
 
-Frames in other files, such as ``ntdll.dll+0x1234``, stay as they are, and a stack that starts in one has the line
-after the call for its first frame of the executable. Needs ``addr2line`` and ``objdump`` of
+Frames in other files, such as ``ntdll.dll+0x1234``, stay as they are. Needs ``addr2line`` and ``objdump`` of
 MinGW-w64, which the package of the Windows compiler has.
 
 Usage::
@@ -23,6 +22,19 @@ from pathlib import Path
 
 TOOL_PREFIX = "x86_64-w64-mingw32-"
 FRAME = re.compile(r"^(\s*)manifold\.exe\+0x([0-9a-fA-F]+)\s*$")
+# A frame in any file, or one that is in none.
+ANY_FRAME = re.compile(r"^\s+(\S+\+)?0x[0-9a-fA-F]+\s*$")
+
+
+def run_tool(name: str, arguments: list[str]) -> subprocess.CompletedProcess[str]:
+    """Run a tool of MinGW-w64's binutils and capture its output.
+
+    :raises SystemExit: if the tool can't be started, e.g. since it isn't installed.
+    """
+    try:
+        return subprocess.run([TOOL_PREFIX + name, *arguments], capture_output=True, text=True, check=False)
+    except OSError as error:
+        sys.exit(f"Can't run {TOOL_PREFIX}{name}, of the package binutils-mingw-w64-x86-64: {error}")
 
 
 def image_base(debug_file: Path) -> int:
@@ -30,9 +42,7 @@ def image_base(debug_file: Path) -> int:
 
     :raises SystemExit: if ``objdump`` fails or its output doesn't name the address.
     """
-    result = subprocess.run(
-        [TOOL_PREFIX + "objdump", "-p", str(debug_file)], capture_output=True, text=True, check=False
-    )
+    result = run_tool("objdump", ["-p", str(debug_file)])
     match = re.search(r"^ImageBase\s+([0-9a-fA-F]+)", result.stdout, re.MULTILINE)
     if result.returncode != 0 or match is None:
         sys.exit(f"Can't read the image base of {debug_file}: {result.stderr.strip()}")
@@ -50,12 +60,7 @@ def symbolize(offsets: list[int], debug_file: Path, base: int) -> list[str]:
         return []
     addresses = [hex(base + offset) for offset in offsets]
     # -p prints each address on one line, with its inlined callers on further lines that start with a space.
-    result = subprocess.run(
-        [TOOL_PREFIX + "addr2line", "-f", "-C", "-i", "-p", "-a", "-e", str(debug_file), *addresses],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = run_tool("addr2line", ["-f", "-C", "-i", "-p", "-a", "-e", str(debug_file), *addresses])
     if result.returncode != 0:
         sys.exit(f"addr2line failed: {result.stderr.strip()}")
     texts: list[str] = []
@@ -90,7 +95,7 @@ def main() -> None:
     # The first frame of a stack is where the thread was. The others are where their functions go on after a call,
     # which may be the next line or, after a call that never returns, another function: one byte back is in the call.
     offsets = [
-        int(match.group(2), 16) - (1 if index > 0 and matches[index - 1] else 0)
+        int(match.group(2), 16) - (1 if index > 0 and ANY_FRAME.match(lines[index - 1]) else 0)
         for index, match in enumerate(matches)
         if match
     ]

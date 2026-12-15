@@ -1686,7 +1686,7 @@ private:
 /// then now and then, see manifold::RepeatedProblems.
 ///
 /// The game's drawing makes no such errors, so one tells of a bug or of a driver that ran out of memory. A reset of
-/// the driver may go unnoticed: the context doesn't ask to be told of it, see SDL_GL_CONTEXT_RESET_NOTIFICATION.
+/// the driver is found otherwise, see stop_after_graphics_reset().
 void log_gl_errors(manifold::RepeatedProblems& problems) {
     // An error may never clear, e.g. that of a lost context, so the same one twice in a row ends the call, counted
     // once, and only some errors are read per call.
@@ -1759,6 +1759,9 @@ bool make_failure(manifold::ConsoleState& state) {
         case Kind::kCrash:
             manifold::log_info("Crashing, as the fail command asked");
             manifold::crash_for_test();
+        case Kind::kStackOverflow:
+            manifold::log_info("Overflowing the stack, as the fail command asked");
+            manifold::overflow_stack_for_test();
         case Kind::kTerminate:
             manifold::log_info("Ending by an exception, as the fail command asked");
             manifold::terminate_for_test();
@@ -1964,8 +1967,8 @@ void show_log_in(manifold::ConsoleWindow& console_window) {
 }
 
 /// Stops the game if the graphics driver was reset: nothing can be drawn anymore, and making everything that OpenGL
-/// held again isn't worth its code for something this rare, so the game is saved as when it is quit, and an error
-/// says why it stops.
+/// held again isn't worth its code for something this rare, so the game is saved as when it is quit (not in a run
+/// that doesn't save, nor with the start menu open or the party dead), and an error says why it stops.
 ///
 /// \param reset Whether the driver was reset, see manifold::Window::graphics_reset().
 /// \throws std::runtime_error if it was.
@@ -1975,8 +1978,8 @@ void stop_after_graphics_reset(bool reset, LevelSession& level, const manifold::
     }
     level.save_on_exit(game);
     throw std::runtime_error(
-        "The graphics driver was reset, so the game can't draw anymore and stops, saved as when "
-        "it is quit. Start it again to go on.");
+        "The graphics driver was reset, so the game can't draw anymore and stops, saving as it does when it is quit. "
+        "Start it again to go on.");
 }
 
 /// Runs the game until the player quits or a console command does.

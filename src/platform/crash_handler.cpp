@@ -1,5 +1,6 @@
 #include "platform/crash_handler.hpp"
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <cstdlib>
@@ -14,7 +15,6 @@
 
 #if defined(_WIN32) && defined(__x86_64__)
 #define MANIFOLD_WINDOWS_STACKS 1
-#include <array>
 #include <cstddef>
 #include <format>
 #include <string_view>
@@ -72,8 +72,10 @@ HANDLE& main_thread() {
 
 /// Walks the stack that `context` is at, with the unwind tables that every function of an x86_64 program has.
 ///
-/// Allocates nothing and takes no locks of the C++ runtime, so that it also works on a thread that is stopped. Memory
-/// of the stack is read through the system, which fails where there is none, in place of crashing.
+/// Allocates nothing and takes no locks of the C++ runtime, so that it also works on a thread that is stopped. It
+/// isn't safe in every case: the system's unwinder reads the stack, which crashes in turn if the stack pointer is
+/// wrong, and looking up a function's table takes a lock of the system, which a stopped thread may hold while a library
+/// is loaded.
 ///
 /// \param context The registers of the thread. Changed along the way.
 Frames walk_stack(CONTEXT context) {
@@ -170,7 +172,9 @@ std::string describe_access(const EXCEPTION_RECORD& record) {
 }
 
 /// Writes a minidump of the crash to dump_file_name(), if one is set, and logs how that went.
-void write_dump(EXCEPTION_POINTERS* info) {
+///
+/// \param thread The id of the thread that crashed.
+void write_dump(EXCEPTION_POINTERS* info, DWORD thread) {
     const std::wstring& name = dump_file_name();
     if (name.empty()) {
         return;
@@ -183,7 +187,7 @@ void write_dump(EXCEPTION_POINTERS* info) {
         return;
     }
     MINIDUMP_EXCEPTION_INFORMATION exception{};
-    exception.ThreadId = GetCurrentThreadId();
+    exception.ThreadId = thread;
     exception.ExceptionPointers = info;
     exception.ClientPointers = FALSE;
     const BOOL written = MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), file, MiniDumpNormal, &exception,
@@ -205,19 +209,42 @@ void show_crash_message() {
                 L"Manifold", MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
 }
 
+/// A crash to report, see report_crash().
+struct Crash {
+    EXCEPTION_POINTERS* info = nullptr;
+    DWORD thread = 0;  ///< The id of the thread that crashed.
+};
+
+/// Makes the report of a crash: the log, the minidump and the message box.
+///
+/// \param parameter The Crash.
+DWORD WINAPI report_crash(LPVOID parameter) {
+    const Crash& crash = *static_cast<const Crash*>(parameter);
+    const EXCEPTION_RECORD& record = *crash.info->ExceptionRecord;
+    // The stack of where it happened, not of the handler.
+    const Frames frames = walk_stack(*crash.info->ContextRecord);
+    log_error("The game crashed: {} (0x{:08X}){}. Stack:{}", exception_name(record.ExceptionCode),
+              static_cast<std::uint32_t>(record.ExceptionCode), describe_access(record),
+              format_stack(describe_frames(frames)));
+    write_dump(crash.info, crash.thread);
+    show_crash_message();
+    return 0;
+}
+
 /// Reports a crash that nothing handled, see install_crash_handlers(), and lets the game end.
 LONG WINAPI on_crash(EXCEPTION_POINTERS* info) {
     if (reporting_twice()) {
         return EXCEPTION_CONTINUE_SEARCH;
     }
-    const EXCEPTION_RECORD& record = *info->ExceptionRecord;
-    // The stack of where it happened, not of this handler.
-    const Frames frames = walk_stack(*info->ContextRecord);
-    log_error("The game crashed: {} (0x{:08X}){}. Stack:{}", exception_name(record.ExceptionCode),
-              static_cast<std::uint32_t>(record.ExceptionCode), describe_access(record),
-              format_stack(describe_frames(frames)));
-    write_dump(info);
-    show_crash_message();
+    // On a thread of its own, since this one may have next to no stack left, when the crash is a stack overflow, and
+    // the report needs a lot.
+    Crash crash{.info = info, .thread = GetCurrentThreadId()};
+    if (const HANDLE thread = CreateThread(nullptr, 0, report_crash, &crash, 0, nullptr)) {
+        WaitForSingleObject(thread, INFINITE);
+        CloseHandle(thread);
+    } else {
+        report_crash(&crash);
+    }
     return EXCEPTION_EXECUTE_HANDLER;
 }
 
@@ -240,6 +267,8 @@ LONG WINAPI on_crash(EXCEPTION_POINTERS* info) {
         log_error("The game ends by a bug: {}. Stack:{}", what, format_stack(current_stack()));
         show_crash_message();
     }
+    // Not std::abort(), which may show a message box of its own in a program without a console window.
+    TerminateProcess(GetCurrentProcess(), 3);
 #else
     reporting() = true;
     log_error("The game ends by a bug: {}", what);
@@ -259,6 +288,10 @@ void install_crash_handlers([[maybe_unused]] const std::filesystem::path& dump_f
         main_thread() = nullptr;
         log_warning("Can't watch the main thread's stack: error {}", GetLastError());
     }
+    // Keeps this much of the main thread's stack for handling a stack overflow, which otherwise has only a page or
+    // two, too little even to start the thread that reports it.
+    ULONG stack_for_overflow = 64 * 1024;
+    SetThreadStackGuarantee(&stack_for_overflow);
     SetUnhandledExceptionFilter(on_crash);
 #endif
 }
@@ -306,6 +339,29 @@ void crash_for_test() {
     // The crash is the point.
     // NOLINTNEXTLINE(performance-no-int-to-ptr,cppcoreguidelines-pro-type-reinterpret-cast,clang-analyzer-core.FixedAddressDereference)
     *reinterpret_cast<volatile int*>(static_cast<std::uintptr_t>(address)) = 1;
+    std::abort();  // Not reached.
+}
+
+namespace {
+
+/// Calls itself until the stack is full. Each call takes some of the stack that the compiler can't optimize away.
+///
+/// \param more Never zero, which the compiler can't know, so that it sees an end of the recursion.
+// NOLINTNEXTLINE(misc-no-recursion): the point.
+std::uintptr_t fill_stack(const volatile std::uintptr_t& more) {
+    std::array<volatile char, 4096> space{};
+    space[0] = static_cast<char>(more);
+    if (more == 0) {
+        return 0;
+    }
+    return fill_stack(more) + static_cast<std::uintptr_t>(space[0]);
+}
+
+}  // namespace
+
+void overflow_stack_for_test() {
+    const volatile std::uintptr_t more = 1;
+    static_cast<void>(fill_stack(more));
     std::abort();  // Not reached.
 }
 
