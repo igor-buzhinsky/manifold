@@ -12,3 +12,4 @@ __pycache__/
 /manifold-windows/
 # The build with sanitizers, as README.md makes it.
 /build-sanitize/
+/build-tsan/

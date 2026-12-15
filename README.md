@@ -57,9 +57,10 @@ Planned (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 - **GoogleTest** for unit tests of the game logic, which is kept in a library without any window or OpenGL code.
 - **MinGW-w64** for the Windows build, cross-compiled on Linux, with **Wine** to run its tests.
 - **clang-format** and **clang-tidy** for style and lint; **AddressSanitizer** and **UndefinedBehaviorSanitizer**
-  for memory errors and undefined behavior; **GitHub Actions** builds with GCC and Clang and for Windows, all with
-  warnings as errors, runs the tests (the Windows ones under Wine), runs the tests and the movement simulation once
-  more with the sanitizers, runs the lint and the Python checks, and makes the releases.
+  for memory errors and undefined behavior, and **ThreadSanitizer** for data races between threads; **GitHub
+  Actions** builds with GCC and Clang and for Windows, all with warnings as errors, runs the tests (the Windows ones
+  under Wine), runs the tests and the movement simulation once more with each of the two kinds of sanitizers, runs the
+  lint and the Python checks, and makes the releases.
 
 The reasons for the main choices, and the alternatives that were rejected, are in
 [docs/DECISIONS.md](docs/DECISIONS.md).
@@ -189,7 +190,7 @@ ctest --test-dir build --output-on-failure
 ```
 
 Each test fails after 60 s. `./build/manifold_sim` plays many levels with random input and checks the player's
-movement after every frame, see [AGENTS.md](AGENTS.md); CI runs it in the build with sanitizers.
+movement after every frame, see [AGENTS.md](AGENTS.md); CI runs it in the builds with sanitizers.
 `scripts/scratch_build.py` builds a throwaway program against the game's library, for experiments.
 `scripts/symbolize_log.py` turns the stacks in a log of the Windows build into functions and lines.
 
@@ -208,11 +209,26 @@ export UBSAN_OPTIONS=print_stacktrace=1
 ctest --test-dir build-sanitize --output-on-failure && ./build-sanitize/manifold_sim
 ```
 
+`-DMANIFOLD_SANITIZE_THREADS=ON` builds with ThreadSanitizer instead, which can't be combined with the two above, so it
+has a directory of its own too. It reports data races between threads (those that build the navigation meshes, the
+watchdog of the main loop and the log) with the stacks of both, and the program then exits with 66 when it ends. The
+tests take about twice as long as usual, the movement simulation about four times:
+
+```sh
+cmake -S . -B build-tsan -G Ninja -DMANIFOLD_SANITIZE_THREADS=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build-tsan
+ctest --test-dir build-tsan --output-on-failure && ./build-tsan/manifold_sim
+```
+
+The game itself reports many races under ThreadSanitizer that aren't its own: between threads of the system libraries
+that open the window, draw and play sound (GLib, libdecor, Mesa, PipeWire), which aren't built with it, so it doesn't
+see their locks. Only a report whose two stacks both end in the game's or SDL's code tells of a race of the game.
+
 [CI](.github/workflows/ci.yml) builds with GCC and with Clang, with warnings as errors, runs the tests, builds with
-Clang and the sanitizers and runs the tests and the movement simulation, cross-builds for Windows with warnings as
-errors and runs the tests under Wine, and runs the checks of the `lint` target (split among three jobs, with
-`scripts/lint_changed.py --all --shard K/3`) and the Python checks on each push to `main` and on each pull request
-that changes more than Markdown files.
+Clang and the sanitizers, and once more with ThreadSanitizer, and runs the tests and the movement simulation in both,
+cross-builds for Windows with warnings as errors and runs the tests under Wine, and runs the checks of the `lint`
+target (split among three jobs, with `scripts/lint_changed.py --all --shard K/3`) and the Python checks on each push
+to `main` and on each pull request that changes more than Markdown files.
 
 To make a release, raise the version in `project()` in [CMakeLists.txt](CMakeLists.txt), merge that into `main`,
 and push a tag of the same version, such as `v0.4.0`, on that commit:
