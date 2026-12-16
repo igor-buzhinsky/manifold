@@ -497,11 +497,11 @@ faster rendering, and Windows support. Done:
   of the footsteps (`WaterSounds` in `main.cpp`). The sounds are the 5 splashes of "Water Splash in Lake 05" (CC0 1.0)
   in `assets/sounds/splashes/`, cut by `scripts/cut_sounds.py`.
 
-## v0.5 — Monsters (finished: 2026-12-16, commit 974cb46)
+## v0.5 — Monsters (finished: 2026-12-15, commit 974cb46)
 
-Scope: monsters of two types on navigation meshes, drawn as sprites rendered from 3D models, which wake when they
-hear or see the party, chase and attack it, and can be hurt and killed with Burning Hands, the first attack spell and
-the first that must be learned, with sounds of their own; ambient occlusion; and mouse look on by default. Done:
+Scope: monsters of two types on navigation meshes, drawn as sprites rendered from 3D models and with sounds of their
+own, which wake when they hear or see the party, chase and attack it, and can be hurt and killed with Burning Hands,
+the first attack spell; spells that the party must learn; ambient occlusion; and mouse look on by default. Done:
 
 - **Navigation meshes** (see [DECISIONS.md](DECISIONS.md)): `NavMesh` (`src/nav/nav_mesh.hpp`) builds a navigation mesh
   of a level with Recast, from its 3D geometry: the floor, the obstacles and the ramps, whose insides are filled, so
@@ -644,7 +644,7 @@ TODO:
 - Level exit far from the start: place the exit where it is far from the start and surely reachable.
 - Switches on walls, which can open doors and make wall sections disappear.
 - Some spells are no longer available from the start but must be obtained. Fully flooded levels will not be generated
-  if there was no way to obtain Waterbreathing. Some levels might require Levitate once it becomes obtainable.
+  if the party had no way to obtain Waterbreathing yet. Some levels might require Levitate once it becomes obtainable.
 
 ## Later (unordered)
 
@@ -672,7 +672,7 @@ TODO:
     versions of one type, such as the dark zombie of Flare, by parameters of its JSON file.
   - Non-swimming monsters, which don't enter water, and swimming ones, which are placed only in water and don't leave it,
     in addition to monsters that walk on the floor under water (zombies and skeletons).
-  - Monsters that can cast ranged spells and simple AI for them.
+  - Monsters that cast ranged spells, with simple AI for them.
   - Defeated monsters can drop items.
   - More monster-specific sounds.
   - **An attack that hurts in the middle of its swing**, not at its start, and is seen from all sides.
