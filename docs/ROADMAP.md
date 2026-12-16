@@ -499,15 +499,16 @@ faster rendering, and Windows support. Done:
 
 ## v0.5 — Monsters
 
-Done:
+Scope: TODO. Done:
+
 - **Navigation meshes** (see [DECISIONS.md](DECISIONS.md)): `NavMesh` (`src/nav/nav_mesh.hpp`) builds a navigation mesh
   of a level with Recast, from its 3D geometry: the floor, the obstacles and the ramps, whose insides are filled, so
   that it works for every layout and for floors above each other, without the grid of the room layout. It is split
   into tiles of 6.4 m, built on as many threads as the machine has, and `rebuild()` builds the tiles of an area again,
   for obstacles that will disappear later, e.g. when a lever is pulled. Obstacles aren't rasterized as triangles: their
   voxels are filled directly, and Recast is compiled with optimization also in Debug builds, so the mesh of a room level
-  takes about 0.2 s to build in a Debug build (6 to 8 s before). Doors are built open, and the polygons of a door that isn't
-  passable are left out of paths; each door knows its own polygons, so that one that opens or closes changes only
+  takes about 0.2 s to build in a Debug build (6 to 8 s before). Doors are built open, and the polygons of a door that
+  isn't passable are left out of paths; each door knows its own polygons, so that one that opens or closes changes only
   theirs. Paths are searched and straightened with Detour.
 - **Monsters**: `monster_count` of them (`data/level_layouts.json`; `monster_counts` of each type in the debug layout)
   stand on each level, at least `monster_min_start_distance` from the start, facing random directions: 3 skeletons and 3
@@ -618,40 +619,40 @@ Done:
   `settings.json` and in `Settings`, so the game starts with mouse look on; M still turns it off. Runs with `--exec` or
   `--screenshot` still start with it off, and the movement simulation and the tests don't read the settings.
 
-TODO:
-- More monsters in room levels, now that they wake only near the player.
-- Non-swimming monsters, which don't enter water, and swimming ones, which are placed only in water and don't leave it,
-  instead of monsters that walk on the floor under water.
-- Simple monster AI.
-- A way of learning spells in the game, e.g. from scrolls, rather than only with the `learn` command.
-- Defeated monsters can drop items.
-- Sounds of each kind of monster, once there are several kinds, e.g. named by the JSON file of its sprites.
-
 ## v0.6 — Character actions and equipped items
 
 TODO:
-- Characters can attack and/or cast spells separately, not as a whole party.
+- Each character has their own spellbook and casts spells individually (not as a whole party), with casting taking time
+  and changing the active character.
+- Randomly generated character names.
 - Basic equippable items such as swords and robes. Characters can equip items.
-- A new screen that shows basic stats of characters.
+- Characters can strike with swords.
+- It is possible to configure a quick action (weapon or spell) for each character.
+- Character attributes: strength, dexterity, endurance, intelligence, with gameplay effects.
+- A new screen that shows basic stats, portraits and names of characters.
 - Experience, which is increased by defeating monsters.
+- A ranged attack spell. Ideally, the projectile should emit light.
 
-## v0.7 — Progressive difficulty
+## v0.7 — Better level logic and progressive difficulty
 
 TODO:
-- The game starts with simpler levels, which gradually grow more difficult.
-- Some spells are no longer available from the start but must be obtained.
+- The game starts with simpler levels, which gradually become larger and contain more monsters.
+- Monsters have their own levels, which increase with the level of the game.
+- Keys and locked doors.
+- Level exit far from the start: place the exit where it is far from the start and surely reachable.
+- Switches on walls, which can open doors and make wall sections disappear.
+- Some spells are no longer available from the start but must be obtained. Fully flooded levels will not be generated
+  if there was no way to obtain Waterbreathing. Some levels might require Levitate once it becomes obtainable.
 
 ## Later (unordered)
 
 - Better level generation logic
-  - **Level exit far from the start**: place the exit where it is far from the start and surely reachable.
   - **Error-proof level generation**: generating a level can fail, e.g. when the holes, the player start or the
     exit of a room level don't fit after `max_plan_attempts` attempts, or when a debug level has no room for a
     block or the exit. Generation then throws, and the game quits, also when the player reaches the exit of a
     level that was fine. Trying again with the same seed fails again. Generation should always give a level,
     e.g. by trying other seeds or relaxing the settings, or by construction.
   - Better abstraction of level planning, ideally with separation of the room graph and 3D placement.
-  - Keys and locked doors.
   - Secrets.
   - Two or more exit portals per level (different colors) with non-equivalent next level generation, and a
     possibility to know the distinction by finding secrets.
@@ -661,16 +662,18 @@ TODO:
     `src/world/geometry.cpp`, which decides whether a block of a debug level fits), whose last bits can differ between C
     libraries. Before saves move between platforms, compare the levels of many seeds on each platform, and make
     generation independent of such differences where they show, e.g. by deciding on the tile grid.
-- Monster looks
+- Monsters
   - **Animations of being hurt and of dying**: the models of the skeleton and the zombie have them (frames 23 to 28),
     but a hurt monster only flashes white, and a dead one disappears after the flash.
   - **More types of monsters** with pictures and strengths of their own, from the other models of Flare (goblin,
     minotaur, ...) and elsewhere, also of other sizes, which need a navigation mesh for each size of body, and recolored
     versions of one type, such as the dark zombie of Flare, by parameters of its JSON file.
+  - Non-swimming monsters, which don't enter water, and swimming ones, which are placed only in water and don't leave it,
+    in addition to monsters that walk on the floor under water (zombies and skeletons).
+  - Monsters that can cast ranged spells and simple AI for them.
+  - Defeated monsters can drop items.
+  - More monster-specific sounds.
   - **An attack that hurts in the middle of its swing**, not at its start, and is seen from all sides.
-- **Hearing by the player's activity**: how far monsters hear the player depends on how much noise the party makes:
-  running is heard farther than walking, standing still and flying with Levitate, which makes no footsteps, aren't
-  heard, so that the player can sneak past dormant monsters. Later, other sounds too, such as doors, chests and spells.
 - 3D objects
   - **Static 3D props** loaded from glTF, with simple collision shapes (boxes, cylinders, hulls): furniture and
     decoration such as tables, crates, pillars and statues, and models for braziers, crystals and items, made in
@@ -680,6 +683,9 @@ TODO:
   - **3D items in the world**: items on the floor as 3D models of their own (see Static 3D props above), e.g. a sword
     or a heap of gems, instead of the bag that shows a pile of dropped items now, and items placed in levels, which the
     party can pick up.
+- **Hearing by the player's activity**: how far monsters hear the player depends on how much noise the party makes:
+  running is heard farther than walking, standing still and flying with Levitate, which makes no footsteps, aren't
+  heard, so that the player can sneak past dormant monsters. Later, other sounds too, such as doors, chests and spells.
 - **OpenGL 4.5** (considered, see [DECISIONS.md](DECISIONS.md)): debug output through the logger, Direct State
   Access, shader storage buffers and compute shaders. A shader storage buffer could hold all lights of the level,
   and a compute shader could choose the lights for each part of the screen. This closes the macOS path unless we
