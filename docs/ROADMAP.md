@@ -501,7 +501,7 @@ faster rendering, and Windows support. Done:
 
 Scope: monsters of two types on navigation meshes, drawn as sprites rendered from 3D models and with sounds of their
 own, which wake when they hear or see the party, chase and attack it, and can be hurt and killed with Burning Hands,
-the first attack spell; spells that the party must learn; ambient occlusion; and mouse look on by default. Done:
+the first attack spell; ambient occlusion; and mouse look on by default. Done:
 
 - **Navigation meshes** (see [DECISIONS.md](DECISIONS.md)): `NavMesh` (`src/nav/nav_mesh.hpp`) builds a navigation mesh
   of a level with Recast, from its 3D geometry: the floor, the obstacles and the ramps, whose insides are filled, so
