@@ -25,8 +25,9 @@ Done so far (v0.1 to v0.5):
   and light, swimming and diving, and climbing out of the water. Keyboard controls or mouse look.
 - **A party** of three characters with hit points, shared mana and portraits from public-domain artworks in
   museum collections. Falls from high enough hurt them, and they drown if they stay under water too long.
-- **Monsters**: skeletons and zombies, drawn as sprites rendered from 3D models, stand in groups across each level
-  and wake when they hear or see the party. Then they chase it along navigation meshes, surround it and attack it.
+- **Monsters**: skeletons and zombies, drawn as sprites rendered from 3D models, stand across each level, in groups in
+  room levels, and wake when they hear or see the party. Then they chase it along navigation meshes, surround it
+  and attack it.
 - **Items**: chests in levels hold gems, which the party takes into its shared inventory and can drop on the floor.
 - **Spells**, cast from a spellbook: Candlelight (a light around the party), Levitate, Waterbreathing and Mass Heal,
   and Burning Hands, which hurts monsters.
