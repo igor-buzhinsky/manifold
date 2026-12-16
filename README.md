@@ -13,35 +13,37 @@ and simple so far, and there is no story yet. It runs on Linux and Windows.
 
 ## Features
 
-Done so far (v0.1 to v0.4):
+Done so far (v0.1 to v0.5):
 
 - **Procedural levels** from a seed: rooms on a grid in three layers, connected by openings, holes and ramps, with
   sliding wooden or metal doors. A spinning portal cube leads to the next level. Some levels are flooded. The same
   seed gives the same level, and its random choices don't depend on the standard library.
 - **Lighting**: linear-space lighting with tonemapping, flickering torches in three flame colors, up to 32 point
-  lights at once, and cubemap shadows, cached for static lights, for up to 31 of them. Some levels are lit only by
-  torches and the player's spells.
+  lights at once, cubemap shadows, cached for static lights, for up to 31 of them, and screen-space ambient occlusion.
+  Some levels are lit only by torches and the player's spells.
 - **Movement and collision** in full 3D: walking, running, jumping with momentum, ramps, doors that block movement
   and light, swimming and diving, and climbing out of the water. Keyboard controls or mouse look.
 - **A party** of three characters with hit points, shared mana and portraits from public-domain artworks in
   museum collections. Falls from high enough hurt them, and they drown if they stay under water too long.
+- **Monsters**: skeletons and zombies, drawn as sprites rendered from 3D models, stand in groups across each level
+  and wake when they hear or see the party. Then they chase it along navigation meshes, surround it and attack it.
 - **Items**: chests in levels hold gems, which the party takes into its shared inventory and can drop on the floor.
 - **Spells**, cast from a spellbook: Candlelight (a light around the party), Levitate, Waterbreathing and Mass Heal,
   and Burning Hands, which hurts monsters.
 - **Saving**: the game saves itself at the start of each level, every 10 seconds and when it quits, and can go back
   to the start of the level.
 - **Sound**: footsteps that depend on the level's texture (grass, wood, metal or stone), doors, chests, portals,
-  spells, moving items, splashes, and sounds under water.
+  spells, moving items, splashes, sounds under water, and monsters that attack and are hurt.
 - **Tools**: an in-game console with commands for inspecting levels, taking screenshots and cheats, which can also
   be scripted from the command line, and a Dear ImGui debug overlay.
 
 Planned (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 
-- Monsters with navigation meshes and simple AI that fight the party (v0.5).
-- Characters who attack and cast spells one by one rather than as a whole party, equippable items such as swords
-  and robes, a screen of character stats, and experience (v0.6).
-- Levels that grow harder as the game goes on, and spells that must be found (v0.7).
-- Better level generation (keys and locked doors, secrets, several exits), static 3D props loaded from glTF,
+- Characters who cast spells and strike one by one rather than as a whole party, with their own spellbooks, names
+  and attributes, swords and robes to equip, a screen of their stats, experience, and a ranged attack spell (v0.6).
+- Levels that grow larger and harder as the game goes on, monsters with levels of their own, keys and locked doors,
+  switches on walls, exits far from the start, and spells that must be found (v0.7).
+- Better level generation (secrets, several exits), more types of monsters, static 3D props loaded from glTF,
   more level layouts, in-game settings, macOS support.
 - Story and lore, eventually.
 
@@ -231,10 +233,10 @@ target (split among three jobs, with `scripts/lint_changed.py --all --shard K/3`
 to `main` and on each pull request that changes more than Markdown files.
 
 To make a release, raise the version in `project()` in [CMakeLists.txt](CMakeLists.txt), merge that into `main`,
-and push a tag of the same version, such as `v0.4.0`, on that commit:
+and push a tag of the same version, such as `v0.5.0`, on that commit:
 
 ```sh
-git fetch origin && git tag v0.4.0 origin/main && git push origin v0.4.0
+git fetch origin && git tag v0.5.0 origin/main && git push origin v0.5.0
 ```
 
 CI then runs its checks on the tag and, if they pass, makes a draft release with two archives of a Release build of
