@@ -148,10 +148,7 @@ Rect SpellbookScreen::cast_button(const PixelSize& picture) {
     return {.top_left = exit.top_left - glm::vec2((kButtonWidth + kButtonGap) * scale, 0.0f), .size = exit.size};
 }
 
-std::string SpellbookScreen::mana_text() const {
-    return "Mana: " + format_spell_amount(std::floor(magic_->mana)) + " / " +
-           format_spell_amount(std::floor(magic_->max_mana));
-}
+std::string SpellbookScreen::mana_text() const { return manifold::mana_text(*magic_); }
 
 std::vector<std::string> SpellbookScreen::details_lines() const {
     std::vector<std::string> texts;
@@ -235,6 +232,7 @@ std::optional<UiCommand> SpellbookScreen::handle_key(NavKey key) {
         case NavKey::kRight:
         case NavKey::kInventory:
         case NavKey::kTakeAll:
+        case NavKey::kParty:
             break;
     }
     return std::nullopt;

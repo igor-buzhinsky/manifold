@@ -89,8 +89,7 @@ public:
     /// Whether the party has enough mana for the selected spell, or spells cost no mana, so that the Cast button can be
     /// pressed.
     bool can_cast() const;
-    /// The party's mana and its maximum as the screen shows them, e.g. "Mana: 87 / 100": always rounded down to whole
-    /// numbers, so that the mana is never shown enough for a spell that it isn't.
+    /// The party's mana and its maximum as the screen shows them, see manifold::mana_text().
     std::string mana_text() const;
     /// The index of the spell at the top of the list.
     std::size_t first_row() const { return first_row_; }

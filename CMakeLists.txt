@@ -200,6 +200,7 @@ add_library(manifold_core STATIC
     src/ui/mouse_look.cpp
     src/ui/overlay_mesh.cpp
     src/ui/party_hud.cpp
+    src/ui/party_screen.cpp
     src/ui/screen_stack.cpp
     src/ui/spell_hud.cpp
     src/ui/spellbook_screen.cpp
@@ -389,6 +390,7 @@ if(MANIFOLD_BUILD_TESTS)
         tests/nav_mesh_test.cpp
         tests/overlay_mesh_test.cpp
         tests/party_hud_test.cpp
+        tests/party_screen_test.cpp
         tests/spell_hud_test.cpp
         tests/spellbook_screen_test.cpp
         tests/party_test.cpp

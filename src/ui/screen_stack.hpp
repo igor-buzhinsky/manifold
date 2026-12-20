@@ -12,11 +12,13 @@
 
 namespace manifold {
 
-/// What one screen draws: its shapes, the icons of items over them, and shapes over the icons.
+/// What one screen draws: its shapes, the icons of items and the portraits of characters over them, and shapes over
+/// those.
 struct ScreenLayer {
     OverlayMesh mesh;
     std::vector<IconPlacement> icons;
-    OverlayMesh over_icons;  ///< See Screen::add_over_icons().
+    std::vector<PortraitPlacement> portraits;  ///< See Screen::add_portraits().
+    OverlayMesh over_icons;                    ///< See Screen::add_over_icons().
 };
 
 /// The screens of the interface that are open, e.g. a menu, and later a dialog opened from it.
@@ -47,8 +49,8 @@ public:
     std::vector<UiSound> take_sounds();
 
     /// What each screen draws, laid out over a picture of `picture` size, bottom first, see Screen::add_to(),
-    /// Screen::add_icons() and Screen::add_over_icons(). Each layer, the shapes, the icons and then the shapes over
-    /// them, is drawn before the next.
+    /// Screen::add_icons(), Screen::add_portraits() and Screen::add_over_icons(). Each layer, the shapes, the icons,
+    /// the portraits and then the shapes over them, is drawn before the next.
     std::vector<ScreenLayer> build_layers(const PixelSize& picture) const;
 
     /// Closes the screens that show something of the level, see Screen::shows_level(), e.g. when another level starts.

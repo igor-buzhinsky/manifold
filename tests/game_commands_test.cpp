@@ -687,6 +687,18 @@ TEST(GameCommandsTest, OpenSpellbookAsksForTheSpellbookInTheNextFrame) {
     EXPECT_FALSE(fixture.state.spellbook);
 }
 
+TEST(GameCommandsTest, OpenPartyAsksForThePartyScreenInTheNextFrame) {
+    Fixture fixture(make_game_with_items());
+    EXPECT_FALSE(fixture.state.party_screen);
+    fixture.run("open party");
+    EXPECT_TRUE(fixture.state.party_screen);
+    EXPECT_FALSE(fixture.state.spellbook);
+    EXPECT_EQ(fixture.state.inventory, std::nullopt);
+    fixture.state.party_screen = false;
+    fixture.expect_error("open party 1");
+    EXPECT_FALSE(fixture.state.party_screen);
+}
+
 TEST(GameCommandsTest, DropPutsItemsIntoThePileUnderTheParty) {
     Fixture fixture(make_game_with_items());
     fixture.run("give pebble 5");

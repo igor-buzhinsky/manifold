@@ -816,7 +816,7 @@ std::size_t parse_pile(const std::string& text, const Game& game) {
     return static_cast<std::size_t>(index);
 }
 
-/// Asks `state` for what the `open` command's `arguments` name: an inventory, or the spellbook.
+/// Asks `state` for what the `open` command's `arguments` name: an inventory, the spellbook or the party screen.
 ///
 /// \throws CommandError if they name nothing, with `usage`, or a chest or pile that the level doesn't have.
 void request_open(std::span<const std::string> arguments, const Game& game, ConsoleState& state,
@@ -825,6 +825,8 @@ void request_open(std::span<const std::string> arguments, const Game& game, Cons
         state.inventory = InventoryRequest{};
     } else if (arguments.size() == 1 && arguments[0] == "spellbook") {
         state.spellbook = true;
+    } else if (arguments.size() == 1 && arguments[0] == "party") {
+        state.party_screen = true;
     } else if (arguments.size() == 1 && arguments[0] == "drop") {
         state.inventory = InventoryRequest{.drop = true};
     } else if (arguments.size() == 2 && arguments[0] == "chest") {
@@ -907,11 +909,11 @@ void add_item_commands(Console& console, CommandQueue& queue, Game& game, Consol
                     log_info("{} chests{}", chests.size(), list);
                 });
 
-    const std::string open_usage = "open inventory|chest N|pile N|drop|spellbook";
+    const std::string open_usage = "open inventory|chest N|pile N|drop|spellbook|party";
     console.add("open", open_usage,
                 "Shows the party's items, as I does, or those of chest N or pile N next to them, as activating it "
                 "does, or those of the pile that the party drops items into, as the Drop items button does, or the "
-                "party's spellbook, as C does.",
+                "party's spellbook, as C does, or the party screen, as P does.",
                 [&game, &queue, &state, open_usage](std::span<const std::string> arguments) {
                     request_open(arguments, game, state, open_usage);
                     // As with `menu`, the main loop opens it at the start of the next frame.
