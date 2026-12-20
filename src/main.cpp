@@ -1205,7 +1205,7 @@ void handle_key_down(const SDL_KeyboardEvent& key, manifold::Window& window, man
     } else if (key.scancode == kSpellbookKey) {
         state.spellbook = true;
     } else if (key.scancode == kPartyKey) {
-        state.party_screen = 0;
+        state.party_screen = manifold::PartyScreen::kPartyTab;
     }
 }
 

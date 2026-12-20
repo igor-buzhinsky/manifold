@@ -21,6 +21,7 @@
 #include "render/camera.hpp"
 #include "save/saved_game.hpp"
 #include "test_items.hpp"
+#include "ui/party_screen.hpp"
 #include "util/log.hpp"
 #include "world/door.hpp"
 #include "world/monster.hpp"
@@ -692,15 +693,15 @@ TEST(GameCommandsTest, OpenPartyAsksForThePartyScreenInTheNextFrame) {
     Fixture fixture(make_game_with_items());
     EXPECT_EQ(fixture.state.party_screen, std::nullopt);
     fixture.run("open party");
-    EXPECT_EQ(fixture.state.party_screen, 0u);
+    EXPECT_EQ(fixture.state.party_screen, PartyScreen::kPartyTab);
     EXPECT_FALSE(fixture.state.spellbook);
     EXPECT_EQ(fixture.state.inventory, std::nullopt);
-    // A character's tab, from 0, or the Party tab after the characters'.
+    // A character's tab, from 0, or the Party tab.
     const std::size_t characters = fixture.game.party().size();
     fixture.run("open party " + std::to_string(characters - 1));
-    EXPECT_EQ(fixture.state.party_screen, characters - 1);
+    EXPECT_EQ(fixture.state.party_screen, PartyScreen::character_tab(characters - 1));
     fixture.run("open party party");
-    EXPECT_EQ(fixture.state.party_screen, characters);
+    EXPECT_EQ(fixture.state.party_screen, PartyScreen::kPartyTab);
     fixture.state.party_screen.reset();
     for (const std::string& command : {"open party " + std::to_string(characters), std::string("open party -1"),
                                        std::string("open party x"), std::string("open party 0 1")}) {

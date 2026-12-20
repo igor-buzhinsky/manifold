@@ -29,6 +29,7 @@
 #include "render/shadow_map.hpp"
 #include "render/viewport.hpp"
 #include "save/saved_game.hpp"
+#include "ui/party_screen.hpp"
 #include "util/asset_mapping.hpp"
 #include "util/log.hpp"
 #include "world/chest.hpp"
@@ -822,13 +823,13 @@ std::size_t parse_pile(const std::string& text, const Game& game) {
 /// \throws CommandError if the party has no such character.
 std::size_t parse_party_tab(const std::string& text, const Game& game) {
     if (text == "party") {
-        return game.party().size();
+        return PartyScreen::kPartyTab;
     }
     const int index = parse_int_argument(text);
     if (index < 0 || static_cast<std::size_t>(index) >= game.party().size()) {
         throw CommandError(std::format("no such character: {}, the party has {}", text, game.party().size()));
     }
-    return static_cast<std::size_t>(index);
+    return PartyScreen::character_tab(static_cast<std::size_t>(index));
 }
 
 /// Asks `state` for what the `open` command's `arguments` name: an inventory, the spellbook or the party screen.
@@ -841,7 +842,7 @@ void request_open(std::span<const std::string> arguments, const Game& game, Cons
     } else if (arguments.size() == 1 && arguments[0] == "spellbook") {
         state.spellbook = true;
     } else if (arguments.size() == 1 && arguments[0] == "party") {
-        state.party_screen = 0;
+        state.party_screen = PartyScreen::kPartyTab;
     } else if (arguments.size() == 2 && arguments[0] == "party") {
         state.party_screen = parse_party_tab(arguments[1], game);
     } else if (arguments.size() == 1 && arguments[0] == "drop") {
@@ -931,8 +932,8 @@ void add_item_commands(Console& console, CommandQueue& queue, Game& game, Consol
         "open", open_usage,
         "Shows the party's items, as I does, or those of chest N or pile N next to them, as activating it "
         "does, or those of the pile that the party drops items into, as the Drop items button does, or the "
-        "party's spellbook, as C does, or the party screen, as P does, with the tab of character N (from 0) or the "
-        "Party tab selected.",
+        "party's spellbook, as C does, or the party screen, as P does, with the Party tab or the tab of character N "
+        "(from 0) selected.",
         [&game, &queue, &state, open_usage](std::span<const std::string> arguments) {
             request_open(arguments, game, state, open_usage);
             // As with `menu`, the main loop opens it at the start of the next frame.
