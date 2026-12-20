@@ -36,7 +36,7 @@ rogue-like, procedurally generated 3D levels. There is no story or lore yet.
 | Models | **cgltf** (glTF 2.0) | Planned | glTF is the single asset format. Blender converts other formats to it. |
 | Collision | Own code | In use | See below. **Jolt Physics** is considered, see [DECISIONS.md](DECISIONS.md). |
 | Debug UI | **Dear ImGui** | In use | The debug overlay (F3): live tuning of lights, frame times, player state. |
-| Game UI | Own code | In use | Menus, later the party screen: own controls drawn with the console's blocky font, see [DECISIONS.md](DECISIONS.md). |
+| Game UI | Own code | In use | Menus, the inventory, the spellbook and the party screen: own controls drawn with the console's blocky font, see [DECISIONS.md](DECISIONS.md). |
 | Navigation | **Recast/Detour** | In use | Navmeshes for monsters, built from the 3D geometry, so also for floors above each other; DetourCrowd moves the monsters. See [DECISIONS.md](DECISIONS.md). |
 | Sound decoding | **stb_vorbis** | In use | OGG Vorbis, decoded when the game or a level starts. SDL3 mixes up to 4 sounds at a time, and a loop besides them. |
 | Save files | **nlohmann/json** | In use | Saves are plain JSON, see [DECISIONS.md](DECISIONS.md). |
@@ -634,6 +634,16 @@ TODO:
 - A new screen that shows basic stats, portraits and names of characters.
 - Experience, which is increased by defeating monsters.
 - A ranged attack spell. Ideally, the projectile should emit light.
+
+Done:
+
+- **Party screen**: P opens a screen over the paused game (`PartyScreen`), with a column of tabs on the left: one for
+  each character, with its portrait, larger than in the HUD and gray if the character is dead, and the Party tab. On
+  the right, a character's tab shows its hit points, and the Party tab the party's mana and the spells in effect with
+  the seconds that they still last. It is the start of the screen of stats, portraits and names above, and leaves room
+  for them. The tabs of a party of more than three characters get smaller, so that all fit. A screen shows portraits
+  with `Screen::add_portraits()`, which the main loop draws with the images of the HUD's portraits. `open party` opens
+  it from the console.
 
 ## v0.7 — Better level logic and progressive difficulty
 

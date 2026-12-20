@@ -128,6 +128,9 @@ struct ConsoleState {
     /// Whether to show the party's spellbook over the open screens, as the spellbook key (C) and `open spellbook` ask.
     /// The main loop does it at the start of the next frame and resets this.
     bool spellbook = false;
+    /// Whether to show the party screen over the open screens, as the party key (P) and `open party` ask. The main loop
+    /// does it at the start of the next frame and resets this.
+    bool party_screen = false;
 };
 
 /// Largest width and height of a screenshot, in pixels.

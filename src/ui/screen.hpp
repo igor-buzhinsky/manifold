@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -40,11 +41,20 @@ struct IconPlacement {
     bool operator==(const IconPlacement&) const = default;
 };
 
+/// The portrait of a character of the party that a screen shows, see Screen::add_portraits(). The main loop draws it
+/// over the icons of the screen, and under what Screen::add_over_icons() adds.
+struct PortraitPlacement {
+    std::size_t character = 0;  ///< Which character's portrait: its index in the party.
+    Rect area;                  ///< Where it is drawn, stretched to fit.
+    bool gray = false;          ///< Whether it is drawn in shades of gray, as for a dead character.
+
+    bool operator==(const PortraitPlacement&) const = default;
+};
+
 /// A screen of the game's interface, such as a menu, shown over the game or instead of it, see ScreenStack.
 ///
 /// A screen keeps its state, such as which control has the focus, but no layout: it lays itself out anew for each
 /// event and each drawing, for the size of the picture that is passed, so that it always matches what is shown.
-/// Later screens, such as a party screen with tabs, are made of the same controls, e.g. ButtonList.
 class Screen {
 public:
     Screen() = default;
@@ -68,6 +78,10 @@ public:
     /// Adds the icons of items that the screen shows, laid out over a picture of `picture` size, to `icons`. None by
     /// default.
     virtual void add_icons(std::vector<IconPlacement>& /*icons*/, const PixelSize& /*picture*/) const {}
+
+    /// Adds the portraits of characters that the screen shows, laid out over a picture of `picture` size, to
+    /// `portraits`. None by default.
+    virtual void add_portraits(std::vector<PortraitPlacement>& /*portraits*/, const PixelSize& /*picture*/) const {}
 
     /// Adds what the screen draws over its icons, laid out over a picture of `picture` size, to `mesh`, such as the
     /// numbers of items of stacks, or a dialog over the icons. Nothing by default.

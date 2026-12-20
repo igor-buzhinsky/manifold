@@ -187,4 +187,8 @@ struct PartyMagic {
     bool operator==(const PartyMagic&) const = default;
 };
 
+/// The party's mana and its maximum as the screens show them, e.g. "Mana: 87 / 100": always rounded down to whole
+/// numbers, so that the mana is never shown enough for a spell that it isn't.
+std::string mana_text(const PartyMagic& magic);
+
 }  // namespace manifold

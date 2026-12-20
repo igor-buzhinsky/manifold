@@ -83,6 +83,7 @@
 #include "ui/mouse_look.hpp"
 #include "ui/overlay_mesh.hpp"
 #include "ui/party_hud.hpp"
+#include "ui/party_screen.hpp"
 #include "ui/screen.hpp"
 #include "ui/screen_stack.hpp"
 #include "ui/spell_hud.hpp"
@@ -497,6 +498,19 @@ public:
             const std::optional<manifold::ImageTexture>& image = images_[i];
             if (image.has_value()) {
                 image_renderer_.draw(*image, placements[i].portrait, viewport, party[i].dead());
+            }
+        }
+    }
+
+    /// Draws the portraits that a screen shows into `viewport`, over what is there, see
+    /// manifold::Screen::add_portraits(). They are those of the party that follow() was called for last.
+    void draw(std::span<const manifold::PortraitPlacement> placements, const manifold::Viewport& viewport) const {
+        for (const manifold::PortraitPlacement& placement : placements) {
+            if (placement.character >= images_.size()) {
+                continue;
+            }
+            if (const std::optional<manifold::ImageTexture>& image = images_[placement.character]) {
+                image_renderer_.draw(*image, placement.area, viewport, placement.gray);
             }
         }
     }
@@ -985,6 +999,8 @@ constexpr SDL_Keycode kLoadKey = SDLK_F9;
 /// The key that opens and closes the party's spellbook. Like the movement keys, it is the key at the place of C on US
 /// keyboards.
 constexpr SDL_Scancode kSpellbookKey = SDL_SCANCODE_C;
+/// The key that opens and closes the party screen, at the place of P on US keyboards.
+constexpr SDL_Scancode kPartyKey = SDL_SCANCODE_P;
 /// The key that turns mouse look on and off, at the place of M on US keyboards.
 constexpr SDL_Scancode kMouseLookKey = SDL_SCANCODE_M;
 
@@ -1042,6 +1058,9 @@ std::optional<manifold::NavKey> nav_key(const SDL_KeyboardEvent& key) {
     }
     if (key.scancode == kSpellbookKey) {
         return manifold::NavKey::kSpellbook;
+    }
+    if (key.scancode == kPartyKey) {
+        return manifold::NavKey::kParty;
     }
     switch (key.key) {
         case SDLK_UP:
@@ -1144,8 +1163,8 @@ void handle_console_key(const SDL_KeyboardEvent& key, manifold::ConsoleWindow& c
 /// Handles a key press: the console key; Escape, which closes the console, leaves the screen on top, or asks `state`
 /// for the game menu; the keys of the console window while it is open; those of the screen on top while one is open;
 /// and otherwise the load key, which asks `state` to load the game, the inventory key, which asks `state` to show the
-/// party's inventory, the spellbook key, which asks `state` to show the party's spellbook, and the mouse look key,
-/// which turns `ui.mouse_look` on or off.
+/// party's inventory, the spellbook key, which asks `state` to show the party's spellbook, the party key, which asks
+/// `state` to show the party screen, and the mouse look key, which turns `ui.mouse_look` on or off.
 void handle_key_down(const SDL_KeyboardEvent& key, manifold::Window& window, manifold::ConsoleWindow& console_window,
                      manifold::CommandQueue& commands, manifold::ConsoleState& state, Ui& ui) {
     if (key.scancode == kConsoleKey) {
@@ -1185,6 +1204,8 @@ void handle_key_down(const SDL_KeyboardEvent& key, manifold::Window& window, man
         manifold::log_info("Mouse look {}", ui.mouse_look ? "on" : "off");
     } else if (key.scancode == kSpellbookKey) {
         state.spellbook = true;
+    } else if (key.scancode == kPartyKey) {
+        state.party_screen = true;
     }
 }
 
@@ -1522,7 +1543,8 @@ void draw_game(manifold::Renderer& renderer, const manifold::OverlayRenderer& ov
 }
 
 /// Draws the game into the bound framebuffer, as draw_game() does, with the open screens of the interface over it, or
-/// only the screens if one of them hides the game. Each screen draws its shapes and then the icons of its items.
+/// only the screens if one of them hides the game. Each screen draws its shapes, the icons of its items and the
+/// portraits of its characters.
 void draw_scene(manifold::Renderer& renderer, const manifold::OverlayRenderer& overlay_renderer,
                 const PartyPortraits& portraits, const ItemIcons& icons, const manifold::Game& game,
                 const manifold::ViewSettings& view, const manifold::ScreenStack& screens,
@@ -1538,6 +1560,7 @@ void draw_scene(manifold::Renderer& renderer, const manifold::OverlayRenderer& o
              screens.build_layers({.width = viewport.width, .height = viewport.height})) {
             overlay_renderer.draw(layer.mesh, viewport);
             icons.draw(layer.icons, viewport);
+            portraits.draw(layer.portraits, viewport);
             overlay_renderer.draw(layer.over_icons, viewport);
         }
     }
@@ -1913,9 +1936,9 @@ void apply_ui_command(manifold::UiCommand command, manifold::ScreenStack& screen
 }
 
 /// Does what was asked for since the last frame, at the start of a frame: what a screen of the interface asked for,
-/// the menu that Escape or the `menu` command asked for, loading, and the inventory or the spellbook that I, C or the
-/// `open` command asked for. Saves the new game that the start menu offered once no screen is open, and then opens the
-/// Game over menu if the whole party is dead and no screen is open.
+/// the menu that Escape or the `menu` command asked for, loading, and the inventory, the spellbook or the party screen
+/// that I, C, P or the `open` command asked for. Saves the new game that the start menu offered once no screen is open,
+/// and then opens the Game over menu if the whole party is dead and no screen is open.
 ///
 /// \param layout The layout of the first level of a new game, if given on the command line.
 /// \throws std::runtime_error if the `load` command asked to load and to stop on error, and loading fails.
@@ -1955,6 +1978,12 @@ void apply_requests(Ui& ui, manifold::ConsoleState& state, LevelSession& level, 
         ui.screens.push(std::make_unique<manifold::SpellbookScreen>(
             game.magic_config(), game.magic(), [&game](manifold::Spell spell) { return game.cast(spell); },
             game.magic().known, [&game] { return game.god_mode(); }));
+    }
+    // And so does the party screen.
+    if (std::exchange(state.party_screen, false) &&
+        dynamic_cast<const manifold::PartyScreen*>(ui.screens.top()) == nullptr) {
+        ui.screens.push(std::make_unique<manifold::PartyScreen>([&game] { return game.party(); }, game.magic(),
+                                                                game.magic_config()));
     }
 }
 

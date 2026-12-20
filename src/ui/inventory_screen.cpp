@@ -308,6 +308,7 @@ std::optional<UiCommand> InventoryScreen::handle_key(NavKey key) {
         case NavKey::kInventory:
             return UiCommand::kResume;
         case NavKey::kSpellbook:
+        case NavKey::kParty:
             break;
         case NavKey::kTakeAll:
             take_all();

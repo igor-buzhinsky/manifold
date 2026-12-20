@@ -17,6 +17,7 @@
 | I | Open or close the party's inventory, see Inventory below |
 | M | Turn mouse look on or off, see Mouse look below |
 | C | Open or close the party's spellbook, to cast spells, see Spells below |
+| P | Open or close the party screen, with the characters' hit points, the party's mana and the spells in effect, see Party below |
 | F9 | Load the saved game as it was at the last autosave or exit (`save.json`), see Saving below |
 | `/~ (left of 1) | Open or close the console, see [DEBUGGING.md](DEBUGGING.md#console) |
 | F3 | Show or hide the debug overlay, see [DEBUGGING.md](DEBUGGING.md#debug-overlay) |
@@ -48,7 +49,7 @@ read, e.g. one of an older version of the game, isn't offered: its item is greye
 the menu is the one without a save, and a new game replaces them.
 
 The **Quick help** lists the main keys: walking, running, stepping aside, turning and looking, jumping, swimming or
-levitating up and down, activating, the inventory, the spellbook, mouse look and the game menu, and asks to look for the
+levitating up and down, activating, the inventory, the spellbook, the party screen, mouse look and the game menu, and asks to look for the
 portal of each level, which leads to the next. Its **Back** button and Escape go back to the menu it was opened from.
 
 Menus are used with the keys or the mouse:
@@ -91,7 +92,7 @@ below), and M doesn't change the setting, so the next start is as the setting sa
 `--screenshot` (see the Console section of [DEBUGGING.md](DEBUGGING.md#console)) start with mouse look off, so they
 don't take the mouse; M still turns it on.
 
-While a menu, the inventory, the spellbook, the console or the debug overlay (F3) is open, mouse look pauses: the pointer comes back, to be used
+While a menu, the inventory, the spellbook, the party screen, the console or the debug overlay (F3) is open, mouse look pauses: the pointer comes back, to be used
 with them, and the mouse doesn't turn the view. Mouse look goes on again once they are closed. It also lets the
 pointer go while the game's window doesn't have the focus.
 
@@ -170,6 +171,15 @@ of the start of the level.
 
 A character without hit points left is dead, and its portrait turns gray. Nothing brings it back to life yet. Once all characters are dead, the game is
 over, see the Game over menu above.
+
+P opens the party screen over the darkened game, which is paused while it is open. On the left is a column of tabs: one
+for each character, with its portrait, larger than at the bottom of the screen and gray if the character is dead, and
+below them the Party tab. On the right is what the selected tab tells: a character's hit points, or the party's mana,
+rounded down to whole points as in the spellbook, and the spells in effect with the seconds that they still last,
+rounded up. The tab of the first character is selected when the screen opens.
+
+- A click on a tab, or Up and Down, selects it.
+- Escape, P or the Exit button closes the party screen.
 
 ## Spells
 

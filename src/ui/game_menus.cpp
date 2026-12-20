@@ -71,6 +71,7 @@ std::unique_ptr<MenuScreen> make_quick_help_screen() {
                  "E or left click     Open doors, chests and bags",
                  "I                   Inventory",
                  "C                   Spellbook, to cast spells",
+                 "P                   Party: hit points, mana, spells",
                  "M                   Mouse look on / off",
                  "Escape              Game menu",
                  "",

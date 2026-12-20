@@ -21,6 +21,7 @@ enum class NavKey : std::uint8_t {
     kInventory,  ///< The key that opens the party's inventory (I), which also closes it.
     kTakeAll,    ///< Takes all items of a container (T).
     kSpellbook,  ///< The key that opens the party's spellbook (C), which also closes it.
+    kParty,      ///< The key that opens the party screen (P), which also closes it.
 };
 
 /// What the pointer (the mouse) did.

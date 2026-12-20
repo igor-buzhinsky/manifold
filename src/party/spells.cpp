@@ -58,6 +58,11 @@ std::string format_spell_amount(float amount) {
     return std::format("{:.1f}", amount);
 }
 
+std::string mana_text(const PartyMagic& magic) {
+    return "Mana: " + format_spell_amount(std::floor(magic.mana)) + " / " +
+           format_spell_amount(std::floor(magic.max_mana));
+}
+
 std::optional<Spell> parse_spell_key(std::string_view key) {
     for (const Spell spell : kAllSpells) {
         if (key == spell_key(spell)) {
