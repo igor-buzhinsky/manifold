@@ -6,6 +6,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -40,7 +41,15 @@ float floor_to_scale(float pixels, float scale) { return std::floor(pixels / sca
 struct DetailLine {
     std::string text;
     glm::vec4 color;
+    /// Whether the line is an item of a list, which starts with kListBullet, and whose lines after the first that
+    /// wrapping the text makes start with kListIndent, so that they are aligned with its text.
+    bool list_item = false;
 };
+
+/// Put before each item of a list, see party_lines().
+constexpr const char* kListBullet = "- ";
+/// Put before each line after the first of an item of a list: as wide as kListBullet.
+constexpr const char* kListIndent = "  ";
 
 /// The lines of the text of the tab of character `index`.
 std::vector<DetailLine> character_lines(std::size_t index, const Character& character) {
@@ -67,15 +76,17 @@ std::vector<DetailLine> party_lines(const PartyMagic& magic, const MagicConfig& 
     lines.push_back({.text = "Spells in effect:", .color = kUiTextColor});
     for (const ActiveSpell& active : magic.spells) {
         // Rounded up, as in the spellbook, so that a spell in effect never shows 0 seconds.
-        lines.push_back({.text = config.spell(active.spell).name + ": " +
+        lines.push_back({.text = kListBullet + config.spell(active.spell).name + ": " +
                                  format_spell_amount(std::ceil(active.remaining)) + " s left",
-                         .color = kUiTextColor});
+                         .color = kUiTextColor,
+                         .list_item = true});
     }
     return lines;
 }
 
 /// The lines of the text of the tab of `character` of `party`, or of the Party tab if nothing, each wrapped to the
-/// width of the text, so that a long name of a spell doesn't run past the panel.
+/// width of the text, lists indented, see DetailLine::list_item, so that a long name of a spell doesn't run past the
+/// panel.
 std::vector<DetailLine> tab_lines(std::optional<std::size_t> character, std::span<const Character> party,
                                   const PartyMagic& magic, const MagicConfig& config) {
     std::vector<DetailLine> wrapped;
@@ -85,8 +96,12 @@ std::vector<DetailLine> tab_lines(std::optional<std::size_t> character, std::spa
             wrapped.push_back(line);
             continue;
         }
-        for (std::string& text : wrap_text(line.text, PartyScreen::kDetailsWidth, 1.0f)) {
-            wrapped.push_back({.text = std::move(text), .color = line.color});
+        // The first line of an item is wrapped as narrow as the others, so that its text is broken where theirs is.
+        const std::string_view indent = line.list_item ? kListIndent : "";
+        const std::vector<std::string> texts =
+            wrap_text(line.text, PartyScreen::kDetailsWidth - text_width(indent, 1.0f), 1.0f);
+        for (std::size_t i = 0; i < texts.size(); ++i) {
+            wrapped.push_back({.text = std::string(i == 0 ? "" : indent) + texts[i], .color = line.color});
         }
     }
     return wrapped;
@@ -104,11 +119,11 @@ std::size_t PartyScreen::tab_count() const { return character_count() + 1; }
 std::size_t PartyScreen::selection() const { return std::min(selection_, tab_count() - 1); }
 
 std::optional<std::size_t> PartyScreen::selected_character() const {
-    const std::size_t index = selection();
-    if (index >= character_count()) {
+    const std::size_t tab = selection();
+    if (tab == kPartyTab) {
         return std::nullopt;
     }
-    return index;
+    return tab - 1;
 }
 
 std::vector<std::string> PartyScreen::details_lines() const {
@@ -144,24 +159,21 @@ Rect PartyScreen::panel(const PixelSize& picture) {
     return {.top_left = top_left, .size = size};
 }
 
-Rect PartyScreen::tab_rect(std::size_t index, const PixelSize& picture) const {
+Rect PartyScreen::tab_rect(std::size_t tab, const PixelSize& picture) const {
     const float scale = ui_scale(picture);
     const glm::vec2 top_left = panel(picture).top_left + glm::vec2(kPadding * scale);
-    const float height = character_tab_height();
-    const float step = height + kTabGap;
-    if (index < character_count()) {
-        return {.top_left = top_left + glm::vec2(0.0f, static_cast<float>(index) * step * scale),
-                .size = glm::vec2(kTabWidth, height) * scale};
+    if (tab == kPartyTab) {
+        return {.top_left = top_left, .size = glm::vec2(kTabWidth, kPartyTabHeight) * scale};
     }
-    // The Party tab, below the last character's.
-    const float y = (static_cast<float>(character_count()) * step) - kTabGap + kPartyTabGap;
-    return {.top_left = top_left + glm::vec2(0.0f, std::max(y, 0.0f) * scale),
-            .size = glm::vec2(kTabWidth, kPartyTabHeight) * scale};
+    // The tabs of the characters, below the Party tab.
+    const float height = character_tab_height();
+    const float y = kPartyTabHeight + kPartyTabGap + (static_cast<float>(tab - 1) * (height + kTabGap));
+    return {.top_left = top_left + glm::vec2(0.0f, y * scale), .size = glm::vec2(kTabWidth, height) * scale};
 }
 
-Rect PartyScreen::portrait_rect(std::size_t index, const PixelSize& picture) const {
+Rect PartyScreen::portrait_rect(std::size_t character, const PixelSize& picture) const {
     const float scale = ui_scale(picture);
-    const Rect tab = tab_rect(index, picture);
+    const Rect tab = tab_rect(character_tab(character), picture);
     const float height = character_tab_height() - (2.0f * kPortraitPadding);
     // As wide as the portraits' files for their height, in whole interface pixels.
     const float width = std::min(kPortraitWidth, std::floor(height * kPortraitWidth / kPortraitHeight));
@@ -251,15 +263,15 @@ void PartyScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const {
                                kSelectedBorderColor);
         }
         mesh.add_rectangle(tab.top_left, tab.size, selected ? kUiFocusColor : kTabColor);
-        if (index < character_count()) {
-            const Rect portrait = portrait_rect(index, picture);
-            mesh.add_rectangle(portrait.top_left, portrait.size, kPortraitColor);
-        } else {
+        if (index == kPartyTab) {
             const float label_x =
                 tab.top_left.x + floor_to_scale((tab.size.x - text_width(kPartyLabel, scale)) / 2.0f, scale);
             const float label_y =
                 tab.top_left.y + floor_to_scale((tab.size.y - (kTextLetterHeight * scale)) / 2.0f, scale);
             mesh.add_text({label_x, label_y}, kPartyLabel, scale, kUiTextColor);
+        } else {
+            const Rect portrait = portrait_rect(index - 1, picture);
+            mesh.add_rectangle(portrait.top_left, portrait.size, kPortraitColor);
         }
     }
 

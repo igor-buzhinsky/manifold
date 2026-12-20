@@ -33,7 +33,7 @@ struct Fixture {
     PartyMagic magic = PartyMagic::fresh(config);
     PartyScreen screen;
 
-    explicit Fixture(std::size_t count = 3, std::size_t tab = 0)
+    explicit Fixture(std::size_t count = 3, std::size_t tab = PartyScreen::kPartyTab)
         : characters(count, Character{.portrait = std::nullopt, .hp = 100, .max_hp = 100}),
           screen([this] { return std::span<const Character>(characters); }, magic, config, tab) {}
 };
@@ -51,25 +51,29 @@ bool inside(const Rect& inner, const Rect& outer) {
            inner.top_left.y + inner.size.y <= outer.top_left.y + outer.size.y;
 }
 
-TEST(PartyScreenTest, FirstCharacterIsSelected) {
+TEST(PartyScreenTest, PartyTabIsFirstAndSelected) {
     const Fixture fixture;
     EXPECT_EQ(fixture.screen.tab_count(), 4u);
-    EXPECT_EQ(fixture.screen.selection(), 0u);
-    EXPECT_EQ(fixture.screen.selected_character(), 0u);
+    EXPECT_EQ(fixture.screen.selection(), PartyScreen::kPartyTab);
+    EXPECT_EQ(PartyScreen::kPartyTab, 0u);
+    EXPECT_EQ(fixture.screen.selected_character(), std::nullopt);
+    // On top of the characters' tabs.
+    const Rect party = fixture.screen.tab_rect(PartyScreen::kPartyTab, kPicture);
+    EXPECT_LT(party.top_left.y + party.size.y,
+              fixture.screen.tab_rect(PartyScreen::character_tab(0), kPicture).top_left.y);
 }
 
 TEST(PartyScreenTest, OpensWithTheTabAskedFor) {
-    EXPECT_EQ(Fixture(3, 2).screen.selected_character(), 2u);
-    EXPECT_EQ(Fixture(3, 3).screen.selected_character(), std::nullopt);
-    // Beyond the last tab, the Party tab.
-    EXPECT_EQ(Fixture(3, 10).screen.selection(), 3u);
+    EXPECT_EQ(Fixture(3, PartyScreen::character_tab(2)).screen.selected_character(), 2u);
+    EXPECT_EQ(Fixture(3, PartyScreen::character_tab(0)).screen.selected_character(), 0u);
+    // Beyond the last tab, the last character's.
+    EXPECT_EQ(Fixture(3, 10).screen.selected_character(), 2u);
 }
 
 TEST(PartyScreenTest, SelectionStaysOnATabWhenThePartyShrinks) {
-    Fixture fixture(3, 3);
+    Fixture fixture(3, PartyScreen::character_tab(2));
     fixture.characters.pop_back();
-    EXPECT_EQ(fixture.screen.selection(), 2u);
-    EXPECT_EQ(fixture.screen.selected_character(), std::nullopt);
+    EXPECT_EQ(fixture.screen.selected_character(), 1u);
 }
 
 TEST(PartyScreenTest, PartyTabIsSelectedWithoutCharacters) {
@@ -82,25 +86,27 @@ TEST(PartyScreenTest, PartyTabIsSelectedWithoutCharacters) {
 TEST(PartyScreenTest, UpAndDownMoveWithoutWrapping) {
     Fixture fixture;
     fixture.screen.handle(NavKey::kUp, kPicture);
-    EXPECT_EQ(fixture.screen.selection(), 0u);
+    EXPECT_EQ(fixture.screen.selection(), PartyScreen::kPartyTab);
+    fixture.screen.handle(NavKey::kDown, kPicture);
+    EXPECT_EQ(fixture.screen.selected_character(), 0u);
     for (int i = 0; i < 5; ++i) {
         fixture.screen.handle(NavKey::kDown, kPicture);
     }
-    EXPECT_EQ(fixture.screen.selection(), 3u);
-    EXPECT_EQ(fixture.screen.selected_character(), std::nullopt);
-    fixture.screen.handle(NavKey::kUp, kPicture);
     EXPECT_EQ(fixture.screen.selected_character(), 2u);
+    fixture.screen.handle(NavKey::kUp, kPicture);
+    EXPECT_EQ(fixture.screen.selected_character(), 1u);
 }
 
 TEST(PartyScreenTest, ClickSelectsTab) {
     Fixture fixture;
-    EXPECT_EQ(press(fixture.screen, center(fixture.screen.tab_rect(2, kPicture))), std::nullopt);
+    EXPECT_EQ(press(fixture.screen, center(fixture.screen.tab_rect(PartyScreen::character_tab(2), kPicture))),
+              std::nullopt);
     EXPECT_EQ(fixture.screen.selected_character(), 2u);
-    press(fixture.screen, center(fixture.screen.tab_rect(3, kPicture)));
+    press(fixture.screen, center(fixture.screen.tab_rect(PartyScreen::kPartyTab, kPicture)));
     EXPECT_EQ(fixture.screen.selected_character(), std::nullopt);
     // A click elsewhere keeps the selection.
     press(fixture.screen, center(PartyScreen::details_area(kPicture)));
-    EXPECT_EQ(fixture.screen.selection(), 3u);
+    EXPECT_EQ(fixture.screen.selection(), PartyScreen::kPartyTab);
 }
 
 TEST(PartyScreenTest, EscapePartyKeyAndExitButtonClose) {
@@ -115,13 +121,12 @@ TEST(PartyScreenTest, EscapePartyKeyAndExitButtonClose) {
 TEST(PartyScreenTest, CharacterTabShowsHitPoints) {
     Fixture fixture;
     fixture.characters[1].hp = 37;
-    fixture.screen.handle(NavKey::kDown, kPicture);
+    press(fixture.screen, center(fixture.screen.tab_rect(PartyScreen::character_tab(1), kPicture)));
     EXPECT_EQ(fixture.screen.details_lines(), (std::vector<std::string>{"Character 2", "", "HP: 37 / 100"}));
 }
 
 TEST(PartyScreenTest, PartyTabShowsManaAndSpellsInEffect) {
     Fixture fixture;
-    press(fixture.screen, center(fixture.screen.tab_rect(3, kPicture)));
     fixture.magic.set_mana(87.6f);
     EXPECT_EQ(fixture.screen.details_lines(),
               (std::vector<std::string>{"Party", "", "Mana: 87 / 100", "", "Spells in effect: none"}));
@@ -129,19 +134,25 @@ TEST(PartyScreenTest, PartyTabShowsManaAndSpellsInEffect) {
     fixture.magic.spells = {{.spell = Spell::kWaterbreathing, .remaining = 41.2f},
                             {.spell = Spell::kCandlelight, .remaining = 0.3f}};
     EXPECT_EQ(fixture.screen.details_lines(),
-              (std::vector<std::string>{"Party", "", "Mana: 87 / 100", "",
-                                        "Spells in effect:", "Waterbreathing: 42 s left", "Candlelight: 1 s left"}));
+              (std::vector<std::string>{"Party", "", "Mana: 87 / 100", "", "Spells in effect:",
+                                        "- Waterbreathing: 42 s left", "- Candlelight: 1 s left"}));
 }
 
-TEST(PartyScreenTest, LongLinesAreWrappedToTheWidthOfTheText) {
-    Fixture fixture(3, 3);
+TEST(PartyScreenTest, LongLinesAreWrappedToTheWidthOfTheTextAndIndentedInLists) {
+    Fixture fixture;
     fixture.config.spell(Spell::kLevitate).name = "A Very Long Name of a Spell That Never Ends";
     fixture.magic.spells = {{.spell = Spell::kLevitate, .remaining = 12.0f}};
     const std::vector<std::string> lines = fixture.screen.details_lines();
-    EXPECT_GT(lines.size(), 6u);
+    // The title, an empty line, the mana, an empty line, "Spells in effect:", and the item in more than one line.
+    ASSERT_GT(lines.size(), 6u);
     for (const std::string& line : lines) {
         EXPECT_LE(text_width(line, 1.0f), PartyScreen::kDetailsWidth) << line;
     }
+    EXPECT_TRUE(lines[5].starts_with("- A Very")) << lines[5];
+    for (std::size_t i = 6; i < lines.size(); ++i) {
+        EXPECT_TRUE(lines[i].starts_with("  ") && lines[i][2] != ' ') << lines[i];
+    }
+    EXPECT_TRUE(lines.back().ends_with("12 s left")) << lines.back();
 }
 
 TEST(PartyScreenTest, PortraitsAreInTheirTabsAndGrayWhenDead) {
@@ -154,7 +165,7 @@ TEST(PartyScreenTest, PortraitsAreInTheirTabsAndGrayWhenDead) {
     for (std::size_t i = 0; i < portraits.size(); ++i) {
         EXPECT_EQ(portraits[i].character, i);
         EXPECT_EQ(portraits[i].gray, i == 2);
-        EXPECT_TRUE(inside(portraits[i].area, fixture.screen.tab_rect(i, kPicture)));
+        EXPECT_TRUE(inside(portraits[i].area, fixture.screen.tab_rect(PartyScreen::character_tab(i), kPicture)));
         EXPECT_FLOAT_EQ(portraits[i].area.size.x, PartyScreen::kPortraitWidth * scale);
         EXPECT_FLOAT_EQ(portraits[i].area.size.y, PartyScreen::kPortraitHeight * scale);
     }

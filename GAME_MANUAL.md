@@ -173,11 +173,11 @@ of the start of the level.
 A character without hit points left is dead, and its portrait turns gray. Nothing brings it back to life yet. Once all characters are dead, the game is
 over, see the Game over menu above.
 
-P opens the party screen over the darkened game, which is paused while it is open. On the left is a column of tabs: one
-for each character, with its portrait, larger than at the bottom of the screen and gray if the character is dead, and
-below them the Party tab. On the right is what the selected tab tells: a character's hit points, or the party's mana,
-rounded down to whole points as in the spellbook, and the spells in effect with the seconds that they still last,
-rounded up. The tab of the first character is selected when the screen opens.
+P opens the party screen over the darkened game, which is paused while it is open. On the left is a column of tabs: the
+Party tab, and below it one for each character, with its portrait, larger than at the bottom of the screen and gray if
+the character is dead. On the right is what the selected tab tells: the party's mana, rounded down to whole points as in
+the spellbook, and a list of the spells in effect with the seconds that they still last, rounded up, or a character's
+hit points. The Party tab is selected when the screen opens.
 
 - A click on a tab, or Up and Down, selects it.
 - Escape, P or the Exit button closes the party screen.

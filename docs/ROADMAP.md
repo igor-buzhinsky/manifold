@@ -637,13 +637,13 @@ TODO:
 
 Done:
 
-- **Party screen**: P opens a screen over the paused game (`PartyScreen`), with a column of tabs on the left: one for
-  each character, with its portrait, larger than in the HUD and gray if the character is dead, and the Party tab. On
-  the right, a character's tab shows its hit points, and the Party tab the party's mana and the spells in effect with
-  the seconds that they still last. It is the start of the screen of stats, portraits and names above, and leaves room
+- **Party screen**: P opens a screen over the paused game (`PartyScreen`), with a column of tabs on the left: the Party
+  tab, selected when it opens, and one for each character, with its portrait, larger than in the HUD and gray if the
+  character is dead. On the right, the Party tab shows the party's mana and a list of the spells in effect with the
+  seconds that they still last, and a character's tab its hit points. It is the start of the screen of stats, portraits and names above, and leaves room
   for them. The tabs of a party of more than three characters get smaller, so that all fit. A screen shows portraits
-  with `Screen::add_portraits()`, which the main loop draws with the images of the HUD's portraits. `open party` opens
-  it from the console.
+  with `Screen::add_portraits()`, which the main loop draws with the images of the HUD's portraits. `open party [N|party]`
+  opens it from the console, with the Party tab or the tab of character N selected.
 
 ## v0.7 — Better level logic and progressive difficulty
 
