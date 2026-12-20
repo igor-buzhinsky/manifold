@@ -1,5 +1,6 @@
 #include "console/game_commands.hpp"
 
+#include <cstddef>
 #include <format>
 #include <numbers>
 #include <optional>
@@ -689,14 +690,24 @@ TEST(GameCommandsTest, OpenSpellbookAsksForTheSpellbookInTheNextFrame) {
 
 TEST(GameCommandsTest, OpenPartyAsksForThePartyScreenInTheNextFrame) {
     Fixture fixture(make_game_with_items());
-    EXPECT_FALSE(fixture.state.party_screen);
+    EXPECT_EQ(fixture.state.party_screen, std::nullopt);
     fixture.run("open party");
-    EXPECT_TRUE(fixture.state.party_screen);
+    EXPECT_EQ(fixture.state.party_screen, 0u);
     EXPECT_FALSE(fixture.state.spellbook);
     EXPECT_EQ(fixture.state.inventory, std::nullopt);
-    fixture.state.party_screen = false;
-    fixture.expect_error("open party 1");
-    EXPECT_FALSE(fixture.state.party_screen);
+    // A character's tab, from 0, or the Party tab after the characters'.
+    const std::size_t characters = fixture.game.party().size();
+    fixture.run("open party " + std::to_string(characters - 1));
+    EXPECT_EQ(fixture.state.party_screen, characters - 1);
+    fixture.run("open party party");
+    EXPECT_EQ(fixture.state.party_screen, characters);
+    fixture.state.party_screen.reset();
+    for (const std::string& command : {"open party " + std::to_string(characters), std::string("open party -1"),
+                                       std::string("open party x"), std::string("open party 0 1")}) {
+        SCOPED_TRACE(command);
+        fixture.expect_error(command);
+        EXPECT_EQ(fixture.state.party_screen, std::nullopt);
+    }
 }
 
 TEST(GameCommandsTest, DropPutsItemsIntoThePileUnderTheParty) {

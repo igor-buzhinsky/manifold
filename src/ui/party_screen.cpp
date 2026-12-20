@@ -74,16 +74,28 @@ std::vector<DetailLine> party_lines(const PartyMagic& magic, const MagicConfig& 
     return lines;
 }
 
-/// The lines of the text of the tab of `character` of `party`, or of the Party tab if nothing.
+/// The lines of the text of the tab of `character` of `party`, or of the Party tab if nothing, each wrapped to the
+/// width of the text, so that a long name of a spell doesn't run past the panel.
 std::vector<DetailLine> tab_lines(std::optional<std::size_t> character, std::span<const Character> party,
                                   const PartyMagic& magic, const MagicConfig& config) {
-    return character ? character_lines(*character, party[*character]) : party_lines(magic, config);
+    std::vector<DetailLine> wrapped;
+    for (const DetailLine& line :
+         character ? character_lines(*character, party[*character]) : party_lines(magic, config)) {
+        if (line.text.empty()) {
+            wrapped.push_back(line);
+            continue;
+        }
+        for (std::string& text : wrap_text(line.text, PartyScreen::kDetailsWidth, 1.0f)) {
+            wrapped.push_back({.text = std::move(text), .color = line.color});
+        }
+    }
+    return wrapped;
 }
 
 }  // namespace
 
-PartyScreen::PartyScreen(PartyCharacters party, const PartyMagic& magic, const MagicConfig& config)
-    : party_(std::move(party)), magic_(&magic), config_(&config) {}
+PartyScreen::PartyScreen(PartyCharacters party, const PartyMagic& magic, const MagicConfig& config, std::size_t tab)
+    : party_(std::move(party)), magic_(&magic), config_(&config), selection_(tab) {}
 
 std::size_t PartyScreen::character_count() const { return party_().size(); }
 

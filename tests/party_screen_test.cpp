@@ -13,6 +13,8 @@
 #include "party/party.hpp"
 #include "party/spells.hpp"
 #include "render/viewport.hpp"
+#include "ui/overlay_mesh.hpp"
+#include "ui/party_hud.hpp"
 #include "ui/rect.hpp"
 #include "ui/screen.hpp"
 #include "ui/screen_stack.hpp"
@@ -31,9 +33,9 @@ struct Fixture {
     PartyMagic magic = PartyMagic::fresh(config);
     PartyScreen screen;
 
-    explicit Fixture(std::size_t count = 3)
+    explicit Fixture(std::size_t count = 3, std::size_t tab = 0)
         : characters(count, Character{.portrait = std::nullopt, .hp = 100, .max_hp = 100}),
-          screen([this] { return std::span<const Character>(characters); }, magic, config) {}
+          screen([this] { return std::span<const Character>(characters); }, magic, config, tab) {}
 };
 
 glm::vec2 center(const Rect& rect) { return rect.top_left + (rect.size / 2.0f); }
@@ -54,6 +56,20 @@ TEST(PartyScreenTest, FirstCharacterIsSelected) {
     EXPECT_EQ(fixture.screen.tab_count(), 4u);
     EXPECT_EQ(fixture.screen.selection(), 0u);
     EXPECT_EQ(fixture.screen.selected_character(), 0u);
+}
+
+TEST(PartyScreenTest, OpensWithTheTabAskedFor) {
+    EXPECT_EQ(Fixture(3, 2).screen.selected_character(), 2u);
+    EXPECT_EQ(Fixture(3, 3).screen.selected_character(), std::nullopt);
+    // Beyond the last tab, the Party tab.
+    EXPECT_EQ(Fixture(3, 10).screen.selection(), 3u);
+}
+
+TEST(PartyScreenTest, SelectionStaysOnATabWhenThePartyShrinks) {
+    Fixture fixture(3, 3);
+    fixture.characters.pop_back();
+    EXPECT_EQ(fixture.screen.selection(), 2u);
+    EXPECT_EQ(fixture.screen.selected_character(), std::nullopt);
 }
 
 TEST(PartyScreenTest, PartyTabIsSelectedWithoutCharacters) {
@@ -117,6 +133,17 @@ TEST(PartyScreenTest, PartyTabShowsManaAndSpellsInEffect) {
                                         "Spells in effect:", "Waterbreathing: 42 s left", "Candlelight: 1 s left"}));
 }
 
+TEST(PartyScreenTest, LongLinesAreWrappedToTheWidthOfTheText) {
+    Fixture fixture(3, 3);
+    fixture.config.spell(Spell::kLevitate).name = "A Very Long Name of a Spell That Never Ends";
+    fixture.magic.spells = {{.spell = Spell::kLevitate, .remaining = 12.0f}};
+    const std::vector<std::string> lines = fixture.screen.details_lines();
+    EXPECT_GT(lines.size(), 6u);
+    for (const std::string& line : lines) {
+        EXPECT_LE(text_width(line, 1.0f), PartyScreen::kDetailsWidth) << line;
+    }
+}
+
 TEST(PartyScreenTest, PortraitsAreInTheirTabsAndGrayWhenDead) {
     Fixture fixture;
     fixture.characters[2].hp = 0;
@@ -128,10 +155,15 @@ TEST(PartyScreenTest, PortraitsAreInTheirTabsAndGrayWhenDead) {
         EXPECT_EQ(portraits[i].character, i);
         EXPECT_EQ(portraits[i].gray, i == 2);
         EXPECT_TRUE(inside(portraits[i].area, fixture.screen.tab_rect(i, kPicture)));
-        // Larger than in the HUD.
         EXPECT_FLOAT_EQ(portraits[i].area.size.x, PartyScreen::kPortraitWidth * scale);
         EXPECT_FLOAT_EQ(portraits[i].area.size.y, PartyScreen::kPortraitHeight * scale);
     }
+}
+
+TEST(PartyScreenTest, PortraitsAreLargerThanInTheHud) {
+    EXPECT_GT(PartyScreen::kPortraitWidth, kHudPortraitWidth);
+    EXPECT_GT(PartyScreen::kPortraitHeight, kHudPortraitHeight);
+    EXPECT_FLOAT_EQ(PartyScreen::kPortraitWidth / PartyScreen::kPortraitHeight, kHudPortraitWidth / kHudPortraitHeight);
 }
 
 TEST(PartyScreenTest, TabsOfLargePartiesFitWithoutOverlapping) {
