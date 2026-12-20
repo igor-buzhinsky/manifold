@@ -13,6 +13,7 @@
 #include "party/spells.hpp"
 #include "render/viewport.hpp"
 #include "ui/overlay_mesh.hpp"
+#include "ui/party_hud.hpp"
 #include "ui/rect.hpp"
 #include "ui/screen.hpp"
 #include "ui/ui_event.hpp"
@@ -39,9 +40,9 @@ public:
     /// Sizes at scale 1, in interface pixels, see Placement::scale.
     static constexpr float kPadding = 10.0f;  ///< Between the edge of the panel and what is in it.
     static constexpr float kGap = 4.0f;       ///< Between the tabs and the text, and the Exit button below.
-    /// Width and height of a portrait in its tab: a fifth larger than in the HUD, see kHudPortraitWidth.
-    static constexpr float kPortraitWidth = 36.0f;
-    static constexpr float kPortraitHeight = 48.0f;
+    /// Width and height of a portrait in its tab: a fifth larger than in the HUD.
+    static constexpr float kPortraitWidth = kHudPortraitWidth * 1.2f;
+    static constexpr float kPortraitHeight = kHudPortraitHeight * 1.2f;
     static constexpr float kPortraitPadding = 3.0f;  ///< Between a portrait and the edges of its tab.
     static constexpr float kTabWidth = kPortraitWidth + (2.0f * kPortraitPadding);
     /// Height of the tab of a character when the tabs fit, which they do for up to three characters.
@@ -61,13 +62,15 @@ public:
     static constexpr const char* kPartyLabel = "Party";
     static constexpr const char* kExitLabel = "Exit";
 
-    /// Shows the party, the tab of its first character selected, or the Party tab if it has no characters.
+    /// Shows the party with tab `tab` selected, see selection(): by default, that of the first character, or the Party
+    /// tab if the party has no characters.
     ///
     /// \param party  The characters, asked each time, since a character may be healed or hurt while the screen is open.
-    ///               How many there are must not change while it is open.
+    ///               If their number changes, the selection is kept below tab_count().
     /// \param magic  The party's mana and the spells in effect. It must outlive the screen.
     /// \param config The names of the spells. It must outlive the screen.
-    PartyScreen(PartyCharacters party, const PartyMagic& magic, const MagicConfig& config);
+    /// \param tab    The tab selected first.
+    PartyScreen(PartyCharacters party, const PartyMagic& magic, const MagicConfig& config, std::size_t tab = 0);
 
     std::optional<UiCommand> handle(const UiEvent& event, const PixelSize& picture) override;
     void add_to(OverlayMesh& mesh, const PixelSize& picture) const override;
@@ -82,7 +85,8 @@ public:
     /// The index of the character of the selected tab, or nothing if the Party tab is selected.
     std::optional<std::size_t> selected_character() const;
 
-    /// The lines of text of the selected tab, see the class description, the first one its title.
+    /// The lines of text of the selected tab, see the class description, the first one its title, each wrapped to the
+    /// width of the text.
     std::vector<std::string> details_lines() const;
 
     /// The rectangle of the panel over a picture of `picture` size.

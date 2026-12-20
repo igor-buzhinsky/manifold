@@ -1205,7 +1205,7 @@ void handle_key_down(const SDL_KeyboardEvent& key, manifold::Window& window, man
     } else if (key.scancode == kSpellbookKey) {
         state.spellbook = true;
     } else if (key.scancode == kPartyKey) {
-        state.party_screen = true;
+        state.party_screen = 0;
     }
 }
 
@@ -1980,10 +1980,10 @@ void apply_requests(Ui& ui, manifold::ConsoleState& state, LevelSession& level, 
             game.magic().known, [&game] { return game.god_mode(); }));
     }
     // And so does the party screen.
-    if (std::exchange(state.party_screen, false) &&
-        dynamic_cast<const manifold::PartyScreen*>(ui.screens.top()) == nullptr) {
+    if (const std::optional<std::size_t> tab = std::exchange(state.party_screen, std::nullopt);
+        tab && dynamic_cast<const manifold::PartyScreen*>(ui.screens.top()) == nullptr) {
         ui.screens.push(std::make_unique<manifold::PartyScreen>([&game] { return game.party(); }, game.magic(),
-                                                                game.magic_config()));
+                                                                game.magic_config(), *tab));
     }
 }
 

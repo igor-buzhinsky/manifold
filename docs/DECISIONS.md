@@ -425,7 +425,9 @@ Drawbacks:
 ## 2026-11-18: Build the game's interface from own controls on the overlay renderer
 
 Status: **ACCEPTED**. Done in v0.3. Since the inventory, the interface is scaled by the picture's height over 300,
-also by fractions, so that it looks the same at every size; the console is still scaled by whole pixels.
+also by fractions, so that it looks the same at every size; the console is still scaled by whole pixels. The party
+screen came in v0.6, with a column of tabs of its own rather than a `ButtonList`, and only hit points, mana and the
+spells in effect so far.
 
 Decision: the game's menus, and later the party screen with tabs for stats, level-ups and inventory, are built from a
 small set of own controls in `manifold_core` (`src/ui/`), drawn as an `OverlayMesh` with the blocky font of the
