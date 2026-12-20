@@ -1979,11 +1979,14 @@ void apply_requests(Ui& ui, manifold::ConsoleState& state, LevelSession& level, 
             game.magic_config(), game.magic(), [&game](manifold::Spell spell) { return game.cast(spell); },
             game.magic().known, [&game] { return game.god_mode(); }));
     }
-    // And so does the party screen.
-    if (const std::optional<std::size_t> tab = std::exchange(state.party_screen, std::nullopt);
-        tab && dynamic_cast<const manifold::PartyScreen*>(ui.screens.top()) == nullptr) {
-        ui.screens.push(std::make_unique<manifold::PartyScreen>([&game] { return game.party(); }, game.magic(),
-                                                                game.magic_config(), *tab));
+    // And so does the party screen. If it is already on top, it selects the tab that was asked for.
+    if (const std::optional<std::size_t> tab = std::exchange(state.party_screen, std::nullopt)) {
+        if (auto* open = dynamic_cast<manifold::PartyScreen*>(ui.screens.top())) {
+            open->select(*tab);
+        } else {
+            ui.screens.push(std::make_unique<manifold::PartyScreen>([&game] { return game.party(); }, game.magic(),
+                                                                    game.magic_config(), *tab));
+        }
     }
 }
 

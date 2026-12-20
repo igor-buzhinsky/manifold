@@ -37,6 +37,7 @@ public:
     bool empty() const { return screens_.empty(); }
     /// The screen on top, or null if none is open.
     const Screen* top() const { return screens_.empty() ? nullptr : screens_.back().get(); }
+    Screen* top() { return screens_.empty() ? nullptr : screens_.back().get(); }
     std::size_t size() const { return screens_.size(); }
 
     /// Passes an event to the screen on top, laid out over a picture of `picture` size.

@@ -85,6 +85,9 @@ public:
     std::size_t tab_count() const;
     /// The index of the selected tab, top to bottom: kPartyTab, or character_tab() of a character.
     std::size_t selection() const;
+    /// Selects tab `tab`, see selection(), e.g. when `open party` asks for it while the screen is open. Beyond the last
+    /// tab, the last one.
+    void select(std::size_t tab) { selection_ = tab; }
     /// The index of the character of the selected tab, or nothing if the Party tab is selected.
     std::optional<std::size_t> selected_character() const;
 

@@ -70,6 +70,16 @@ TEST(PartyScreenTest, OpensWithTheTabAskedFor) {
     EXPECT_EQ(Fixture(3, 10).screen.selected_character(), 2u);
 }
 
+TEST(PartyScreenTest, SelectSelectsATab) {
+    Fixture fixture;
+    fixture.screen.select(PartyScreen::character_tab(1));
+    EXPECT_EQ(fixture.screen.selected_character(), 1u);
+    fixture.screen.select(PartyScreen::kPartyTab);
+    EXPECT_EQ(fixture.screen.selected_character(), std::nullopt);
+    fixture.screen.select(10);
+    EXPECT_EQ(fixture.screen.selected_character(), 2u);
+}
+
 TEST(PartyScreenTest, SelectionStaysOnATabWhenThePartyShrinks) {
     Fixture fixture(3, PartyScreen::character_tab(2));
     fixture.characters.pop_back();
