@@ -66,7 +66,7 @@ void parse_level_layouts(std::string_view json, std::string_view source, LevelCo
 ///   `max_snap_slope`, see GameConfig;
 /// - `party`: `size` and `max_hp`, see PartyConfig, `max_mana` and `mana_regeneration` (per second), see
 ///   MagicConfig, and `names` with `max_length` and the arrays `male`, `female`, `other` and `surnames`, see
-///   NameConfig, whose names are printable ASCII;
+///   NameConfig, whose names are printable ASCII, without spaces at their ends or two in a row;
 /// - `level_objects`: `torch_flames`, an object with the weights `orange`, `blue` and `green`, and
 ///   `golden_chest_chance`, see LevelObjectChances, and `wooden_chest` and `golden_chest`, each an object with the
 ///   fields of ContainerLoot, see ChestLoot;

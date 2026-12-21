@@ -554,7 +554,18 @@ TEST(GameDataTest, ChecksTheNamesOfCharacters) {
     for (const char* list : {"male", "female", "other", "surnames"}) {
         EXPECT_TRUE(contains(problems, std::format("constants.json: party.names.{} is", list)));
     }
-    EXPECT_TRUE(contains(problems, "not an array of strings of printable ASCII characters that aren't empty"));
+    EXPECT_TRUE(contains(
+        problems, "not an array of strings of printable ASCII characters, without spaces at the ends or two in a row"));
+    // Spaces only between words, one at a time, since a name joins its parts with one.
+    for (const char* name : {" Late", "Late ", "the  Late"}) {
+        json = shipped(kConstantsFileName);
+        json["party"]["names"]["surnames"] = {name};
+        EXPECT_TRUE(contains(problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); }),
+                             "constants.json: party.names.surnames is"));
+    }
+    json["party"]["names"]["surnames"] = {"the Late"};
+    parse_constants(json.dump(), "constants.json", game, lights);
+    EXPECT_EQ(game.party.names.surnames, (std::vector<std::string>{"the Late"}));
 
     // Each gender needs a given name, from its own list or from "other".
     json = shipped(kConstantsFileName);
