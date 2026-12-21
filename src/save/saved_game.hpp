@@ -166,26 +166,26 @@ std::string save_to_json(const SavedGame& save);
 ///
 /// \throws std::runtime_error if `json` is not valid JSON, has another version, or lacks a field or has a wrong one,
 ///         such as a negative level number or an unknown layout. A party must have at least one character, and each a
-///         string `name` that isn't empty, a positive `max_hp`, an
-///         `hp` from 0 to it, and a portrait that is null or of a portrait key with a non-negative index, which may be
-///         beyond the files of the key, see AssetMapping::path(). `max_mana` must be positive and `mana` from 0 to it.
-///         `known_spells` must name each spell at most once, by its key; a save without it, made before spells were
-///         learned, knows kSpellsKnownInOldSaves. Each spell in effect must be one of kAllSpells (not necessarily one
-///         that the party knows), last (see SpellFields::duration), appear at most once, and have a positive
-///         `remaining` time, which Game::load() cuts to the spell's duration. `inventory` must be an array of stacks,
-///         each with a string `item` and a positive `count`, or a string, the key of one item, as saves made before
-///         stacking have; a save without it, made before the party had items, has none. `progress` is optional, but if
-///         it is there, it must have all its fields, with the same checks, a `time` not before the level's, finite
-///         numbers for the player, a `pitch` within the limits of Player::pitch() and a `yaw` within [0, 2 pi), doors
-///         with an `openness` from 0 to 1 and a `target` of 0 or 1, piles with at least one stack, and a `breath` with
-///         a non-negative `air` and `drowning_time`, which Game::load() cuts to DrowningConfig::breath. `piles` may be
-///         missing, in saves made before items could be dropped, which have none, and so may `monsters`, in saves made
-///         before levels had monsters; a monster must have a `type` named by monster_type_name(), which may be missing,
-///         in saves made before monsters had types, a finite `position`, an `hp` of 0 or more and an `attack_cooldown`
-///         of 0 or more, which may be missing, in saves made before monsters attacked, and is then 0, and a finite
-///         `facing`, which may be missing, in saves made before monsters had pictures, and is then 0, and a boolean
-///         `awake`, which may be missing, in saves made before monsters woke, and is then true. `added_monsters` may be
-///         missing, in saves made before monsters could be added, which have none. Game::load() cuts the cooldown to
+///         string `name` that isn't empty, a positive `max_hp`, an `hp` from 0 to it, and a portrait that is null or of
+///         a portrait key with a non-negative index, which may be beyond the files of the key, see
+///         AssetMapping::path(). `max_mana` must be positive and `mana` from 0 to it. `known_spells` must name each
+///         spell at most once, by its key; a save without it, made before spells were learned, knows
+///         kSpellsKnownInOldSaves. Each spell in effect must be one of kAllSpells (not necessarily one that the party
+///         knows), last (see SpellFields::duration), appear at most once, and have a positive `remaining` time, which
+///         Game::load() cuts to the spell's duration. `inventory` must be an array of stacks, each with a string `item`
+///         and a positive `count`, or a string, the key of one item, as saves made before stacking have; a save without
+///         it, made before the party had items, has none. `progress` is optional, but if it is there, it must have all
+///         its fields, with the same checks, a `time` not before the level's, finite numbers for the player, a `pitch`
+///         within the limits of Player::pitch() and a `yaw` within [0, 2 pi), doors with an `openness` from 0 to 1 and
+///         a `target` of 0 or 1, piles with at least one stack, and a `breath` with a non-negative `air` and
+///         `drowning_time`, which Game::load() cuts to DrowningConfig::breath. `piles` may be missing, in saves made
+///         before items could be dropped, which have none, and so may `monsters`, in saves made before levels had
+///         monsters; a monster must have a `type` named by monster_type_name(), which may be missing, in saves made
+///         before monsters had types, a finite `position`, an `hp` of 0 or more and an `attack_cooldown` of 0 or more,
+///         which may be missing, in saves made before monsters attacked, and is then 0, and a finite `facing`, which
+///         may be missing, in saves made before monsters had pictures, and is then 0, and a boolean `awake`, which may
+///         be missing, in saves made before monsters woke, and is then true. `added_monsters` may be missing, in saves
+///         made before monsters could be added, which have none. Game::load() cuts the cooldown to
 ///         MonsterStats::attack_interval of the monster's type. Unknown fields are ignored.
 SavedGame parse_saved_game(std::string_view json);
 

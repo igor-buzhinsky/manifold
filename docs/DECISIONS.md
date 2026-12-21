@@ -2409,6 +2409,6 @@ Rejected alternatives:
 
 Drawbacks:
 
-- Saves of format version 6 (v0.5) are refused, so a player loses a saved game when updating.
+- Saves of format version 6 (v0.4 and v0.5) are refused, so a player loses a saved game when updating.
 - Some pairs read oddly, e.g. names that rhyme or repeat a sound; the lists can only make them rarer.
 - Names can't be edited yet; that is a TODO of v0.6.
