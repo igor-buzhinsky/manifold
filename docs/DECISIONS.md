@@ -2065,7 +2065,8 @@ Drawbacks:
 
 ## 2026-12-13: Each group of monsters of a room level is of one type, chosen by weights
 
-Status: **ACCEPTED**.
+Status: **ACCEPTED**. Since 2026-12-21, saves older than format version 7 are refused, so the drawback about older
+saves without the types of monsters no longer holds.
 
 Decision: room levels have zombies as well as skeletons. Each group of monsters (see "Monsters of room levels stand in
 groups", 2026-12-12) gets one type, chosen at random with a chance proportional to its weight in

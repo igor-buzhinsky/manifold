@@ -368,7 +368,8 @@ faster rendering, and Windows support. Done:
   there or start one at the end. With a chest open, moving a stack of more than one item to the other side (a click on
   an empty cell there, a double click or Enter) first opens `ItemSplitDialog`, which asks how many, all by default,
   with a slider, - and + buttons and the keys; stacks aren't split within one inventory. Saves store each stack as an
-  object with the item's key and its count, and still read the keys of older saves as one item each. `give` gives up to
+  object with the item's key and its count, and read the keys of older saves as one item each (until v0.6, whose saves
+  refuse older ones). `give` gives up to
   a million items.
 - **Damage from falling** (see [DECISIONS.md](DECISIONS.md)): landing faster than 8.5 m/s, after a free fall of 3.7 m,
   hurts each living character of the party by its own damage: 100 hit points, those of an ordinary person, times
@@ -547,8 +548,8 @@ the first attack spell; ambient occlusion; and mouse look on by default. Done:
   in room levels (`monster_type_weights`). Each type has its own sprites and `MonsterStats` (`types` of `monsters` in
   `data/constants.json`): height (1.7 m, and 1.47 m for a zombie, which has no head), speed, acceleration, hit points,
   time between attacks and damage; the radius, the navigation mesh, made for 1.7 m, hearing and sight are the same for
-  all. Saves keep the type of each monster (saves without it give the monsters of a level the types of their spawns, and
-  added ones are skeletons), `level_info` and `monster_info` show it, and `spawn_monster` takes it.
+  all. Saves keep the type of each monster (until v0.6, saves without it gave the monsters of a level the types of their
+  spawns, and added ones were skeletons), `level_info` and `monster_info` show it, and `spawn_monster` takes it.
 - **Monster sprites** (see [DECISIONS.md](DECISIONS.md)): monsters are upright billboards with pictures rendered from
   the Blender models of the skeleton and the zombie of Flare (CC-BY-SA 3.0) by `scripts/render_monster_sprites.py`, at
   the texel density of the walls: 109 pixels for the 1.7 m of a skeleton's body (94 for the 1.47 m of a zombie), with
