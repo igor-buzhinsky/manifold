@@ -165,19 +165,25 @@ public:
         out = value->get<std::string>();
     }
 
-    /// Reads the field `name` into `out`, if it is an array of strings that aren't empty and have only printable ASCII
-    /// characters, which the font of the interface has, see OverlayMesh::add_text(). The array may be empty.
+    /// Reads the field `name` into `out`, if it is an array of strings that aren't empty, have only printable ASCII
+    /// characters, which the font of the interface has, see OverlayMesh::add_text(), and neither start nor end with a
+    /// space, nor have two in a row, so that words joined with a space have one between them. The array may be empty.
     void texts(const char* name, std::vector<std::string>& out) {
         const Json* value = find(name);
         if (value == nullptr) {
             return;
         }
-        const auto printable = [](const Json& item) {
-            return item.is_string() && !item.get<std::string>().empty() &&
-                   std::ranges::all_of(item.get<std::string>(), is_printable_ascii);
+        const auto valid = [](const Json& item) {
+            if (!item.is_string()) {
+                return false;
+            }
+            const auto text = item.get<std::string>();
+            return !text.empty() && std::ranges::all_of(text, is_printable_ascii) && !text.starts_with(' ') &&
+                   !text.ends_with(' ') && text.find("  ") == std::string::npos;
         };
-        if (!value->is_array() || !std::ranges::all_of(*value, printable)) {
-            wrong(name, *value, "an array of strings of printable ASCII characters that aren't empty");
+        if (!value->is_array() || !std::ranges::all_of(*value, valid)) {
+            wrong(name, *value,
+                  "an array of strings of printable ASCII characters, without spaces at the ends or two in a row");
             return;
         }
         out.clear();
