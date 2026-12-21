@@ -128,11 +128,12 @@ TEST(PartyScreenTest, EscapePartyKeyAndExitButtonClose) {
     EXPECT_EQ(fixture.screen.handle(NavKey::kSpellbook, kPicture), std::nullopt);
 }
 
-TEST(PartyScreenTest, CharacterTabShowsHitPoints) {
+TEST(PartyScreenTest, CharacterTabShowsNameAndHitPoints) {
     Fixture fixture;
+    fixture.characters[1].name = "Agatha Coffinwright";
     fixture.characters[1].hp = 37;
     press(fixture.screen, center(fixture.screen.tab_rect(PartyScreen::character_tab(1), kPicture)));
-    EXPECT_EQ(fixture.screen.details_lines(), (std::vector<std::string>{"Character 2", "", "HP: 37 / 100"}));
+    EXPECT_EQ(fixture.screen.details_lines(), (std::vector<std::string>{"Agatha Coffinwright", "", "HP: 37 / 100"}));
 }
 
 TEST(PartyScreenTest, PartyTabShowsManaAndSpellsInEffect) {

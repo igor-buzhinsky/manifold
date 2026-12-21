@@ -100,6 +100,11 @@ Character parse_character(const nlohmann::json& object) {
         throw_invalid("character", object, "an object");
     }
     Character character;
+    const nlohmann::json& name = field(object, "name");
+    if (!name.is_string() || name.get<std::string>().empty()) {
+        throw_invalid("name", name, "a string that isn't empty");
+    }
+    character.name = name.get<std::string>();
     character.portrait = parse_portrait(field(object, "portrait"));
 
     const nlohmann::json& gender = field(object, "gender");
@@ -474,6 +479,7 @@ void add_party(nlohmann::ordered_json& json, const std::vector<Character>& chara
                         {"index", character.portrait->index}};
         }
         party.push_back({
+            {"name", character.name},
             {"portrait", std::move(portrait)},
             {"gender", gender_name(character.gender)},
             {"hp", character.hp},

@@ -14,7 +14,40 @@
     "size": 3,
     "max_hp": 100,
     "max_mana": 100,
-    "mana_regeneration": 1
+    "mana_regeneration": 1,
+    "names": {
+      "max_length": 24,
+      "male": [
+        "Ambrose", "Tuure", "Cornelius", "Claude", "Lucius", "Mortimer", "Percival", "Thaddeus", "Ignatius",
+        "Leopold", "Casimir", "Barnabas", "Erasmus", "Horatio", "Lazarus", "Alaric", "Mordecai", "Obadiah",
+        "Ebenezer", "Wolfram", "Radomir", "Bohdan", "Yaroslav", "Boris", "Sigurd", "Ragnvald", "Cathal",
+        "Lorcan", "Fergus", "Evander", "Aurelius", "Anselm", "Gregor", "Crispin", "Ichabod", "Kazuo", "Jiro",
+        "Takeshi", "Zhenyu", "Yanshou", "Batu", "Temur", "Devendra", "Vikram", "Rostam", "Kaveh", "Idris", "Tariq",
+        "Kwame", "Tendai"
+      ],
+      "female": [
+        "Agatha", "Beatrix", "Cordelia", "Drusilla", "Euphemia", "Griselda", "Hildegard", "Aino", "Lavinia",
+        "Lucretia", "Morwenna", "Ottilie", "Philippa", "Rosalind", "Ursula", "Wilhelmina", "Winifred", "Clotilde",
+        "Ermengarde", "Bronwen", "Siobhan", "Sigrid", "Ragnhild", "Jadwiga", "Ludmila", "Stella", "Leocadia",
+        "Hester", "Temperance", "Constance", "Bathsheba", "Ada", "Perpetua", "Theodosia", "Berenice",
+        "Mehitabel", "Chiyo", "Fumiko", "Setsuko", "Yoshiko", "Meiling", "Xiulan", "Damayanti", "Savitri", "Roxana",
+        "Shirin", "Zubaida", "Nafisa", "Nkechi", "Makeda"
+      ],
+      "other": ["Kiran", "Shai", "Vesper", "Noor", "Quill", "Ellery", "Marlowe", "Lark", "Rune", "Sable"],
+      "surnames": [
+        "Sorrowcrow", "Ashwhistle", "Gloomharrow", "Mothgrave", "Candlewane", "Hollowmere", "Rookwhisper",
+        "Thistlegloom", "Vesperwick", "Bramblecoil", "Mournvale", "Cinderlock", "Lanternjaw", "Blightmoor",
+        "Hemlockhart", "Nettlebane", "Thimbleshroud", "Bellmourn", "Owlgrieve", "Rattlebone", "Coffinwright",
+        "Tallowbrook", "Inkmarrow", "Saltwhistle", "Fogbristle", "Murkwater", "Velvetthorn", "Dreadmoss", "Pallbrook",
+        "Spindlewick", "Tinkersmoke", "Gristlewaite", "Pickleworth", "Wobbleshanks", "Fiddlegrim", "Puddlefoot",
+        "Mildewby", "Grubbins", "Vexmire", "Corvath", "Sootmantle", "Thrennick", "Orvelle", "Bastravin", "Vorhalsk",
+        "Ostrovel", "Ulvenhjem", "Moravint", "Kessarine", "Zolnatch", "Drabbe", "Marrowby-Thorne", "Fennel-Dregg",
+        "Vane-Mortlake", "Crowle-Vesperine", "Dunkettle-Pike", "Gall-Embersleigh", "the Unlamented", "the Moth-Eaten",
+        "the Thrice-Buried", "the Sleepless", "the Forgotten", "the Gaunt", "the Hollow", "the Lesser", "the Somber",
+        "the Twice-Drowned", "the Crooked", "the Ashen", "the Bewildered", "the Damp", "the Late", "the Overcooked",
+        "the Seldom Seen", "the Unbidden"
+      ]
+    }
   },
   "fall_damage": {
     "safe_speed": 8.5,

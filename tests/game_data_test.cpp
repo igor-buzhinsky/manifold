@@ -8,6 +8,7 @@
 #include <numbers>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <glm/vec3.hpp>
 #include <gtest/gtest.h>
@@ -272,6 +273,8 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["player"]["walk_speed"] = 3;
     json["party"]["size"] = 4;
     json["party"]["mana_regeneration"] = 0;
+    json["party"]["names"]["max_length"] = 30;
+    json["party"]["names"]["other"] = {"Rune"};
     json["fall_damage"]["safe_speed"] = 6;
     json["fall_damage"]["spread"] = 0;
     json["level_objects"]["torch_flames"] = {{"orange", 0}, {"blue", 1}, {"green", 3}};
@@ -312,6 +315,11 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_FLOAT_EQ(game.walk_speed, 3.0f);
     EXPECT_EQ(game.party.size, 4U);
     EXPECT_FLOAT_EQ(game.magic.mana_regeneration, 0.0f);
+    EXPECT_EQ(game.party.names.max_length, 30U);
+    EXPECT_EQ(game.party.names.other, (std::vector<std::string>{"Rune"}));
+    EXPECT_FALSE(game.party.names.male.empty());
+    EXPECT_FALSE(game.party.names.female.empty());
+    EXPECT_FALSE(game.party.names.surnames.empty());
     EXPECT_FLOAT_EQ(game.fall_damage.safe_speed, 6.0f);
     EXPECT_FLOAT_EQ(game.fall_damage.full_damage_speed, 18.0f);
     EXPECT_FLOAT_EQ(game.fall_damage.spread, 0.0f);
@@ -530,6 +538,42 @@ TEST(GameDataTest, ChecksTheLimitsOfTheConstants) {
     json["player"]["eye_depth"] = 2.0;
     problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
     EXPECT_EQ(problems, "constants.json: player has an eye_depth above its height");
+}
+
+TEST(GameDataTest, ChecksTheNamesOfCharacters) {
+    Json json = shipped(kConstantsFileName);
+    json["party"]["names"]["max_length"] = 0;
+    json["party"]["names"]["male"] = {"Ambrose", ""};
+    json["party"]["names"]["female"] = {"Agatha", 1};
+    json["party"]["names"]["other"] = "Rune";
+    json["party"]["names"]["surnames"] = {"S\u00f6rrowcrow"};
+    GameConfig game;
+    LightSettings lights;
+    std::string problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
+    EXPECT_TRUE(contains(problems, "constants.json: party.names.max_length is 0, not an integer from 1 to 1000"));
+    for (const char* list : {"male", "female", "other", "surnames"}) {
+        EXPECT_TRUE(contains(problems, std::format("constants.json: party.names.{} is", list)));
+    }
+    EXPECT_TRUE(contains(problems, "not an array of strings of printable ASCII characters that aren't empty"));
+
+    // Each gender needs a given name, from its own list or from "other".
+    json = shipped(kConstantsFileName);
+    json["party"]["names"]["male"] = Json::array();
+    json["party"]["names"]["other"] = Json::array();
+    problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
+    EXPECT_EQ(problems, "constants.json: party.names has no given names for men: male and other are empty");
+    json["party"]["names"]["other"] = {"Rune"};
+    json["party"]["names"]["female"] = Json::array();
+    parse_constants(json.dump(), "constants.json", game, lights);
+    EXPECT_TRUE(game.party.names.male.empty());
+    json["party"]["names"]["other"] = Json::array();
+    json["party"]["names"]["male"] = {"Ambrose"};
+    json["party"]["names"]["surnames"] = Json::array();
+    problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
+    EXPECT_EQ(problems, "constants.json: party.names has no given names for women: female and other are empty");
+    json["party"]["names"]["female"] = {"Agatha"};
+    problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
+    EXPECT_EQ(problems, "constants.json: party.names has no surnames");
 }
 
 TEST(GameDataTest, ChecksTheLimitsOfTheLevelLayouts) {

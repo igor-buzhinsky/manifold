@@ -1106,6 +1106,7 @@ TEST(GameTest, PartyIsMadeFromThePortraitsAndTheSeed) {
     ASSERT_EQ(game.party().size(), 3U);
     for (const Character& character : game.party()) {
         EXPECT_TRUE(character.portrait.has_value());
+        EXPECT_FALSE(character.name.empty());
         EXPECT_EQ(character.hp, 50);
         EXPECT_EQ(character.max_hp, 50);
     }

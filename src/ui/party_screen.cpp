@@ -51,10 +51,10 @@ constexpr const char* kListBullet = "- ";
 /// Put before each line after the first of an item of a list: as wide as kListBullet.
 constexpr const char* kListIndent = "  ";
 
-/// The lines of the text of the tab of character `index`.
-std::vector<DetailLine> character_lines(std::size_t index, const Character& character) {
+/// The lines of the text of the tab of `character`.
+std::vector<DetailLine> character_lines(const Character& character) {
     return {
-        {.text = "Character " + std::to_string(index + 1), .color = kUiTitleColor},
+        {.text = character.name, .color = kUiTitleColor},
         {.text = "", .color = kUiTextColor},
         {.text = "HP: " + std::to_string(character.hp) + " / " + std::to_string(character.max_hp),
          .color = kUiTextColor},
@@ -90,8 +90,7 @@ std::vector<DetailLine> party_lines(const PartyMagic& magic, const MagicConfig& 
 std::vector<DetailLine> tab_lines(std::optional<std::size_t> character, std::span<const Character> party,
                                   const PartyMagic& magic, const MagicConfig& config) {
     std::vector<DetailLine> wrapped;
-    for (const DetailLine& line :
-         character ? character_lines(*character, party[*character]) : party_lines(magic, config)) {
+    for (const DetailLine& line : character ? character_lines(party[*character]) : party_lines(magic, config)) {
         if (line.text.empty()) {
             wrapped.push_back(line);
             continue;

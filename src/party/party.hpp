@@ -11,6 +11,7 @@
 
 #include "util/asset_index.hpp"
 #include "util/asset_mapping.hpp"
+#include "util/random.hpp"
 
 namespace manifold {
 
@@ -40,6 +41,9 @@ bool is_portrait_key(AssetKey key);
 
 /// A member of the party.
 struct Character {
+    /// The full name, a given name and a surname, see name_characters(), or empty for a character not named yet.
+    // Without the initializer, GCC warns about characters that leave it out, such as those of tests.
+    std::string name = {};  // NOLINT(readability-redundant-member-init)
     /// The portrait, or nothing if the character has none, see make_party().
     std::optional<Portrait> portrait;
     Gender gender = Gender::kMale;
@@ -65,21 +69,48 @@ bool party_defeated(std::span<const Character> party);
 /// \param hp    How many hit points, 0 or more.
 void heal_party(std::span<Character> party, int hp);
 
+/// The lists that the names of characters are drawn from, see name_characters().
+struct NameConfig {
+    std::vector<std::string> male = {"Ambrose", "Lazarus", "Thaddeus"};  ///< Given names of male characters.
+    std::vector<std::string> female = {"Agatha", "Hester", "Lavinia"};   ///< Given names of female characters.
+    std::vector<std::string> other = {"Lark"};  ///< Given names of characters of either gender.
+    /// Surnames, which may also be epithets such as "the Forgotten".
+    std::vector<std::string> surnames = {"Sorrowcrow", "Mothgrave", "the Forgotten"};
+    /// Most characters of a full name, with the space between its parts. Longer names are drawn only if none fits.
+    std::size_t max_length = 24;
+};
+
 /// Settings for a new party.
 struct PartyConfig {
     std::size_t size = 3;  ///< How many characters it has.
     int max_hp = 100;      ///< Hit points of each character, positive.
+    /// Where the names of the characters come from.
+    // Without the initializer, GCC warns about configurations that leave it out, such as those of tests.
+    NameConfig names = {};  // NOLINT(readability-redundant-member-init)
 };
 
-/// Makes a party of new, unhurt characters, each with another portrait chosen at random among the files of the
-/// portrait keys of the asset mapping.
+/// Gives a random name to each character of `party` that has none (an empty Character::name).
 ///
-/// The choice depends only on `seed` and how many files the portrait keys have. Each character gets the gender of its
-/// portrait's key, or a random one for AssetKey::kAnyPortraits. If there are fewer portraits than characters, a warning
-/// is logged, and the last characters get no portrait and a random gender.
+/// A name is a given name of the character's gender or of NameConfig::other, a space and a surname, each pair of a
+/// given name and a surname that is at most NameConfig::max_length characters long being equally likely, so that the
+/// two are drawn independently but for the length. If no pair is that short, one of the shortest pairs is drawn, after
+/// a warning, one for all characters. A given name or a surname that another character of the party has is used only if
+/// nothing else fits. An empty list leaves its part out.
+///
+/// \param party  The characters, some of which may have names already.
+/// \param names  The lists of names.
+/// \param random Random numbers for the choices.
+void name_characters(std::span<Character> party, const NameConfig& names, Rng& random);
+
+/// Makes a party of new, unhurt characters, each with another portrait chosen at random among the files of the
+/// portrait keys of the asset mapping, and a random name, see name_characters().
+///
+/// The choices depend only on `seed`, how many files the portrait keys have and the lists of names. Each character
+/// gets the gender of its portrait's key, or a random one for AssetKey::kAnyPortraits. If there are fewer portraits
+/// than characters, a warning is logged, and the last characters get no portrait and a random gender.
 ///
 /// \param portraits How many files each key has, see AssetMapping::counts(). Only the portrait keys are used.
-/// \param config    How many characters to make, and their hit points.
+/// \param config    How many characters to make, their hit points and the lists of their names.
 /// \param seed      Seed of the random choices.
 std::vector<Character> make_party(const AssetCounts& portraits, const PartyConfig& config, std::uint64_t seed);
 
