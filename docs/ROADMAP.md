@@ -640,17 +640,18 @@ Done:
 - **Party screen**: P opens a screen over the paused game (`PartyScreen`), with a column of tabs on the left: the Party
   tab, selected when it opens, and one for each character, with its portrait, larger than in the HUD and gray if the
   character is dead. On the right, the Party tab shows the party's mana and a list of the spells in effect with the
-  seconds that they still last, and a character's tab its hit points. It is the start of the screen of stats, portraits
-  and names above, and leaves room for them. The tabs of a party of more than three characters get smaller, so that all
-  fit. A screen shows portraits with `Screen::add_portraits()`, which the main loop draws with the images of the HUD's
-  portraits. `open party [N|party]` opens it from the console, with the Party tab or the tab of character N selected.
-- **Names of characters** (see [DECISIONS.md](DECISIONS.md)): each character of a new party gets a random name (`name_characters()`), a given name of
-  their gender or of either gender and a surname, some of them epithets such as "the Forgotten", from the lists of
-  `party.names` in `data/constants.json` (50 given names for each gender, 10 for either and 75 surnames). Each pair of
-  at most `max_length` (24) characters is equally likely, so the two parts are drawn independently but for the
-  length; if none is that short, one of the shortest is drawn, after a warning. Characters of a party share no given
-  name or surname while others are left. The tab of a character on the party screen shows their name instead of
-  "Character N", and `party` lists it. Saves keep the names (format version 7), which refuses older saves.
+  seconds that they still last, and a character's tab their name and hit points. It leaves room for the stats of the
+  TODO above. The tabs of a party of more than three characters get smaller, so that all fit. A screen shows portraits
+  with `Screen::add_portraits()`, which the main loop draws with the images of the HUD's portraits.
+  `open party [N|party]` opens it from the console, with the Party tab or the tab of character N selected.
+- **Names of characters** (see [DECISIONS.md](DECISIONS.md)): each character of a new party gets a random name
+  (`name_characters()`), a given name of their gender or of either gender and a surname, some of them epithets such as
+  "the Forgotten", from the lists of `party.names` in `data/constants.json` (50 given names for each gender, 10 for
+  either and 75 surnames). Each pair of at most `max_length` (24) characters is equally likely, so the two parts are
+  drawn independently but for the length; if none is that short, one of the shortest is drawn, after a warning.
+  Characters of a party share no given name or surname while others are left. On the party screen, the details of a
+  character's tab show their name as the title instead of "Character N", and `party` lists it. Saves keep the names
+  (format version 7), which refuses older saves.
 
 ## v0.7 — Better level logic and progressive difficulty
 
