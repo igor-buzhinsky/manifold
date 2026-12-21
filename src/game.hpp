@@ -280,16 +280,12 @@ public:
     ///
     /// With progress, level_start_save() still gives the save's start of the level, and the game time, the party, its
     /// magic and items, the player, the doors, what the chests hold, the piles of items and the monsters become those
-    /// of the progress. Piles whose items are all unknown are left out. A save without monsters, made before levels had
-    /// them, leaves them at their spawns, and if the level has another number of monsters, e.g. since the data files
-    /// changed, those beyond the saved ones stay at their spawns, and saved ones beyond the level's are left out. Each
-    /// saved monster has its saved type, or, in saves made before monsters had types, the type of its spawn, which
-    /// may differ from what it was if the spawns changed since, e.g. a skeleton of the debug layout may come back as a
-    /// zombie. The
-    /// added monsters of the progress are added again, see spawn_monster(), the dead ones and as many living ones as
-    /// the crowd has room for, with a warning if not all; those of saves without types are skeletons. The player moves
-    /// on as they moved then, e.g. falling, but footsteps, splashes and surfacings start again as at the start of a
-    /// level.
+    /// of the progress. Piles whose items are all unknown are left out. If the level has another number of monsters,
+    /// e.g. since the data files changed, those beyond the saved ones stay at their spawns, and saved ones beyond the
+    /// level's are left out. Each saved monster has its saved type. The added monsters of the progress are added again,
+    /// see spawn_monster(), the dead ones and as many living ones as the crowd has room for, with a warning if not
+    /// all. The player moves on as they moved then, e.g. falling, but footsteps, splashes and surfacings start again
+    /// as at the start of a level.
     ///
     /// \throws std::runtime_error if the level or the navigation mesh of its monsters can't be generated, if the
     ///         progress has another number of doors or chests than the level, e.g. since level generation changed, or

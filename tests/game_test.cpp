@@ -1757,7 +1757,7 @@ TEST(GameTest, LoadingLeavesOutItemsThatAreUnknown) {
     config.level.items = make_test_items();
     Game game(config, 3, LayoutKind::kDebug);
     SavedGame save = game.level_start_save();
-    // Stacks of a kind are joined, as in older saves, which have a key for each item.
+    // Stacks of a kind are joined.
     save.inventory = {{.key = "pebble"}, {.key = "unicorn"}, {.key = "crown", .count = 2}, {.key = "pebble"}};
     testing::internal::CaptureStderr();
     game.load(save);

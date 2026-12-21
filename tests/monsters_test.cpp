@@ -1628,7 +1628,7 @@ TEST(GameMonstersTest, AddedMonstersAreSavedAndLoaded) {
     }
 }
 
-TEST(GameMonstersTest, MonstersOfSavesWithoutTypesAreOfTheirSpawnsOrSkeletons) {
+TEST(GameMonstersTest, MonstersOfASaveHaveTheirSavedTypes) {
     // A skeleton and a zombie of the level, and an added zombie.
     Game game(config_with_monsters(1, 1), 1, LayoutKind::kDebug);
     ASSERT_EQ(game.monsters().size(), 2U);
@@ -1640,27 +1640,16 @@ TEST(GameMonstersTest, MonstersOfSavesWithoutTypesAreOfTheirSpawnsOrSkeletons) {
     ASSERT_EQ(save.progress->added_monsters.size(), 1U);
     EXPECT_EQ(save.progress->monsters[1].type, MonsterType::kZombie);
     EXPECT_EQ(save.progress->added_monsters[0].type, MonsterType::kZombie);
-    // A save made before monsters had types, in which the zombie of the level is hurt beyond the hit points of a
-    // skeleton.
-    for (SavedMonster& monster : save.progress->monsters) {
-        monster.type = std::nullopt;
-    }
-    save.progress->monsters[1].hp = 120;
-    save.progress->added_monsters[0].type = std::nullopt;
+    // The type of the save wins over that of the spawn.
+    save.progress->monsters[0].type = MonsterType::kZombie;
     Game loaded(config_with_monsters(1, 1), 1, LayoutKind::kDebug);
     loaded.load(save);
     ASSERT_EQ(loaded.monsters().size(), 3U);
-    EXPECT_EQ(loaded.monsters()[0].type, MonsterType::kSkeleton);
-    EXPECT_EQ(loaded.monsters()[1].type, MonsterType::kZombie);
-    EXPECT_EQ(loaded.monsters()[1].hp, 120);
-    EXPECT_EQ(loaded.monsters()[2].type, MonsterType::kSkeleton);
-    EXPECT_EQ(loaded.monsters()[2].max_hp, MonsterConfig{}.stats(MonsterType::kSkeleton).max_hp);
-    // The type of the save wins over that of the spawn.
-    save.progress->monsters[0].type = MonsterType::kZombie;
-    loaded.load(save);
     EXPECT_EQ(loaded.monsters()[0].type, MonsterType::kZombie);
     EXPECT_EQ(loaded.monsters()[0].max_hp, MonsterConfig{}.stats(MonsterType::kZombie).max_hp);
     EXPECT_EQ(loaded.monsters()[0].height, MonsterConfig{}.stats(MonsterType::kZombie).height);
+    EXPECT_EQ(loaded.monsters()[1].type, MonsterType::kZombie);
+    EXPECT_EQ(loaded.monsters()[2].type, MonsterType::kZombie);
 }
 
 TEST(GameMonstersTest, LoadingKeepsTheDeadAddedMonstersAndAsManyLivingOnesAsTheCrowdHasRoomFor) {

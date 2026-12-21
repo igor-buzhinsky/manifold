@@ -60,16 +60,13 @@ struct SavedItemPile {
 
 /// A monster in a save made in the middle of a level, see Monster.
 struct SavedMonster {
-    /// What it is, see Monster::type. Saves made before monsters had types have none, see Game::load().
-    std::optional<MonsterType> type = std::nullopt;
-    glm::vec3 position{0.0f};  ///< The point between its feet, see Monster::position.
-    int hp = 0;                ///< Its hit points, 0 or more, see Monster::hp.
+    MonsterType type = MonsterType::kSkeleton;  ///< What it is, see Monster::type.
+    glm::vec3 position{0.0f};                   ///< The point between its feet, see Monster::position.
+    int hp = 0;                                 ///< Its hit points, 0 or more, see Monster::hp.
     /// How long until it can attack again, in seconds, 0 or more, see Monster::attack_cooldown.
     float attack_cooldown = 0.0f;
     float facing = 0.0f;  ///< Where it faces, in radians, see Monster::facing.
-    /// Whether it is awake, see Monster::awake. Saves made before monsters woke have none, and their monsters, which
-    /// all went for the player, are awake.
-    bool awake = true;
+    bool awake = true;    ///< Whether it is awake, see Monster::awake.
 
     bool operator==(const SavedMonster&) const = default;
 };
@@ -90,11 +87,10 @@ struct LevelProgress {
     std::vector<SavedItemPile> piles = {};  // NOLINT(readability-redundant-member-init)
     /// The party's breath, see Game::breath().
     Breath breath = {};  // NOLINT(readability-redundant-member-init)
-    /// Each monster of Level::monsters, in the same order, see Game::monsters(). Empty in saves made before levels had
-    /// monsters, whose monsters start at their spawns.
+    /// Each monster of Level::monsters, in the same order, see Game::monsters().
     std::vector<SavedMonster> monsters = {};  // NOLINT(readability-redundant-member-init)
     /// The monsters added to those of the level, e.g. by the spawn_monster console command, in the order they were
-    /// added, see Monsters::add(). Empty in saves made before monsters could be added.
+    /// added, see Monsters::add().
     std::vector<SavedMonster> added_monsters = {};  // NOLINT(readability-redundant-member-init)
 
     bool operator==(const LevelProgress&) const = default;
@@ -132,14 +128,10 @@ struct SavedGame {
 
 /// The version of the save format that save_to_json() writes and parse_saved_game() reads.
 ///
-/// Increase it when the meaning of the fields changes, e.g. when level generation from a seed changes, so older
-/// saves are refused instead of giving other levels.
+/// Increase it when the fields or their meaning change, e.g. when a field is added or level generation from a seed
+/// changes, so older saves are refused instead of being read wrong or giving other levels. Older formats aren't read,
+/// see AGENTS.md.
 inline constexpr int kSaveFormatVersion = 7;
-
-/// The spells that the party knows in a save made before the party learned spells, which has no `known_spells`: all
-/// spells that there were then.
-inline constexpr std::array<Spell, 4> kSpellsKnownInOldSaves{Spell::kCandlelight, Spell::kLevitate,
-                                                             Spell::kWaterbreathing, Spell::kMassHeal};
 
 /// Writes a save as JSON: an object with `version` (kSaveFormatVersion), `seed`, `level_number`, `time`, `party`,
 /// `mana`, `max_mana`, `known_spells`, `spells`, `inventory`, only if the layout was given, `layout` with its name, see
@@ -157,9 +149,8 @@ inline constexpr std::array<Spell, 4> kSpellsKnownInOldSaves{Spell::kCandlelight
 /// `on_ground`), `doors` (an array with an object of `openness` and `target` for each door), `chests` (an array with an
 /// array of stacks of items for each chest, as in `inventory`), `piles` (an array with an object for each pile of items
 /// on the floor: its `center` [x, y, z] and its `items`, stacks as in `inventory`), `breath` (an object with `air` and
-/// `drowning_time`, see Breath), `monsters` (an array with an object of `type` (left out if SavedMonster::type has
-/// none), `position` [x, y, z], `hp`, `attack_cooldown`, `facing` and `awake` for each monster) and `added_monsters`
-/// (the same for each added monster).
+/// `drowning_time`, see Breath), `monsters` (an array with an object of `type`, `position` [x, y, z], `hp`,
+/// `attack_cooldown`, `facing` and `awake` for each monster) and `added_monsters` (the same for each added monster).
 std::string save_to_json(const SavedGame& save);
 
 /// Reads a save written by save_to_json().
@@ -169,24 +160,17 @@ std::string save_to_json(const SavedGame& save);
 ///         string `name` that isn't empty, a positive `max_hp`, an `hp` from 0 to it, and a portrait that is null or of
 ///         a portrait key with a non-negative index, which may be beyond the files of the key, see
 ///         AssetMapping::path(). `max_mana` must be positive and `mana` from 0 to it. `known_spells` must name each
-///         spell at most once, by its key; a save without it, made before spells were learned, knows
-///         kSpellsKnownInOldSaves. Each spell in effect must be one of kAllSpells (not necessarily one that the party
-///         knows), last (see SpellFields::duration), appear at most once, and have a positive `remaining` time, which
-///         Game::load() cuts to the spell's duration. `inventory` must be an array of stacks, each with a string `item`
-///         and a positive `count`, or a string, the key of one item, as saves made before stacking have; a save without
-///         it, made before the party had items, has none. `progress` is optional, but if it is there, it must have all
-///         its fields, with the same checks, a `time` not before the level's, finite numbers for the player, a `pitch`
-///         within the limits of Player::pitch() and a `yaw` within [0, 2 pi), doors with an `openness` from 0 to 1 and
-///         a `target` of 0 or 1, piles with at least one stack, and a `breath` with a non-negative `air` and
-///         `drowning_time`, which Game::load() cuts to DrowningConfig::breath. `piles` may be missing, in saves made
-///         before items could be dropped, which have none, and so may `monsters`, in saves made before levels had
-///         monsters; a monster must have a `type` named by monster_type_name(), which may be missing, in saves made
-///         before monsters had types, a finite `position`, an `hp` of 0 or more and an `attack_cooldown` of 0 or more,
-///         which may be missing, in saves made before monsters attacked, and is then 0, and a finite `facing`, which
-///         may be missing, in saves made before monsters had pictures, and is then 0, and a boolean `awake`, which may
-///         be missing, in saves made before monsters woke, and is then true. `added_monsters` may be missing, in saves
-///         made before monsters could be added, which have none. Game::load() cuts the cooldown to
-///         MonsterStats::attack_interval of the monster's type. Unknown fields are ignored.
+///         spell at most once, by its key. Each spell in effect must be one of kAllSpells (not necessarily one that the
+///         party knows), last (see SpellFields::duration), appear at most once, and have a positive `remaining` time,
+///         which Game::load() cuts to the spell's duration. `inventory` must be an array of stacks, each with a string
+///         `item` and a positive `count`. `progress` is optional, but if it is there, it must have all its fields, with
+///         the same checks, a `time` not before the level's, finite numbers for the player, a `pitch` within the limits
+///         of Player::pitch() and a `yaw` within [0, 2 pi), doors with an `openness` from 0 to 1 and a `target` of 0 or
+///         1, piles with at least one stack, and a `breath` with a non-negative `air` and `drowning_time`, which
+///         Game::load() cuts to DrowningConfig::breath. A monster must have a `type` named by monster_type_name(), a
+///         finite `position`, an `hp` of 0 or more, an `attack_cooldown` of 0 or more, which Game::load() cuts to
+///         MonsterStats::attack_interval of the monster's type, a finite `facing` and a boolean `awake`. Unknown fields
+///         are ignored.
 SavedGame parse_saved_game(std::string_view json);
 
 /// Writes a save file, replacing the old one.
