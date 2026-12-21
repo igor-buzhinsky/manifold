@@ -243,11 +243,13 @@ TEST(SavedGameTest, ParsingRejectsInvalidMagic) {
     const std::string fields =
         R"({"version": 7, "seed": 1, "level_number": 0, "time": 0, )"
         R"("party": [{"name": "Ada", "portrait": null, "gender": "male", "hp": 1, "max_hp": 2}], "inventory": [])";
-    const SavedGame valid = parse_saved_game(fields + R"(, "mana": 0, "max_mana": 10, "known_spells": ["levitate"], )"
+    // The known spells are read in the order of kAllSpells, whatever the order of the save.
+    const SavedGame valid = parse_saved_game(fields + R"(, "mana": 0, "max_mana": 10, )"
+                                                      R"("known_spells": ["levitate", "candlelight"], )"
                                                       R"("spells": [{"spell": "candlelight", "remaining": 60}]})");
     EXPECT_EQ(valid.magic, (PartyMagic{.mana = 0.0f,
                                        .max_mana = 10.0f,
-                                       .known = {Spell::kLevitate},
+                                       .known = {Spell::kCandlelight, Spell::kLevitate},
                                        .spells = {{.spell = Spell::kCandlelight, .remaining = 60.0f}}}));
     const std::array invalid_magic = {
         R"("mana": 0, "max_mana": 10, "spells": [])",
