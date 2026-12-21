@@ -102,6 +102,9 @@ window aren't built with ThreadSanitizer, which reports their threads by the hun
   cd scripts && poetry run black . && poetry run ruff check . && poetry run pyrefly check
   ```
 
+- Saves needn't stay compatible unless the user asks for it: a change to the save format increases
+  `kSaveFormatVersion` (`src/save/saved_game.hpp`), which refuses older saves, rather than reading the old format or
+  fields that older saves lack.
 - Gameplay constants that are worth tuning without building the game (speeds, chances, sizes, costs, lights) go into
   the JSON files of `data/`, read by `load_game_data()` (`src/data/game_data.hpp`), with a default in code for tests,
   see [data/README.md](data/README.md). A new field there must be in the file, since the files are read strictly.

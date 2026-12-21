@@ -158,17 +158,14 @@ Spell parse_saved_spell(const nlohmann::json& name) {
 /// \throws std::runtime_error if a field is missing or wrong.
 PartyMagic parse_magic(const nlohmann::json& object) {
     PartyMagic magic;
-    // Saves made before spells were learned have no known spells: the party knew the spells there were then.
-    magic.known.assign(kSpellsKnownInOldSaves.begin(), kSpellsKnownInOldSaves.end());
-    if (const auto known = object.find("known_spells"); known != object.end()) {
-        if (!known->is_array()) {
-            throw_invalid("known_spells", *known, "an array");
-        }
-        magic.known.clear();
-        for (const nlohmann::json& name : *known) {
-            if (!magic.learn(parse_saved_spell(name))) {
-                throw_invalid("known spell", name, "each spell at most once");
-            }
+    const nlohmann::json& known = field(object, "known_spells");
+    if (!known.is_array()) {
+        throw_invalid("known_spells", known, "an array");
+    }
+    magic.known.clear();
+    for (const nlohmann::json& name : known) {
+        if (!magic.learn(parse_saved_spell(name))) {
+            throw_invalid("known spell", name, "each spell at most once");
         }
     }
     const nlohmann::json& max_mana = field(object, "max_mana");
@@ -228,19 +225,15 @@ std::vector<Character> parse_party(const nlohmann::json& object) {
 ///
 /// \param name The name of the field, for the message of an error.
 /// \throws std::runtime_error if `value` isn't an array of stacks, each an object with a string `item` and a positive
-///         integer `count` that an int can hold, or a string, the key of one item, as saves made before stacking have.
+///         integer `count` that an int can hold.
 std::vector<SavedItemStack> parse_item_stacks(const nlohmann::json& value, const char* name) {
     if (!value.is_array()) {
         throw_invalid(name, value, "an array of stacks of items");
     }
     std::vector<SavedItemStack> stacks;
     for (const nlohmann::json& stack : value) {
-        if (stack.is_string()) {
-            stacks.push_back({.key = stack.get<std::string>(), .count = 1});
-            continue;
-        }
         if (!stack.is_object()) {
-            throw_invalid("stack", stack, "an object or an item key");
+            throw_invalid("stack", stack, "an object");
         }
         const nlohmann::json& item = field(stack, "item");
         if (!item.is_string()) {
@@ -373,13 +366,13 @@ SavedMonster parse_monster(const nlohmann::json& object) {
         throw_invalid("monster", object, "an object");
     }
     SavedMonster monster;
-    // Saves made before monsters had types don't tell them.
-    if (const auto type = object.find("type"); type != object.end()) {
-        monster.type = type->is_string() ? parse_monster_type(type->get<std::string>()) : std::nullopt;
-        if (!monster.type) {
-            throw_invalid("type", *type, monster_type_names().c_str());
-        }
+    const nlohmann::json& type = field(object, "type");
+    const std::optional<MonsterType> parsed_type =
+        type.is_string() ? parse_monster_type(type.get<std::string>()) : std::nullopt;
+    if (!parsed_type) {
+        throw_invalid("type", type, monster_type_names().c_str());
     }
+    monster.type = *parsed_type;
     const std::array<float, 3> position = parse_floats<3>(object, "position");
     monster.position = {position[0], position[1], position[2]};
     const nlohmann::json& hp = field(object, "hp");
@@ -387,21 +380,13 @@ SavedMonster parse_monster(const nlohmann::json& object) {
         throw_invalid("hp", hp, "a non-negative integer");
     }
     monster.hp = hp.get<int>();
-    // Saves made before monsters attacked have no cooldown.
-    if (object.contains("attack_cooldown")) {
-        monster.attack_cooldown = parse_float(object, "attack_cooldown", 0.0f);
+    monster.attack_cooldown = parse_float(object, "attack_cooldown", 0.0f);
+    monster.facing = parse_float(object, "facing");
+    const nlohmann::json& awake = field(object, "awake");
+    if (!awake.is_boolean()) {
+        throw_invalid("awake", awake, "true or false");
     }
-    // Saves made before monsters had pictures don't tell where they face.
-    if (object.contains("facing")) {
-        monster.facing = parse_float(object, "facing");
-    }
-    // Saves made before monsters woke don't tell whether they are awake.
-    if (const auto awake = object.find("awake"); awake != object.end()) {
-        if (!awake->is_boolean()) {
-            throw_invalid("awake", *awake, "true or false");
-        }
-        monster.awake = awake->get<bool>();
-    }
+    monster.awake = awake.get<bool>();
     return monster;
 }
 
@@ -437,14 +422,12 @@ LevelProgress parse_progress(const nlohmann::json& object, double level_time) {
     for (const nlohmann::json& chest : chests) {
         progress.chests.push_back(parse_item_stacks(chest, "chest"));
     }
-    // Saves made before items could be dropped have no piles.
-    if (const auto piles = object.find("piles"); piles != object.end()) {
-        if (!piles->is_array()) {
-            throw_invalid("piles", *piles, "an array");
-        }
-        for (const nlohmann::json& pile : *piles) {
-            progress.piles.push_back(parse_pile(pile));
-        }
+    const nlohmann::json& piles = field(object, "piles");
+    if (!piles.is_array()) {
+        throw_invalid("piles", piles, "an array");
+    }
+    for (const nlohmann::json& pile : piles) {
+        progress.piles.push_back(parse_pile(pile));
     }
     const nlohmann::json& breath = field(object, "breath");
     if (!breath.is_object()) {
@@ -452,17 +435,14 @@ LevelProgress parse_progress(const nlohmann::json& object, double level_time) {
     }
     progress.breath.air = parse_float(breath, "air", 0.0f);
     progress.breath.drowning_time = parse_float(breath, "drowning_time", 0.0f);
-    // Saves made before levels had monsters have none, and those made before monsters could be added have no added
-    // ones.
     for (const auto& [name, list] :
          {std::pair{"monsters", &progress.monsters}, std::pair{"added_monsters", &progress.added_monsters}}) {
-        if (const auto monsters = object.find(name); monsters != object.end()) {
-            if (!monsters->is_array()) {
-                throw_invalid(name, *monsters, "an array");
-            }
-            for (const nlohmann::json& monster : *monsters) {
-                list->push_back(parse_monster(monster));
-            }
+        const nlohmann::json& monsters = field(object, name);
+        if (!monsters.is_array()) {
+            throw_invalid(name, monsters, "an array");
+        }
+        for (const nlohmann::json& monster : monsters) {
+            list->push_back(parse_monster(monster));
         }
     }
     return progress;
@@ -537,9 +517,7 @@ nlohmann::ordered_json progress_to_json(const LevelProgress& progress) {
         nlohmann::ordered_json monsters = nlohmann::ordered_json::array();
         for (const SavedMonster& monster : *list) {
             nlohmann::ordered_json entry = nlohmann::ordered_json::object();
-            if (monster.type) {
-                entry["type"] = std::string(monster_type_name(*monster.type));
-            }
+            entry["type"] = std::string(monster_type_name(monster.type));
             entry["position"] = {monster.position.x, monster.position.y, monster.position.z};
             entry["hp"] = monster.hp;
             entry["attack_cooldown"] = monster.attack_cooldown;
@@ -621,10 +599,7 @@ SavedGame parse_saved_game(std::string_view json) {
     save.party = parse_party(object);
     save.magic = parse_magic(object);
 
-    // Saves made before the party had items have no inventory, and the meaning of the other fields is the same.
-    if (const auto inventory = object.find("inventory"); inventory != object.end()) {
-        save.inventory = parse_item_stacks(*inventory, "inventory");
-    }
+    save.inventory = parse_item_stacks(field(object, "inventory"), "inventory");
 
     if (const auto layout = object.find("layout"); layout != object.end()) {
         if (layout->is_string()) {

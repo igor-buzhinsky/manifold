@@ -951,8 +951,10 @@ Drawbacks:
 
 ## 2026-11-27: Save the middle of a level too, every 10 s of play and on exit, besides its start
 
-Status: **ACCEPTED**. Done in v0.4. Since 2026-11-28, items are saved as stacks, each with a key and a number,
-see "Items of a kind stacked in one cell", in the same version 5, which still reads the keys of older saves.
+Status: **ACCEPTED**. Done in v0.4. Since 2026-11-28, items are saved as stacks, each with a key and a number, see
+"Items of a kind stacked in one cell", in the same version 5, which still reads the keys of older saves. Since
+2026-12-21, saves older than format version 7 are refused, and saves must have all their fields, see "Names of
+characters drawn as a given name and a surname": the keys of single items and a missing inventory are no longer read.
 
 Decision: the game keeps two saves in the user's data directory, in the same JSON format (version 5).
 `save_level_start.json` is the save of the start of the level, as `save.json` was before, written when a level starts.
@@ -1013,7 +1015,8 @@ Drawbacks:
 
 ## 2026-11-28: Items of a kind stacked in one cell, split with a dialog when moved between inventories
 
-Status: **ACCEPTED**. Done in v0.4.
+Status: **ACCEPTED**. Done in v0.4. Since 2026-12-21, saves older than format version 7 are refused, so the keys of
+single items of older saves are no longer read.
 
 Decision: an inventory holds stacks (`ItemStack`: the kind of item and how many, at least 1), at most one of each kind,
 in a list that keeps their order, with a hash map from the kind to the place of its stack (`Inventory`). Adding items
@@ -1126,7 +1129,8 @@ Drawbacks:
 Status: **ACCEPTED**. Done in v0.4. Since then, a drop also works while levitating or swimming with the feet on a floor.
 Since 2026-12-12, the player is 1.7 m tall, so looking down by 45° meets the floor 2.2 m from the eyes. Since
 2026-12-14, a bag turns and leans back to face the camera's position rather than lie parallel to the view, see "Sprites
-of objects in the world face the camera's position".
+of objects in the world face the camera's position". Since 2026-12-21, saves older than format version 7 are refused, so
+`piles` must be in a save, see the drawbacks.
 
 Decision: the Drop items button of the party's inventory shows the party's items next to those of a pile on the floor,
 where they are moved as into a chest. A drop puts its pile 0.4 m in front of the player, in the direction they face, on
@@ -1653,8 +1657,9 @@ Drawbacks:
 ## 2026-12-06: Burning Hands hurts the closest monster near the center of the view, and spells are learned
 
 Status: **ACCEPTED**. Since 2026-12-11, Burning Hands is available from the start, as room levels have monsters too.
-Since 2026-12-12, the player is 1.7 m tall, so the view straight ahead meets a monster that stands close,
-rather than passing just over its head.
+Since 2026-12-12, the player is 1.7 m tall, so the view straight ahead meets a monster that stands close, rather than
+passing just over its head. Since 2026-12-21, saves older than format version 7 are refused, so `known_spells` must be
+in a save, and saves without it no longer know the four spells of older ones.
 
 Decision: a fifth spell, **Burning Hands** (cost 10), deals its `effect_strength` (35) of damage at once to the closest
 living monster within the reach of activation (2 m from the eyes), as for doors and chests, either one that the center of
@@ -1772,10 +1777,10 @@ Drawbacks:
 
 ## 2026-12-12: Monsters are dormant until they hear or see the player, and alert each other
 
-Status: **ACCEPTED**. Room levels now have 30 monsters in groups of up to 3, not 10 alone (see "Monsters of room
-levels stand in groups, likelier near treasure and the exit"), so chained alerts wake more of them at once. Closed doors
-now muffle sound rather than keep it out (see "Closed doors muffle the sound that monsters hear", 2026-12-13), so they
-keep out only sight.
+Status: **ACCEPTED**. Room levels now have 30 monsters in groups of up to 3, not 10 alone (see "Monsters of room levels
+stand in groups, likelier near treasure and the exit"), so chained alerts wake more of them at once. Closed doors now
+muffle sound rather than keep it out (see "Closed doors muffle the sound that monsters hear", 2026-12-13), so they keep
+out only sight. Since 2026-12-21, saves older than format version 7 are refused, so `awake` must be in a save.
 
 Decision: a monster is **dormant** (`Monster::awake` false) until it notices the player, and stands where it is. Every
 0.25 s, a dormant monster wakes if it **hears** the player, within `hear_distance` (12 m) in a straight line and with
@@ -1954,7 +1959,9 @@ Drawbacks:
 
 Status: **ACCEPTED**. Since then, each type has its own sounds, by type in `MONSTER_ATTACK_SOUNDS` and
 `MONSTER_HURT_SOUNDS` of the asset mapping, so the drawback that all types have the same sounds no longer holds, and
-room levels have zombies too, see "Each group of monsters of a room level is of one type" (2026-12-13).
+room levels have zombies too, see "Each group of monsters of a room level is of one type" (2026-12-13). Since
+2026-12-21, saves older than format version 7 are refused, so each saved monster must have its `type`, and older saves
+no longer load as described below.
 
 Decision: monsters have a type (`MonsterType`): skeletons, as before, and zombies, rendered from the zombie of Flare
 with red blood and without its head, whose face has no features, with its neck closed by the material of its wounds.

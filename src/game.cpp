@@ -360,8 +360,7 @@ void Game::load(const SavedGame& save) {
     // spawns, and saved ones beyond the level's are left out.
     for (std::size_t i = 0; i < std::min(progress.monsters.size(), this->monsters().size()); ++i) {
         const SavedMonster& monster = progress.monsters[i];
-        // Saves made before monsters had types leave each monster of the level the type of its spawn.
-        monsters_->place(i, {.type = monster.type.value_or(this->monsters()[i].type),
+        monsters_->place(i, {.type = monster.type,
                              .position = monster.position,
                              .hp = monster.hp,
                              .attack_cooldown = monster.attack_cooldown,
@@ -370,8 +369,7 @@ void Game::load(const SavedGame& save) {
     }
     std::size_t left_out = 0;
     for (const SavedMonster& monster : progress.added_monsters) {
-        // Saves made before monsters had types added only skeletons.
-        if (!add_monster({.type = monster.type.value_or(MonsterType::kSkeleton),
+        if (!add_monster({.type = monster.type,
                           .position = monster.position,
                           .hp = monster.hp,
                           .attack_cooldown = monster.attack_cooldown,
