@@ -17,7 +17,7 @@
 | I | Open or close the party's inventory, see Inventory below |
 | M | Turn mouse look on or off, see Mouse look below |
 | C | Open or close the party's spellbook, to cast spells, see Spells below |
-| P | Open or close the party screen, with the characters' hit points, the party's mana and the spells in effect, see Party below |
+| P | Open or close the party screen, with the characters' names and hit points, the party's mana and the spells in effect, see Party below |
 | F9 | Load the saved game as it was at the last autosave or exit (`save.json`), see Saving below |
 | `/~ (left of 1) | Open or close the console, see [DEBUGGING.md](DEBUGGING.md#console) |
 | F3 | Show or hide the debug overlay, see [DEBUGGING.md](DEBUGGING.md#debug-overlay) |
@@ -177,7 +177,8 @@ P opens the party screen over the darkened game, which is paused while it is ope
 Party tab, and below it one for each character, with its portrait, larger than at the bottom of the screen and gray if
 the character is dead. On the right is what the selected tab tells: the party's mana, rounded down to whole points as in
 the spellbook, and a list of the spells in effect with the seconds that they still last, rounded up, or a character's
-hit points. The Party tab is selected when the screen opens.
+name and hit points. Each character gets a random name when the party is made. The Party tab is selected when the
+screen opens.
 
 - A click on a tab, or Up and Down, selects it.
 - Escape, P or the Exit button closes the party screen.

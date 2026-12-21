@@ -1,6 +1,7 @@
 #include "party/party.hpp"
 
 #include <cstdint>
+#include <initializer_list>
 #include <limits>
 #include <optional>
 #include <set>
@@ -12,6 +13,7 @@
 
 #include "util/asset_index.hpp"
 #include "util/asset_mapping.hpp"
+#include "util/random.hpp"
 
 namespace manifold {
 namespace {
@@ -122,6 +124,133 @@ TEST(PartyTest, TooFewPortraitsLeaveTheLastCharactersWithout) {
     testing::internal::CaptureStderr();
     EXPECT_EQ(make_party({}, {.size = 2, .max_hp = 10}, 1).size(), 2U);
     testing::internal::GetCapturedStderr();
+}
+
+/// Characters of `genders`, without names.
+std::vector<Character> unnamed(std::initializer_list<Gender> genders) {
+    std::vector<Character> party;
+    for (const Gender gender : genders) {
+        party.push_back({.portrait = std::nullopt, .gender = gender, .hp = 1, .max_hp = 1});
+    }
+    return party;
+}
+
+/// The given name of `name`, a full name of a character: the part before the first space.
+std::string given_name(const std::string& name) { return name.substr(0, name.find(' ')); }
+
+TEST(PartyTest, NamesAreAGivenNameOfTheGenderOrOfAnyAndASurname) {
+    const NameConfig names{.male = {"Ambrose", "Lazarus"},
+                           .female = {"Agatha", "Hester"},
+                           .other = {"Lark"},
+                           .surnames = {"Sorrowcrow", "the Forgotten"},
+                           .max_length = 100};
+    const std::set<std::string> male_names{"Ambrose", "Lazarus", "Lark"};
+    const std::set<std::string> female_names{"Agatha", "Hester", "Lark"};
+    std::set<std::string> seen;
+    for (std::uint64_t seed = 0; seed < 100; ++seed) {
+        Rng random(seed);
+        std::vector<Character> party = unnamed({Gender::kMale, Gender::kFemale});
+        name_characters(party, names, random);
+        for (const Character& character : party) {
+            const std::string given = given_name(character.name);
+            const std::string surname = character.name.substr(given.size() + 1);
+            EXPECT_TRUE((character.gender == Gender::kMale ? male_names : female_names).contains(given))
+                << character.name;
+            EXPECT_TRUE(surname == "Sorrowcrow" || surname == "the Forgotten") << character.name;
+            seen.insert(character.name);
+        }
+    }
+    // Every pair of each gender: 3 given names of each, 2 surnames, with Lark in both.
+    EXPECT_EQ(seen.size(), 10U);
+}
+
+TEST(PartyTest, CharactersOfAPartyShareNoGivenNameOrSurnameUnlessNothingElseIsLeft) {
+    const NameConfig names{.male = {"Ambrose", "Lazarus", "Thaddeus"},
+                           .female = {},
+                           .other = {},
+                           .surnames = {"Sorrowcrow", "Mothgrave", "the Forgotten"},
+                           .max_length = 100};
+    for (std::uint64_t seed = 0; seed < 50; ++seed) {
+        Rng random(seed);
+        std::vector<Character> party = unnamed({Gender::kMale, Gender::kMale, Gender::kMale});
+        name_characters(party, names, random);
+        std::set<std::string> given;
+        std::set<std::string> surnames;
+        for (const Character& character : party) {
+            given.insert(given_name(character.name));
+            surnames.insert(character.name.substr(character.name.find(' ') + 1));
+        }
+        EXPECT_EQ(given.size(), 3U);
+        EXPECT_EQ(surnames.size(), 3U);
+
+        // A fourth character gets a name anyway, which repeats parts, since no other is left.
+        std::vector<Character> larger = unnamed({Gender::kMale, Gender::kMale, Gender::kMale, Gender::kMale});
+        name_characters(larger, names, random);
+        EXPECT_FALSE(larger[3].name.empty());
+    }
+}
+
+TEST(PartyTest, NamesAreNoLongerThanTheLimitIfOneFits) {
+    const NameConfig names{.male = {"Bartholomew", "Jiro"},
+                           .female = {},
+                           .other = {},
+                           .surnames = {"Crowle-Vesperine", "Drabbe"},
+                           .max_length = 11};
+    for (std::uint64_t seed = 0; seed < 50; ++seed) {
+        Rng random(seed);
+        std::vector<Character> party = unnamed({Gender::kMale, Gender::kMale});
+        name_characters(party, names, random);
+        // The second character shares a part with the first, since only "Jiro Drabbe" fits.
+        EXPECT_EQ(party[0].name, "Jiro Drabbe");
+        EXPECT_EQ(party[1].name, "Jiro Drabbe");
+    }
+}
+
+TEST(PartyTest, AShortestNameIsDrawnWithAWarningIfNoneFits) {
+    const NameConfig names{.male = {"Bartholomew", "Jiro"},
+                           .female = {},
+                           .other = {},
+                           .surnames = {"Crowle-Vesperine", "Drabbe"},
+                           .max_length = 5};
+    Rng random(1);
+    std::vector<Character> party = unnamed({Gender::kMale, Gender::kMale});
+    testing::internal::CaptureStderr();
+    name_characters(party, names, random);
+    const std::string log = testing::internal::GetCapturedStderr();
+    EXPECT_EQ(party[0].name, "Jiro Drabbe");
+    EXPECT_EQ(party[1].name, "Jiro Drabbe");
+    // One warning for the party.
+    EXPECT_EQ(log.find("[warning]"), log.rfind("[warning]")) << log;
+    EXPECT_NE(log.find("[warning] No name of a male character is at most 5 characters long, so Jiro Drabbe has 11"),
+              std::string::npos)
+        << log;
+}
+
+TEST(PartyTest, CharactersWithNamesKeepThemAndEmptyListsLeaveTheirPartOut) {
+    Rng random(1);
+    std::vector<Character> party = unnamed({Gender::kFemale, Gender::kFemale, Gender::kMale});
+    party[0].name = "Ada";
+    name_characters(party, {.male = {}, .female = {}, .other = {}, .surnames = {"the Late"}, .max_length = 24}, random);
+    EXPECT_EQ(party[0].name, "Ada");
+    EXPECT_EQ(party[1].name, "the Late");
+    EXPECT_EQ(party[2].name, "the Late");
+    party[1].name.clear();
+    name_characters(party, {.male = {}, .female = {"Ada"}, .other = {}, .surnames = {}, .max_length = 24}, random);
+    EXPECT_EQ(party[1].name, "Ada");
+}
+
+TEST(PartyTest, ANewPartyHasNamesThatDependOnTheSeed) {
+    const AssetCounts portraits = make_portraits();
+    std::set<std::string> first_names;
+    for (std::uint64_t seed = 0; seed < 20; ++seed) {
+        const std::vector<Character> party = make_party(portraits, {.size = 3, .max_hp = 10}, seed);
+        for (const Character& character : party) {
+            EXPECT_FALSE(character.name.empty());
+            EXPECT_LE(character.name.size(), NameConfig{}.max_length);
+        }
+        first_names.insert(party[0].name);
+    }
+    EXPECT_GT(first_names.size(), 1U);
 }
 
 TEST(PartyTest, PortraitKeysAreThoseOfPortraits) {

@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -29,6 +31,89 @@ std::optional<Gender> portrait_gender(AssetKey key) {
         return Gender::kFemale;
     }
     return std::nullopt;
+}
+
+/// A given name and a surname, either of which may be empty, see name_characters().
+struct NameParts {
+    std::string_view given;
+    std::string_view surname;
+
+    /// The full name: both parts with a space between them, or the one that isn't empty.
+    std::string full() const {
+        if (given.empty() || surname.empty()) {
+            return std::string(given.empty() ? surname : given);
+        }
+        return std::string(given) + " " + std::string(surname);
+    }
+
+    /// How many characters full() has.
+    std::size_t length() const { return given.size() + surname.size() + (given.empty() || surname.empty() ? 0 : 1); }
+
+    /// Whether `name`, a full name, starts with the given name or ends with the surname, as whole words. The words are
+    /// compared as text, so a surname also counts as shared with a longer one that ends with it, such as "Forgotten"
+    /// with "the Forgotten".
+    bool shared_with(std::string_view name) const {
+        const bool same_given =
+            !given.empty() && name.starts_with(given) && (name.size() == given.size() || name[given.size()] == ' ');
+        const bool same_surname = !surname.empty() && name.ends_with(surname) &&
+                                  (name.size() == surname.size() || name[name.size() - surname.size() - 1] == ' ');
+        return same_given || same_surname;
+    }
+};
+
+/// The strings of `lists`, in order, or one empty string if they have none.
+std::vector<std::string_view> name_pool(std::initializer_list<const std::vector<std::string>*> lists) {
+    std::vector<std::string_view> pool;
+    for (const std::vector<std::string>* list : lists) {
+        pool.insert(pool.end(), list->begin(), list->end());
+    }
+    if (pool.empty()) {
+        pool.emplace_back();
+    }
+    return pool;
+}
+
+/// A random name for a character of `gender` of `party`, see name_characters().
+///
+/// \param warned Whether a name that is too long was warned about already, which a warning sets, so that a party gets
+///               one warning, not one for each character.
+std::string random_name(std::span<const Character> party, Gender gender, const NameConfig& names, Rng& random,
+                        bool& warned) {
+    const std::vector<std::string_view> given =
+        name_pool({gender == Gender::kFemale ? &names.female : &names.male, &names.other});
+    const std::vector<std::string_view> surnames = name_pool({&names.surnames});
+    std::vector<NameParts> fitting;
+    std::vector<NameParts> shortest;
+    for (const std::string_view first : given) {
+        for (const std::string_view last : surnames) {
+            const NameParts parts{.given = first, .surname = last};
+            if (parts.length() <= names.max_length) {
+                fitting.push_back(parts);
+            }
+            if (!shortest.empty() && parts.length() < shortest.front().length()) {
+                shortest.clear();
+            }
+            if (shortest.empty() || parts.length() == shortest.front().length()) {
+                shortest.push_back(parts);
+            }
+        }
+    }
+    const bool fits = !fitting.empty();
+    const std::vector<NameParts>& drawn = fits ? fitting : shortest;
+    std::vector<NameParts> fresh;
+    for (const NameParts& parts : drawn) {
+        if (std::ranges::none_of(party, [&](const Character& other) { return parts.shared_with(other.name); })) {
+            fresh.push_back(parts);
+        }
+    }
+    const std::vector<NameParts>& pool = fresh.empty() ? drawn : fresh;
+    std::string name = pool[random_index(random, pool.size())].full();
+    if (!fits && !warned) {
+        warned = true;
+        log_warning("No name of a {} character is at most {} characters long, so {} has {}", gender_name(gender),
+                    names.max_length, name, name.size());
+    }
+    return name;
 }
 
 }  // namespace
@@ -76,6 +161,15 @@ bool is_portrait_key(AssetKey key) {
     return key == AssetKey::kMalePortraits || key == AssetKey::kFemalePortraits || key == AssetKey::kAnyPortraits;
 }
 
+void name_characters(std::span<Character> party, const NameConfig& names, Rng& random) {
+    bool warned = false;
+    for (Character& character : party) {
+        if (character.name.empty()) {
+            character.name = random_name(party, character.gender, names, random, warned);
+        }
+    }
+}
+
 std::vector<Character> make_party(const AssetCounts& portraits, const PartyConfig& config, std::uint64_t seed) {
     const std::size_t size = config.size;
     Rng random(seed);
@@ -102,6 +196,8 @@ std::vector<Character> make_party(const AssetCounts& portraits, const PartyConfi
         character.gender = gender ? *gender : random_gender(random);
         party.push_back(character);
     }
+    // After the portraits and genders, so that the names don't change them.
+    name_characters(party, config.names, random);
     return party;
 }
 

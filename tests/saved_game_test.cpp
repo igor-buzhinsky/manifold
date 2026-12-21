@@ -31,11 +31,12 @@ namespace {
 
 /// A party of two: one with a portrait and hurt, one without a portrait.
 std::vector<Character> make_party() {
-    return {{.portrait = Portrait{.key = AssetKey::kFemalePortraits, .index = 2},
+    return {{.name = "Agatha Coffinwright",
+             .portrait = Portrait{.key = AssetKey::kFemalePortraits, .index = 2},
              .gender = Gender::kFemale,
              .hp = 30,
              .max_hp = 100},
-            {.portrait = std::nullopt, .gender = Gender::kMale, .hp = 100, .max_hp = 100}};
+            {.name = "Lazarus the Late", .portrait = std::nullopt, .gender = Gender::kMale, .hp = 100, .max_hp = 100}};
 }
 
 /// Magic with some mana spent, two spells known, one of them learned, and two spells in effect, Levitate cast first.
@@ -76,7 +77,7 @@ TEST(SavedGameTest, JsonRoundTripKeepsAllFields) {
 TEST(SavedGameTest, JsonHasTheLayoutOnlyIfItWasGiven) {
     const std::string json = save_to_json(
         {.seed = 5, .level_number = 1, .layout = std::nullopt, .time = 2.5, .party = make_party(), .magic = {}});
-    EXPECT_NE(json.find("\"version\": 6"), std::string::npos) << json;
+    EXPECT_NE(json.find("\"version\": 7"), std::string::npos) << json;
     EXPECT_NE(json.find("\"seed\": 5"), std::string::npos) << json;
     EXPECT_NE(json.find(R"("portrait": {
         "key": "PORTRAITS_FEMALE",
@@ -84,6 +85,7 @@ TEST(SavedGameTest, JsonHasTheLayoutOnlyIfItWasGiven) {
       })"),
               std::string::npos)
         << json;
+    EXPECT_NE(json.find("\"name\": \"Lazarus the Late\""), std::string::npos) << json;
     EXPECT_NE(json.find("\"portrait\": null"), std::string::npos) << json;
     EXPECT_NE(json.find("\"gender\": \"male\""), std::string::npos) << json;
     EXPECT_NE(json.find("\"hp\": 30"), std::string::npos) << json;
@@ -104,7 +106,7 @@ TEST(SavedGameTest, JsonHasTheLayoutOnlyIfItWasGiven) {
 
 /// The party and its magic of a valid save, as JSON, to add to the fields of saves in tests.
 constexpr const char* kPartyJson =
-    R"("party": [{"portrait": null, "gender": "male", "hp": 1, "max_hp": 2}], "mana": 100, "max_mana": 100, )"
+    R"("party": [{"name": "Ada", "portrait": null, "gender": "male", "hp": 1, "max_hp": 2}], "mana": 100, "max_mana": 100, )"
     R"("spells": [])";
 
 /// A save as JSON with `fields` and kPartyJson.
@@ -112,20 +114,22 @@ std::string with_party(const std::string& fields) { return "{" + fields + ", " +
 
 TEST(SavedGameTest, ParsingIgnoresUnknownFields) {
     const SavedGame save =
-        parse_saved_game(with_party(R"("version": 6, "seed": 9, "level_number": 2, "time": 1, "note": "hello")"));
-    EXPECT_EQ(save, (SavedGame{.seed = 9,
-                               .level_number = 2,
-                               .layout = std::nullopt,
-                               .time = 1.0,
-                               .party = {{.portrait = std::nullopt, .gender = Gender::kMale, .hp = 1, .max_hp = 2}},
-                               .magic = {}}));
+        parse_saved_game(with_party(R"("version": 7, "seed": 9, "level_number": 2, "time": 1, "note": "hello")"));
+    EXPECT_EQ(
+        save,
+        (SavedGame{.seed = 9,
+                   .level_number = 2,
+                   .layout = std::nullopt,
+                   .time = 1.0,
+                   .party = {{.name = "Ada", .portrait = std::nullopt, .gender = Gender::kMale, .hp = 1, .max_hp = 2}},
+                   .magic = {}}));
 }
 
 TEST(SavedGameTest, SavesWithoutAnInventoryHaveNoItemsAndKeysOfOlderSavesAreOneItemEach) {
     EXPECT_TRUE(
-        parse_saved_game(with_party(R"("version": 6, "seed": 9, "level_number": 2, "time": 1)")).inventory.empty());
+        parse_saved_game(with_party(R"("version": 7, "seed": 9, "level_number": 2, "time": 1)")).inventory.empty());
     EXPECT_EQ(
-        parse_saved_game(with_party(R"("version": 6, "seed": 9, "level_number": 2, "time": 1, )"
+        parse_saved_game(with_party(R"("version": 7, "seed": 9, "level_number": 2, "time": 1, )"
                                     R"("inventory": ["A", {"item": "B", "count": 3}, "A"])"))
             .inventory,
         (std::vector<SavedItemStack>{{.key = "A", .count = 1}, {.key = "B", .count = 3}, {.key = "A", .count = 1}}));
@@ -135,7 +139,7 @@ TEST(SavedGameTest, SavesWithoutAnInventoryHaveNoItemsAndKeysOfOlderSavesAreOneI
           R"("inventory": [{"item": "A", "count": 0}])", R"("inventory": [{"item": "A", "count": 1.5}])",
           R"("inventory": [{"item": "A", "count": 2147483648}])"}) {
         EXPECT_THROW(parse_saved_game(with_party(
-                         std::string(R"("version": 6, "seed": 9, "level_number": 2, "time": 1, )") + inventory)),
+                         std::string(R"("version": 7, "seed": 9, "level_number": 2, "time": 1, )") + inventory)),
                      std::runtime_error)
             << inventory;
     }
@@ -154,20 +158,21 @@ TEST(SavedGameTest, ParsingRejectsInvalidSaves) {
         R"("version": 3, "seed": 1, "level_number": 0, "time": 0)",
         R"("version": 4, "seed": 1, "level_number": 0, "time": 0)",
         R"("version": 5, "seed": 1, "level_number": 0, "time": 0)",
-        R"("version": 7, "seed": 1, "level_number": 0, "time": 0)",
-        R"("version": 6.5, "seed": 1, "level_number": 0, "time": 0)",
-        R"("version": 6, "level_number": 0, "time": 0)",
-        R"("version": 6, "seed": -1, "level_number": 0, "time": 0)",
-        R"("version": 6, "seed": 1.5, "level_number": 0, "time": 0)",
-        R"("version": 6, "seed": "1", "level_number": 0, "time": 0)",
-        R"("version": 6, "seed": 1, "level_number": -1, "time": 0)",
-        R"("version": 6, "seed": 1, "level_number": 3000000000, "time": 0)",
-        R"("version": 6, "seed": 1, "time": 0)",
-        R"("version": 6, "seed": 1, "level_number": 0)",
-        R"("version": 6, "seed": 1, "level_number": 0, "time": -1)",
-        R"("version": 6, "seed": 1, "level_number": 0, "time": "0")",
-        R"("version": 6, "seed": 1, "level_number": 0, "time": 0, "layout": "maze")",
-        R"("version": 6, "seed": 1, "level_number": 0, "time": 0, "layout": 1)",
+        R"("version": 6, "seed": 1, "level_number": 0, "time": 0)",
+        R"("version": 8, "seed": 1, "level_number": 0, "time": 0)",
+        R"("version": 7.5, "seed": 1, "level_number": 0, "time": 0)",
+        R"("version": 7, "level_number": 0, "time": 0)",
+        R"("version": 7, "seed": -1, "level_number": 0, "time": 0)",
+        R"("version": 7, "seed": 1.5, "level_number": 0, "time": 0)",
+        R"("version": 7, "seed": "1", "level_number": 0, "time": 0)",
+        R"("version": 7, "seed": 1, "level_number": -1, "time": 0)",
+        R"("version": 7, "seed": 1, "level_number": 3000000000, "time": 0)",
+        R"("version": 7, "seed": 1, "time": 0)",
+        R"("version": 7, "seed": 1, "level_number": 0)",
+        R"("version": 7, "seed": 1, "level_number": 0, "time": -1)",
+        R"("version": 7, "seed": 1, "level_number": 0, "time": "0")",
+        R"("version": 7, "seed": 1, "level_number": 0, "time": 0, "layout": "maze")",
+        R"("version": 7, "seed": 1, "level_number": 0, "time": 0, "layout": 1)",
     };
     for (const char* fields : invalid_fields) {
         EXPECT_THROW(parse_saved_game(with_party(fields)), std::runtime_error) << fields;
@@ -176,33 +181,36 @@ TEST(SavedGameTest, ParsingRejectsInvalidSaves) {
 
 TEST(SavedGameTest, ParsingRejectsInvalidParties) {
     const std::string fields =
-        R"({"version": 6, "seed": 1, "level_number": 0, "time": 0, "mana": 1, "max_mana": 1, "spells": [])";
+        R"({"version": 7, "seed": 1, "level_number": 0, "time": 0, "mana": 1, "max_mana": 1, "spells": [])";
     EXPECT_THROW(parse_saved_game(fields + "}"), std::runtime_error);
     const std::array invalid_parties = {
         R"([])",
         R"({})",
         R"([1])",
-        R"([{"gender": "male", "hp": 1, "max_hp": 1}])",
-        R"([{"portrait": 1, "gender": "male", "hp": 1, "max_hp": 1}])",
-        R"([{"portrait": "male/a.png", "gender": "male", "hp": 1, "max_hp": 1}])",
-        R"([{"portrait": {"key": "PORTRAITS_MALE"}, "gender": "male", "hp": 1, "max_hp": 1}])",
-        R"([{"portrait": {"index": 0}, "gender": "male", "hp": 1, "max_hp": 1}])",
-        R"([{"portrait": {"key": "DOOR_OPEN_SOUNDS", "index": 0}, "gender": "male", "hp": 1, "max_hp": 1}])",
-        R"([{"portrait": {"key": "PORTRAITS_OTHER", "index": 0}, "gender": "male", "hp": 1, "max_hp": 1}])",
-        R"([{"portrait": {"key": 1, "index": 0}, "gender": "male", "hp": 1, "max_hp": 1}])",
-        R"([{"portrait": {"key": "PORTRAITS_MALE", "index": -1}, "gender": "male", "hp": 1, "max_hp": 1}])",
-        R"([{"portrait": {"key": "PORTRAITS_MALE", "index": 0.5}, "gender": "male", "hp": 1, "max_hp": 1}])",
-        R"([{"portrait": {"key": "PORTRAITS_MALE", "index": 4294967296}, "gender": "male", "hp": 1, "max_hp": 1}])",
-        R"([{"portrait": null, "hp": 1, "max_hp": 1}])",
-        R"([{"portrait": null, "gender": "other", "hp": 1, "max_hp": 1}])",
-        R"([{"portrait": null, "gender": "male", "max_hp": 1}])",
-        R"([{"portrait": null, "gender": "male", "hp": 2, "max_hp": 1}])",
-        R"([{"portrait": null, "gender": "male", "hp": -1, "max_hp": 1}])",
-        R"([{"portrait": null, "gender": "male", "hp": 0.5, "max_hp": 1}])",
-        R"([{"portrait": null, "gender": "male", "hp": 0}])",
-        R"([{"portrait": null, "gender": "male", "hp": 0, "max_hp": 0}])",
-        R"([{"portrait": null, "gender": "male", "hp": 0, "max_hp": 3000000000}])",
-        R"([{"portrait": null, "gender": "male", "hp": 0, "max_hp": 18446744073709551615}])",
+        R"([{"name": "Ada", "gender": "male", "hp": 1, "max_hp": 1}])",
+        R"([{"name": "Ada", "portrait": 1, "gender": "male", "hp": 1, "max_hp": 1}])",
+        R"([{"name": "Ada", "portrait": "male/a.png", "gender": "male", "hp": 1, "max_hp": 1}])",
+        R"([{"name": "Ada", "portrait": {"key": "PORTRAITS_MALE"}, "gender": "male", "hp": 1, "max_hp": 1}])",
+        R"([{"name": "Ada", "portrait": {"index": 0}, "gender": "male", "hp": 1, "max_hp": 1}])",
+        R"([{"name": "Ada", "portrait": {"key": "DOOR_OPEN_SOUNDS", "index": 0}, "gender": "male", "hp": 1, "max_hp": 1}])",
+        R"([{"name": "Ada", "portrait": {"key": "PORTRAITS_OTHER", "index": 0}, "gender": "male", "hp": 1, "max_hp": 1}])",
+        R"([{"name": "Ada", "portrait": {"key": 1, "index": 0}, "gender": "male", "hp": 1, "max_hp": 1}])",
+        R"([{"name": "Ada", "portrait": {"key": "PORTRAITS_MALE", "index": -1}, "gender": "male", "hp": 1, "max_hp": 1}])",
+        R"([{"name": "Ada", "portrait": {"key": "PORTRAITS_MALE", "index": 0.5}, "gender": "male", "hp": 1, "max_hp": 1}])",
+        R"([{"name": "Ada", "portrait": {"key": "PORTRAITS_MALE", "index": 4294967296}, "gender": "male", "hp": 1, "max_hp": 1}])",
+        R"([{"name": "Ada", "portrait": null, "hp": 1, "max_hp": 1}])",
+        R"([{"portrait": null, "gender": "male", "hp": 1, "max_hp": 1}])",
+        R"([{"name": 1, "portrait": null, "gender": "male", "hp": 1, "max_hp": 1}])",
+        R"([{"name": "", "portrait": null, "gender": "male", "hp": 1, "max_hp": 1}])",
+        R"([{"name": "Ada", "portrait": null, "gender": "other", "hp": 1, "max_hp": 1}])",
+        R"([{"name": "Ada", "portrait": null, "gender": "male", "max_hp": 1}])",
+        R"([{"name": "Ada", "portrait": null, "gender": "male", "hp": 2, "max_hp": 1}])",
+        R"([{"name": "Ada", "portrait": null, "gender": "male", "hp": -1, "max_hp": 1}])",
+        R"([{"name": "Ada", "portrait": null, "gender": "male", "hp": 0.5, "max_hp": 1}])",
+        R"([{"name": "Ada", "portrait": null, "gender": "male", "hp": 0}])",
+        R"([{"name": "Ada", "portrait": null, "gender": "male", "hp": 0, "max_hp": 0}])",
+        R"([{"name": "Ada", "portrait": null, "gender": "male", "hp": 0, "max_hp": 3000000000}])",
+        R"([{"name": "Ada", "portrait": null, "gender": "male", "hp": 0, "max_hp": 18446744073709551615}])",
     };
     for (const char* party : invalid_parties) {
         EXPECT_THROW(parse_saved_game(fields + R"(, "party": )" + party + "}"), std::runtime_error) << party;
@@ -238,9 +246,10 @@ TEST(SavedGameTest, JsonHasTheKnownSpellsByName) {
 }
 
 TEST(SavedGameTest, SavesWithoutKnownSpellsKnowTheSpellsOfOlderSaves) {
-    const std::string fields = R"({"version": 6, "seed": 1, "level_number": 0, "time": 0, )"
-                               R"("party": [{"portrait": null, "gender": "male", "hp": 1, "max_hp": 2}], )"
-                               R"("mana": 0, "max_mana": 10, "spells": [])";
+    const std::string fields =
+        R"({"version": 7, "seed": 1, "level_number": 0, "time": 0, )"
+        R"("party": [{"name": "Ada", "portrait": null, "gender": "male", "hp": 1, "max_hp": 2}], )"
+        R"("mana": 0, "max_mana": 10, "spells": [])";
     const std::vector<Spell> old(kSpellsKnownInOldSaves.begin(), kSpellsKnownInOldSaves.end());
     EXPECT_EQ(parse_saved_game(fields + "}").magic.known, old);
     EXPECT_EQ(std::ranges::find(old, Spell::kBurningHands), old.end());
@@ -251,8 +260,9 @@ TEST(SavedGameTest, SavesWithoutKnownSpellsKnowTheSpellsOfOlderSaves) {
 }
 
 TEST(SavedGameTest, ParsingRejectsInvalidMagic) {
-    const std::string fields = R"({"version": 6, "seed": 1, "level_number": 0, "time": 0, )"
-                               R"("party": [{"portrait": null, "gender": "male", "hp": 1, "max_hp": 2}])";
+    const std::string fields =
+        R"({"version": 7, "seed": 1, "level_number": 0, "time": 0, )"
+        R"("party": [{"name": "Ada", "portrait": null, "gender": "male", "hp": 1, "max_hp": 2}])";
     const SavedGame valid = parse_saved_game(
         fields + R"(, "mana": 0, "max_mana": 10, "spells": [{"spell": "candlelight", "remaining": 60}]})");
     EXPECT_EQ(
@@ -564,7 +574,7 @@ TEST(SavedGameTest, ParsingRejectsInvalidProgress) {
         EXPECT_THROW(parse_saved_game(json), std::runtime_error) << field;
     }
     for (const char* progress : {R"("progress": 1)", R"("progress": [])", R"("progress": {})"}) {
-        EXPECT_THROW(parse_saved_game(with_party(std::string(R"("version": 6, "seed": 9, "level_number": 2, )"
+        EXPECT_THROW(parse_saved_game(with_party(std::string(R"("version": 7, "seed": 9, "level_number": 2, )"
                                                              R"("time": 1, )") +
                                                  progress)),
                      std::runtime_error)
@@ -607,7 +617,7 @@ TEST_F(SaveFileTest, WritingReplacesTheSaveWithoutLeavingATemporaryFile) {
 TEST_F(SaveFileTest, ReadingFailsForMissingOrBrokenFiles) {
     EXPECT_THROW(read_save_file(dir() / "missing.json"), std::runtime_error);
     const std::filesystem::path broken = dir() / "broken.json";
-    std::ofstream(broken) << R"({"version": 6, "seed": 1)";
+    std::ofstream(broken) << R"({"version": 7, "seed": 1)";
     EXPECT_THROW(read_save_file(broken), std::runtime_error);
 }
 

@@ -41,7 +41,13 @@ here doesn't break them, except a test that these files load without problems or
     per second, `turn_speed` and `look_speed` (of the keys) in degrees per second, `jump_height` in metres, and
     `max_snap_slope`, the steepest slope (height per horizontal distance) that the player sticks to when walking down.
   - `party`: the number of characters of a new party (`size`), their `max_hp`, and the party's `max_mana` and
-    `mana_regeneration` per second. A loaded party keeps its own hit points and mana, and their maximums.
+    `mana_regeneration` per second. A loaded party keeps its own hit points and mana, and their maximums. `names` holds
+    the lists that the names of new characters are drawn from (`NameConfig` in `src/party/party.hpp`): given names
+    for men (`male`), for women (`female`) and for either (`other`), and `surnames`, which may be epithets such as
+    "the Forgotten", all of printable ASCII characters. A name is a given name of the character's gender or of `other`
+    and a surname, each pair at most `max_length` characters long (with the space) being equally likely; if none is
+    that short, one of the shortest is drawn, after a warning. Characters of a party share no given name or surname
+    while others are left. Each gender needs a given name, in its own list or in `other`, and there must be a surname.
   - `fall_damage`: how landing from a fall hurts each character (`FallDamageConfig` in
     `src/party/fall_damage.hpp`): the fastest landing that doesn't hurt (`safe_speed`, in metres per second), the
     landing speed that takes 100 hit points on average (`full_damage_speed`, faster than `safe_speed`), and the

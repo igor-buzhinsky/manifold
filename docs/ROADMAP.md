@@ -626,12 +626,12 @@ the first attack spell; ambient occlusion; and mouse look on by default. Done:
 TODO:
 - Each character has their own spellbook and casts spells individually (not as a whole party), with casting taking time
   and changing the active character.
-- Randomly generated character names.
+- Editing the names of characters, e.g. on the party screen.
 - Basic equippable items such as swords and robes. Characters can equip items.
 - Characters can strike with swords.
 - It is possible to configure a quick action (weapon or spell) for each character.
 - Character attributes: strength, dexterity, endurance, intelligence, with gameplay effects.
-- A new screen that shows basic stats, portraits and names of characters.
+- Basic stats of characters on the party screen.
 - Experience, which is increased by defeating monsters.
 - A ranged attack spell. Ideally, the projectile should emit light.
 
@@ -644,6 +644,13 @@ Done:
   and names above, and leaves room for them. The tabs of a party of more than three characters get smaller, so that all
   fit. A screen shows portraits with `Screen::add_portraits()`, which the main loop draws with the images of the HUD's
   portraits. `open party [N|party]` opens it from the console, with the Party tab or the tab of character N selected.
+- **Names of characters** (see [DECISIONS.md](DECISIONS.md)): each character of a new party gets a random name (`name_characters()`), a given name of
+  their gender or of either gender and a surname, some of them epithets such as "the Forgotten", from the lists of
+  `party.names` in `data/constants.json` (50 given names for each gender, 10 for either and 75 surnames). Each pair of
+  at most `max_length` (24) characters is equally likely, so the two parts are drawn independently but for the
+  length; if none is that short, one of the shortest is drawn, after a warning. Characters of a party share no given
+  name or surname while others are left. The tab of a character on the party screen shows their name instead of
+  "Character N", and `party` lists it. Saves keep the names (format version 7), which refuses older saves.
 
 ## v0.7 — Better level logic and progressive difficulty
 

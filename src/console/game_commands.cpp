@@ -502,27 +502,28 @@ void add_spell_commands(Console& console, Game& game) {
 /// Adds the commands that inspect and change the party and its magic: party, hp and mana, and those of
 /// add_spell_commands().
 void add_party_commands(Console& console, Game& game) {
-    console.add("party", "party",
-                "Lists the characters of the party: their gender, hit points and portrait, and the party's magic.",
-                [&game](std::span<const std::string> arguments) {
-                    expect_count(arguments, 0, "party");
-                    const std::span<const Character> party = game.party();
-                    std::string list;
-                    for (std::size_t i = 0; i < party.size(); ++i) {
-                        const Character& character = party[i];
-                        const std::optional<Portrait>& portrait = character.portrait;
-                        list += std::format(
-                            "\nCharacter {}: {}, {}/{} HP, portrait {}", i, gender_name(character.gender), character.hp,
-                            character.max_hp,
-                            portrait ? std::format("{} {}", asset_key_name(portrait->key), portrait->index) : "none");
-                    }
-                    std::string known;
-                    for (const Spell spell : game.magic().known) {
-                        known += (known.empty() ? "" : ", ") + game.magic_config().spell(spell).name;
-                    }
-                    log_info("Party of {}, {}, known spells: {}{}", party.size(),
-                             describe_magic(game.magic(), game.magic_config()), known.empty() ? "none" : known, list);
-                });
+    console.add(
+        "party", "party",
+        "Lists the characters of the party: their name, gender, hit points and portrait, and the party's magic.",
+        [&game](std::span<const std::string> arguments) {
+            expect_count(arguments, 0, "party");
+            const std::span<const Character> party = game.party();
+            std::string list;
+            for (std::size_t i = 0; i < party.size(); ++i) {
+                const Character& character = party[i];
+                const std::optional<Portrait>& portrait = character.portrait;
+                list += std::format(
+                    "\nCharacter {}: {}, {}, {}/{} HP, portrait {}", i, character.name, gender_name(character.gender),
+                    character.hp, character.max_hp,
+                    portrait ? std::format("{} {}", asset_key_name(portrait->key), portrait->index) : "none");
+            }
+            std::string known;
+            for (const Spell spell : game.magic().known) {
+                known += (known.empty() ? "" : ", ") + game.magic_config().spell(spell).name;
+            }
+            log_info("Party of {}, {}, known spells: {}{}", party.size(),
+                     describe_magic(game.magic(), game.magic_config()), known.empty() ? "none" : known, list);
+        });
 
     const std::string hp_usage = "hp N VALUE";
     console.add("hp", hp_usage, "Sets the hit points of character N, see party, from 0 to their maximum (a cheat).",

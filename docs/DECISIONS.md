@@ -2377,3 +2377,38 @@ Drawbacks:
 - On a floor that rises away from the camera by more than 45°, a bag near the feet still sinks into it. The ramps of
   levels are less steep (about 40° in room levels and 37° in debug ones), but leave a bag near the feet only a few
   degrees above them, as before.
+
+## 2026-12-21: Names of characters drawn as a given name and a surname
+
+Status: **ACCEPTED**.
+
+Decision: each character of a new party gets a random name, a given name and a surname drawn from the lists of
+`party.names` in `data/constants.json` (`name_characters()` in `src/party/party.hpp`). The given name is of the
+character's gender or of the `other` list, which either gender may use; surnames are invented, some compound, some
+hyphenated and some epithets such as "the Forgotten". The two parts are drawn independently, except that every pair
+longer than `max_length` (24 characters) is left out; if no pair is that short, which only changed data files can
+cause, one of the shortest pairs is drawn, after a warning. Characters of a party share no given name or surname
+while other pairs are left. Saves keep the names, in format version 7, which refuses older saves.
+
+Gains:
+
+- Thousands of names from a few lists (60 given names for each gender, 75 surnames), which the data files can change
+  without building the game.
+- A limit on the length keeps names short enough for the party screen, and later narrower places such as the HUD,
+  without leaving out a given name or a surname as such.
+- Required names in saves keep the code of saves simple.
+
+Rejected alternatives:
+
+- **Lists of whole names**: fewer names for the same work, and no mixing of given names and surnames.
+- **Given names and surnames that go together**, e.g. by culture: needs more lists and rules; the mix is intended.
+- **Rejecting long names by drawing again**: the same as drawing among the pairs that fit, but needs a limit on
+  attempts.
+- **Reading older saves**, giving their characters names from the save's seed: more code for saves that matter
+  little before a release.
+
+Drawbacks:
+
+- Saves of format version 6 (v0.5) are refused, so a player loses a saved game when updating.
+- Some pairs read oddly, e.g. names that rhyme or repeat a sound; the lists can only make them rarer.
+- Names can't be edited yet; that is a TODO of v0.6.

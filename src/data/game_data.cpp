@@ -30,8 +30,10 @@
 #include "level/layout_factory.hpp"
 #include "level/level.hpp"
 #include "level/room_layout.hpp"
+#include "party/party.hpp"
 #include "party/spells.hpp"
 #include "render/lighting.hpp"
+#include "ui/text_field.hpp"
 #include "util/log.hpp"
 #include "util/text_file.hpp"
 #include "util/utf8_path.hpp"
@@ -161,6 +163,27 @@ public:
             return;
         }
         out = value->get<std::string>();
+    }
+
+    /// Reads the field `name` into `out`, if it is an array of strings that aren't empty and have only printable ASCII
+    /// characters, which the font of the interface has, see OverlayMesh::add_text(). The array may be empty.
+    void texts(const char* name, std::vector<std::string>& out) {
+        const Json* value = find(name);
+        if (value == nullptr) {
+            return;
+        }
+        const auto printable = [](const Json& item) {
+            return item.is_string() && !item.get<std::string>().empty() &&
+                   std::ranges::all_of(item.get<std::string>(), is_printable_ascii);
+        };
+        if (!value->is_array() || !std::ranges::all_of(*value, printable)) {
+            wrong(name, *value, "an array of strings of printable ASCII characters that aren't empty");
+            return;
+        }
+        out.clear();
+        for (const Json& item : *value) {
+            out.push_back(item.get<std::string>());
+        }
     }
 
     /// Reads the field `name` into `out`, if it is true or false.
@@ -302,6 +325,20 @@ void throw_problems(const std::vector<std::string>& problems) {
         message += (message.empty() ? "" : "\n") + problem;
     }
     throw GameDataError(message);
+}
+
+/// Reads the lists of names of characters, see NameConfig, and checks that each gender has given names and that there
+/// are surnames.
+void read_names(FieldReader& reader, NameConfig& names) {
+    reader.number("max_length", names.max_length, kPositiveSmallCount);
+    reader.texts("male", names.male);
+    reader.texts("female", names.female);
+    reader.texts("other", names.other);
+    reader.texts("surnames", names.surnames);
+    reader.check(!names.male.empty() || !names.other.empty(), "has no given names for men: male and other are empty");
+    reader.check(!names.female.empty() || !names.other.empty(),
+                 "has no given names for women: female and other are empty");
+    reader.check(!names.surnames.empty(), "has no surnames");
 }
 
 void read_rooms(FieldReader& reader, RoomLayoutConfig& rooms) {
@@ -514,6 +551,9 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     party.number("max_hp", game.party.max_hp, kCount);
     party.number("max_mana", game.magic.max_mana, kPositive);
     party.number("mana_regeneration", game.magic.mana_regeneration, kNonNegative);
+    FieldReader names = party.object("names");
+    read_names(names, game.party.names);
+    names.finish();
     party.finish();
 
     FieldReader falls = file.object("fall_damage");
