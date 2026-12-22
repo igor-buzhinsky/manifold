@@ -54,6 +54,8 @@ public:
     /// While it is on, typed text arrives as SDL_EVENT_TEXT_INPUT events, with the keyboard layout and input
     /// methods applied, e.g. for the console. Some platforms show an on-screen keyboard then.
     void set_text_input(bool on);
+    /// Whether text input is on now, also if something else than set_text_input() turned it on, such as ImGui.
+    bool text_input() const;
 
     /// Turns relative mouse mode on or off, for mouse look.
     ///

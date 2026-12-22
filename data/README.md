@@ -46,10 +46,10 @@ here doesn't break them, except a test that these files load without problems or
     men (`male`), for women (`female`) and for either (`other`), and `surnames`, which may be epithets such as "the
     Forgotten", all of printable ASCII characters, without spaces at their ends or two in a row. A name is a given name
     of the character's gender or of `other` and a surname, each pair at most `max_length` characters long (with the
-    space) being equally likely; if none is that short, one of the shortest is drawn, after a warning.
-    Names that the player types on the party screen are at most `max_length` characters long too. Characters of a
-    party share no given name or surname while others are left. Each gender needs a given name, in its own list or in
-    `other`, and there must be a surname.
+    space) being equally likely; if none is that short, one of the shortest is drawn, after a warning. Names that the
+    player types on the party screen are at most `max_length` characters long too. Characters of a party share no given
+    name or surname while others are left. Each gender needs a given name, in its own list or in `other`, and there must
+    be a surname.
   - `fall_damage`: how landing from a fall hurts each character (`FallDamageConfig` in
     `src/party/fall_damage.hpp`): the fastest landing that doesn't hurt (`safe_speed`, in metres per second), the
     landing speed that takes 100 hit points on average (`full_damage_speed`, faster than `safe_speed`), and the

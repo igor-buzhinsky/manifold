@@ -1033,7 +1033,7 @@ struct Ui {
     /// Whether mouse look is active: wanted, and not paused by a screen, a menu asked for, the console window or the
     /// debug overlay, which need the pointer. Relative mouse mode is on exactly then, see update_mouse_look().
     bool mouse_look_active = false;
-    /// Whether text input is on for the console window or the screen on top, see update_text_input().
+    /// Whether the console window or the screen on top wanted text input last, see update_text_input().
     bool text_input = false;
     /// How far mouse look turns the view, in degrees per unit of mouse motion, see Settings::mouse_sensitivity.
     float mouse_sensitivity = manifold::Settings{}.mouse_sensitivity;
@@ -1332,13 +1332,14 @@ bool handle_typed_text(const SDL_Event& event, manifold::ConsoleWindow& console_
 }
 
 /// Turns text input on while the console window is open or the player types text into the screen on top, and off
-/// otherwise. Does nothing while that doesn't change, since the debug overlay turns it on and off for its own fields.
+/// once neither does. The debug overlay turns it on and off for its own fields: so it is turned on again if the overlay
+/// turned it off meanwhile, but left as it is while nothing here wants it.
 void update_text_input(Ui& ui, const manifold::ConsoleWindow& console_window, manifold::Window& window) {
     const bool wanted = console_window.is_open() || ui.screens.wants_text();
-    if (wanted != ui.text_input) {
-        ui.text_input = wanted;
+    if (wanted ? !window.text_input() : ui.text_input) {
         window.set_text_input(wanted);
     }
+    ui.text_input = wanted;
 }
 
 /// Makes mouse look active if the player wants it and nothing needs the mouse pointer: no screen of the interface is
