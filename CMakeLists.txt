@@ -168,6 +168,7 @@ add_library(manifold_core STATIC
     src/level/texture_kind.cpp
     src/nav/monsters.cpp
     src/nav/nav_mesh.cpp
+    src/party/attributes.cpp
     src/party/drowning.cpp
     src/party/fall_damage.cpp
     src/party/monster_attack.cpp
@@ -394,6 +395,7 @@ if(MANIFOLD_BUILD_TESTS)
         tests/party_screen_test.cpp
         tests/spell_hud_test.cpp
         tests/spellbook_screen_test.cpp
+        tests/attributes_test.cpp
         tests/party_test.cpp
         tests/spells_test.cpp
         tests/spell_sounds_test.cpp

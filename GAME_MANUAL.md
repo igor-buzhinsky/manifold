@@ -17,7 +17,7 @@
 | I | Open or close the party's inventory, see Inventory below |
 | M | Turn mouse look on or off, see Mouse look below |
 | C | Open or close the party's spellbook, to cast spells, see Spells below |
-| P | Open or close the party screen, with the characters' names, which can be changed there, and hit points, the party's mana and the spells in effect, see Party below |
+| P | Open or close the party screen, with the characters' names, which can be changed there, hit points and attributes, the party's mana and the spells in effect, see Party below |
 | F9 | Load the saved game as it was at the last autosave or exit (`save.json`), see Saving below |
 | `/~ (left of 1) | Open or close the console, see [DEBUGGING.md](DEBUGGING.md#console) |
 | F3 | Show or hide the debug overlay, see [DEBUGGING.md](DEBUGGING.md#debug-overlay) |
@@ -177,8 +177,14 @@ P opens the party screen over the darkened game, which is paused while it is ope
 Party tab, and below it one for each character, with its portrait, larger than at the bottom of the screen and gray if
 the character is dead. On the right is what the selected tab tells: the party's mana, rounded down to whole points as in
 the spellbook, and a list of the spells in effect with the seconds that they still last, rounded up, or a character's
-name and hit points. Each character gets a random name when the party is made. The Party tab is selected when the
-screen opens.
+name, hit points and attributes. Each character gets a random name when the party is made. The Party tab is selected
+when the screen opens.
+
+The attributes are Strength (STR), Dexterity (DEX), Endurance (END), Intelligence (INT), Personality (PER) and Willpower
+(WIL). In a new party, each is from 2 to 6, chosen at random, and they add up to 24 for every character. They have no
+effect on the game yet.
+
+On the party screen:
 
 - A click on a tab, or Up and Down, selects it.
 - The Rename character button, left of the Exit button, opens a dialog to type a new name for the character of the
@@ -366,14 +372,15 @@ stops without quitting, e.g. when it crashes, loses at most the play since the l
 temporary file next to it first, which then replaces it, so a game that stops while saving keeps the old save.
 
 Both saves hold the seed of the level, how many levels came before it, the game time at its start, the party as it was
-then (each character's portrait, as its key and index in the asset mapping, see [DEBUGGING.md](DEBUGGING.md#assets),
-gender and hit points, the party's mana and the spells in effect with the time left of each, and the keys of the items
-it carried with the number of each stack, see [DEBUGGING.md](DEBUGGING.md#items)), and the layout if it was given with
-`--layout`. `save.json` also holds the progress in the level: the game time, the party, its mana, spells and items when
-it was saved, where the player was, where they looked and how they moved, how far each door was open and where it moved,
-what each chest held, the bags of items on the floor and the party's breath. Noclip isn't saved. Levels are generated again from their
-seed, so a save of an older version of the game may give another level, or be refused if the save format changed; a
-`save.json` whose level has other numbers of doors or chests than the level generated again can't be loaded.
+then (each character's name, portrait, as its key and index in the asset mapping, see
+[DEBUGGING.md](DEBUGGING.md#assets), gender, hit points and attributes, the party's mana and the spells in effect with
+the time left of each, and the keys of the items it carried with the number of each stack, see
+[DEBUGGING.md](DEBUGGING.md#items)), and the layout if it was given with `--layout`. `save.json` also holds the progress
+in the level: the game time, the party, its mana, spells and items when it was saved, where the player was, where they
+looked and how they moved, how far each door was open and where it moved, what each chest held, the bags of items on the
+floor and the party's breath. Noclip isn't saved. Levels are generated again from their seed, so a save of an older
+version of the game may give another level, or be refused if the save format changed; a `save.json` whose level has
+other numbers of doors or chests than the level generated again can't be loaded.
 
 A run with `--exec` or `--screenshot` (see the Console section of [DEBUGGING.md](DEBUGGING.md#console)) never saves,
 not even the levels reached after its commands or when it quits, so that test runs don't replace the player's saves.

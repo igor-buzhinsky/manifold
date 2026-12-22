@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "party/attributes.hpp"
 #include "util/asset_index.hpp"
 #include "util/asset_mapping.hpp"
 #include "util/log.hpp"
@@ -18,6 +19,10 @@
 namespace manifold {
 
 namespace {
+
+/// Combined with the seed of a party for the attributes of its characters, so that portraits and names don't change
+/// them.
+constexpr std::uint64_t kAttributeSeedSalt = 0x6a09e667f3bcc908ULL;
 
 /// A random gender, each with a chance of 50%.
 Gender random_gender(Rng& random) { return random_chance(random, 0.5) ? Gender::kFemale : Gender::kMale; }
@@ -211,6 +216,16 @@ std::vector<Character> make_party(const AssetCounts& portraits, const PartyConfi
     }
     // After the portraits and genders, so that the names don't change them.
     name_characters(party, config.names, random);
+
+    const AttributeConfig& attributes = config.attributes;
+    if (attributes.random_points > attributes.room()) {
+        log_warning("Attributes from {} to {} have room for {} random points, not {}, so the rest are left out",
+                    attributes.base, attributes.max_initial, attributes.room(), attributes.random_points);
+    }
+    Rng attribute_random(seed ^ kAttributeSeedSalt);
+    for (Character& character : party) {
+        character.attributes = random_attributes(attributes, attribute_random);
+    }
     return party;
 }
 

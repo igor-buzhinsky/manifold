@@ -24,6 +24,7 @@
 #include "level/level.hpp"
 #include "nav/monsters.hpp"
 #include "nav/nav_mesh.hpp"
+#include "party/attributes.hpp"
 #include "party/drowning.hpp"
 #include "party/fall_damage.hpp"
 #include "party/monster_attack.hpp"
@@ -222,6 +223,10 @@ std::vector<Character> Game::make_new_party(std::uint64_t seed) const {
 void Game::set_hp(std::size_t index, int hp) {
     Character& character = party_.at(index);
     character.hp = std::clamp(hp, 0, character.max_hp);
+}
+
+void Game::set_attribute(std::size_t index, Attribute attribute, int value) {
+    party_.at(index).attributes.set(attribute, std::max(value, 0));
 }
 
 void Game::rename_character(std::size_t index, std::string_view name) {

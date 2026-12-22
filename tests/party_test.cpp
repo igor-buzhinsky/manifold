@@ -1,5 +1,6 @@
 #include "party/party.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <limits>
@@ -11,6 +12,7 @@
 
 #include <gtest/gtest.h>
 
+#include "party/attributes.hpp"
 #include "util/asset_index.hpp"
 #include "util/asset_mapping.hpp"
 #include "util/random.hpp"
@@ -258,6 +260,44 @@ TEST(PartyTest, ANewPartyHasNamesThatDependOnTheSeed) {
         first_names.insert(party[0].name);
     }
     EXPECT_GT(first_names.size(), 1U);
+}
+
+TEST(PartyTest, ANewPartyHasAttributesThatDependOnlyOnTheSeedAndTheirSettings) {
+    PartyConfig config{.size = 3, .max_hp = 10};
+    const std::vector<Character> party = make_party(make_portraits(), config, 1);
+    for (const Character& character : party) {
+        int total = 0;
+        for (const Attribute attribute : kAllAttributes) {
+            EXPECT_GE(character.attributes.of(attribute), 2);
+            EXPECT_LE(character.attributes.of(attribute), 6);
+            total += character.attributes.of(attribute);
+        }
+        EXPECT_EQ(total, 24);
+    }
+    EXPECT_NE(party[0].attributes, party[1].attributes);
+    EXPECT_NE(party[0].attributes, make_party(make_portraits(), config, 2)[0].attributes);
+
+    // Other portraits and names leave the attributes as they are.
+    AssetCounts portraits;
+    portraits.set(AssetKey::kFemalePortraits, 7);
+    config.names.surnames = {"the Late"};
+    const std::vector<Character> other = make_party(portraits, config, 1);
+    for (std::size_t i = 0; i < party.size(); ++i) {
+        EXPECT_EQ(other[i].attributes, party[i].attributes);
+    }
+}
+
+TEST(PartyTest, AttributesWithoutRoomForAllPointsGiveOneWarning) {
+    const PartyConfig config{.size = 3, .max_hp = 10, .attributes = {.base = 2, .random_points = 25, .max_initial = 6}};
+    testing::internal::CaptureStderr();
+    const std::vector<Character> party = make_party(make_portraits(), config, 1);
+    const std::string log = testing::internal::GetCapturedStderr();
+    EXPECT_NE(log.find("[warning] Attributes from 2 to 6 have room for 24 random points, not 25"), std::string::npos)
+        << log;
+    EXPECT_EQ(log.find("[warning]"), log.rfind("[warning]")) << log;
+    for (const Character& character : party) {
+        EXPECT_EQ(character.attributes, Attributes(6));
+    }
 }
 
 TEST(PartyTest, PortraitKeysAreThoseOfPortraits) {

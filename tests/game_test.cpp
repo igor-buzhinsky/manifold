@@ -22,6 +22,7 @@
 #include "level/layout_factory.hpp"
 #include "level/level.hpp"
 #include "level/texture_kind.hpp"
+#include "party/attributes.hpp"
 #include "party/party.hpp"
 #include "party/spells.hpp"
 #include "render/lighting.hpp"
@@ -1144,6 +1145,24 @@ TEST(GameTest, SetHpIsClampedAndChecksTheIndex) {
     game.set_hp(2, max_hp + 5);
     EXPECT_EQ(game.party()[2].hp, max_hp);
     EXPECT_THROW(game.set_hp(3, 1), std::out_of_range);
+}
+
+TEST(GameTest, SetAttributeChangesTheSavedPartyUntilTheLevelRestarts) {
+    Game game(make_config(), 3, LayoutKind::kDebug);
+    const std::vector<Character> before = party_of(game);
+    std::vector<Character> changed = before;
+    changed[1].attributes.set(Attribute::kPersonality, 15);
+    changed[2].attributes.set(Attribute::kStrength, 0);
+    game.set_attribute(1, Attribute::kPersonality, 15);
+    game.set_attribute(2, Attribute::kStrength, -5);
+    EXPECT_EQ(party_of(game), changed);
+    EXPECT_THROW(game.set_attribute(3, Attribute::kStrength, 1), std::out_of_range);
+
+    const SavedGame progress = game.progress_save();
+    game.load(game.level_start_save());
+    EXPECT_EQ(party_of(game), before);
+    game.load(progress);
+    EXPECT_EQ(party_of(game), changed);
 }
 
 /// Walks forward for `seconds`, in frames of 0.1 s.

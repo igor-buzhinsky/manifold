@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <optional>
 #include <span>
 #include <string>
@@ -14,6 +15,7 @@
 #include <glm/vec2.hpp>
 #include <glm/vec4.hpp>
 
+#include "party/attributes.hpp"
 #include "party/party.hpp"
 #include "party/spells.hpp"
 #include "render/viewport.hpp"
@@ -54,12 +56,19 @@ constexpr const char* kListIndent = "  ";
 
 /// The lines of the text of the tab of `character`.
 std::vector<DetailLine> character_lines(const Character& character) {
-    return {
+    std::vector<DetailLine> lines{
         {.text = character.name, .color = kUiTitleColor},
         {.text = "", .color = kUiTextColor},
         {.text = "HP: " + std::to_string(character.hp) + " / " + std::to_string(character.max_hp),
          .color = kUiTextColor},
+        {.text = "", .color = kUiTextColor},
     };
+    for (const Attribute attribute : kAllAttributes) {
+        lines.push_back({.text = std::format("{} ({}): {}", attribute_name(attribute),
+                                             attribute_abbreviation(attribute), character.attributes.of(attribute)),
+                         .color = kUiTextColor});
+    }
+    return lines;
 }
 
 /// The lines of the text of the Party tab.

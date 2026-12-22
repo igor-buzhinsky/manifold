@@ -34,8 +34,8 @@ using RenameCharacter = std::function<void(std::size_t index, const std::string&
 /// top to bottom in the order of the party, with its portrait, larger than in the party's HUD and gray if the character
 /// is dead. The tabs of the characters are smaller in a party too large for them to fit. On the right is the text of
 /// the selected tab: for the Party tab, the party's mana and a list of the spells in effect with the seconds that they
-/// still last, and for a character, its hit points. Below it are the buttons Rename character, which is gray for the
-/// Party tab, and Exit.
+/// still last, and for a character, its hit points and attributes. Below it are the buttons Rename character, which is
+/// gray for the Party tab, and Exit.
 ///
 /// - A click on a tab selects it.
 /// - Up and Down select the tab above or below, without wrapping around.

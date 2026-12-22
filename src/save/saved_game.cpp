@@ -21,6 +21,7 @@
 #include <nlohmann/json_fwd.hpp>
 
 #include "level/layout_factory.hpp"
+#include "party/attributes.hpp"
 #include "party/party.hpp"
 #include "party/spells.hpp"
 #include "util/asset_index.hpp"
@@ -92,6 +93,25 @@ std::optional<Portrait> parse_portrait(const nlohmann::json& value) {
     return Portrait{.key = *key, .index = index_field->get<AssetIndex>()};
 }
 
+/// Reads the attributes of a character of a save, see attribute_abbreviation().
+///
+/// \throws std::runtime_error if one is missing or isn't an integer of 0 or more.
+Attributes parse_attributes(const nlohmann::json& object) {
+    if (!object.is_object()) {
+        throw_invalid("attributes", object, "an object");
+    }
+    Attributes attributes;
+    for (const Attribute attribute : kAllAttributes) {
+        const char* name = attribute_abbreviation(attribute);
+        const nlohmann::json& value = field(object, name);
+        if (!is_int_in(value, 0, std::numeric_limits<int>::max())) {
+            throw_invalid(name, value, "an integer of 0 or more");
+        }
+        attributes.set(attribute, value.get<int>());
+    }
+    return attributes;
+}
+
 /// Reads a character of the party of a save.
 ///
 /// \throws std::runtime_error if it lacks a field or has a wrong one.
@@ -126,6 +146,7 @@ Character parse_character(const nlohmann::json& object) {
         throw_invalid("hp", hp, "an integer from 0 to max_hp");
     }
     character.hp = hp.get<int>();
+    character.attributes = parse_attributes(field(object, "attributes"));
     return character;
 }
 
@@ -458,12 +479,17 @@ void add_party(nlohmann::ordered_json& json, const std::vector<Character>& chara
             portrait = {{"key", std::string(asset_key_name(character.portrait->key))},
                         {"index", character.portrait->index}};
         }
+        nlohmann::ordered_json attributes = nlohmann::ordered_json::object();
+        for (const Attribute attribute : kAllAttributes) {
+            attributes[attribute_abbreviation(attribute)] = character.attributes.of(attribute);
+        }
         party.push_back({
             {"name", character.name},
             {"portrait", std::move(portrait)},
             {"gender", gender_name(character.gender)},
             {"hp", character.hp},
             {"max_hp", character.max_hp},
+            {"attributes", std::move(attributes)},
         });
     }
     json["party"] = std::move(party);

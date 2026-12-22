@@ -11,6 +11,7 @@
 #include <glm/vec2.hpp>
 #include <gtest/gtest.h>
 
+#include "party/attributes.hpp"
 #include "party/party.hpp"
 #include "party/spells.hpp"
 #include "render/viewport.hpp"
@@ -214,12 +215,20 @@ TEST(PartyScreenTest, RenameButtonIsLeftOfTheExitButtonInThePanel) {
     EXPECT_LT(text_width(PartyScreen::kRenameLabel, ui_scale(kPicture)), rename.size.x);
 }
 
-TEST(PartyScreenTest, CharacterTabShowsNameAndHitPoints) {
+TEST(PartyScreenTest, CharacterTabShowsNameHitPointsAndAttributes) {
     Fixture fixture;
     fixture.characters[1].name = "Agatha Coffinwright";
     fixture.characters[1].hp = 37;
+    fixture.characters[1].attributes = Attributes(2);
+    fixture.characters[1].attributes.set(Attribute::kStrength, 6);
+    fixture.characters[1].attributes.set(Attribute::kWillpower, 10);
     press(fixture.screen, center(fixture.screen.tab_rect(PartyScreen::character_tab(1), kPicture)));
-    EXPECT_EQ(fixture.screen.details_lines(), (std::vector<std::string>{"Agatha Coffinwright", "", "HP: 37 / 100"}));
+    const std::vector<std::string> lines = fixture.screen.details_lines();
+    EXPECT_EQ(lines, (std::vector<std::string>{"Agatha Coffinwright", "", "HP: 37 / 100", "", "Strength (STR): 6",
+                                               "Dexterity (DEX): 2", "Endurance (END): 2", "Intelligence (INT): 2",
+                                               "Personality (PER): 2", "Willpower (WIL): 10"}));
+    // All lines fit, also with a name that takes two.
+    EXPECT_LE(static_cast<float>(lines.size() + 1) * kTextLineHeight, PartyScreen::kTabsHeight);
 }
 
 TEST(PartyScreenTest, PartyTabShowsManaAndSpellsInEffect) {

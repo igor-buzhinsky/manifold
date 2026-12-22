@@ -17,6 +17,7 @@
 #include "game.hpp"
 #include "items/inventory.hpp"
 #include "level/level.hpp"
+#include "party/attributes.hpp"
 #include "party/spells.hpp"
 #include "render/camera.hpp"
 #include "save/saved_game.hpp"
@@ -463,6 +464,25 @@ TEST(GameCommandsTest, PartyListsAndHpSetsTheHitPoints) {
         fixture.expect_error(command);
     }
     EXPECT_EQ(fixture.game.party()[0].hp, fixture.game.party()[0].max_hp);
+}
+
+TEST(GameCommandsTest, AttributeSetsAnAttributeOfACharacter) {
+    Fixture fixture;
+    Attributes expected = fixture.game.party()[1].attributes;
+    expected.set(Attribute::kIntelligence, 12);
+    expected.set(Attribute::kWillpower, 0);
+    fixture.run("attribute 1 INT 12; attribute 1 wil 0");
+    EXPECT_EQ(fixture.game.party()[1].attributes, expected);
+    testing::internal::CaptureStderr();
+    fixture.run("party");
+    const std::string log = testing::internal::GetCapturedStderr();
+    EXPECT_NE(log.find("INT 12, PER "), std::string::npos) << log;
+    EXPECT_NE(log.find(", WIL 0, portrait "), std::string::npos) << log;
+    for (const char* command : {"attribute 1 INT", "attribute 1 INT 1 2", "attribute 3 INT 1", "attribute -1 INT 1",
+                                "attribute 1 AWA 1", "attribute 1 INT -1", "attribute 1 INT x"}) {
+        fixture.expect_error(command);
+    }
+    EXPECT_EQ(fixture.game.party()[1].attributes, expected);
 }
 
 TEST(GameCommandsTest, CastCostsManaAndManaSetsIt) {
