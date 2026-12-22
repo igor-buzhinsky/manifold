@@ -49,9 +49,8 @@ public:
     static constexpr const char* kRenameLabel = "Rename";
     static constexpr const char* kCancelLabel = "Cancel";
 
-    /// \param name       The name that the character has. One that is longer than `max_length`, which changed data
-    /// files
-    ///                   can cause, must be shortened to be valid().
+    /// \param name       The name that the character has. If it is longer than `max_length`, as changed data
+    ///                   files can cause, it must be shortened to be valid().
     /// \param max_length The most characters of the new name, at least 1.
     RenameDialog(std::string name, std::size_t max_length);
 

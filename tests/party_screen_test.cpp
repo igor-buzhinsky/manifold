@@ -140,6 +140,12 @@ TEST(PartyScreenTest, RenameButtonRenamesTheSelectedCharacter) {
     ASSERT_NE(fixture.screen.rename_dialog(), nullptr);
     EXPECT_TRUE(fixture.screen.wants_text());
     EXPECT_EQ(fixture.screen.rename_dialog()->name(), "Agatha");
+    // The dialog is drawn over the portraits.
+    OverlayMesh with_dialog;
+    fixture.screen.add_over_icons(with_dialog, kPicture);
+    OverlayMesh dialog;
+    fixture.screen.rename_dialog()->add_to(dialog, kPicture);
+    EXPECT_GT(with_dialog.vertices().size(), dialog.vertices().size());
 
     // The screen's own keys do nothing meanwhile.
     fixture.screen.handle(NavKey::kDown, kPicture);
