@@ -191,10 +191,11 @@ When the user asks for a PR:
 
 1. Before starting, ask the user about the decisions that aren't obvious from the request, the code and the
    docs (design trade-offs, scope). Then do the whole task without stopping.
-2. Make the change on a new branch, with the checks of "Before finishing a change". If the change is
-   substantial, affects gameplay and has plausible alternatives, it also adds a decision to
-   [docs/DECISIONS.md](docs/DECISIONS.md), with the status **ACCEPTED**, in the format of the entries there:
-   the decision, its gains, the rejected alternatives and the drawbacks.
+2. Make the change on a new branch, with the checks of "Before finishing a change" and the local review of
+   "Review after nontrivial changes", whose findings needn't be posted. If the change is substantial, affects
+   gameplay and has plausible alternatives, it also adds a decision to [docs/DECISIONS.md](docs/DECISIONS.md),
+   with the status **ACCEPTED**, in the format of the entries there: the decision, its gains, the rejected
+   alternatives and the drawbacks.
 3. Push the branch and open the PR with `gh pr create`. Its title is like a commit summary, and its
    description has these sections:
    - **Goal**: why the change is made.
@@ -205,12 +206,13 @@ When the user asks for a PR:
    - **TODO**, only if a screenshot would show the change (rendering, levels, UI): a request to the user to
      add one, with the console command that takes it and the screenshot's path, if one was taken. `gh`
      can't upload images, so the user adds it.
-4. Review every PR, however small, also one that changes only docs, as in "Review after nontrivial
-   changes", giving the subagent the PR's number and diff. Post the findings as one GitHub review with the
-   event `COMMENT` (the author of a PR can't approve it or request changes), each finding as a comment on
-   its line of the diff: `gh api repos/OWNER/REPO/pulls/NUMBER/reviews` with `comments` of
-   `path`, `line` and `side` (`RIGHT` for added and unchanged lines, `LEFT` for removed ones). Findings about
-   lines outside the diff go into the review's body. If there are no findings, the review says so.
+4. Once the PR is open, have a new subagent review all of it in the same way, giving it the PR's number and
+   diff. Every PR needs this final review, however small or already reviewed locally. Post its findings as one
+   GitHub review with the event `COMMENT` (the author of a PR can't approve it or request changes), each
+   finding as a comment on its line of the diff: `gh api repos/OWNER/REPO/pulls/NUMBER/reviews` with
+   `comments` of `path`, `line` and `side` (`RIGHT` for added and unchanged lines, `LEFT` for removed ones).
+   Findings about lines outside the diff go into the review's body. If there are no findings, the review says
+   so.
 5. Address the findings as for other changes, with new commits on the branch, then push them and reply to
    each review comment: fixed in which commit, or rejected and why. Match each reply to its comment by the
    comment's `id` from the response that posted the review, not by path and line, which can change after a push.
