@@ -1057,8 +1057,8 @@ Rejected alternatives:
 - **Splitting within one inventory, or in the party's inventory alone**: with one stack per kind, the split part would
   join the same stack again.
 - **Starting the dialog with one item, or half**: moving a whole stack, the most common move, would need more steps.
-- **Typing the number**: the screens got no text input then (they do since 2026-12-22); the slider reaches any number with one press, and the keys
-  fine-tune it.
+- **Typing the number**: the screens got no text input then (they do since 2026-12-22); the slider
+  reaches any number with one press, and the keys fine-tune it.
 - **The number at the top left or the top right of the cell**: the bottom right is where most games put it, and the
   icons of gems leave it emptier.
 - **A new save version**: it would refuse the old saves, though the new format only adds a way to write several items

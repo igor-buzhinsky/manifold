@@ -1,5 +1,6 @@
 #include "ui/rename_dialog.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <string>
 
@@ -11,6 +12,7 @@
 #include "ui/rect.hpp"
 #include "ui/text_field.hpp"
 #include "ui/ui_event.hpp"
+#include "ui/ui_style.hpp"
 
 namespace manifold {
 namespace {
@@ -38,6 +40,11 @@ TEST(RenameDialogTest, StartsWithTheNameAndEditsIt) {
 TEST(RenameDialogTest, NamesWithoutLettersOrTooLongAreRefused) {
     RenameDialog dialog("", 5);
     const auto refused = [&dialog] {
+        OverlayMesh mesh;
+        dialog.add_to(mesh, kPicture);
+        const bool gray = std::ranges::any_of(
+            mesh.vertices(), [](const OverlayVertex& vertex) { return vertex.color == kUiDisabledTextColor; });
+        EXPECT_EQ(gray, !dialog.valid());
         return !dialog.valid() && dialog.handle(NavKey::kConfirm, kPicture) == RenameAction::kNone &&
                dialog.handle(press(middle(dialog.rename_button(kPicture))), kPicture) == RenameAction::kNone;
     };

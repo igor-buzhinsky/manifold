@@ -948,11 +948,16 @@ private:
         }
     }
 
-    /// Saves the start of the game's level to `save_level_start.json`, if saving is on, unless the whole party is dead,
-    /// e.g. after `next_level` when the `hp` cheat killed it.
+    /// Saves the start of the game's level to `save_level_start.json`, if saving is on, unless the whole party was dead
+    /// at the start, e.g. after `next_level` when the `hp` cheat killed it. A party that died since doesn't matter,
+    /// since the save doesn't tell of it.
     void write_level_start(const manifold::Game& game) {
-        if (saving_ && save_paths_ && !game.defeated()) {
-            write_save(game.level_start_save(), save_paths_->level_start);
+        if (!saving_ || !save_paths_) {
+            return;
+        }
+        const manifold::SavedGame save = game.level_start_save();
+        if (!manifold::party_defeated(save.party)) {
+            write_save(save, save_paths_->level_start);
         }
     }
 

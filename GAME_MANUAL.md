@@ -186,11 +186,12 @@ screen opens.
 - Escape, P or the Exit button closes the party screen.
 
 The dialog starts with the character's name. A name has at most 24 characters, of those on a US keyboard, since the font
-has no others; with a keyboard layout without Latin letters, the keys type those of a US keyboard, as in the console.
-Spaces at the ends are left out, and several in a row become one. Left, Right, Home and End move the cursor, and
-Backspace and Delete delete the character before and after it. Enter or the Rename button renames the character, and
-Escape, the Cancel button or a click outside the dialog keeps the old name. The new name is kept in saves, also when the
-level is restarted. A name can't be empty: the Rename button is gray then.
+has no others, but for ` and ~, whose key opens the console; with a keyboard layout without Latin letters, the keys type
+those of a US keyboard, as in the console. Spaces at the ends are left out, and several in a row become one. Left,
+Right, Home and End move the cursor, and Backspace and Delete delete the character before and after it. Enter or the
+Rename button renames the character, and Escape, the Cancel button or a click outside the dialog keeps the old name.
+Restart last level keeps the new name. `save.json` gets it with the next save there, e.g. an autosave, so loading that
+save before then brings the old name back, see Saving below. A name can't be empty: the Rename button is gray then.
 
 ## Spells
 

@@ -19,7 +19,8 @@ namespace {
 constexpr PixelSize kPicture{.width = 800, .height = 450};
 
 /// A screen that answers every event with its command and asks for UiSound::kItemMove, draws one rectangle and the
-/// icon of item `command`, and shows the level if `level` is set.
+/// icon of item `command`, shows the level if `level` is
+/// set, and wants text if its command is UiCommand::kDropItems.
 class FakeScreen : public Screen {
 public:
     FakeScreen(UiCommand command, bool hides, bool level = false) : command_(command), hides_(hides), level_(level) {}
@@ -37,6 +38,7 @@ public:
         icons.push_back({.item = static_cast<ItemId>(command_), .area = {}});
     }
     bool shows_level() const override { return level_; }
+    bool wants_text() const override { return command_ == UiCommand::kDropItems; }
 
 private:
     UiCommand command_;
@@ -98,6 +100,15 @@ TEST(ScreenStackTest, EachLayerHasTheShapesAndIconsOfItsScreenBottomFirst) {
     EXPECT_EQ(layers[0].mesh.vertices()[0].color.r, static_cast<float>(UiCommand::kLoad));
     ASSERT_EQ(layers[1].icons.size(), 1U);
     EXPECT_EQ(layers[1].icons[0].item, static_cast<ItemId>(UiCommand::kExit));
+}
+
+TEST(ScreenStackTest, OnlyTheScreenOnTopWantsText) {
+    ScreenStack stack;
+    EXPECT_FALSE(stack.wants_text());
+    stack.push(std::make_unique<FakeScreen>(UiCommand::kDropItems, false));
+    EXPECT_TRUE(stack.wants_text());
+    stack.push(std::make_unique<FakeScreen>(UiCommand::kLoad, false));
+    EXPECT_FALSE(stack.wants_text());
 }
 
 TEST(ScreenStackTest, ClosingLevelScreensKeepsTheOthersInOrder) {
