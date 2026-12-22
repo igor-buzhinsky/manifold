@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -224,11 +225,24 @@ TEST(PartyScreenTest, CharacterTabShowsNameHitPointsAndAttributes) {
     fixture.characters[1].attributes.set(Attribute::kWillpower, 10);
     press(fixture.screen, center(fixture.screen.tab_rect(PartyScreen::character_tab(1), kPicture)));
     const std::vector<std::string> lines = fixture.screen.details_lines();
-    EXPECT_EQ(lines, (std::vector<std::string>{"Agatha Coffinwright", "", "HP: 37 / 100", "", "Strength (STR): 6",
-                                               "Dexterity (DEX): 2", "Endurance (END): 2", "Intelligence (INT): 2",
-                                               "Personality (PER): 2", "Willpower (WIL): 10"}));
+    EXPECT_EQ(lines,
+              (std::vector<std::string>{"Agatha Coffinwright", "", "HP: 37 / 100", "", "Strength (STR):      6",
+                                        "Dexterity (DEX):     2", "Endurance (END):     2", "Intelligence (INT):  2",
+                                        "Personality (PER):   2", "Willpower (WIL):    10"}));
     // All lines fit, also with a name that takes two.
     EXPECT_LE(static_cast<float>(lines.size() + 1) * kTextLineHeight, PartyScreen::kTabsHeight);
+}
+
+TEST(PartyScreenTest, LargeAttributesStayAlignedOnOneLineEach) {
+    Fixture fixture(1, PartyScreen::character_tab(0));
+    fixture.characters[0].name = "Ada";
+    fixture.characters[0].attributes.set(Attribute::kIntelligence, std::numeric_limits<int>::max());
+    fixture.characters[0].attributes.set(Attribute::kWillpower, 1500);
+    const std::vector<std::string> lines = fixture.screen.details_lines();
+    ASSERT_EQ(lines.size(), 10u);
+    EXPECT_EQ(lines[4], "Strength (STR):              0");
+    EXPECT_EQ(lines[7], "Intelligence (INT): 2147483647");
+    EXPECT_EQ(lines[9], "Willpower (WIL):          1500");
 }
 
 TEST(PartyScreenTest, PartyTabShowsManaAndSpellsInEffect) {

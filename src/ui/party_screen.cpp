@@ -54,6 +54,29 @@ constexpr const char* kListBullet = "- ";
 /// Put before each line after the first of an item of a list: as wide as kListBullet.
 constexpr const char* kListIndent = "  ";
 
+/// The lines of `attributes`, with the values in a column, aligned to the right with spaces, since all characters of
+/// the font are equally wide.
+std::vector<DetailLine> attribute_lines(const Attributes& attributes) {
+    std::vector<std::string> labels;
+    labels.reserve(kAllAttributes.size());
+    std::size_t label_width = 0;
+    // Room for two digits at least, so that the column stays in place for the usual values.
+    std::size_t value_width = 2;
+    for (const Attribute attribute : kAllAttributes) {
+        labels.push_back(std::format("{} ({}):", attribute_name(attribute), attribute_abbreviation(attribute)));
+        label_width = std::max(label_width, labels.back().size());
+        value_width = std::max(value_width, std::to_string(attributes.of(attribute)).size());
+    }
+    std::vector<DetailLine> lines;
+    lines.reserve(labels.size());
+    for (std::size_t i = 0; i < labels.size(); ++i) {
+        lines.push_back({.text = std::format("{:<{}} {:>{}}", labels[i], label_width,
+                                             attributes.of(kAllAttributes.at(i)), value_width),
+                         .color = kUiTextColor});
+    }
+    return lines;
+}
+
 /// The lines of the text of the tab of `character`.
 std::vector<DetailLine> character_lines(const Character& character) {
     std::vector<DetailLine> lines{
@@ -63,10 +86,8 @@ std::vector<DetailLine> character_lines(const Character& character) {
          .color = kUiTextColor},
         {.text = "", .color = kUiTextColor},
     };
-    for (const Attribute attribute : kAllAttributes) {
-        lines.push_back({.text = std::format("{} ({}): {}", attribute_name(attribute),
-                                             attribute_abbreviation(attribute), character.attributes.of(attribute)),
-                         .color = kUiTextColor});
+    for (DetailLine& line : attribute_lines(character.attributes)) {
+        lines.push_back(std::move(line));
     }
     return lines;
 }
