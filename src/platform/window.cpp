@@ -167,6 +167,8 @@ void Window::set_text_input(bool on) {
     }
 }
 
+bool Window::text_input() const { return SDL_TextInputActive(window_); }
+
 void Window::set_relative_mouse_mode(bool on) {
     if (!SDL_SetWindowRelativeMouseMode(window_, on)) {
         log_warning("Can't turn relative mouse mode {}: {}", on ? "on" : "off", SDL_GetError());

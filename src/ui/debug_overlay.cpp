@@ -179,9 +179,9 @@ void DebugOverlay::set_input(bool on) {
         io.ClearInputKeys();
         io.ClearInputMouse();
     } else if (!on && input_) {
-        // ImGui would only let go of the control, and turn text input off, in its next frame, which may not
-        // come while the overlay is hidden. The main loop turns text input on again when the console
-        // window opens or a screen wants text.
+        // ImGui would only let go of the control, and turn text input off, in its next frame, which may not come
+        // while the overlay is hidden. The main loop turns text input on again when the console window opens or a
+        // screen wants text.
         if (io.WantTextInput) {
             SDL_StopTextInput(window_);
         }

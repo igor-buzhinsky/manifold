@@ -19,8 +19,8 @@ namespace {
 constexpr PixelSize kPicture{.width = 800, .height = 450};
 
 /// A screen that answers every event with its command and asks for UiSound::kItemMove, draws one rectangle and the
-/// icon of item `command`, shows the level if `level` is
-/// set, and wants text if its command is UiCommand::kDropItems.
+/// icon of item `command`, shows the level if `level` is set, and wants text if its command is
+/// UiCommand::kDropItems.
 class FakeScreen : public Screen {
 public:
     FakeScreen(UiCommand command, bool hides, bool level = false) : command_(command), hides_(hides), level_(level) {}

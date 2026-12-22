@@ -427,7 +427,8 @@ Drawbacks:
 Status: **ACCEPTED**. Done in v0.3. Since the inventory, the interface is scaled by the picture's height over 300,
 also by fractions, so that it looks the same at every size; the console is still scaled by whole pixels. The party
 screen came in v0.6, with a column of tabs of its own rather than a `ButtonList`, and only hit points, mana and the
-spells in effect so far.
+spells in effect so far. Since 2026-12-22, screens also get typed text (`TextEvent`, `EditKey`), for the dialog that
+renames a character, whose button on the party screen works only with the mouse.
 
 Decision: the game's menus, and later the party screen with tabs for stats, level-ups and inventory, are built from a
 small set of own controls in `manifold_core` (`src/ui/`), drawn as an `OverlayMesh` with the blocky font of the
@@ -1056,8 +1057,8 @@ Rejected alternatives:
 - **Splitting within one inventory, or in the party's inventory alone**: with one stack per kind, the split part would
   join the same stack again.
 - **Starting the dialog with one item, or half**: moving a whole stack, the most common move, would need more steps.
-- **Typing the number**: the screens got no text input then (they do since 2026-12-22); the slider
-  reaches any number with one press, and the keys fine-tune it.
+- **Typing the number**: the screens got no text input then (they do since 2026-12-22); the slider reaches any
+  number with one press, and the keys fine-tune it.
 - **The number at the top left or the top right of the cell**: the bottom right is where most games put it, and the
   icons of gems leave it emptier.
 - **A new save version**: it would refuse the old saves, though the new format only adds a way to write several items
