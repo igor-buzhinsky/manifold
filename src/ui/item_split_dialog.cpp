@@ -218,19 +218,6 @@ SplitAction ItemSplitDialog::handle(const UiEvent& event, const PixelSize& pictu
     return SplitAction::kNone;
 }
 
-void ItemSplitDialog::add_button(OverlayMesh& mesh, const Rect& rect, const char* label, Control control,
-                                 float scale) const {
-    const bool hovered = hovered_ == control;
-    if (hovered) {
-        mesh.add_rectangle(rect.top_left - glm::vec2(scale), rect.size + glm::vec2(2.0f * scale), kUiBorderColor);
-    }
-    mesh.add_rectangle(rect.top_left, rect.size, hovered ? kUiFocusColor : kUiButtonColor);
-    // The label centered, at whole interface pixels.
-    const glm::vec2 offset{floor_to_scale((rect.size.x - text_width(label, scale)) / 2.0f, scale),
-                           floor_to_scale((rect.size.y - (kTextLetterHeight * scale)) / 2.0f, scale)};
-    mesh.add_text(rect.top_left + offset + glm::vec2(scale, 0.0f), label, scale, kUiTextColor);
-}
-
 void ItemSplitDialog::add_to(OverlayMesh& mesh, const PixelSize& picture) const {
     const float scale = ui_scale(picture);
     const Rect frame = panel(picture);
@@ -244,8 +231,8 @@ void ItemSplitDialog::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
     };
     centered(item_name_, frame.top_left.y + (kPadding * scale), kUiTitleColor);
 
-    add_button(mesh, minus_button(picture), "-", Control::kMinus, scale);
-    add_button(mesh, plus_button(picture), "+", Control::kPlus, scale);
+    add_button(mesh, minus_button(picture), "-", scale, hovered_ == Control::kMinus);
+    add_button(mesh, plus_button(picture), "+", scale, hovered_ == Control::kPlus);
     const Rect track = slider(picture);
     const float track_y = track.top_left.y + floor_to_scale((track.size.y - (kTrackHeight * scale)) / 2.0f, scale);
     mesh.add_rectangle({track.top_left.x, track_y}, {track.size.x, kTrackHeight * scale}, kTrackColor);
@@ -258,8 +245,8 @@ void ItemSplitDialog::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
 
     centered(amount_text(amount_, max_count_), track.top_left.y + track.size.y + (kGap * scale), kUiTextColor);
 
-    add_button(mesh, move_button(picture), kMoveLabel, Control::kMove, scale);
-    add_button(mesh, cancel_button(picture), kCancelLabel, Control::kCancel, scale);
+    add_button(mesh, move_button(picture), kMoveLabel, scale, hovered_ == Control::kMove);
+    add_button(mesh, cancel_button(picture), kCancelLabel, scale, hovered_ == Control::kCancel);
 }
 
 }  // namespace manifold

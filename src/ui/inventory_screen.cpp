@@ -444,23 +444,11 @@ void InventoryScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
         }
     }
 
-    // A button with a border while the pointer is over it, if it can be pressed.
-    const auto add_button = [&mesh, scale](const Rect& button, const char* label, bool enabled, bool hovered) {
-        if (enabled && hovered) {
-            mesh.add_rectangle(button.top_left - glm::vec2(scale), button.size + glm::vec2(2.0f * scale),
-                               kUiBorderColor);
-        }
-        mesh.add_rectangle(button.top_left, button.size, enabled && hovered ? kUiFocusColor : kUiButtonColor);
-        const float text_y =
-            button.top_left.y + floor_to_scale((button.size.y - (kTextLetterHeight * scale)) / 2.0f, scale);
-        mesh.add_text({button.top_left.x + (kLabelPadding * scale), text_y}, label, scale,
-                      enabled ? kUiTextColor : kUiDisabledTextColor);
-    };
     if (const std::optional<Rect> button = take_all_button(picture)) {
-        add_button(*button, kTakeAllLabel, !sides_[0].inventory->empty(), take_all_hovered_);
+        add_button(mesh, *button, kTakeAllLabel, scale, take_all_hovered_, !sides_[0].inventory->empty());
     }
     if (const std::optional<Rect> button = drop_button(picture)) {
-        add_button(*button, kDropLabel, can_drop(), drop_hovered_);
+        add_button(mesh, *button, kDropLabel, scale, drop_hovered_, can_drop());
     }
 
     // The selected stack's name, number of items and weight on the last line.

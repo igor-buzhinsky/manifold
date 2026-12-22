@@ -359,21 +359,8 @@ void SpellbookScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
     const float text_y = cast.top_left.y + floor_to_scale((cast.size.y - (kTextLetterHeight * scale)) / 2.0f, scale);
     mesh.add_text({list.area.top_left.x, text_y}, mana, scale, kUiTextColor);
 
-    // A button with a border while the pointer is over it, if it can be pressed.
-    const auto add_button = [&mesh, scale](const Rect& button, const char* label, bool enabled, bool hovered) {
-        if (enabled && hovered) {
-            mesh.add_rectangle(button.top_left - glm::vec2(scale), button.size + glm::vec2(2.0f * scale),
-                               kUiBorderColor);
-        }
-        mesh.add_rectangle(button.top_left, button.size, enabled && hovered ? kUiFocusColor : kUiButtonColor);
-        const float label_x =
-            button.top_left.x + floor_to_scale((button.size.x - text_width(label, scale)) / 2.0f, scale);
-        const float label_y =
-            button.top_left.y + floor_to_scale((button.size.y - (kTextLetterHeight * scale)) / 2.0f, scale);
-        mesh.add_text({label_x, label_y}, label, scale, enabled ? kUiTextColor : kUiDisabledTextColor);
-    };
-    add_button(cast, kCastLabel, can_cast(), cast_hovered_);
-    add_button(exit, kExitLabel, true, exit_hovered_);
+    add_button(mesh, cast, kCastLabel, scale, cast_hovered_, can_cast());
+    add_button(mesh, exit, kExitLabel, scale, exit_hovered_);
 }
 
 }  // namespace manifold
