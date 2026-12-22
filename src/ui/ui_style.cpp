@@ -34,10 +34,11 @@ void add_button(OverlayMesh& mesh, const Rect& rect, const char* label, float sc
         mesh.add_rectangle(rect.top_left - glm::vec2(scale), rect.size + glm::vec2(2.0f * scale), kUiBorderColor);
     }
     mesh.add_rectangle(rect.top_left, rect.size, lit ? kUiFocusColor : kUiButtonColor);
-    // The label centered, at whole interface pixels.
+    // The label centered, at whole interface pixels, one to the right, since the characters end with empty columns.
     const glm::vec2 offset{std::floor((rect.size.x - text_width(label, scale)) / 2.0f / scale) * scale,
                            std::floor((rect.size.y - (kTextLetterHeight * scale)) / 2.0f / scale) * scale};
-    mesh.add_text(rect.top_left + offset, label, scale, enabled ? kUiTextColor : kUiDisabledTextColor);
+    mesh.add_text(rect.top_left + offset + glm::vec2(scale, 0.0f), label, scale,
+                  enabled ? kUiTextColor : kUiDisabledTextColor);
 }
 
 int wheel_rows(const ScrollEvent& scroll) {

@@ -83,8 +83,6 @@ private:
     void set_from_slider(float x, const PixelSize& picture);
     /// The width of the content of the panel, without the padding, at scale 1.
     float content_width() const;
-    /// Adds a button with `label` in `rect` to `mesh`, lighter and with a border if the pointer is over it.
-    void add_button(OverlayMesh& mesh, const Rect& rect, const char* label, Control control, float scale) const;
 
     std::string item_name_;
     int max_count_;
