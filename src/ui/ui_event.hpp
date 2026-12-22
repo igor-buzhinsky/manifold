@@ -1,9 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <variant>
 
 #include <glm/vec2.hpp>
+
+#include "ui/text_field.hpp"
 
 namespace manifold {
 
@@ -47,7 +50,12 @@ struct ScrollEvent {
     glm::vec2 position{0.0f};  ///< Where the pointer is, in pixels from the top-left corner of the picture, y down.
 };
 
-/// An input event for a screen of the interface.
-using UiEvent = std::variant<NavKey, PointerEvent, ScrollEvent>;
+/// Text that the player typed, for a TextField.
+struct TextEvent {
+    std::string text;  ///< In UTF-8, as typed. TextField::insert() leaves out what the font doesn't have.
+};
+
+/// An input event for a screen of the interface. TextEvent and EditKey only come while Screen::wants_text().
+using UiEvent = std::variant<NavKey, PointerEvent, ScrollEvent, TextEvent, EditKey>;
 
 }  // namespace manifold

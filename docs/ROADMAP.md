@@ -627,7 +627,6 @@ the first attack spell; ambient occlusion; and mouse look on by default. Done:
 TODO:
 - Each character has their own spellbook and casts spells individually (not as a whole party), with casting taking time
   and changing the active character.
-- Editing the names of characters, e.g. on the party screen.
 - Basic equippable items such as swords and robes. Characters can equip items.
 - Characters can strike with swords.
 - It is possible to configure a quick action (weapon or spell) for each character.
@@ -653,6 +652,12 @@ Done:
   Characters of a party share no given name or surname while others are left. On the party screen, the details of a
   character's tab show their name as the title instead of "Character N", and `party` lists it. Saves keep the names
   (format version 7), which refuses older saves.
+- **Renaming characters**: the Rename character button of the party screen, gray for the Party tab, opens a dialog
+  (`RenameDialog`) where the player types another name, of at most `max_length` characters. Spaces at its ends or several
+  in a row are cleaned up (`clean_name()`), and it can't be empty. `Game::rename_character()` also renames the character
+  in the save of the start of the level, which the main loop writes again, so that Restart last level keeps the name.
+  While a screen wants text (`Screen::wants_text()`), the main loop passes typed text and editing keys to it instead of
+  the keys of the screens, so that letters such as P and I are typed.
 
 ## v0.7 — Better level logic and progressive difficulty
 

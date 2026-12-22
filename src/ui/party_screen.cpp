@@ -19,6 +19,7 @@
 #include "render/viewport.hpp"
 #include "ui/overlay_mesh.hpp"
 #include "ui/rect.hpp"
+#include "ui/rename_dialog.hpp"
 #include "ui/screen.hpp"
 #include "ui/ui_event.hpp"
 #include "ui/ui_style.hpp"
@@ -108,14 +109,25 @@ std::vector<DetailLine> tab_lines(std::optional<std::size_t> character, std::spa
 
 }  // namespace
 
-PartyScreen::PartyScreen(PartyCharacters party, const PartyMagic& magic, const MagicConfig& config, std::size_t tab)
-    : party_(std::move(party)), magic_(&magic), config_(&config), selection_(tab) {}
+PartyScreen::PartyScreen(PartyCharacters party, RenameCharacter rename, std::size_t max_name_length,
+                         const PartyMagic& magic, const MagicConfig& config, std::size_t tab)
+    : party_(std::move(party)),
+      rename_(std::move(rename)),
+      max_name_length_(max_name_length),
+      magic_(&magic),
+      config_(&config),
+      selection_(tab) {}
 
 std::size_t PartyScreen::character_count() const { return party_().size(); }
 
 std::size_t PartyScreen::tab_count() const { return character_count() + 1; }
 
 std::size_t PartyScreen::selection() const { return std::min(selection_, tab_count() - 1); }
+
+void PartyScreen::select(std::size_t tab) {
+    selection_ = tab;
+    renaming_.reset();
+}
 
 std::optional<std::size_t> PartyScreen::selected_character() const {
     const std::size_t tab = selection();
@@ -195,6 +207,32 @@ Rect PartyScreen::exit_button(const PixelSize& picture) {
     return {.top_left = bottom_right - size, .size = size};
 }
 
+Rect PartyScreen::rename_button(const PixelSize& picture) {
+    const Rect exit = exit_button(picture);
+    const float scale = ui_scale(picture);
+    return {.top_left = exit.top_left - glm::vec2((kGap + kRenameButtonWidth) * scale, 0.0f),
+            .size = glm::vec2(kRenameButtonWidth, kButtonHeight) * scale};
+}
+
+void PartyScreen::open_rename_dialog() {
+    if (const std::optional<std::size_t> character = selected_character()) {
+        renaming_.emplace(
+            Renaming{.character = *character, .dialog = RenameDialog(party_()[*character].name, max_name_length_)});
+        rename_hovered_ = false;
+    }
+}
+
+void PartyScreen::handle_dialog(Renaming& renaming, const UiEvent& event, const PixelSize& picture) {
+    const RenameAction action = renaming.dialog.handle(event, picture);
+    if (action == RenameAction::kNone) {
+        return;
+    }
+    if (action == RenameAction::kRename && renaming.character < character_count()) {
+        rename_(renaming.character, renaming.dialog.name());
+    }
+    renaming_.reset();
+}
+
 std::optional<UiCommand> PartyScreen::handle_key(NavKey key) {
     switch (key) {
         case NavKey::kCancel:
@@ -219,11 +257,16 @@ std::optional<UiCommand> PartyScreen::handle_key(NavKey key) {
 
 std::optional<UiCommand> PartyScreen::handle_pointer(const PointerEvent& pointer, const PixelSize& picture) {
     exit_hovered_ = exit_button(picture).contains(pointer.position);
+    rename_hovered_ = rename_button(picture).contains(pointer.position);
     if (pointer.action != PointerAction::kPress) {
         return std::nullopt;
     }
     if (exit_hovered_) {
         return UiCommand::kResume;
+    }
+    if (rename_hovered_) {
+        open_rename_dialog();
+        return std::nullopt;
     }
     for (std::size_t index = 0; index < tab_count(); ++index) {
         if (tab_rect(index, picture).contains(pointer.position)) {
@@ -235,6 +278,10 @@ std::optional<UiCommand> PartyScreen::handle_pointer(const PointerEvent& pointer
 }
 
 std::optional<UiCommand> PartyScreen::handle(const UiEvent& event, const PixelSize& picture) {
+    if (renaming_) {
+        handle_dialog(*renaming_, event, picture);
+        return std::nullopt;
+    }
     if (const NavKey* key = std::get_if<NavKey>(&event)) {
         return handle_key(*key);
     }
@@ -283,15 +330,16 @@ void PartyScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const {
         mesh.add_text({area.top_left.x, y}, lines[i].text, scale, lines[i].color);
     }
 
-    // The Exit button, with a border while the pointer is over it.
-    const Rect exit = exit_button(picture);
-    if (exit_hovered_) {
-        mesh.add_rectangle(exit.top_left - glm::vec2(scale), exit.size + glm::vec2(2.0f * scale), kUiBorderColor);
+    add_button(mesh, rename_button(picture), kRenameLabel, scale, rename_hovered_, selected_character().has_value());
+    add_button(mesh, exit_button(picture), kExitLabel, scale, exit_hovered_);
+}
+
+void PartyScreen::add_over_icons(OverlayMesh& mesh, const PixelSize& picture) const {
+    if (renaming_) {
+        const glm::vec2 picture_size{static_cast<float>(picture.width), static_cast<float>(picture.height)};
+        mesh.add_rectangle({0.0f, 0.0f}, picture_size, kUiDimColor);
+        renaming_->dialog.add_to(mesh, picture);
     }
-    mesh.add_rectangle(exit.top_left, exit.size, exit_hovered_ ? kUiFocusColor : kUiButtonColor);
-    const float label_x = exit.top_left.x + floor_to_scale((exit.size.x - text_width(kExitLabel, scale)) / 2.0f, scale);
-    const float label_y = exit.top_left.y + floor_to_scale((exit.size.y - (kTextLetterHeight * scale)) / 2.0f, scale);
-    mesh.add_text({label_x, label_y}, kExitLabel, scale, kUiTextColor);
 }
 
 void PartyScreen::add_portraits(std::vector<PortraitPlacement>& portraits, const PixelSize& picture) const {

@@ -1,5 +1,6 @@
 #include "ui/party_screen.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -25,6 +26,7 @@ namespace manifold {
 namespace {
 
 constexpr PixelSize kPicture{.width = 1600, .height = 900};
+constexpr std::size_t kMaxNameLength = 24;
 
 /// A party screen over `characters` and `magic`, which the tests change while it is open.
 struct Fixture {
@@ -35,7 +37,9 @@ struct Fixture {
 
     explicit Fixture(std::size_t count = 3, std::size_t tab = PartyScreen::kPartyTab)
         : characters(count, Character{.portrait = std::nullopt, .hp = 100, .max_hp = 100}),
-          screen([this] { return std::span<const Character>(characters); }, magic, config, tab) {}
+          screen([this] { return std::span<const Character>(characters); },
+                 [this](std::size_t index, const std::string& name) { characters.at(index).name = name; },
+                 kMaxNameLength, magic, config, tab) {}
 };
 
 glm::vec2 center(const Rect& rect) { return rect.top_left + (rect.size / 2.0f); }
@@ -128,6 +132,82 @@ TEST(PartyScreenTest, EscapePartyKeyAndExitButtonClose) {
     EXPECT_EQ(fixture.screen.handle(NavKey::kSpellbook, kPicture), std::nullopt);
 }
 
+TEST(PartyScreenTest, RenameButtonRenamesTheSelectedCharacter) {
+    Fixture fixture(3, PartyScreen::character_tab(1));
+    fixture.characters[1].name = "Agatha";
+    EXPECT_FALSE(fixture.screen.wants_text());
+    EXPECT_EQ(press(fixture.screen, center(PartyScreen::rename_button(kPicture))), std::nullopt);
+    ASSERT_NE(fixture.screen.rename_dialog(), nullptr);
+    EXPECT_TRUE(fixture.screen.wants_text());
+    EXPECT_EQ(fixture.screen.rename_dialog()->name(), "Agatha");
+
+    // The screen's own keys do nothing meanwhile.
+    fixture.screen.handle(NavKey::kDown, kPicture);
+    EXPECT_EQ(fixture.screen.handle(NavKey::kParty, kPicture), std::nullopt);
+    EXPECT_EQ(fixture.screen.selected_character(), 1u);
+
+    fixture.screen.handle(TextEvent{.text = " Pip "}, kPicture);
+    EXPECT_EQ(fixture.characters[1].name, "Agatha");
+    EXPECT_EQ(fixture.screen.handle(NavKey::kConfirm, kPicture), std::nullopt);
+    EXPECT_FALSE(fixture.screen.wants_text());
+    EXPECT_EQ(fixture.characters[0].name, "");
+    EXPECT_EQ(fixture.characters[1].name, "Agatha Pip");
+    EXPECT_EQ(fixture.characters[2].name, "");
+}
+
+TEST(PartyScreenTest, EscapeClosesOnlyTheRenameDialog) {
+    Fixture fixture(3, PartyScreen::character_tab(0));
+    fixture.characters[0].name = "Agatha";
+    press(fixture.screen, center(PartyScreen::rename_button(kPicture)));
+    fixture.screen.handle(TextEvent{.text = "x"}, kPicture);
+    EXPECT_EQ(fixture.screen.handle(NavKey::kCancel, kPicture), std::nullopt);
+    EXPECT_EQ(fixture.screen.rename_dialog(), nullptr);
+    EXPECT_EQ(fixture.characters[0].name, "Agatha");
+    EXPECT_EQ(fixture.screen.handle(NavKey::kCancel, kPicture), UiCommand::kResume);
+}
+
+TEST(PartyScreenTest, RenameButtonIsGrayForThePartyTab) {
+    Fixture fixture;
+    press(fixture.screen, center(PartyScreen::rename_button(kPicture)));
+    EXPECT_EQ(fixture.screen.rename_dialog(), nullptr);
+
+    const auto has_gray = [&fixture] {
+        OverlayMesh mesh;
+        fixture.screen.add_to(mesh, kPicture);
+        return std::ranges::any_of(mesh.vertices(),
+                                   [](const OverlayVertex& vertex) { return vertex.color == kUiDisabledTextColor; });
+    };
+    EXPECT_TRUE(has_gray());
+    fixture.screen.select(PartyScreen::character_tab(0));
+    EXPECT_FALSE(has_gray());
+}
+
+TEST(PartyScreenTest, SelectingATabClosesTheRenameDialog) {
+    Fixture fixture(3, PartyScreen::character_tab(0));
+    press(fixture.screen, center(PartyScreen::rename_button(kPicture)));
+    ASSERT_NE(fixture.screen.rename_dialog(), nullptr);
+    fixture.screen.select(PartyScreen::character_tab(1));
+    EXPECT_EQ(fixture.screen.rename_dialog(), nullptr);
+}
+
+TEST(PartyScreenTest, RenamingACharacterThatIsGoneDoesNothing) {
+    Fixture fixture(3, PartyScreen::character_tab(2));
+    press(fixture.screen, center(PartyScreen::rename_button(kPicture)));
+    fixture.screen.handle(TextEvent{.text = "Pip"}, kPicture);
+    fixture.characters.pop_back();
+    fixture.screen.handle(NavKey::kConfirm, kPicture);
+    EXPECT_FALSE(fixture.screen.wants_text());
+}
+
+TEST(PartyScreenTest, RenameButtonIsLeftOfTheExitButtonInThePanel) {
+    const Rect rename = PartyScreen::rename_button(kPicture);
+    const Rect exit = PartyScreen::exit_button(kPicture);
+    EXPECT_TRUE(inside(rename, PartyScreen::panel(kPicture)));
+    EXPECT_LT(rename.top_left.x + rename.size.x, exit.top_left.x);
+    EXPECT_FLOAT_EQ(rename.top_left.y, exit.top_left.y);
+    EXPECT_LT(text_width(PartyScreen::kRenameLabel, ui_scale(kPicture)), rename.size.x);
+}
+
 TEST(PartyScreenTest, CharacterTabShowsNameAndHitPoints) {
     Fixture fixture;
     fixture.characters[1].name = "Agatha Coffinwright";
@@ -212,8 +292,8 @@ TEST(PartyScreenTest, ScreenStackPassesPortraitsToItsLayer) {
     std::vector<Character> characters(2, Character{.portrait = std::nullopt, .hp = 10, .max_hp = 10});
     const MagicConfig config;
     const PartyMagic magic = PartyMagic::fresh(config);
-    screens.push(
-        std::make_unique<PartyScreen>([&characters] { return std::span<const Character>(characters); }, magic, config));
+    screens.push(std::make_unique<PartyScreen>([&characters] { return std::span<const Character>(characters); },
+                                               [](std::size_t, const std::string&) {}, kMaxNameLength, magic, config));
     const std::vector<ScreenLayer> layers = screens.build_layers(kPicture);
     ASSERT_EQ(layers.size(), 1u);
     EXPECT_EQ(layers[0].portraits.size(), 2u);

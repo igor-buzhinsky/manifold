@@ -900,6 +900,25 @@ TEST(GameTest, LevelStartSaveIsTheStartOfTheLevel) {
                                                   .magic = {}}));
 }
 
+TEST(GameTest, RenamedCharacterKeepsTheNameWhenTheLevelRestarts) {
+    Game game(make_config(), 3, LayoutKind::kDebug);
+    const std::vector<Character> before = party_of(game);
+    game.set_hp(1, 40);
+    game.rename_character(1, " Pip  the Small ");
+    EXPECT_EQ(game.party()[1].name, "Pip the Small");
+    EXPECT_EQ(game.party()[0], before[0]);
+    // Only the name of the start of the level changes.
+    std::vector<Character> start = before;
+    start[1].name = "Pip the Small";
+    EXPECT_EQ(game.level_start_save().party, start);
+    game.load(game.level_start_save());
+    EXPECT_EQ(party_of(game), start);
+
+    EXPECT_THROW(game.rename_character(1, "  "), std::invalid_argument);
+    EXPECT_THROW(game.rename_character(before.size(), "Pip"), std::out_of_range);
+    EXPECT_EQ(party_of(game), start);
+}
+
 TEST(GameTest, LoadStartsTheSavedLevelAgain) {
     Game original(make_config(), 3, LayoutKind::kDebug);
     original.update({}, 0.5f);

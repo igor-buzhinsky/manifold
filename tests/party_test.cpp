@@ -18,6 +18,13 @@
 namespace manifold {
 namespace {
 
+TEST(PartyTest, CleanNameLeavesOutNeedlessSpaces) {
+    EXPECT_EQ(clean_name("Agatha the Forgotten"), "Agatha the Forgotten");
+    EXPECT_EQ(clean_name("  Agatha   the Forgotten "), "Agatha the Forgotten");
+    EXPECT_EQ(clean_name("   "), "");
+    EXPECT_EQ(clean_name(""), "");
+}
+
 TEST(PartyTest, GenderNamesRoundTrip) {
     for (const Gender gender : {Gender::kMale, Gender::kFemale}) {
         EXPECT_EQ(parse_gender_name(gender_name(gender)), gender);

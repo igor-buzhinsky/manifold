@@ -58,6 +58,9 @@ public:
     /// The others stay in their order.
     void close_level_screens();
 
+    /// Whether the player is typing text into the screen on top, see Screen::wants_text(). False if no screen is open.
+    bool wants_text() const { return !screens_.empty() && screens_.back()->wants_text(); }
+
     /// Whether one of the screens hides the game, see Screen::hides_game(), so it needn't be drawn.
     bool hides_game() const;
 

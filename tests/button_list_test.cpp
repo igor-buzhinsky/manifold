@@ -102,7 +102,7 @@ TEST(ButtonListTest, ClickOnADisabledButtonDoesNothing) {
 
 TEST(ButtonListTest, KeysOfOtherScreensAndTheWheelDoNothing) {
     ButtonList list = make_list();
-    for (const UiEvent event :
+    for (const UiEvent& event :
          {UiEvent(NavKey::kLeft), UiEvent(NavKey::kRight), UiEvent(NavKey::kInventory), UiEvent(NavKey::kTakeAll),
           UiEvent(ScrollEvent{.steps = 1.0f, .position = center(list, 2)})}) {
         EXPECT_EQ(list.handle(event, kPlacement), std::nullopt);

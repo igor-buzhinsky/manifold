@@ -6,6 +6,7 @@
 #include <numbers>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -294,7 +295,8 @@ public:
     void load(const SavedGame& save);
 
     /// What a save of the start of this level holds, to start it again with load(): the level, the party, its magic
-    /// and its items as they were at its start, without SavedGame::progress.
+    /// and its items as they were at its start, without SavedGame::progress. Only the names of the characters are those
+    /// that they have now, see rename_character().
     ///
     /// A level that was not generated, but given to the constructor, is saved with its seed, so loading it gives the
     /// level generated from that seed instead.
@@ -338,6 +340,15 @@ public:
     /// \param hp    The new hit points.
     /// \throws std::out_of_range if there is no such character.
     void set_hp(std::size_t index, int hp);
+
+    /// Renames a character of the party. The name also replaces the one in level_start_save(), so that a restart of the
+    /// level keeps it.
+    ///
+    /// \param index Index of the character in party().
+    /// \param name  The new name, which is cleaned with clean_name(). Its length isn't checked.
+    /// \throws std::out_of_range if there is no such character.
+    /// \throws std::invalid_argument if the name has nothing but spaces.
+    void rename_character(std::size_t index, std::string_view name);
 
     /// Casts a spell for the party, if it knows it and has enough mana, see PartyMagic::cast(), or, in god mode, for
     /// free, see god_mode(). A spell that is cast is added to take_casts(). A spell that takes effect at once (without
@@ -477,6 +488,8 @@ public:
     const Player& player() const { return player_; }
     /// The characters of the party, in the order of their portraits from the left.
     std::span<const Character> party() const { return party_; }
+    /// The settings that new parties are made with.
+    const PartyConfig& party_config() const { return party_config_; }
     /// Whether all characters of the party are dead, so that the game is over, see party_defeated().
     bool defeated() const { return party_defeated(party_); }
     /// The last landing in this level that hurt the party, e.g. to flash the picture red, or nothing if none did since
@@ -804,8 +817,9 @@ private:
     Level level_;
     Player player_;
     std::vector<Character> party_;
-    std::vector<Character> level_start_party_;    ///< The party when the level started, see level_start_save().
-    PartyMagic magic_;                            ///< See magic().
+    std::vector<Character>
+        level_start_party_;  ///< The party when the level started, with the names it has now, see level_start_save().
+    PartyMagic magic_;       ///< See magic().
     PartyMagic level_start_magic_;                ///< The party's magic when the level started, see level_start_save().
     Inventory inventory_;                         ///< See inventory().
     Inventory level_start_inventory_;             ///< The party's items when the level started, see level_start_save().

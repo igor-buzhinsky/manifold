@@ -201,6 +201,7 @@ add_library(manifold_core STATIC
     src/ui/overlay_mesh.cpp
     src/ui/party_hud.cpp
     src/ui/party_screen.cpp
+    src/ui/rename_dialog.cpp
     src/ui/screen_stack.cpp
     src/ui/spell_hud.cpp
     src/ui/spellbook_screen.cpp
@@ -398,6 +399,7 @@ if(MANIFOLD_BUILD_TESTS)
         tests/spell_sounds_test.cpp
         tests/monster_sounds_test.cpp
         tests/random_test.cpp
+        tests/rename_dialog_test.cpp
         tests/render_water_test.cpp
         tests/raycast_test.cpp
         tests/text_field_test.cpp

@@ -41,6 +41,11 @@ inline constexpr glm::vec4 kUiBlackColor{0.0f, 0.0f, 0.0f, 1.0f};
 /// so thin lines and strokes of the font may vanish: the game isn't meant for such small pictures.
 float ui_scale(const PixelSize& picture);
 
+/// Adds a small button of a dialog or a panel to `mesh`: `rect` with `label` in its middle, lighter and with a border
+/// if the pointer is over it (`hovered`). If it isn't `enabled`, its label is gray, and it doesn't change under the
+/// pointer.
+void add_button(OverlayMesh& mesh, const Rect& rect, const char* label, float scale, bool hovered, bool enabled = true);
+
 /// Width of a vertical scroll bar, and the space between it and what it scrolls, in interface pixels.
 inline constexpr float kUiScrollWidth = 3.0f;
 inline constexpr float kUiScrollGap = 2.0f;
