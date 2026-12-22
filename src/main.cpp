@@ -860,18 +860,6 @@ public:
         }
     }
 
-    /// Saves the start of the level again after a character was renamed, see manifold::Game::rename_character(), so
-    /// that a restart of the level keeps the name, unless the level waits for save_deferred(), which saves the name
-    /// then.
-    ///
-    /// `save.json` gets the name with the next autosave or on exit, not now, so that after a restart chosen by mistake
-    /// it can still be loaded, see load().
-    void save_names(const manifold::Game& game) {
-        if (!deferred_) {
-            write_level_start(game);
-        }
-    }
-
     /// Saves the game to `save.json` if the autosave interval of game time has passed since it was last saved there,
     /// unless the level waits for save_deferred().
     void autosave(const manifold::Game& game) {
@@ -930,7 +918,7 @@ private:
         kNow,       ///< Now, to both saves.
         kDeferred,  ///< To both saves when save_deferred() is called. Until then, nothing is saved.
         /// Not now: `save.json` stays until the next autosave, the next level or the exit, and `save_level_start.json`
-        /// until the next level, or until a character is renamed, see save_names().
+        /// until the next level.
         kNone,
     };
 
@@ -948,23 +936,13 @@ private:
         }
     }
 
-    /// Saves the start of the game's level to `save_level_start.json`, if saving is on, unless the whole party was dead
-    /// at the start, e.g. after `next_level` when the `hp` cheat killed it. A party that died since doesn't matter,
-    /// since the save doesn't tell of it.
-    void write_level_start(const manifold::Game& game) {
-        if (!saving_ || !save_paths_) {
-            return;
-        }
-        const manifold::SavedGame save = game.level_start_save();
-        if (!manifold::party_defeated(save.party)) {
-            write_save(save, save_paths_->level_start);
-        }
-    }
-
-    /// Saves the start of the game's level, see write_level_start(), and the game as it is to `save.json`, see
+    /// Saves the start of the game's level to `save_level_start.json`, and the game as it is to `save.json`, if saving
+    /// is on, unless the whole party is dead, e.g. after `next_level` when the `hp` cheat killed it, see
     /// save_progress().
     void save_level_start(const manifold::Game& game) {
-        write_level_start(game);
+        if (saving_ && save_paths_ && !game.defeated()) {
+            write_save(game.level_start_save(), save_paths_->level_start);
+        }
         save_progress(game);
     }
 
@@ -2054,10 +2032,9 @@ void apply_requests(Ui& ui, manifold::ConsoleState& state, LevelSession& level, 
         } else {
             ui.screens.push(std::make_unique<manifold::PartyScreen>(
                 [&game] { return game.party(); },
-                [&game, &level](std::size_t character, const std::string& name) {
+                [&game](std::size_t character, const std::string& name) {
                     manifold::log_info("Renamed {} to {}", game.party()[character].name, name);
                     game.rename_character(character, name);
-                    level.save_names(game);
                 },
                 game.party_config().names.max_length, game.magic(), game.magic_config(), *tab));
         }

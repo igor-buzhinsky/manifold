@@ -653,11 +653,10 @@ Done:
   character's tab show their name as the title instead of "Character N", and `party` lists it. Saves keep the names
   (format version 7), which refuses older saves.
 - **Renaming characters**: the Rename character button of the party screen, gray for the Party tab, opens a dialog
-  (`RenameDialog`) where the player types another name, of at most `max_length` characters. Spaces at its ends or several
-  in a row are cleaned up (`clean_name()`), and it can't be empty. `Game::rename_character()` also renames the
-  character in the save of the start of the level, which the main loop writes again, so that Restart last level keeps
-  the name; `save.json` gets it with the next autosave or on exit. While a screen wants text (`Screen::wants_text()`), the main loop passes typed text and editing keys to it instead of
-  the keys of the screens, so that letters such as P and I are typed.
+  (`RenameDialog`) where the player types another name, of at most `max_length` characters. Spaces at its ends or
+  several in a row are cleaned up (`clean_name()`), and it can't be empty. Restart last level undoes it, as everything
+  since the start of the level. While a screen wants text (`Screen::wants_text()`), the main loop passes typed text and
+  editing keys to it instead of the keys of the screens, so that letters such as P and I are typed.
 
 ## v0.7 — Better level logic and progressive difficulty
 

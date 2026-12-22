@@ -190,8 +190,8 @@ has no others, but for ` and ~, whose key opens the console; with a keyboard lay
 those of a US keyboard, as in the console. Spaces at the ends are left out, and several in a row become one. Left,
 Right, Home and End move the cursor, and Backspace and Delete delete the character before and after it. Enter or the
 Rename button renames the character, and Escape, the Cancel button or a click outside the dialog keeps the old name.
-Restart last level keeps the new name. `save.json` gets it with the next save there, e.g. an autosave, so loading that
-save before then brings the old name back, see Saving below. A name can't be empty: the Rename button is gray then.
+Restart last level brings back the names that the characters had at the start of the level. A name can't be empty: the
+Rename button is gray then.
 
 ## Spells
 
@@ -354,8 +354,7 @@ run, `manifold.old.log`, are there too, and on Windows `manifold.dmp` after a cr
 - `save.json` holds the game as it was when it was last saved: when a level starts, every 10 seconds of play (see
   `autosave` and `autosave_interval` in Settings above) and when the game quits, by Exit game, Ctrl+Q or closing the
   window. F9, Load game and Continue load it. It is deleted when the game is over, see Menus above.
-- `save_level_start.json` holds the start of the level the player is in, and is written when a level starts, and
-  again when a character is renamed, with the new name.
+- `save_level_start.json` holds the start of the level the player is in, and is written only when a level starts.
   Restart last level, in each menu that has it, loads it. It doesn't replace `save.json` at once: the next autosave
   does, one autosave interval of play later, or quitting the game does, and until then, F9 or Load game goes back to
   where the player was before. With `autosave` off, `save.json` stays until the game quits or the next level starts.

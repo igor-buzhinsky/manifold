@@ -295,8 +295,7 @@ public:
     void load(const SavedGame& save);
 
     /// What a save of the start of this level holds, to start it again with load(): the level, the party, its magic
-    /// and its items as they were at its start, without SavedGame::progress. Only the names of the characters are those
-    /// that they have now, see rename_character().
+    /// and its items as they were at its start, without SavedGame::progress.
     ///
     /// A level that was not generated, but given to the constructor, is saved with its seed, so loading it gives the
     /// level generated from that seed instead.
@@ -341,8 +340,7 @@ public:
     /// \throws std::out_of_range if there is no such character.
     void set_hp(std::size_t index, int hp);
 
-    /// Renames a character of the party. The name also replaces the one in level_start_save(), so that a restart of the
-    /// level keeps it.
+    /// Renames a character of the party. level_start_save() keeps the old name, so a restart of the level undoes it.
     ///
     /// \param index Index of the character in party().
     /// \param name  The new name, which is cleaned with clean_name(). Its length isn't checked.
@@ -817,9 +815,8 @@ private:
     Level level_;
     Player player_;
     std::vector<Character> party_;
-    std::vector<Character>
-        level_start_party_;  ///< The party when the level started, with the names it has now, see level_start_save().
-    PartyMagic magic_;       ///< See magic().
+    std::vector<Character> level_start_party_;    ///< The party when the level started, see level_start_save().
+    PartyMagic magic_;                            ///< See magic().
     PartyMagic level_start_magic_;                ///< The party's magic when the level started, see level_start_save().
     Inventory inventory_;                         ///< See inventory().
     Inventory level_start_inventory_;             ///< The party's items when the level started, see level_start_save().
