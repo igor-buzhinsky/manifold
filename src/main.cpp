@@ -860,6 +860,18 @@ public:
         }
     }
 
+    /// Saves the start of the level again after a character was renamed, see manifold::Game::rename_character(), so
+    /// that a restart of the level keeps the name, unless the level waits for save_deferred(), which saves the name
+    /// then.
+    ///
+    /// `save.json` gets the name with the next autosave or on exit, not now, so that after a restart chosen by mistake
+    /// it can still be loaded, see load().
+    void save_names(const manifold::Game& game) {
+        if (!deferred_) {
+            write_level_start(game);
+        }
+    }
+
     /// Saves the game to `save.json` if the autosave interval of game time has passed since it was last saved there,
     /// unless the level waits for save_deferred().
     void autosave(const manifold::Game& game) {
@@ -918,7 +930,7 @@ private:
         kNow,       ///< Now, to both saves.
         kDeferred,  ///< To both saves when save_deferred() is called. Until then, nothing is saved.
         /// Not now: `save.json` stays until the next autosave, the next level or the exit, and `save_level_start.json`
-        /// until the next level.
+        /// until the next level, or until a character is renamed, see save_names().
         kNone,
     };
 
@@ -936,13 +948,18 @@ private:
         }
     }
 
-    /// Saves the start of the game's level to `save_level_start.json`, and the game as it is to `save.json`, if saving
-    /// is on, unless the whole party is dead, e.g. after `next_level` when the `hp` cheat killed it, see
-    /// save_progress().
-    void save_level_start(const manifold::Game& game) {
+    /// Saves the start of the game's level to `save_level_start.json`, if saving is on, unless the whole party is dead,
+    /// e.g. after `next_level` when the `hp` cheat killed it.
+    void write_level_start(const manifold::Game& game) {
         if (saving_ && save_paths_ && !game.defeated()) {
             write_save(game.level_start_save(), save_paths_->level_start);
         }
+    }
+
+    /// Saves the start of the game's level, see write_level_start(), and the game as it is to `save.json`, see
+    /// save_progress().
+    void save_level_start(const manifold::Game& game) {
+        write_level_start(game);
         save_progress(game);
     }
 
@@ -1033,6 +1050,8 @@ struct Ui {
     /// Whether mouse look is active: wanted, and not paused by a screen, a menu asked for, the console window or the
     /// debug overlay, which need the pointer. Relative mouse mode is on exactly then, see update_mouse_look().
     bool mouse_look_active = false;
+    /// Whether text input is on for the console window or the screen on top, see update_text_input().
+    bool text_input = false;
     /// How far mouse look turns the view, in degrees per unit of mouse motion, see Settings::mouse_sensitivity.
     float mouse_sensitivity = manifold::Settings{}.mouse_sensitivity;
     /// The motion of the mouse in this frame while mouse look was active, x right and y down.
@@ -1119,19 +1138,16 @@ std::optional<manifold::EditKey> edit_key(SDL_Keycode key) {
     }
 }
 
-/// Opens or closes the console window, with text input only while it is open.
-void set_console_open(manifold::ConsoleWindow& console_window, manifold::Window& window, bool open) {
+/// Opens or closes the console window. update_text_input() then turns text input on or off.
+void set_console_open(manifold::ConsoleWindow& console_window, bool open) {
     console_window.set_open(open);
-    window.set_text_input(open);
     manifold::log_debug("Console window {}", open ? "opened" : "closed");
 }
 
-/// Handles a key press while the console window is open: editing, history, scrolling, running commands, and the keys
-/// of a keyboard layout without Latin letters, see manifold::us_char_for_key(). Other typed text comes as
-/// SDL_EVENT_TEXT_INPUT, see handle_console_text().
-void handle_console_key(const SDL_KeyboardEvent& key, manifold::ConsoleWindow& console_window,
-                        manifold::CommandQueue& commands) {
-    // Typed text has the layout's characters, which the input line leaves out if they aren't ASCII. For a layout
+/// The character that a key press types into a manifold::TextField with a keyboard layout without Latin letters, see
+/// manifold::us_char_for_key(), if any. Other typed text comes as SDL_EVENT_TEXT_INPUT, see handle_typed_text().
+std::optional<char> us_char(const SDL_KeyboardEvent& key) {
+    // Typed text has the layout's characters, which a text field leaves out if they aren't ASCII. For a layout
     // without Latin letters, key.key has the character of a US keyboard, since SDL's default SDL_HINT_KEYCODE_OPTIONS
     // include latin_letters (and for Thai layouts always): then the A key is named a in key events, but not by the
     // layout. A layout may type ASCII on some keys or with Shift or AltGr, e.g. Hebrew, which typed text already has,
@@ -1140,17 +1156,23 @@ void handle_console_key(const SDL_KeyboardEvent& key, manifold::ConsoleWindow& c
     // and Ctrl+Alt on Windows. SDL's layout is the current one, not that of when the key was pressed, so keys pressed
     // in the same frame as a switch of the layout may type twice or not at all.
     constexpr SDL_Keymod kNoUsChars = SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI | SDL_KMOD_MODE | SDL_KMOD_LEVEL5;
-    if ((key.mod & kNoUsChars) == 0) {
-        const bool us_layout = SDL_GetKeyFromScancode(SDL_SCANCODE_A, SDL_KMOD_NONE, true) !=
-                               SDL_GetKeyFromScancode(SDL_SCANCODE_A, SDL_KMOD_NONE, false);
-        const SDL_Keycode typed_key = SDL_GetKeyFromScancode(key.scancode, key.mod, false);
-        if (const std::optional<char> c = manifold::us_char_for_key(
-                us_layout, typed_key, key.key, (key.mod & SDL_KMOD_SHIFT) != 0, (key.mod & SDL_KMOD_CAPS) != 0)) {
-            console_window.input().insert(std::string(1, *c));
-            return;
-        }
+    if ((key.mod & kNoUsChars) != 0) {
+        return std::nullopt;
     }
-    if (const std::optional<manifold::EditKey> edit = edit_key(key.key)) {
+    const bool us_layout = SDL_GetKeyFromScancode(SDL_SCANCODE_A, SDL_KMOD_NONE, true) !=
+                           SDL_GetKeyFromScancode(SDL_SCANCODE_A, SDL_KMOD_NONE, false);
+    const SDL_Keycode typed_key = SDL_GetKeyFromScancode(key.scancode, key.mod, false);
+    return manifold::us_char_for_key(us_layout, typed_key, key.key, (key.mod & SDL_KMOD_SHIFT) != 0,
+                                     (key.mod & SDL_KMOD_CAPS) != 0);
+}
+
+/// Handles a key press while the console window is open: typing with us_char(), editing, history, scrolling and running
+/// commands.
+void handle_console_key(const SDL_KeyboardEvent& key, manifold::ConsoleWindow& console_window,
+                        manifold::CommandQueue& commands) {
+    if (const std::optional<char> c = us_char(key)) {
+        console_window.input().insert(std::string(1, *c));
+    } else if (const std::optional<manifold::EditKey> edit = edit_key(key.key)) {
         console_window.input().apply(*edit);
     } else if (const std::optional<manifold::ConsoleKey> console = console_key(key.key)) {
         if (const std::optional<std::string> command = console_window.handle(*console)) {
@@ -1160,23 +1182,52 @@ void handle_console_key(const SDL_KeyboardEvent& key, manifold::ConsoleWindow& c
     }
 }
 
+/// Handles a key press while the player types text into the screen on top, see manifold::Screen::wants_text(): typing
+/// with us_char(), editing, and Enter, which confirms.
+void handle_screen_text_key(const SDL_KeyboardEvent& key, Ui& ui) {
+    if (const std::optional<char> c = us_char(key)) {
+        ui.handle(manifold::TextEvent{.text = std::string(1, *c)});
+    } else if (const std::optional<manifold::EditKey> edit = edit_key(key.key)) {
+        ui.handle(*edit);
+    } else if ((key.key == SDLK_RETURN || key.key == SDLK_KP_ENTER) && !key.repeat) {
+        ui.handle(manifold::NavKey::kConfirm);
+    }
+}
+
+/// Handles a key press other than Escape while a screen is open: the keys of the screen on top, or the text that the
+/// player types into it.
+void handle_screen_key(const SDL_KeyboardEvent& key, Ui& ui) {
+    if (ui.screens.wants_text()) {
+        handle_screen_text_key(key, ui);
+        return;
+    }
+    // Holding an arrow key moves on, but holding Enter doesn't choose again, nor do the keys of the inventory.
+    const std::optional<manifold::NavKey> nav = nav_key(key);
+    const bool moves = nav == manifold::NavKey::kUp || nav == manifold::NavKey::kDown ||
+                       nav == manifold::NavKey::kLeft || nav == manifold::NavKey::kRight;
+    if (nav && (!key.repeat || moves)) {
+        ui.handle(*nav);
+    }
+}
+
 /// Handles a key press: the console key; Escape, which closes the console, leaves the screen on top, or asks `state`
-/// for the game menu; the keys of the console window while it is open; those of the screen on top while one is open;
-/// and otherwise the load key, which asks `state` to load the game, the inventory key, which asks `state` to show the
-/// party's inventory, the spellbook key, which asks `state` to show the party's spellbook, the party key, which asks
-/// `state` to show the party screen, and the mouse look key, which turns `ui.mouse_look` on or off.
-void handle_key_down(const SDL_KeyboardEvent& key, manifold::Window& window, manifold::ConsoleWindow& console_window,
+/// for the game menu; the keys of the console window while it is open; those of the screen on top while one is open,
+/// or the text typed into it; and otherwise the load key, which asks `state` to load the game, the inventory key, which
+/// asks `state` to show the party's inventory, the spellbook key, which asks `state` to show the party's spellbook, the
+/// party key, which asks `state` to show the party screen, and the mouse look key, which turns `ui.mouse_look` on or
+/// off.
+void handle_key_down(const SDL_KeyboardEvent& key, manifold::ConsoleWindow& console_window,
                      manifold::CommandQueue& commands, manifold::ConsoleState& state, Ui& ui) {
     if (key.scancode == kConsoleKey) {
         if (!key.repeat) {
-            set_console_open(console_window, window, !console_window.is_open());
+            set_console_open(console_window, !console_window.is_open());
         }
     } else if (key.key == SDLK_ESCAPE) {
         if (key.repeat) {
             return;
         }
         if (console_window.is_open()) {
-            set_console_open(console_window, window, false);
+            set_console_open(console_window, false);
         } else if (!ui.screens.empty()) {
             ui.handle(manifold::NavKey::kCancel);
         } else {
@@ -1185,13 +1236,7 @@ void handle_key_down(const SDL_KeyboardEvent& key, manifold::Window& window, man
     } else if (console_window.is_open()) {
         handle_console_key(key, console_window, commands);
     } else if (!ui.screens.empty()) {
-        // Holding an arrow key moves on, but holding Enter doesn't choose again, nor do the keys of the inventory.
-        const std::optional<manifold::NavKey> nav = nav_key(key);
-        const bool moves = nav == manifold::NavKey::kUp || nav == manifold::NavKey::kDown ||
-                           nav == manifold::NavKey::kLeft || nav == manifold::NavKey::kRight;
-        if (nav && (!key.repeat || moves)) {
-            ui.handle(*nav);
-        }
+        handle_screen_key(key, ui);
     } else if (key.repeat) {
         return;
     } else if (key.key == kLoadKey) {
@@ -1277,23 +1322,40 @@ void handle_mouse_event(const SDL_Event& event, const manifold::Window& window, 
     ui.handle(*pointer);
 }
 
-/// Keeps track of whether the console key is held, and types text into the console window while it is open.
+/// Keeps track of whether the console key is held, and types text into the console window while it is open, and
+/// otherwise into the screen on top if the player types text there, see manifold::Screen::wants_text().
 ///
 /// \param console_key_held Whether the console key is held down. Kept between calls.
-/// \return Whether the event was text typed while the console window is open, which nothing else should handle.
-bool handle_console_text(const SDL_Event& event, manifold::ConsoleWindow& console_window, bool& console_key_held) {
+/// \return Whether the event was typed text, which nothing else should handle.
+bool handle_typed_text(const SDL_Event& event, manifold::ConsoleWindow& console_window, Ui& ui,
+                       bool& console_key_held) {
     if ((event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) && event.key.scancode == kConsoleKey) {
         console_key_held = event.type == SDL_EVENT_KEY_DOWN;
     }
-    if (event.type != SDL_EVENT_TEXT_INPUT || !console_window.is_open()) {
+    if (event.type != SDL_EVENT_TEXT_INPUT) {
         return false;
     }
-    // The console key types a character, which depends on the keyboard layout. It would land in the input line, so
-    // text is ignored while the key is held.
-    if (!console_key_held) {
+    // The console key types a character, which depends on the keyboard layout. It would land in the input line, or in
+    // the screen when the key closes the console, so text is ignored while the key is held.
+    if (console_key_held) {
+        return true;
+    }
+    if (console_window.is_open()) {
         console_window.input().insert(event.text.text);
+    } else if (ui.screens.wants_text()) {
+        ui.handle(manifold::TextEvent{.text = event.text.text});
     }
     return true;
+}
+
+/// Turns text input on while the console window is open or the player types text into the screen on top, and off
+/// otherwise. Does nothing while that doesn't change, since the debug overlay turns it on and off for its own fields.
+void update_text_input(Ui& ui, const manifold::ConsoleWindow& console_window, manifold::Window& window) {
+    const bool wanted = console_window.is_open() || ui.screens.wants_text();
+    if (wanted != ui.text_input) {
+        ui.text_input = wanted;
+        window.set_text_input(wanted);
+    }
 }
 
 /// Makes mouse look active if the player wants it and nothing needs the mouse pointer: no screen of the interface is
@@ -1372,8 +1434,8 @@ std::optional<std::string> describe_window_event(const SDL_Event& event) {
 /// These are key bindings, like those of read_input(). Keep GAME_MANUAL.md up to date when changing them, and
 /// DEBUGGING.md for the keys of the console window.
 ///
-/// \param window             The window, whose text input is on while the console window is open, and relative mouse
-///                           mode while mouse look is active.
+/// \param window             The window, whose text input is on while the console window is open or a screen wants
+///                           text, and relative mouse mode while mouse look is active.
 /// \param console_window     The console window.
 /// \param commands           Where commands run in the console window go.
 /// \param overlay            The debug overlay, which gets the events first and may keep keys from the game.
@@ -1409,16 +1471,17 @@ bool handle_events(manifold::Window& window, manifold::ConsoleWindow& console_wi
         if (overlay.handle_event(event)) {
             continue;
         }
-        if (handle_console_text(event, console_window, console_key_held)) {
+        if (handle_typed_text(event, console_window, ui, console_key_held)) {
             continue;
         }
         if (event.type == SDL_EVENT_KEY_DOWN) {
-            handle_key_down(event.key, window, console_window, commands, state, ui);
+            handle_key_down(event.key, console_window, commands, state, ui);
         } else if (!console_window.is_open()) {
             handle_mouse_event(event, window, ui, game);
         }
     }
     update_mouse_look(ui, console_window, state, window);
+    update_text_input(ui, console_window, window);
     return true;
 }
 
@@ -1984,8 +2047,14 @@ void apply_requests(Ui& ui, manifold::ConsoleState& state, LevelSession& level, 
         if (auto* open = dynamic_cast<manifold::PartyScreen*>(ui.screens.top())) {
             open->select(*tab);
         } else {
-            ui.screens.push(std::make_unique<manifold::PartyScreen>([&game] { return game.party(); }, game.magic(),
-                                                                    game.magic_config(), *tab));
+            ui.screens.push(std::make_unique<manifold::PartyScreen>(
+                [&game] { return game.party(); },
+                [&game, &level](std::size_t character, const std::string& name) {
+                    manifold::log_info("Renamed {} to {}", game.party()[character].name, name);
+                    game.rename_character(character, name);
+                    level.save_names(game);
+                },
+                game.party_config().names.max_length, game.magic(), game.magic_config(), *tab));
         }
     }
 }
@@ -2178,6 +2247,7 @@ void run(const Options& options) {
         // overlay gets no events then.
         overlay.set_input(state.debug_overlay && !console_window.is_open() && ui.screens.empty());
         update_mouse_look(ui, console_window, state, window);
+        update_text_input(ui, console_window, window);
     } while (handle_events(window, console_window, commands, overlay, state, ui, console_key_held, game));
     level.save_on_exit(game);
 }

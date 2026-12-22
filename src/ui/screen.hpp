@@ -93,6 +93,11 @@ public:
     /// Whether the screen shows something of the current level, such as what a chest holds, so that it must be closed
     /// when another level starts, see ScreenStack::close_level_screens(). False by default.
     virtual bool shows_level() const { return false; }
+
+    /// Whether the player is typing text into the screen now. Then typed text and editing keys come as TextEvent and
+    /// EditKey, and of the NavKeys only kConfirm (Enter, not Space) and kCancel, so that letters don't act as keys.
+    /// False by default.
+    virtual bool wants_text() const { return false; }
 };
 
 }  // namespace manifold

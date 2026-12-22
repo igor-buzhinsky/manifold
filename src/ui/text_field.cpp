@@ -1,5 +1,6 @@
 #include "ui/text_field.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -9,9 +10,10 @@
 namespace manifold {
 
 void TextField::insert(std::string_view text) {
+    const std::size_t room = max_length_ - std::min(text_.size(), max_length_);
     std::string printable;
     for (const char c : text) {
-        if (is_printable_ascii(c)) {
+        if (is_printable_ascii(c) && printable.size() < room) {
             printable += c;
         }
     }

@@ -76,9 +76,14 @@ struct NameConfig {
     std::vector<std::string> other = {"Lark"};  ///< Given names of characters of either gender.
     /// Surnames, which may also be epithets such as "the Forgotten".
     std::vector<std::string> surnames = {"Sorrowcrow", "Mothgrave", "the Forgotten"};
-    /// Most characters of a full name, with the space between its parts. Longer names are drawn only if none fits.
+    /// Most characters of a full name, with the space between its parts. Longer names are drawn only if none fits, and
+    /// the player can't type longer ones, see RenameDialog.
     std::size_t max_length = 24;
 };
+
+/// `name` without spaces at its ends, and with one space where it has several in a row, as the names of NameConfig are.
+/// Empty if it has only spaces.
+std::string clean_name(std::string_view name);
 
 /// Settings for a new party.
 struct PartyConfig {

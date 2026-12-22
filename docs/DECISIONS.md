@@ -957,7 +957,8 @@ Status: **ACCEPTED**. Done in v0.4. Since 2026-11-28, items are saved as stacks,
 characters drawn as a given name and a surname": the keys of single items and a missing inventory are no longer read.
 
 Decision: the game keeps two saves in the user's data directory, in the same JSON format (version 5).
-`save_level_start.json` is the save of the start of the level, as `save.json` was before, written when a level starts.
+`save_level_start.json` is the save of the start of the level, as `save.json` was before, written when a level starts
+(since 2026-12-22, also when a character is renamed, with the new name).
 `save.json` holds the game as it is: written when a level starts, every `autosave_interval` seconds of game time (10 by
 default, in `settings.json`, with `autosave` to turn it off) and when the game quits. It is the start of the level with
 an optional `progress` object: the game time, the party, its magic and items, the player's position, view, velocity and
@@ -1056,7 +1057,7 @@ Rejected alternatives:
 - **Splitting within one inventory, or in the party's inventory alone**: with one stack per kind, the split part would
   join the same stack again.
 - **Starting the dialog with one item, or half**: moving a whole stack, the most common move, would need more steps.
-- **Typing the number**: the screens get no text input yet; the slider reaches any number with one press, and the keys
+- **Typing the number**: the screens got no text input then (they do since 2026-12-22); the slider reaches any number with one press, and the keys
   fine-tune it.
 - **The number at the top left or the top right of the cell**: the bottom right is where most games put it, and the
   icons of gems leave it emptier.
@@ -2388,7 +2389,7 @@ Drawbacks:
 
 ## 2026-12-21: Names of characters drawn as a given name and a surname
 
-Status: **ACCEPTED**.
+Status: **ACCEPTED**. Since 2026-12-22, the player can rename characters, also to at most `max_length` characters.
 
 Decision: each character of a new party gets a random name, a given name and a surname drawn from the lists of
 `party.names` in `data/constants.json` (`name_characters()` in `src/party/party.hpp`). The given name is of the
@@ -2419,4 +2420,4 @@ Drawbacks:
 
 - Saves of format version 6 (v0.4 and v0.5) are refused, so a player loses a saved game when updating.
 - Some pairs read oddly, e.g. names that rhyme or repeat a sound; the lists can only make them rarer.
-- Names can't be edited yet; that is a TODO of v0.6.
+- Names could not be edited at first; since 2026-12-22, the party screen has a button to rename a character.

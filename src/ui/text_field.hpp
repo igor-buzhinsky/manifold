@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -24,7 +25,11 @@ enum class EditKey : std::uint8_t {
 /// characters: 0 is before the first one, size() after the last one.
 class TextField {
 public:
-    /// Inserts typed text at the cursor and moves the cursor after it.
+    /// \param max_length The most characters that typing makes the text long. Without it, there is no limit.
+    explicit TextField(std::size_t max_length = std::numeric_limits<std::size_t>::max()) : max_length_(max_length) {}
+
+    /// Inserts typed text at the cursor and moves the cursor after it. What would make the text longer than the most
+    /// characters is left out.
     ///
     /// Characters that are not printable ASCII, such as line breaks or UTF-8 sequences, are left out.
     void insert(std::string_view text);
@@ -32,7 +37,7 @@ public:
     /// Edits the text or moves the cursor. Does nothing where there is nothing to do, e.g. kLeft at the start.
     void apply(EditKey key);
 
-    /// Replaces the text and puts the cursor at the end.
+    /// Replaces the text and puts the cursor at the end. The new text may be longer than typing can make it.
     void set_text(std::string text);
 
     /// Removes all text.
@@ -42,6 +47,7 @@ public:
     std::size_t cursor() const { return cursor_; }
 
 private:
+    std::size_t max_length_;
     std::string text_;
     std::size_t cursor_ = 0;
 };

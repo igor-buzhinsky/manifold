@@ -18,6 +18,21 @@ TEST(TextFieldTest, InsertsAtCursorKeepingOnlyPrintableAscii) {
     EXPECT_EQ(field.cursor(), 4U);
 }
 
+TEST(TextFieldTest, TypingStopsAtTheMostCharacters) {
+    TextField field(5);
+    field.insert("abc");
+    field.apply(EditKey::kHome);
+    field.insert("1\n23");
+    EXPECT_EQ(field.text(), "12abc");
+    EXPECT_EQ(field.cursor(), 2u);
+    // A longer text can be set, but not typed into.
+    field.set_text("1234567");
+    field.insert("8");
+    field.apply(EditKey::kBackspace);
+    field.insert("8");
+    EXPECT_EQ(field.text(), "123456");
+}
+
 TEST(TextFieldTest, DeletesAndMovesWithinBounds) {
     TextField field;
     field.apply(EditKey::kBackspace);  // Nothing to delete.

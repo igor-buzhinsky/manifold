@@ -17,7 +17,7 @@
 | I | Open or close the party's inventory, see Inventory below |
 | M | Turn mouse look on or off, see Mouse look below |
 | C | Open or close the party's spellbook, to cast spells, see Spells below |
-| P | Open or close the party screen, with the characters' names and hit points, the party's mana and the spells in effect, see Party below |
+| P | Open or close the party screen, with the characters' names, which can be changed there, and hit points, the party's mana and the spells in effect, see Party below |
 | F9 | Load the saved game as it was at the last autosave or exit (`save.json`), see Saving below |
 | `/~ (left of 1) | Open or close the console, see [DEBUGGING.md](DEBUGGING.md#console) |
 | F3 | Show or hide the debug overlay, see [DEBUGGING.md](DEBUGGING.md#debug-overlay) |
@@ -181,7 +181,16 @@ name and hit points. Each character gets a random name when the party is made. T
 screen opens.
 
 - A click on a tab, or Up and Down, selects it.
+- The Rename character button, left of the Exit button, opens a dialog to type a new name for the character of the
+  selected tab. It is gray for the Party tab.
 - Escape, P or the Exit button closes the party screen.
+
+The dialog starts with the character's name. A name has at most 24 characters, of those on a US keyboard, since the font
+has no others; with a keyboard layout without Latin letters, the keys type those of a US keyboard, as in the console.
+Spaces at the ends are left out, and several in a row become one. Left, Right, Home and End move the cursor, and
+Backspace and Delete delete the character before and after it. Enter or the Rename button renames the character, and
+Escape, the Cancel button or a click outside the dialog keeps the old name. The new name is kept in saves, also when the
+level is restarted. A name can't be empty: the Rename button is gray then.
 
 ## Spells
 
@@ -344,7 +353,8 @@ run, `manifold.old.log`, are there too, and on Windows `manifold.dmp` after a cr
 - `save.json` holds the game as it was when it was last saved: when a level starts, every 10 seconds of play (see
   `autosave` and `autosave_interval` in Settings above) and when the game quits, by Exit game, Ctrl+Q or closing the
   window. F9, Load game and Continue load it. It is deleted when the game is over, see Menus above.
-- `save_level_start.json` holds the start of the level the player is in, and is written only when a level starts.
+- `save_level_start.json` holds the start of the level the player is in, and is written when a level starts, and
+  again when a character is renamed, with the new name.
   Restart last level, in each menu that has it, loads it. It doesn't replace `save.json` at once: the next autosave
   does, one autosave interval of play later, or quitting the game does, and until then, F9 or Load game goes back to
   where the player was before. With `autosave` off, `save.json` stays until the game quits or the next level starts.

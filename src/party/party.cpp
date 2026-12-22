@@ -161,6 +161,19 @@ bool is_portrait_key(AssetKey key) {
     return key == AssetKey::kMalePortraits || key == AssetKey::kFemalePortraits || key == AssetKey::kAnyPortraits;
 }
 
+std::string clean_name(std::string_view name) {
+    std::string cleaned;
+    for (const char c : name) {
+        if (c != ' ' || (!cleaned.empty() && cleaned.back() != ' ')) {
+            cleaned += c;
+        }
+    }
+    if (cleaned.ends_with(' ')) {
+        cleaned.pop_back();
+    }
+    return cleaned;
+}
+
 void name_characters(std::span<Character> party, const NameConfig& names, Rng& random) {
     bool warned = false;
     for (Character& character : party) {

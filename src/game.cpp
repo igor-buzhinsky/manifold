@@ -9,6 +9,8 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -220,6 +222,19 @@ std::vector<Character> Game::make_new_party(std::uint64_t seed) const {
 void Game::set_hp(std::size_t index, int hp) {
     Character& character = party_.at(index);
     character.hp = std::clamp(hp, 0, character.max_hp);
+}
+
+void Game::rename_character(std::size_t index, std::string_view name) {
+    Character& character = party_.at(index);
+    const std::string cleaned = clean_name(name);
+    if (cleaned.empty()) {
+        throw std::invalid_argument("a character needs a name");
+    }
+    character.name = cleaned;
+    // A loaded save may have had another number of characters at the start of the level.
+    if (index < level_start_party_.size()) {
+        level_start_party_[index].name = cleaned;
+    }
 }
 
 void Game::teleport(const glm::vec3& position, std::optional<float> yaw, std::optional<float> pitch) {
