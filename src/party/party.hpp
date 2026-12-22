@@ -117,11 +117,11 @@ void name_characters(std::span<Character> party, const NameConfig& names, Rng& r
 /// portrait keys of the asset mapping, a random name, see name_characters(), and random attributes, see
 /// random_attributes().
 ///
-/// The choices depend only on `seed`, `config` and how many files the portrait keys have. Each character
-/// gets the gender of its portrait's key, or a random one for AssetKey::kAnyPortraits. If there are fewer portraits
-/// than characters, a warning is logged, and the last characters get no portrait and a random gender. If the attributes
-/// have no room for all random points, a warning is logged, and the rest of the points are left out. The attributes
-/// depend only on `seed` and AttributeConfig, not on the portraits and names.
+/// The choices depend only on `seed`, `config` and how many files the portrait keys have. Each character gets the
+/// gender of its portrait's key, or a random one for AssetKey::kAnyPortraits. If there are fewer portraits than
+/// characters, a warning is logged, and the last characters get no portrait and a random gender. If the attributes have
+/// no room for all random points, a warning is logged, and the rest of the points are left out. The attributes depend
+/// only on `seed` and AttributeConfig, not on the portraits and names.
 ///
 /// \param portraits How many files each key has, see AssetMapping::counts(). Only the portrait keys are used.
 /// \param config    How many characters to make, their hit points, the lists of their names and how their attributes

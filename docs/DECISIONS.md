@@ -2448,7 +2448,8 @@ Rejected alternatives:
 - **Drawing each attribute independently**: simpler, but some characters would be better than others in everything.
 - **Every allowed set of attributes equally likely**: harder to compute, and gives extreme characters more often.
 - **Best effort with a warning for wrong values in the data file**: the game would start with other settings than the
-  file says, unlike for all other constants.
+  file says, unlike for most other constants. The exceptions, which only give a warning, are a `max_length` that no
+  name fits and loot whose largest total is below its dearest item.
 - **Awareness as a seventh attribute**: left for later, see ROADMAP.md.
 
 Drawbacks:
