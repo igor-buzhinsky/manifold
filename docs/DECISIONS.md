@@ -957,8 +957,7 @@ Status: **ACCEPTED**. Done in v0.4. Since 2026-11-28, items are saved as stacks,
 characters drawn as a given name and a surname": the keys of single items and a missing inventory are no longer read.
 
 Decision: the game keeps two saves in the user's data directory, in the same JSON format (version 5).
-`save_level_start.json` is the save of the start of the level, as `save.json` was before, written when a level starts
-(since 2026-12-22, also when a character is renamed, with the new name).
+`save_level_start.json` is the save of the start of the level, as `save.json` was before, written when a level starts.
 `save.json` holds the game as it is: written when a level starts, every `autosave_interval` seconds of game time (10 by
 default, in `settings.json`, with `autosave` to turn it off) and when the game quits. It is the start of the level with
 an optional `progress` object: the game time, the party, its magic and items, the player's position, view, velocity and
