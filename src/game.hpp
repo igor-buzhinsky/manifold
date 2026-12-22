@@ -20,6 +20,7 @@
 #include "level/texture_kind.hpp"
 #include "nav/monsters.hpp"
 #include "nav/nav_mesh.hpp"
+#include "party/attributes.hpp"
 #include "party/drowning.hpp"
 #include "party/fall_damage.hpp"
 #include "party/monster_attack.hpp"
@@ -76,8 +77,8 @@ struct GameConfig {
     /// How high a jump lifts the player's feet under Earth gravity, in metres. The take-off speed is the same
     /// in every level, so the jump is higher where gravity is weaker: jump_height * kEarthGravity / gravity.
     float jump_height = 0.5f;
-    /// How many characters a new party has, and their hit points. Their portraits are chosen among the portrait files
-    /// of `level.assets`, see make_party().
+    /// How many characters a new party has, their hit points, and how their attributes are chosen. Their portraits are
+    /// chosen among the portrait files of `level.assets`, see make_party().
     PartyConfig party;
     /// The mana of a new party, how fast it comes back, and what spells cost and how long they last.
     MagicConfig magic;
@@ -339,6 +340,14 @@ public:
     /// \param hp    The new hit points.
     /// \throws std::out_of_range if there is no such character.
     void set_hp(std::size_t index, int hp);
+
+    /// Sets an attribute of a character of the party, e.g. as a cheat. Negative values are raised to 0.
+    ///
+    /// \param index     Index of the character in party().
+    /// \param attribute Which attribute.
+    /// \param value     The new value, which may be above AttributeConfig::max_initial.
+    /// \throws std::out_of_range if there is no such character.
+    void set_attribute(std::size_t index, Attribute attribute, int value);
 
     /// Renames a character of the party. level_start_save() keeps the old name, so a restart of the level undoes it.
     ///

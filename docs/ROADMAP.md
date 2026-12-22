@@ -630,7 +630,7 @@ TODO:
 - Basic equippable items such as swords and robes. Characters can equip items.
 - Characters can strike with swords.
 - It is possible to configure a quick action (weapon or spell) for each character.
-- Character attributes: strength, dexterity, endurance, intelligence, with gameplay effects.
+- Gameplay effects of the characters' attributes, which are only shown so far.
 - Basic stats of characters on the party screen.
 - Experience, which is increased by defeating monsters.
 - A ranged attack spell. Ideally, the projectile should emit light.
@@ -640,9 +640,9 @@ Done:
 - **Party screen**: P opens a screen over the paused game (`PartyScreen`), with a column of tabs on the left: the Party
   tab, selected when it opens, and one for each character, with its portrait, larger than in the HUD and gray if the
   character is dead. On the right, the Party tab shows the party's mana and a list of the spells in effect with the
-  seconds that they still last, and a character's tab their name and hit points. It leaves room for the stats of the
-  TODO above. The tabs of a party of more than three characters get smaller, so that all fit. A screen shows portraits
-  with `Screen::add_portraits()`, which the main loop draws with the images of the HUD's portraits.
+  seconds that they still last, and a character's tab their name, hit points and attributes. It leaves room for
+  the stats of the TODO above. The tabs of a party of more than three characters get smaller, so that all fit. A screen
+  shows portraits with `Screen::add_portraits()`, which the main loop draws with the images of the HUD's portraits.
   `open party [N|party]` opens it from the console, with the Party tab or the tab of character N selected.
 - **Names of characters** (see [DECISIONS.md](DECISIONS.md)): each character of a new party gets a random name
   (`name_characters()`), a given name of their gender or of either gender and a surname, some of them epithets such as
@@ -657,6 +657,12 @@ Done:
   several in a row are cleaned up (`clean_name()`), and it can't be empty. Restart last level undoes it, as everything
   since the start of the level. While a screen wants text (`Screen::wants_text()`), the main loop passes typed text and
   editing keys to it instead of the keys of the screens, so that letters such as P and I are typed.
+- **Character attributes** (see [DECISIONS.md](DECISIONS.md)): each character has Strength (STR), Dexterity (DEX),
+  Endurance (END), Intelligence (INT), Personality (PER) and Willpower (WIL), integers of 0 or more (`Attributes`,
+  `src/party/attributes.hpp`), without gameplay effects so far. Those of a new party start at 2, and 12 more points go
+  to random attributes of each character, none above 6 (`party.attributes` in `data/constants.json`,
+  `random_attributes()`). A character's tab of the party screen shows them below the hit points, `party` lists them, and
+  the `attribute` cheat sets one. Saves keep them (format version 8), which refuses older saves.
 
 ## v0.7 — Better level logic and progressive difficulty
 
@@ -752,4 +758,5 @@ TODO:
   cast shadows from torches, which needs shadow maps that are drawn again whenever it moves.
 - **Different textures** for walls, floor and ceiling.
 - **Buoyancy** for floating objects.
+- **Awareness**, a seventh attribute of characters, next to those of v0.6.
 - **Breath on the screen**: a bar of the breath left while the eyes are under water.

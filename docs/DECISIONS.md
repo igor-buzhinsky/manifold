@@ -2421,3 +2421,37 @@ Drawbacks:
 - Saves of format version 6 (v0.4 and v0.5) are refused, so a player loses a saved game when updating.
 - Some pairs read oddly, e.g. names that rhyme or repeat a sound; the lists can only make them rarer.
 - Names could not be edited at first; since 2026-12-22, the party screen has a button to rename a character.
+
+## 2026-12-22: Six attributes of characters, chosen by random points with a limit
+
+Status: **ACCEPTED**. The attributes have no gameplay effects yet.
+
+Decision: each character has six attributes: Strength (STR), Dexterity (DEX), Endurance (END), Intelligence (INT),
+Personality (PER) and Willpower (WIL). For a new party, each starts at `base` (2), and then `random_points` (12) are
+added one by one, each to an attribute chosen at random among those below `max_initial` (6), so that every character has
+the same sum (24). The three numbers are in `party.attributes` of `data/constants.json`. As for the other constants, a
+wrong value there, a base above the limit or more points than the attributes have room for is an error at the start of
+the game. `make_party()`, given such settings by code, leaves out the points without room, after a warning. The values
+are signed integers of 0 or more. The limit is only for new characters: the `attribute` console command, and later
+gameplay, can go above it. Saves keep the attributes by their abbreviations, in format version 8, which refuses older
+saves.
+
+Gains:
+
+- Characters differ from each other, but none is better in sum.
+- The limit keeps a new character from being extreme in one attribute.
+- Signed integers can't wrap around to huge values when later effects subtract from them.
+- The attributes have a random generator of their own, so changes to the names or portraits don't change them.
+
+Rejected alternatives:
+
+- **Drawing each attribute independently**: simpler, but some characters would be better than others in everything.
+- **Every allowed set of attributes equally likely**: harder to compute, and gives extreme characters more often.
+- **Best effort with a warning for wrong values in the data file**: the game would start with other settings than the
+  file says, unlike for all other constants.
+- **Awareness as a seventh attribute**: left for later, see ROADMAP.md.
+
+Drawbacks:
+
+- Saves of format version 7 are refused, so a player loses a saved game when updating.
+- The attributes are shown before they do anything.

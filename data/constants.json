@@ -15,6 +15,11 @@
     "max_hp": 100,
     "max_mana": 100,
     "mana_regeneration": 1,
+    "attributes": {
+      "base": 2,
+      "random_points": 12,
+      "max_initial": 6
+    },
     "names": {
       "max_length": 24,
       "male": [

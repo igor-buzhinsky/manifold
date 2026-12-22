@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "party/attributes.hpp"
 #include "util/asset_index.hpp"
 #include "util/asset_mapping.hpp"
 #include "util/random.hpp"
@@ -49,6 +50,9 @@ struct Character {
     Gender gender = Gender::kMale;
     int hp = 0;      ///< Current hit points, from 0 to `max_hp`.
     int max_hp = 0;  ///< Hit points when unhurt, positive.
+    /// Strength, dexterity and so on, see random_attributes().
+    // Without the initializer, GCC warns about characters that leave it out, such as those of tests.
+    Attributes attributes = Attributes();  // NOLINT(readability-redundant-member-init)
 
     /// The part of `max_hp` that is left, from 0 to 1. A character without `max_hp` has none left.
     float hp_fraction() const;
@@ -92,6 +96,8 @@ struct PartyConfig {
     /// Where the names of the characters come from.
     // Without the initializer, GCC warns about configurations that leave it out, such as those of tests.
     NameConfig names = {};  // NOLINT(readability-redundant-member-init)
+    /// How the attributes of the characters are chosen.
+    AttributeConfig attributes = {};  // NOLINT(readability-redundant-member-init)
 };
 
 /// Gives a random name to each character of `party` that has none (an empty Character::name).
@@ -108,14 +114,18 @@ struct PartyConfig {
 void name_characters(std::span<Character> party, const NameConfig& names, Rng& random);
 
 /// Makes a party of new, unhurt characters, each with another portrait chosen at random among the files of the
-/// portrait keys of the asset mapping, and a random name, see name_characters().
+/// portrait keys of the asset mapping, a random name, see name_characters(), and random attributes, see
+/// random_attributes().
 ///
-/// The choices depend only on `seed`, how many files the portrait keys have and the lists of names. Each character
+/// The choices depend only on `seed`, `config` and how many files the portrait keys have. Each character
 /// gets the gender of its portrait's key, or a random one for AssetKey::kAnyPortraits. If there are fewer portraits
-/// than characters, a warning is logged, and the last characters get no portrait and a random gender.
+/// than characters, a warning is logged, and the last characters get no portrait and a random gender. If the attributes
+/// have no room for all random points, a warning is logged, and the rest of the points are left out. The attributes
+/// depend only on `seed` and AttributeConfig, not on the portraits and names.
 ///
 /// \param portraits How many files each key has, see AssetMapping::counts(). Only the portrait keys are used.
-/// \param config    How many characters to make, their hit points and the lists of their names.
+/// \param config    How many characters to make, their hit points, the lists of their names and how their attributes
+///                  are chosen.
 /// \param seed      Seed of the random choices.
 std::vector<Character> make_party(const AssetCounts& portraits, const PartyConfig& config, std::uint64_t seed);
 

@@ -23,6 +23,7 @@
 #include "level/layout_factory.hpp"
 #include "level/level.hpp"
 #include "nav/nav_mesh.hpp"
+#include "party/attributes.hpp"
 #include "party/party.hpp"
 #include "party/spells.hpp"
 #include "render/camera.hpp"
@@ -499,41 +500,81 @@ void add_spell_commands(Console& console, Game& game) {
                 });
 }
 
-/// Adds the commands that inspect and change the party and its magic: party, hp and mana, and those of
-/// add_spell_commands().
+/// The index in the party of the character that `text`, an argument of a command, names.
+///
+/// \throws CommandError if there is no such character.
+std::size_t parse_character_argument(const std::string& text, const Game& game) {
+    const int index = parse_int_argument(text);
+    if (index < 0 || static_cast<std::size_t>(index) >= game.party().size()) {
+        throw CommandError(std::format("no such character: {}, the party has {}", text, game.party().size()));
+    }
+    return static_cast<std::size_t>(index);
+}
+
+/// The attributes of a character, for the log, e.g. `STR 4, DEX 3, ...`.
+std::string describe_attributes(const Attributes& attributes) {
+    std::string text;
+    for (const Attribute attribute : kAllAttributes) {
+        text += std::format("{}{} {}", text.empty() ? "" : ", ", attribute_abbreviation(attribute),
+                            attributes.of(attribute));
+    }
+    return text;
+}
+
+/// Adds the attribute command, which sets an attribute of a character.
+void add_attribute_command(Console& console, Game& game) {
+    std::string names;
+    for (const Attribute attribute : kAllAttributes) {
+        names += std::string(names.empty() ? "" : "|") + attribute_abbreviation(attribute);
+    }
+    const std::string usage = "attribute N " + names + " VALUE";
+    console.add("attribute", usage, "Sets an attribute of character N, see party, to 0 or more (a cheat).",
+                [&game, usage, names](std::span<const std::string> arguments) {
+                    expect_count(arguments, 3, usage);
+                    const std::size_t character = parse_character_argument(arguments[0], game);
+                    const std::optional<Attribute> attribute = parse_attribute_abbreviation(arguments[1]);
+                    if (!attribute) {
+                        throw CommandError("no such attribute: " + arguments[1] + ", expected " + names);
+                    }
+                    const int value = parse_int_argument(arguments[2]);
+                    if (value < 0) {
+                        throw CommandError("an attribute must not be negative: " + arguments[2]);
+                    }
+                    game.set_attribute(character, *attribute, value);
+                });
+}
+
+/// Adds the commands that inspect and change the party and its magic: party, hp, attribute and mana.
 void add_party_commands(Console& console, Game& game) {
-    console.add(
-        "party", "party",
-        "Lists the characters of the party: their name, gender, hit points and portrait, and the party's magic.",
-        [&game](std::span<const std::string> arguments) {
-            expect_count(arguments, 0, "party");
-            const std::span<const Character> party = game.party();
-            std::string list;
-            for (std::size_t i = 0; i < party.size(); ++i) {
-                const Character& character = party[i];
-                const std::optional<Portrait>& portrait = character.portrait;
-                list += std::format(
-                    "\nCharacter {}: {}, {}, {}/{} HP, portrait {}", i, character.name, gender_name(character.gender),
-                    character.hp, character.max_hp,
-                    portrait ? std::format("{} {}", asset_key_name(portrait->key), portrait->index) : "none");
-            }
-            std::string known;
-            for (const Spell spell : game.magic().known) {
-                known += (known.empty() ? "" : ", ") + game.magic_config().spell(spell).name;
-            }
-            log_info("Party of {}, {}, known spells: {}{}", party.size(),
-                     describe_magic(game.magic(), game.magic_config()), known.empty() ? "none" : known, list);
-        });
+    console.add("party", "party",
+                "Lists the characters of the party: their name, gender, hit points, attributes and portrait, and the "
+                "party's magic.",
+                [&game](std::span<const std::string> arguments) {
+                    expect_count(arguments, 0, "party");
+                    const std::span<const Character> party = game.party();
+                    std::string list;
+                    for (std::size_t i = 0; i < party.size(); ++i) {
+                        const Character& character = party[i];
+                        const std::optional<Portrait>& portrait = character.portrait;
+                        list += std::format(
+                            "\nCharacter {}: {}, {}, {}/{} HP, {}, portrait {}", i, character.name,
+                            gender_name(character.gender), character.hp, character.max_hp,
+                            describe_attributes(character.attributes),
+                            portrait ? std::format("{} {}", asset_key_name(portrait->key), portrait->index) : "none");
+                    }
+                    std::string known;
+                    for (const Spell spell : game.magic().known) {
+                        known += (known.empty() ? "" : ", ") + game.magic_config().spell(spell).name;
+                    }
+                    log_info("Party of {}, {}, known spells: {}{}", party.size(),
+                             describe_magic(game.magic(), game.magic_config()), known.empty() ? "none" : known, list);
+                });
 
     const std::string hp_usage = "hp N VALUE";
     console.add("hp", hp_usage, "Sets the hit points of character N, see party, from 0 to their maximum (a cheat).",
                 [&game, hp_usage](std::span<const std::string> arguments) {
                     expect_count(arguments, 2, hp_usage);
-                    const int index = parse_int_argument(arguments[0]);
-                    if (index < 0 || static_cast<std::size_t>(index) >= game.party().size()) {
-                        throw CommandError("no such character: " + arguments[0]);
-                    }
-                    const auto character = static_cast<std::size_t>(index);
+                    const std::size_t character = parse_character_argument(arguments[0], game);
                     const int max_hp = game.party()[character].max_hp;
                     const int hp = parse_int_argument(arguments[1]);
                     if (hp < 0 || hp > max_hp) {
@@ -541,6 +582,8 @@ void add_party_commands(Console& console, Game& game) {
                     }
                     game.set_hp(character, hp);
                 });
+
+    add_attribute_command(console, game);
 
     const std::string mana_usage = "mana VALUE";
     console.add("mana", mana_usage, "Sets the party's mana, from 0 to its maximum (a cheat).",
@@ -826,11 +869,7 @@ std::size_t parse_party_tab(const std::string& text, const Game& game) {
     if (text == "party") {
         return PartyScreen::kPartyTab;
     }
-    const int index = parse_int_argument(text);
-    if (index < 0 || static_cast<std::size_t>(index) >= game.party().size()) {
-        throw CommandError(std::format("no such character: {}, the party has {}", text, game.party().size()));
-    }
-    return PartyScreen::character_tab(static_cast<std::size_t>(index));
+    return PartyScreen::character_tab(parse_character_argument(text, game));
 }
 
 /// Asks `state` for what the `open` command's `arguments` name: an inventory, the spellbook or the party screen.

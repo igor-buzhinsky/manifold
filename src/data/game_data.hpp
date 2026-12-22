@@ -66,7 +66,8 @@ void parse_level_layouts(std::string_view json, std::string_view source, LevelCo
 ///   `max_snap_slope`, see GameConfig;
 /// - `party`: `size` and `max_hp`, see PartyConfig, `max_mana` and `mana_regeneration` (per second), see
 ///   MagicConfig, and `names` with `max_length` and the arrays `male`, `female`, `other` and `surnames`, see
-///   NameConfig, whose names are printable ASCII, without spaces at their ends or two in a row;
+///   NameConfig, whose names are printable ASCII, without spaces at their ends or two in a row, and `attributes` with
+///   `base`, `random_points` and `max_initial` (integers from 0 to 1000), see AttributeConfig;
 /// - `level_objects`: `torch_flames`, an object with the weights `orange`, `blue` and `green`, and
 ///   `golden_chest_chance`, see LevelObjectChances, and `wooden_chest` and `golden_chest`, each an object with the
 ///   fields of ContainerLoot, see ChestLoot;
@@ -81,9 +82,9 @@ void parse_level_layouts(std::string_view json, std::string_view source, LevelCo
 /// Besides the type and range of each field, it checks that the walk isn't faster than the run, that the smallest of a
 /// range of the loot isn't above its largest, that each size of bags is larger and for heavier items than the one
 /// before, from a weight of 0, that a drop puts its pile closer to the player than the player's radius and may be as
-/// deep as that and the radius together, that not all torch flames have a weight of 0, and that there are surnames and
-/// given names for each gender. A party has at most 6 characters, which the HUD has room for, the ranges of lights are
-/// at least 0.1 m, and the draws of loot at most 1000.
+/// deep as that and the radius together, that not all torch flames have a weight of 0, that there are surnames and
+/// given names for each gender, and that the attributes have room for all random points. A party has at most 6
+/// characters, which the HUD has room for, the ranges of lights are at least 0.1 m, and the draws of loot at most 1000.
 /// A loot whose largest total is below its dearest item only gets a warning, see check_container_loot().
 ///
 /// \throws GameDataError if a field is missing, unknown or wrong. Then `game` and `lights` may be partly changed.

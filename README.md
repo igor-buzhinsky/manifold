@@ -40,8 +40,9 @@ Done so far (v0.1 to v0.5):
 
 Planned (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 
-- Characters who cast spells and strike one by one rather than as a whole party, with their own spellbooks, names
-  and attributes, swords and robes to equip, a screen of their stats, experience, and a ranged attack spell (v0.6).
+- Characters who cast spells and strike one by one rather than as a whole party, with their own spellbooks,
+  effects of their attributes, swords and robes to equip, basic stats on the party screen, experience, and a ranged
+  attack spell (v0.6).
 - Levels that grow larger and harder as the game goes on, monsters with levels of their own, keys and locked doors,
   switches on walls, exits far from the start, and spells that must be found (v0.7).
 - Better level generation (secrets, several exits), more types of monsters, static 3D props loaded from glTF,

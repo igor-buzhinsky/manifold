@@ -30,6 +30,7 @@
 #include "level/layout_factory.hpp"
 #include "level/level.hpp"
 #include "level/room_layout.hpp"
+#include "party/attributes.hpp"
 #include "party/party.hpp"
 #include "party/spells.hpp"
 #include "render/lighting.hpp"
@@ -347,6 +348,18 @@ void read_names(FieldReader& reader, NameConfig& names) {
     reader.check(!names.surnames.empty(), "has no surnames");
 }
 
+/// Reads how the attributes of new characters are chosen, see AttributeConfig, and checks that they have room for all
+/// random points.
+void read_attributes(FieldReader& reader, AttributeConfig& attributes) {
+    reader.number("base", attributes.base, kSmallCount);
+    reader.number("random_points", attributes.random_points, kSmallCount);
+    reader.number("max_initial", attributes.max_initial, kSmallCount);
+    reader.order("base", attributes.base, "max_initial", attributes.max_initial);
+    reader.check(attributes.random_points <= attributes.room(),
+                 std::format("has {} random_points, but attributes from {} to {} have room for only {}",
+                             attributes.random_points, attributes.base, attributes.max_initial, attributes.room()));
+}
+
 void read_rooms(FieldReader& reader, RoomLayoutConfig& rooms) {
     reader.number("grid_width", rooms.grid_width, kPositiveSmallCount);
     reader.number("grid_height", rooms.grid_height, kPositiveSmallCount);
@@ -560,6 +573,9 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     FieldReader names = party.object("names");
     read_names(names, game.party.names);
     names.finish();
+    FieldReader attributes = party.object("attributes");
+    read_attributes(attributes, game.party.attributes);
+    attributes.finish();
     party.finish();
 
     FieldReader falls = file.object("fall_damage");

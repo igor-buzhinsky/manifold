@@ -273,6 +273,7 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["player"]["walk_speed"] = 3;
     json["party"]["size"] = 4;
     json["party"]["mana_regeneration"] = 0;
+    json["party"]["attributes"] = {{"base", 1}, {"random_points", 54}, {"max_initial", 10}};
     json["party"]["names"]["max_length"] = 30;
     json["party"]["names"]["other"] = {"Rune"};
     json["fall_damage"]["safe_speed"] = 6;
@@ -315,6 +316,9 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_FLOAT_EQ(game.walk_speed, 3.0f);
     EXPECT_EQ(game.party.size, 4U);
     EXPECT_FLOAT_EQ(game.magic.mana_regeneration, 0.0f);
+    EXPECT_EQ(game.party.attributes.base, 1);
+    EXPECT_EQ(game.party.attributes.random_points, 54);
+    EXPECT_EQ(game.party.attributes.max_initial, 10);
     EXPECT_EQ(game.party.names.max_length, 30U);
     EXPECT_EQ(game.party.names.other, (std::vector<std::string>{"Rune"}));
     EXPECT_FALSE(game.party.names.male.empty());
@@ -538,6 +542,30 @@ TEST(GameDataTest, ChecksTheLimitsOfTheConstants) {
     json["player"]["eye_depth"] = 2.0;
     problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
     EXPECT_EQ(problems, "constants.json: player has an eye_depth above its height");
+}
+
+TEST(GameDataTest, ChecksTheAttributesOfCharacters) {
+    Json json = shipped(kConstantsFileName);
+    Json& attributes = json["party"]["attributes"];
+    GameConfig game;
+    LightSettings lights;
+    const auto problems = [&] {
+        return problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
+    };
+    attributes = {{"base", -1}, {"random_points", 1.5}, {"max", 6}};
+    EXPECT_EQ(problems(),
+              "constants.json: party.attributes.base is -1, not an integer from 0 to 1000\n"
+              "constants.json: party.attributes.random_points is 1.5, not an integer from 0 to 1000\n"
+              "constants.json: party.attributes.max_initial is missing\n"
+              "constants.json: party.attributes.max is unknown");
+    attributes = {{"base", 7}, {"random_points", 0}, {"max_initial", 6}};
+    EXPECT_EQ(problems(), "constants.json: party.attributes.base 7 is above party.attributes.max_initial 6");
+    attributes = {{"base", 2}, {"random_points", 25}, {"max_initial", 6}};
+    EXPECT_EQ(
+        problems(),
+        "constants.json: party.attributes has 25 random_points, but attributes from 2 to 6 have room for only 24");
+    attributes["random_points"] = 24;
+    EXPECT_NO_THROW(parse_constants(json.dump(), "constants.json", game, lights));
 }
 
 TEST(GameDataTest, ChecksTheNamesOfCharacters) {
