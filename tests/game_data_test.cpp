@@ -267,6 +267,22 @@ TEST(GameDataTest, NeedsALayoutWithAPositiveProbability) {
               "layouts.json: the file has no layout with a positive probability");
 }
 
+TEST(GameDataTest, StepsSplashInTheShallowestWaterOnAFloor) {
+    const GameData data = load_game_data(MANIFOLD_DATA_DIR);
+    EXPECT_GT(data.game.level.water.min_depth_on_floors, Game::kSplashDepth * data.game.player.height);
+}
+
+TEST(GameDataTest, ReadsTheWaterOfLevels) {
+    Json json = shipped(kConstantsFileName);
+    json["water"]["min_depth_on_floors"] = 0.2;
+    json["water"]["min_gap_to_surfaces"] = 0.03;
+    GameConfig config;
+    LightSettings lights;
+    parse_constants(json.dump(), kConstantsFileName, config, lights);
+    EXPECT_FLOAT_EQ(config.level.water.min_depth_on_floors, 0.2f);
+    EXPECT_FLOAT_EQ(config.level.water.min_gap_to_surfaces, 0.03f);
+}
+
 TEST(GameDataTest, ReadsTheConstants) {
     Json json = shipped(kConstantsFileName);
     json["player"]["turn_speed"] = 180;

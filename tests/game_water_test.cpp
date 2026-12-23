@@ -94,16 +94,41 @@ TEST(GameWaterTest, GeneratedLevelsHaveTheWaterOfTheirSeedBelowTheEyes) {
         Game game(config, seed, LayoutKind::kDebug);
         const float eyes = game.player().eye_position().z;
         ASSERT_TRUE(game.water_level());
-        EXPECT_EQ(game.water_level(), choose_water_level(config.level.water, eyes, seed));
+        EXPECT_EQ(game.water_level(), choose_water_level(config.level.water, game.level().surfaces, eyes, seed));
         EXPECT_LE(*game.water_level(), eyes - config.level.water.min_depth_below_eyes);
         EXPECT_FALSE(game.swimming());
         // The next level has the water of its own seed, and loading its start gives it again.
         game.next_level();
         const std::optional<float> water = game.water_level();
-        EXPECT_EQ(water, choose_water_level(config.level.water, game.player().eye_position().z, game.seed()));
+        EXPECT_EQ(water, choose_water_level(config.level.water, game.level().surfaces, game.player().eye_position().z,
+                                            game.seed()));
         game.set_water_level(std::nullopt);
         game.load(game.level_start_save());
         EXPECT_EQ(game.water_level(), water);
+    }
+}
+
+TEST(GameWaterTest, WaterOfRoomLevelsKeepsAwayFromTheFloorsOfAnyNumberOfLayers) {
+    for (const int layers : {1, 2, 5}) {
+        GameConfig config = make_config();
+        config.level.water.chance = 1.0;
+        // Most heights are forbidden, so that a floor that is left out shows in few levels.
+        config.level.water.min_depth_on_floors = 0.5f;
+        config.level.rooms.grid_width = 40;
+        config.level.rooms.grid_height = 30;
+        config.level.rooms.placement_attempts = 2000;
+        config.level.rooms.max_plan_attempts = 1000;
+        config.level.rooms.layer_count = layers;
+        for (std::uint64_t seed = 1; seed <= 20; ++seed) {
+            const Game game(config, seed, LayoutKind::kRooms);
+            ASSERT_TRUE(game.water_level());
+            for (int layer = 0; layer < layers; ++layer) {
+                const float floor =
+                    static_cast<float>(layer) * (config.level.rooms.height + config.level.rooms.slab_thickness);
+                EXPECT_TRUE(*game.water_level() < floor - 0.0099f || *game.water_level() > floor + 0.4999f)
+                    << *game.water_level() << " is near the floor at " << floor << ", seed " << seed;
+            }
+        }
     }
 }
 

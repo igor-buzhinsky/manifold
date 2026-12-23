@@ -1662,6 +1662,26 @@ TEST(RoomLayoutTest, MonstersChangeNothingElseInTheLevel) {
     }
 }
 
+TEST(RoomLayoutTest, SurfacesAreTheFloorAndCeilingOfEveryLayer) {
+    for (const int layers : {1, 2, 3, 5}) {
+        RoomLayoutConfig config = make_config();
+        config.layer_count = layers;
+        const Level level = generate(1, config);
+        // The bottom floor and the tops of the slabs, and the bottoms of the slabs and the top of the level.
+        std::set<float> floors{0.0f};
+        std::set<float> ceilings{level.world.bounds().height};
+        for (const Obstacle& obstacle : level.world.obstacles()) {
+            if (obstacle.height == config.slab_thickness) {
+                floors.insert(obstacle.base_center.z + obstacle.height);
+                ceilings.insert(obstacle.base_center.z);
+            }
+        }
+        EXPECT_EQ(floors.size(), static_cast<std::size_t>(layers));
+        EXPECT_EQ(std::set<float>(level.surfaces.floors.begin(), level.surfaces.floors.end()), floors);
+        EXPECT_EQ(std::set<float>(level.surfaces.ceilings.begin(), level.surfaces.ceilings.end()), ceilings);
+    }
+}
+
 TEST(RoomLayoutTest, ThrowsOnInvalidChestChance) {
     RoomLayoutConfig config = make_config();
     config.chest_chance = 1.5f;

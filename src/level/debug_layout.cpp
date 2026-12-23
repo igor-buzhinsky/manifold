@@ -300,10 +300,14 @@ Level DebugLayout::generate(float clearance, LevelRng& rng) const {
     // Monsters come after the chests, for the same reason.
     std::vector<MonsterSpawn> monsters = place_monsters(config_, glm::vec2(start), world, rng);
     std::string info = describe(world, monsters);
+    // One can also walk on the obstacles and, up the ramps, on the ceiling blocks.
+    const float block_bottom = config_.obstacle_height;
+    const float block_top = config_.obstacle_height + config_.ceiling_thickness;
     return {.layout = LayoutKind::kDebug,
             .world = std::move(world),
             .player_start = start,
             .info = std::move(info),
+            .surfaces = {.floors = {0.0f, block_bottom, block_top}, .ceilings = {block_bottom, bounds.height}},
             .monsters = std::move(monsters)};
 }
 

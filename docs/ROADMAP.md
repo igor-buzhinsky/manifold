@@ -419,7 +419,9 @@ faster rendering, and Windows support. Done:
 - **Water and swimming** (see [DECISIONS.md](DECISIONS.md)): 30% of levels (`water.level_chance` of
   `data/constants.json`) are flooded up to a height drawn uniformly from the bottom of the level (z = 0) to 1 m below
   the player's eyes at the start (`choose_water_level()`, from the level's seed with its own salt), also in the debug
-  layout, as `Level::water_level`. Everything seen through water is tinted blue over 1 m and fades into the color of the
+  layout, as `Level::water_level`. The heights from 1 cm below to 10 cm above each floor and within 1 cm of each ceiling
+  (`Level::surfaces`) are left out since save format version 10 (`water.min_depth_on_floors` and
+  `water.min_gap_to_surfaces`). Everything seen through water is tinted blue over 1 m and fades into the color of the
   water over 7 m of the line of sight under water, in every shader of the world (`through_water()`,
   `src/render/water.hpp`); the color of the water is lit by the lights around the camera, at least 3 m away, so it is
   dark in the dark. The surface is a rectangle over the level, drawn after the opaque things with blocky ripples that
