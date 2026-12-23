@@ -1210,7 +1210,8 @@ Drawbacks:
 ## 2026-11-29: Water as one flat surface per level, drawn as fog, with swimming and drowning by breath
 
 Status: **ACCEPTED**. Done in v0.4. Since 2026-12-12, the player is 1.7 m tall, so the floating feet are 1.36 m
-deep.
+deep. Since 2026-12-23, the surface keeps away from floors and ceilings, see "No water surface near a floor or a
+ceiling", so it flickers with a floor only when the `water` command puts it there.
 
 Decision: a level has at most one water surface, a height below which the whole level is water (`Level::water_level`). A
 level gets it with a chance of 30%, at a height drawn uniformly from the bottom of the level to 1 m below the eyes at
@@ -2499,3 +2500,32 @@ Drawbacks:
 - The party's grid on the tab of a character is narrow, so many kinds of items need scrolling there.
 - The spellbook has no tabs, so I and P open the Party tab from it, whichever tab was selected before.
 - Saves have format version 9, which refuses older saves, so a saved game is lost with the update.
+
+## 2026-12-23: No water surface near a floor or a ceiling
+
+Status: **ACCEPTED**. Done for v0.6.
+
+Decision: the water surface of a generated level is never from 1 cm below to 10 cm above a floor, nor within 1 cm of a
+ceiling. The other heights, from the bottom of the level to 1 m below the eyes at the start, are equally likely, and the
+chance of a flooded level stays at 30%. Each layout tells the heights of its floors and ceilings (`Level::surfaces`), so
+the rule holds for any number of layers. The `water` command still puts the surface anywhere.
+
+Gains:
+
+- Steps on a flat floor under water always splash, since they do from 8.5 cm (5% of the player's height). Before, water
+  up to that depth sounded like dry ground, in about a seventh of the flooded levels that start on the bottom layer.
+- The surface is no longer at the height of a floor, where some slabs showed the water and others didn't. The same could
+  happen at a ceiling seen from below. It didn't in the one place that was looked at, so that rule is a precaution,
+  which costs little.
+
+Rejected alternatives:
+
+- **Splashes in water of any depth**: the splashes are those of deeper water and sound wrong in a film of it.
+- **Sounds of their own for very shallow water**: more assets for a rare case, and the flicker would stay.
+- **Moving a forbidden height to the nearest allowed one**: water of exactly 10 cm would be unusually common.
+- **Drawing again until the height is allowed**: the same heights, but the loop needs a limit in case none is allowed.
+
+Drawbacks:
+
+- Where a ramp rises out of the water, a step in less than 8.5 cm of water still sounds dry.
+- Saves have format version 10, which refuses older saves, since the same seed gives water at another height.

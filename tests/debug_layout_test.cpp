@@ -98,6 +98,12 @@ TEST(DebugLayoutTest, LevelIsFiveObstaclesAndFourCeilingBlocksHigh) {
     EXPECT_FLOAT_EQ(generate(make_config(), 1).world.bounds().height, (5.0f * 3.0f) + (4.0f * 0.3f));
 }
 
+TEST(DebugLayoutTest, SurfacesAreThoseOfTheLevelAndItsBlocks) {
+    const Level level = generate(make_config(), 1);
+    EXPECT_EQ(level.surfaces.floors, (std::vector<float>{0.0f, 3.0f, 3.0f + 0.3f}));
+    EXPECT_EQ(level.surfaces.ceilings, (std::vector<float>{3.0f, level.world.bounds().height}));
+}
+
 TEST(DebugLayoutTest, CeilingBlocksArePlacedIndependentlyOfObstacles) {
     const Blocks blocks = split_blocks(generate(make_config(), 3));
     ASSERT_EQ(blocks.floor.size(), blocks.ceiling.size());

@@ -60,6 +60,13 @@ struct LevelWaterConfig {
     /// default, so that the player may start in water up to the thighs (0.58 m for a player of 1.7 m), but never with
     /// the head under water.
     float min_depth_below_eyes = 1.0f;
+    /// How deep the water is at least on each floor that it covers, in metres. 10 cm by default, a little deeper than
+    /// where footsteps start to splash (Game::kSplashDepth, 8.5 cm for a player of 1.7 m), so that no flat floor has
+    /// water that sounds dry.
+    float min_depth_on_floors = 0.1f;
+    /// How far the surface is at least below each floor, and from each ceiling on both sides, in metres, so that the
+    /// two don't flicker, as they can at the same height.
+    float min_gap_to_surfaces = 0.01f;
     /// Chance that the torches of each flame, in the order of TorchFlame, burn under water in a level, each in [0, 1],
     /// see choose_torches_burn_under_water(): orange fire rarely, the magical blue and green flames more often.
     std::array<double, 3> burning_torches{0.1, 0.5, 0.4};
@@ -67,16 +74,28 @@ struct LevelWaterConfig {
     bool operator==(const LevelWaterConfig&) const = default;
 };
 
+/// The heights of the horizontal surfaces of a level, which the water surface keeps away from, see
+/// choose_water_level(). In any order.
+struct LevelSurfaces {
+    std::vector<float> floors{0.0f};  ///< Heights of what one can walk on, in metres.
+    std::vector<float> ceilings;      ///< Heights of what is seen from below, in metres.
+
+    bool operator==(const LevelSurfaces&) const = default;
+};
+
 /// Chooses the height of the water surface of the level generated from `level_seed`: with the chance
 /// `config.chance`, a height drawn uniformly from the bottom of the level (z = 0) to `config.min_depth_below_eyes`
-/// below `start_eye_height`, and below which the level is filled with water. The choice depends only on the seed and
-/// the arguments, and is independent of the other random choices made from the seed.
+/// below `start_eye_height`, and below which the level is filled with water. Heights near a surface of the level are
+/// left out, and all others are equally likely: those from `config.min_gap_to_surfaces` below a floor to
+/// `config.min_depth_on_floors` above it, and those closer than `config.min_gap_to_surfaces` to a ceiling. The choice
+/// depends only on the seed and the arguments, and is independent of the other random choices made from the seed.
 ///
+/// \param surfaces The floors and ceilings of the level, however many, see Level::surfaces.
 /// \param start_eye_height The height of the player's eyes at the start of the level, in metres.
-/// \return The height of the surface, or nothing if the level has no water, also when the eyes are less than
-///         `config.min_depth_below_eyes` above the bottom.
-std::optional<float> choose_water_level(const LevelWaterConfig& config, float start_eye_height,
-                                        std::uint64_t level_seed);
+/// \return The height of the surface, or nothing if the level has no water, also when no height is allowed, e.g. when
+///         the eyes are less than `config.min_depth_below_eyes` above the bottom.
+std::optional<float> choose_water_level(const LevelWaterConfig& config, const LevelSurfaces& surfaces,
+                                        float start_eye_height, std::uint64_t level_seed);
 
 /// Chooses whether the torches of each flame, in the order of TorchFlame, burn under water in the level generated from
 /// `level_seed`, each with its chance of `config.burning_torches`. The choice depends only on the seed and the chances,
@@ -121,6 +140,9 @@ struct Level {
     /// Empty for layouts without rooms. generate_level() may add the one nearest to the start, which takes it out.
     // Without the initializer, GCC warns about levels that leave it out, such as those built by hand in tests.
     std::vector<Torch> free_start_torches = {};  // NOLINT(readability-redundant-member-init)
+    /// The heights of its floors and ceilings, which the layouts tell.
+    // Without the initializer, GCC warns about levels that leave it out, such as those built by hand in tests.
+    LevelSurfaces surfaces = {};  // NOLINT(readability-redundant-member-init)
     /// The height of the water surface, below which the whole level is filled with water, or nothing if the level has
     /// no water. The layouts make none; Game chooses it for the levels it generates, see choose_water_level().
     std::optional<float> water_level = std::nullopt;  // NOLINT(readability-redundant-member-init)

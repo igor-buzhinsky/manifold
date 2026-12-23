@@ -1289,12 +1289,18 @@ Level RoomLayout::generate(float clearance, LevelRng& rng) const {
     world.set_exit({.floor_point = grid.tile_center(plan.exit_x, plan.exit_y,
                                                     grid.floor_z.at(static_cast<std::size_t>(plan.exit_layer)))});
 
+    LevelSurfaces surfaces{.floors = grid.floor_z, .ceilings = {}};
+    for (const float floor : grid.floor_z) {
+        surfaces.ceilings.push_back(floor + config_.height);
+    }
+
     return {.layout = LayoutKind::kRooms,
             .world = std::move(world),
             .player_start = start,
             .player_yaw = static_cast<float>(plan.start_direction) * std::numbers::pi_v<float> / 2.0f,
             .info = std::move(info),
             .free_start_torches = std::move(free_start_torches),
+            .surfaces = std::move(surfaces),
             .monsters = std::move(monsters)};
 }
 

@@ -61,7 +61,10 @@ here doesn't break them, except a test that these files load without problems or
     less). The damage grows with the square of the speed above `safe_speed`, and doesn't depend on `max_hp`.
   - `water`: the chance that a level is flooded (`level_chance`), how far below the player's eyes at the start its
     surface is at least (`min_depth_below_eyes`, in metres; the surface is drawn uniformly from the bottom of the level
-    up to there), the chance that the torches of each flame burn under water in a level (`burning_torch_chances`:
+    up to there, without the heights that the next two forbid), how deep the water is at least on each floor that it
+    covers (`min_depth_on_floors`, in metres; above 5% of `player.height`, from where footsteps splash), how far the
+    surface is at least below each floor and from each ceiling (`min_gap_to_surfaces`, in metres, so that they don't
+    flicker; a level where these leave no height gets no water, whatever its chance), the chance that the torches of each flame burn under water in a level (`burning_torch_chances`:
     `orange`, `blue`, `green`, each from 0 to 1), and how the player moves in water (`WaterMovementConfig` in
     `src/game.hpp`): the depth at the feet, as a part of the player's height, from which running is walking
     (`max_run_depth`) and from which the player swims (`swim_depth`, at least `max_run_depth`), the `swim_speed` in
