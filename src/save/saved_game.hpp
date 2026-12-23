@@ -152,13 +152,13 @@ inline constexpr int kSaveFormatVersion = 9;
 /// `character_inventories` is an array with such an array for each character of `party`.
 ///
 /// `progress` is an object with `time`, `party`, `mana`, `max_mana`, `known_spells`, `spells`, `inventory` and
-/// `character_inventories` as above,
-/// `player` (an object with `position` [x, y, z], `yaw`, `pitch`, `vertical_speed`, `horizontal_velocity` [x, y] and
-/// `on_ground`), `doors` (an array with an object of `openness` and `target` for each door), `chests` (an array with an
-/// array of stacks of items for each chest, as in `inventory`), `piles` (an array with an object for each pile of items
-/// on the floor: its `center` [x, y, z] and its `items`, stacks as in `inventory`), `breath` (an object with `air` and
-/// `drowning_time`, see Breath), `monsters` (an array with an object of `type`, `position` [x, y, z], `hp`,
-/// `attack_cooldown`, `facing` and `awake` for each monster) and `added_monsters` (the same for each added monster).
+/// `character_inventories` as above, `player` (an object with `position` [x, y, z], `yaw`, `pitch`, `vertical_speed`,
+/// `horizontal_velocity` [x, y] and `on_ground`), `doors` (an array with an object of `openness` and `target` for each
+/// door), `chests` (an array with an array of stacks of items for each chest, as in `inventory`), `piles` (an array
+/// with an object for each pile of items on the floor: its `center` [x, y, z] and its `items`, stacks as in
+/// `inventory`), `breath` (an object with `air` and `drowning_time`, see Breath), `monsters` (an array with an object
+/// of `type`, `position` [x, y, z], `hp`, `attack_cooldown`, `facing` and `awake` for each monster) and
+/// `added_monsters` (the same for each added monster).
 std::string save_to_json(const SavedGame& save);
 
 /// Reads a save written by save_to_json().

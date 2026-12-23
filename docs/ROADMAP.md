@@ -339,7 +339,8 @@ faster rendering, and Windows support. Done:
   Take all button (T). Items are moved by selecting them and clicking an empty cell, which puts them at the end of that
   grid, with Enter, or, with a chest open, by double clicking them; there is no drag and drop. The console has `items`,
   `inventory`, `give`, `chests` and `open`. (Since Stacking of items below, a cell holds a stack of items of a kind,
-  and saves store the number of each stack.)
+  and saves store the number of each stack. Since v0.6, each character has an inventory too, see Inventories of
+  characters below.)
 - **Game settings in data files** (see [DECISIONS.md](DECISIONS.md)): besides the items, `data/` holds `spells.json`
   (the names, costs and durations of the spells, and since Mass Heal below, their effect strengths),
   `level_layouts.json` (the settings of the room and debug layouts, such as the number of layers, and their
@@ -407,7 +408,8 @@ faster rendering, and Windows support. Done:
   horizontally, and E opens the pile in front of the party's feet if the view points at nothing else. Piles are saved in
   the progress of `save.json` (`piles`, optional, so the format stays version 5). Looking up and down now reaches 45°
   instead of 40°, which also makes chests easier to activate. The console has `drop`, `piles`, `open pile N` and `open
-  drop`.
+  drop`. (Since v0.6, the button drops the items of the selected tab, the party's or a character's, see Inventories of
+  characters below.)
 - **No loss of the ground in very short frames**: standing still, gravity pulls the player down by g·dt² in a frame, and
   the push back out of the floor tells that they stand on it. In a frame shorter than about 0.15 ms, at a height of 6.6
   m, that is less than a float can add to the height, so the player lost the ground for a frame, which disabled the Drop

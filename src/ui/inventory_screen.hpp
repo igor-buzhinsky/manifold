@@ -110,9 +110,8 @@ public:
 
     /// Shows the items of a container, titled `container_title`, on the left, and the owner's on the right.
     ///
-    /// \param owner       The items of the party, or of the character who drops items, which the screen changes. It
-    /// must
-    ///                    outlive the screen.
+    /// \param owner       The items of the party, or of the character who drops items, which the screen changes.
+    ///                    They must outlive the screen.
     /// \param container   What the container holds, which the screen changes. It must outlive the screen.
     /// \param owner_title The title of the owner's items, e.g. the character's name.
     InventoryScreen(const ItemCatalog& catalog, Inventory& owner, Inventory& container, std::string container_title,
@@ -226,7 +225,7 @@ private:
     bool can_move_to_tab(std::size_t tab) const;
     /// Whether the total weight of `side` is shown: of each side but the container.
     bool shows_weight(std::size_t side) const { return tabs_ || side == 1; }
-    /// Where text of width `width` over or below the grid at `grid` starts: at its left edge, or centered over it if
+    /// Where text of width `width` over or below the grid of `side` starts: at its left edge, or centered over it if
     /// `centered`, but farther left if it would end beyond the right edge of the last grid, and the panel.
     float text_left(std::size_t side, float width, bool centered, const PixelSize& picture) const;
 
