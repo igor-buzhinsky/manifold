@@ -267,7 +267,7 @@ TEST(InventoryScreenTest, ArrowKeysMoveTheSelectionWithinTheItems) {
     EXPECT_EQ(screen.selection()->index, 6U);
     screen.handle(NavKey::kDown, kPicture);
     EXPECT_EQ(screen.selection()->index, kColumns + 1);
-    // Enter does nothing without a container.
+    // Enter does nothing on the Party tab.
     screen.handle(NavKey::kConfirm, kPicture);
     EXPECT_EQ(fixture.party.size(), kColumns + 2);
 }
@@ -404,7 +404,7 @@ TEST(InventoryScreenTest, ThePressThatOpenedTheScreenIsNoFirstClick) {
     EXPECT_EQ(screen.selection(), (ItemSelection{.side = 0, .index = 0}));
 }
 
-TEST(InventoryScreenTest, DoubleClickWithoutAContainerOnlySelects) {
+TEST(InventoryScreenTest, DoubleClickOnThePartyTabOnlySelects) {
     Fixture fixture;
     InventoryScreen screen = fixture.tabbed();
     const glm::vec2 item = Fixture::cell_point(screen, 0, 0, fixture.party);
@@ -600,7 +600,7 @@ TEST(InventoryScreenTest, StacksAreNotSplitWithinOneInventory) {
     EXPECT_EQ(screen.split_dialog(), nullptr);
     EXPECT_EQ(fixture.chest, make_inventory({{.item = kGoldBar}, {.item = kCrown, .count = 2}}));
     EXPECT_EQ(screen.selection(), (ItemSelection{.side = 0, .index = 1}));
-    // Without a container, there is nothing to split.
+    // On the Party tab, there is nothing to split.
     InventoryScreen alone = fixture.tabbed();
     alone.handle(press(Fixture::cell_point(alone, 0, 0, fixture.party)), kPicture);
     alone.handle(
@@ -830,6 +830,43 @@ TEST(InventoryScreenTest, LineOfTheSelectedStackTellsOfTheSecondaryButtonOverATa
     hint.add_text({0.0f, 0.0f}, "Right click to move here", 1.0f, {1.0f, 1.0f, 1.0f, 1.0f});
     EXPECT_EQ(vertices_over(PartyTabs::character_tab(0)) + name.vertices().size(),
               vertices_over(PartyTabs::kPartyTab) + hint.vertices().size());
+}
+
+TEST(InventoryScreenTest, NothingBehindTheDialogIsLitOrHintedAtUntilItCloses) {
+    Fixture fixture;
+    fixture.character_items[0] = make_inventory({{.item = kPebble, .count = 5}});
+    InventoryScreen screen = fixture.tabbed(true, PartyTabs::character_tab(0));
+    const auto vertices = [&screen] {
+        OverlayMesh mesh;
+        screen.add_to(mesh, kPicture);
+        return mesh.vertices().size();
+    };
+    const auto move_to = [&screen](const glm::vec2& point) {
+        screen.handle(PointerEvent{.action = PointerAction::kMove, .position = point}, kPicture);
+    };
+    screen.handle(press(Fixture::cell_point(screen, 0, 0, fixture.character_items[0])), kPicture);
+    const std::size_t plain = vertices();
+    // The Drop items button is lit under the pointer, but not behind the dialog.
+    move_to(middle(*screen.drop_button(kPicture)));
+    EXPECT_GT(vertices(), plain);
+    screen.handle(NavKey::kConfirm, kPicture);
+    ASSERT_NE(screen.split_dialog(), nullptr);
+    EXPECT_EQ(vertices(), plain);
+    screen.handle(NavKey::kCancel, kPicture);
+    // The hint of a tab comes back when the dialog closes, without a move of the pointer.
+    move_to(tab_point(screen, PartyTabs::character_tab(1)));
+    const std::size_t hinted = vertices();
+    EXPECT_NE(hinted, plain);
+    screen.handle(secondary_press(tab_point(screen, PartyTabs::character_tab(1))), kPicture);
+    ASSERT_NE(screen.split_dialog(), nullptr);
+    EXPECT_EQ(vertices(), plain);
+    screen.handle(NavKey::kCancel, kPicture);
+    EXPECT_EQ(vertices(), hinted);
+    // But not if the pointer moved away while it was open.
+    screen.handle(secondary_press(tab_point(screen, PartyTabs::character_tab(1))), kPicture);
+    move_to({0.0f, 0.0f});
+    screen.handle(NavKey::kCancel, kPicture);
+    EXPECT_EQ(vertices(), plain);
 }
 
 TEST(InventoryScreenTest, DropItemsButtonOfACharacterDependsOnTheCharactersItems) {

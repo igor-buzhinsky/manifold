@@ -393,13 +393,14 @@ temporary file next to it first, which then replaces it, so a game that stops wh
 Both saves hold the seed of the level, how many levels came before it, the game time at its start, the party as it was
 then (each character's name, portrait, as its key and index in the asset mapping, see
 [DEBUGGING.md](DEBUGGING.md#assets), gender, hit points and attributes, the party's mana and the spells in effect with
-the time left of each, and the keys of the items it carried with the number of each stack, see
-[DEBUGGING.md](DEBUGGING.md#items)), and the layout if it was given with `--layout`. `save.json` also holds the progress
-in the level: the game time, the party, its mana, spells and items when it was saved, where the player was, where they
-looked and how they moved, how far each door was open and where it moved, what each chest held, the bags of items on the
-floor and the party's breath. Noclip isn't saved. Levels are generated again from their seed, so a save of an older
-version of the game may give another level, or be refused if the save format changed; a `save.json` whose level has
-other numbers of doors or chests than the level generated again can't be loaded.
+the time left of each, and the keys of the items that it and each of its characters carried with the number of each
+stack, see [DEBUGGING.md](DEBUGGING.md#items)), and the layout if it was given with `--layout`. `save.json` also holds
+the progress in the level: the game time, the party, its mana, spells and items, and those of its characters, when it
+was saved, where the player was, where they looked and how they moved, how far each door was open and where it moved,
+what each chest held, the bags of items on the floor and the party's breath. Noclip isn't saved. Levels are generated
+again from their seed, so a save of an older version of the game may give another level, or be refused if the save
+format changed; a `save.json` whose level has other numbers of doors or chests than the level generated again can't be
+loaded.
 
 A run with `--exec` or `--screenshot` (see the Console section of [DEBUGGING.md](DEBUGGING.md#console)) never saves,
 not even the levels reached after its commands or when it quits, so that test runs don't replace the player's saves.
