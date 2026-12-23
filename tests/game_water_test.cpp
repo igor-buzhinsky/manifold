@@ -112,8 +112,10 @@ TEST(GameWaterTest, WaterOfRoomLevelsKeepsAwayFromTheFloorsOfAnyNumberOfLayers) 
     for (const int layers : {1, 2, 5}) {
         GameConfig config = make_config();
         config.level.water.chance = 1.0;
-        // Most heights are forbidden, so that a floor that is left out shows in few levels.
-        config.level.water.min_depth_on_floors = 0.5f;
+        // The water may reach up to the eyes, 1.68 m above the floor of the start, and about half of all heights are
+        // forbidden, so that floors that are left out show in few levels.
+        config.level.water.min_depth_below_eyes = 0.0f;
+        config.level.water.min_depth_on_floors = 1.6f;
         config.level.rooms.grid_width = 40;
         config.level.rooms.grid_height = 30;
         config.level.rooms.placement_attempts = 2000;
@@ -125,7 +127,7 @@ TEST(GameWaterTest, WaterOfRoomLevelsKeepsAwayFromTheFloorsOfAnyNumberOfLayers) 
             for (int layer = 0; layer < layers; ++layer) {
                 const float floor =
                     static_cast<float>(layer) * (config.level.rooms.height + config.level.rooms.slab_thickness);
-                EXPECT_TRUE(*game.water_level() < floor - 0.0099f || *game.water_level() > floor + 0.4999f)
+                EXPECT_TRUE(*game.water_level() < floor - 0.0099f || *game.water_level() > floor + 1.5999f)
                     << *game.water_level() << " is near the floor at " << floor << ", seed " << seed;
             }
         }
