@@ -14,7 +14,7 @@
 | E | Activate what the center of the view points at, up to 2 m away: open a closed door, open or close a door by aiming at one of its dark frames, or open a chest or a bag of items on the floor to see what it holds (see Inventory below). Press again for the next activation |
 | Mouse | With mouse look on: turn left / right and look up / down (at most 45° each way, as with the keys), see Mouse look below |
 | Left mouse button | Activate what the clicked point of the view shows, as E does when aiming at it: from the eyes, up to 2 m away. The point can be anywhere in the view, also beyond the 45° that the view can be turned up or down. Each click activates once. Clicks on the portraits of the party, or between them, on the spells in effect or between them, and on the bar of mana do nothing, nor do clicks while the console is open, while the debug overlay has the keyboard, and while `camera` shows the view from elsewhere. With mouse look on, a click activates what the center of the view points at, as E does |
-| I | Open or close the party's inventory, see Inventory below |
+| I | Open or close the inventory of the party and its characters, see Inventory below |
 | M | Turn mouse look on or off, see Mouse look below |
 | C | Open or close the party's spellbook, to cast spells, see Spells below |
 | P | Open or close the party screen, with the characters' names, which can be changed there, hit points and attributes, the party's mana and the spells in effect, see Party below |
@@ -189,6 +189,7 @@ On the party screen:
 - A click on a tab, or Up and Down, selects it.
 - The Rename character button, left of the Exit button, opens a dialog to type a new name for the character of the
   selected tab. It is gray for the Party tab.
+- I shows the inventory instead, with the same tab selected, see [Inventory](#inventory).
 - Escape, P or the Exit button closes the party screen.
 
 The dialog starts with the character's name. A name has at most 24 characters, of those on a US keyboard, since the font
@@ -244,48 +245,63 @@ Mana, the spells in effect and the spells the party knows stay as they are in th
 
 ## Inventory
 
-The party shares one inventory, which has no limit of weight yet. I opens it over the darkened game, which is paused
-while it is open, as with a menu: a grid of the items and their total weight. Weights are in kilograms, shown without the
-unit. Items of the same kind are stacked: they share a cell, which shows their number in orange at its bottom right if
-there are more than one (above 9999 shortened, e.g. 12k for 12345; the line at the bottom has the exact number). For
-now, the only items are gems: small and large diamonds, rubies, emeralds, sapphires and amethysts.
+The party shares one inventory, and each character has one of their own. None has a limit of weight yet, and dead
+characters keep their items, which can still be moved. I opens the inventory over the darkened game, which is paused
+while it is open, as with a menu. On the left are the same tabs as on the party screen: the Party tab, selected when it
+opens, shows a grid of the party's items and their total weight, and the tab of a character shows the character's items,
+with the party's in a narrower grid on the right. Weights are in kilograms, shown without the unit. Items of the same
+kind are stacked: they share a cell, which shows their number in orange at its bottom right if there are more than one
+(above 9999 shortened, e.g. 12k for 12345; the line at the bottom has the exact number). For now, the only items are
+gems: small and large diamonds, rubies, emeralds, sapphires and amethysts.
 
-Activating a chest opens its items in a grid on the left, with the party's on the right, each narrower. What a chest
-holds is chosen when the level is generated: a wooden chest holds at most three items, usually one or two, and a golden
-one at most five, usually two to four, and more valuable ones. Items can be moved between the two grids, and they stay
-where they were put while the party is in the level. A level that starts again, e.g. after loading, has its chests full
-again. Items moved to the other grid join the stack of their kind there, or start a new stack at its end. Each move to
-the other grid makes a sound, and Take all makes one for all items.
+To give items to a character, move them from the party's grid to the character's on the character's tab, in one of the
+ways below. Or select a stack on any tab and click with the right mouse button on another tab, which moves the stack
+there, also from one character straight to another; the selected tab stays. While the pointer is over such a tab, the
+line of the selected stack says "Right click to move here". A selected stack of the party stays selected when another
+tab is selected.
 
-The Drop items button, at the bottom right of the party's inventory, drops items on the floor: it shows the party's
-items next to those of a bag on the floor, titled "Items on the floor", and items are moved into the bag as into a
-chest. The bag lies 0.4 m in front of the party, where they look, so they see it when looking down. It works only while
-the party's feet touch the ground, also while levitating or swimming, but not in the air, afloat in water or with
-noclip, and only if there is a floor there about as high as the party's: up or down a ramp, but not over the edge of a
-hole or a ledge. A bag lies in a small circle of 0.2 m: if that circle overlaps the circle of a bag already there, the
-items join the bag whose circle it overlaps most, so that the floor doesn't fill with bags. A bag that gets no items, or
-loses all of them, is gone. It has one of four sizes by the weight of its items: a pouch of 0.3 m below 5 kg, 0.45 m
-from 5 kg, 0.6 m from 20 kg and a sack of 0.8 m from 60 kg. It is drawn as blocky as the walls, and it doesn't block the
-way. Activating it, with E or a click, makes a sound and shows what it holds next to the party's items, as for a chest.
-E reaches a bag up to 2 m away horizontally, also when looking down at it from farther along the view, and when a bag
-lies in front of the party's feet, where a drop would put it, E opens it if the view points at nothing else, since it is
-below the center of the view. Bags stay where they are while the party is in the level, and are saved; a level that
-starts again from its start has none.
+Activating a chest opens its items in a grid on the left, with the party's on the right, each narrower, without tabs:
+what is taken goes to the party. What a chest holds is chosen when the level is generated: a wooden chest holds at most
+three items, usually one or two, and a golden one at most five, usually two to four, and more valuable ones. Items can
+be moved between the two grids, and they stay where they were put while the party is in the level. A level that starts
+again, e.g. after loading, has its chests full again. Items moved to the other grid join the stack of their kind there,
+or start a new stack at its end. Each move to the other grid makes a sound, and Take all makes one for all items.
 
-Moving a stack of more than one item to the other grid, in any of the ways below, first asks how many of them to move,
-all by default: Left and Right, the - and + buttons or the mouse wheel change the number by one, Up and Down by ten,
-and clicking or dragging the slider chooses it. Enter or Move moves them, Escape, Cancel or a click outside the dialog
-moves nothing. The rest of the stack stays where it was. Stacks can't be split within one grid, so the party's
-inventory alone, without a chest, never asks. Take all moves everything without asking.
+The Drop items button, below the items of the selected tab, drops them on the floor, the party's on the Party tab and
+the character's on the tab of a character: it shows these items next to those of a bag on the floor, titled "Items on
+the floor", and items are moved into the bag as into a chest. The bag lies 0.4 m in front of the party, where they look,
+so they see it when looking down. It works only while the party's feet touch the ground, also while levitating or
+swimming, but not in the air, afloat in water or with noclip, and only if there is a floor there about as high as the
+party's: up or down a ramp, but not over the edge of a hole or a ledge. A bag lies in a small circle of 0.2 m: if that
+circle overlaps the circle of a bag already there, the items join the bag whose circle it overlaps most, so that the
+floor doesn't fill with bags. A bag that gets no items, or loses all of them, is gone. It has one of four sizes by the
+weight of its items: a pouch of 0.3 m below 5 kg, 0.45 m from 5 kg, 0.6 m from 20 kg and a sack of 0.8 m from 60 kg. It
+is drawn as blocky as the walls, and it doesn't block the way. Activating it, with E or a click, makes a sound and shows
+what it holds next to the party's items, as for a chest. E reaches a bag up to 2 m away horizontally, also when looking
+down at it from farther along the view, and when a bag lies in front of the party's feet, where a drop would put it, E
+opens it if the view points at nothing else, since it is below the center of the view. Bags stay where they are while
+the party is in the level, and are saved; a level that starts again from its start has none.
+
+On the screen that a character's Drop items button opens, items taken back out of the bag, also with Take all, go to
+that character. A bag opened in the level shows the party's items instead, so what is taken goes to the party.
+
+Moving a stack of more than one item to the other grid or to a tab, in any of the ways below, first asks how many of
+them to move, all by default: Left and Right, the - and + buttons or the mouse wheel change the number by one, Up and
+Down by ten, and clicking or dragging the slider chooses it. Enter or Move moves them, Escape, Cancel or a click outside
+the dialog moves nothing. The rest of the stack stays where it was. Stacks can't be split within one grid. Take all
+moves everything without asking.
 
 | Key | Action |
 |---|---|
-| Left mouse button | On a stack: select it, which shows its name, number of items and weight at the bottom. On an empty cell: move the selected stack to that grid, the party's or the chest's (or the bag's); in its own grid it goes to the end, and the stacks after its old place move up |
+| Left mouse button | On a stack: select it, which shows its name, number of items and weight at the bottom. On an empty cell: move the selected stack to that grid; in its own grid it goes to the end, and the stacks after its old place move up |
+| Left mouse button on a tab | Select the tab |
+| Right mouse button on a tab | Move the selected stack to the items of that tab, the party's or a character's |
 | Arrow keys | Move the selection, from one grid to the other at their edges. Without a selection, select the first stack |
-| Double click | With a chest open: move the stack from the chest to the party's items, or from the party's into the chest. Without a chest, it only selects the stack |
-| Enter or Space | With a chest open: move the selected stack to the other grid, and select the stack that comes into its place, or keep the rest selected if only some of its items moved |
-| T, or the Take all button | Move all items of the chest (or the bag) to the party's, in their order |
-| Drop items button | In the party's inventory alone: show the party's items next to those of the bag on the floor that they would be dropped into, see above |
+| Double click | With two grids, i.e. on the tab of a character or with a chest open: move the stack to the other grid. On the Party tab, it only selects the stack |
+| Enter or Space | With two grids: move the selected stack to the other grid, and select the stack that comes into its place, or keep the rest selected if only some of its items moved |
+| T, or the Take all button | With a chest open: move all items of the chest (or the bag) to the other grid, in their order |
+| Drop items button | On the tabs: show the items of the selected tab, the party's or the character's, next to those of the bag on the floor that they would be dropped into, see above |
+| P | On the tabs: show the party screen instead, with the same tab selected |
 | Mouse wheel | Scroll the grid under the pointer. Each grid has an empty cell after its stacks, so that a stack can always be put there |
 | Escape or I | Close the inventory. While the dialog that asks how many items to move is open, Escape only closes the dialog |
 

@@ -18,6 +18,7 @@
 #include "render/viewport.hpp"
 #include "ui/overlay_mesh.hpp"
 #include "ui/party_hud.hpp"
+#include "ui/party_tabs.hpp"
 #include "ui/rect.hpp"
 #include "ui/screen.hpp"
 #include "ui/screen_stack.hpp"
@@ -37,7 +38,7 @@ struct Fixture {
     PartyMagic magic = PartyMagic::fresh(config);
     PartyScreen screen;
 
-    explicit Fixture(std::size_t count = 3, std::size_t tab = PartyScreen::kPartyTab)
+    explicit Fixture(std::size_t count = 3, std::size_t tab = PartyTabs::kPartyTab)
         : characters(count, Character{.portrait = std::nullopt, .hp = 100, .max_hp = 100}),
           screen([this] { return std::span<const Character>(characters); },
                  [this](std::size_t index, const std::string& name) { characters.at(index).name = name; },
@@ -60,34 +61,34 @@ bool inside(const Rect& inner, const Rect& outer) {
 TEST(PartyScreenTest, PartyTabIsFirstAndSelected) {
     const Fixture fixture;
     EXPECT_EQ(fixture.screen.tab_count(), 4u);
-    EXPECT_EQ(fixture.screen.selection(), PartyScreen::kPartyTab);
-    EXPECT_EQ(PartyScreen::kPartyTab, 0u);
+    EXPECT_EQ(fixture.screen.selection(), PartyTabs::kPartyTab);
+    EXPECT_EQ(PartyTabs::kPartyTab, 0u);
     EXPECT_EQ(fixture.screen.selected_character(), std::nullopt);
     // On top of the characters' tabs.
-    const Rect party = fixture.screen.tab_rect(PartyScreen::kPartyTab, kPicture);
+    const Rect party = fixture.screen.tab_rect(PartyTabs::kPartyTab, kPicture);
     EXPECT_LT(party.top_left.y + party.size.y,
-              fixture.screen.tab_rect(PartyScreen::character_tab(0), kPicture).top_left.y);
+              fixture.screen.tab_rect(PartyTabs::character_tab(0), kPicture).top_left.y);
 }
 
 TEST(PartyScreenTest, OpensWithTheTabAskedFor) {
-    EXPECT_EQ(Fixture(3, PartyScreen::character_tab(2)).screen.selected_character(), 2u);
-    EXPECT_EQ(Fixture(3, PartyScreen::character_tab(0)).screen.selected_character(), 0u);
+    EXPECT_EQ(Fixture(3, PartyTabs::character_tab(2)).screen.selected_character(), 2u);
+    EXPECT_EQ(Fixture(3, PartyTabs::character_tab(0)).screen.selected_character(), 0u);
     // Beyond the last tab, the last character's.
     EXPECT_EQ(Fixture(3, 10).screen.selected_character(), 2u);
 }
 
 TEST(PartyScreenTest, SelectSelectsATab) {
     Fixture fixture;
-    fixture.screen.select(PartyScreen::character_tab(1));
+    fixture.screen.select(PartyTabs::character_tab(1));
     EXPECT_EQ(fixture.screen.selected_character(), 1u);
-    fixture.screen.select(PartyScreen::kPartyTab);
+    fixture.screen.select(PartyTabs::kPartyTab);
     EXPECT_EQ(fixture.screen.selected_character(), std::nullopt);
     fixture.screen.select(10);
     EXPECT_EQ(fixture.screen.selected_character(), 2u);
 }
 
 TEST(PartyScreenTest, SelectionStaysOnATabWhenThePartyShrinks) {
-    Fixture fixture(3, PartyScreen::character_tab(2));
+    Fixture fixture(3, PartyTabs::character_tab(2));
     fixture.characters.pop_back();
     EXPECT_EQ(fixture.screen.selected_character(), 1u);
 }
@@ -96,13 +97,13 @@ TEST(PartyScreenTest, PartyTabIsSelectedWithoutCharacters) {
     const Fixture fixture(0);
     EXPECT_EQ(fixture.screen.tab_count(), 1u);
     EXPECT_EQ(fixture.screen.selected_character(), std::nullopt);
-    EXPECT_EQ(fixture.screen.details_lines().front(), PartyScreen::kPartyLabel);
+    EXPECT_EQ(fixture.screen.details_lines().front(), PartyTabs::kPartyLabel);
 }
 
 TEST(PartyScreenTest, UpAndDownMoveWithoutWrapping) {
     Fixture fixture;
     fixture.screen.handle(NavKey::kUp, kPicture);
-    EXPECT_EQ(fixture.screen.selection(), PartyScreen::kPartyTab);
+    EXPECT_EQ(fixture.screen.selection(), PartyTabs::kPartyTab);
     fixture.screen.handle(NavKey::kDown, kPicture);
     EXPECT_EQ(fixture.screen.selected_character(), 0u);
     for (int i = 0; i < 5; ++i) {
@@ -115,14 +116,14 @@ TEST(PartyScreenTest, UpAndDownMoveWithoutWrapping) {
 
 TEST(PartyScreenTest, ClickSelectsTab) {
     Fixture fixture;
-    EXPECT_EQ(press(fixture.screen, center(fixture.screen.tab_rect(PartyScreen::character_tab(2), kPicture))),
+    EXPECT_EQ(press(fixture.screen, center(fixture.screen.tab_rect(PartyTabs::character_tab(2), kPicture))),
               std::nullopt);
     EXPECT_EQ(fixture.screen.selected_character(), 2u);
-    press(fixture.screen, center(fixture.screen.tab_rect(PartyScreen::kPartyTab, kPicture)));
+    press(fixture.screen, center(fixture.screen.tab_rect(PartyTabs::kPartyTab, kPicture)));
     EXPECT_EQ(fixture.screen.selected_character(), std::nullopt);
     // A click elsewhere keeps the selection.
     press(fixture.screen, center(PartyScreen::details_area(kPicture)));
-    EXPECT_EQ(fixture.screen.selection(), PartyScreen::kPartyTab);
+    EXPECT_EQ(fixture.screen.selection(), PartyTabs::kPartyTab);
 }
 
 TEST(PartyScreenTest, EscapePartyKeyAndExitButtonClose) {
@@ -135,7 +136,7 @@ TEST(PartyScreenTest, EscapePartyKeyAndExitButtonClose) {
 }
 
 TEST(PartyScreenTest, RenameButtonRenamesTheSelectedCharacter) {
-    Fixture fixture(3, PartyScreen::character_tab(1));
+    Fixture fixture(3, PartyTabs::character_tab(1));
     fixture.characters[1].name = "Agatha";
     EXPECT_FALSE(fixture.screen.wants_text());
     EXPECT_EQ(press(fixture.screen, center(PartyScreen::rename_button(kPicture))), std::nullopt);
@@ -164,7 +165,7 @@ TEST(PartyScreenTest, RenameButtonRenamesTheSelectedCharacter) {
 }
 
 TEST(PartyScreenTest, EscapeClosesOnlyTheRenameDialog) {
-    Fixture fixture(3, PartyScreen::character_tab(0));
+    Fixture fixture(3, PartyTabs::character_tab(0));
     fixture.characters[0].name = "Agatha";
     press(fixture.screen, center(PartyScreen::rename_button(kPicture)));
     fixture.screen.handle(TextEvent{.text = "x"}, kPicture);
@@ -186,20 +187,20 @@ TEST(PartyScreenTest, RenameButtonIsGrayForThePartyTab) {
                                    [](const OverlayVertex& vertex) { return vertex.color == kUiDisabledTextColor; });
     };
     EXPECT_TRUE(has_gray());
-    fixture.screen.select(PartyScreen::character_tab(0));
+    fixture.screen.select(PartyTabs::character_tab(0));
     EXPECT_FALSE(has_gray());
 }
 
 TEST(PartyScreenTest, SelectingATabClosesTheRenameDialog) {
-    Fixture fixture(3, PartyScreen::character_tab(0));
+    Fixture fixture(3, PartyTabs::character_tab(0));
     press(fixture.screen, center(PartyScreen::rename_button(kPicture)));
     ASSERT_NE(fixture.screen.rename_dialog(), nullptr);
-    fixture.screen.select(PartyScreen::character_tab(1));
+    fixture.screen.select(PartyTabs::character_tab(1));
     EXPECT_EQ(fixture.screen.rename_dialog(), nullptr);
 }
 
 TEST(PartyScreenTest, RenamingACharacterThatIsGoneDoesNothing) {
-    Fixture fixture(3, PartyScreen::character_tab(2));
+    Fixture fixture(3, PartyTabs::character_tab(2));
     press(fixture.screen, center(PartyScreen::rename_button(kPicture)));
     fixture.screen.handle(TextEvent{.text = "Pip"}, kPicture);
     fixture.characters.pop_back();
@@ -223,18 +224,18 @@ TEST(PartyScreenTest, CharacterTabShowsNameHitPointsAndAttributes) {
     fixture.characters[1].attributes = Attributes(2);
     fixture.characters[1].attributes.set(Attribute::kStrength, 6);
     fixture.characters[1].attributes.set(Attribute::kWillpower, 10);
-    press(fixture.screen, center(fixture.screen.tab_rect(PartyScreen::character_tab(1), kPicture)));
+    press(fixture.screen, center(fixture.screen.tab_rect(PartyTabs::character_tab(1), kPicture)));
     const std::vector<std::string> lines = fixture.screen.details_lines();
     EXPECT_EQ(lines,
               (std::vector<std::string>{"Agatha Coffinwright", "", "HP: 37 / 100", "", "Strength (STR):      6",
                                         "Dexterity (DEX):     2", "Endurance (END):     2", "Intelligence (INT):  2",
                                         "Personality (PER):   2", "Willpower (WIL):    10"}));
     // All lines fit, also with a name that takes two.
-    EXPECT_LE(static_cast<float>(lines.size() + 1) * kTextLineHeight, PartyScreen::kTabsHeight);
+    EXPECT_LE(static_cast<float>(lines.size() + 1) * kTextLineHeight, PartyTabs::kHeight);
 }
 
 TEST(PartyScreenTest, LargeAttributesStayAlignedOnOneLineEach) {
-    Fixture fixture(1, PartyScreen::character_tab(0));
+    Fixture fixture(1, PartyTabs::character_tab(0));
     fixture.characters[0].name = "Ada";
     fixture.characters[0].attributes.set(Attribute::kIntelligence, std::numeric_limits<int>::max());
     fixture.characters[0].attributes.set(Attribute::kWillpower, 1500);
@@ -266,7 +267,7 @@ TEST(PartyScreenTest, LongLinesAreWrappedToTheWidthOfTheTextAndIndentedInLists) 
     // The title, an empty line, the mana, an empty line, "Spells in effect:", and the item in more than one line.
     ASSERT_GT(lines.size(), 6u);
     for (const std::string& line : lines) {
-        EXPECT_LE(text_width(line, 1.0f), PartyScreen::kDetailsWidth) << line;
+        EXPECT_LE(text_width(line, 1.0f), PartyTabs::kContentWidth) << line;
     }
     EXPECT_TRUE(lines[5].starts_with("- A Very")) << lines[5];
     for (std::size_t i = 6; i < lines.size(); ++i) {
@@ -285,16 +286,16 @@ TEST(PartyScreenTest, PortraitsAreInTheirTabsAndGrayWhenDead) {
     for (std::size_t i = 0; i < portraits.size(); ++i) {
         EXPECT_EQ(portraits[i].character, i);
         EXPECT_EQ(portraits[i].gray, i == 2);
-        EXPECT_TRUE(inside(portraits[i].area, fixture.screen.tab_rect(PartyScreen::character_tab(i), kPicture)));
-        EXPECT_FLOAT_EQ(portraits[i].area.size.x, PartyScreen::kPortraitWidth * scale);
-        EXPECT_FLOAT_EQ(portraits[i].area.size.y, PartyScreen::kPortraitHeight * scale);
+        EXPECT_TRUE(inside(portraits[i].area, fixture.screen.tab_rect(PartyTabs::character_tab(i), kPicture)));
+        EXPECT_FLOAT_EQ(portraits[i].area.size.x, PartyTabs::kPortraitWidth * scale);
+        EXPECT_FLOAT_EQ(portraits[i].area.size.y, PartyTabs::kPortraitHeight * scale);
     }
 }
 
 TEST(PartyScreenTest, PortraitsAreLargerThanInTheHud) {
-    EXPECT_GT(PartyScreen::kPortraitWidth, kHudPortraitWidth);
-    EXPECT_GT(PartyScreen::kPortraitHeight, kHudPortraitHeight);
-    EXPECT_FLOAT_EQ(PartyScreen::kPortraitWidth / PartyScreen::kPortraitHeight, kHudPortraitWidth / kHudPortraitHeight);
+    EXPECT_GT(PartyTabs::kPortraitWidth, kHudPortraitWidth);
+    EXPECT_GT(PartyTabs::kPortraitHeight, kHudPortraitHeight);
+    EXPECT_FLOAT_EQ(PartyTabs::kPortraitWidth / PartyTabs::kPortraitHeight, kHudPortraitWidth / kHudPortraitHeight);
 }
 
 TEST(PartyScreenTest, TabsOfLargePartiesFitWithoutOverlapping) {
@@ -326,6 +327,11 @@ TEST(PartyScreenTest, ScreenStackPassesPortraitsToItsLayer) {
     const std::vector<ScreenLayer> layers = screens.build_layers(kPicture);
     ASSERT_EQ(layers.size(), 1u);
     EXPECT_EQ(layers[0].portraits.size(), 2u);
+}
+
+TEST(PartyScreenTest, InventoryKeyAsksForTheInventory) {
+    Fixture fixture;
+    EXPECT_EQ(fixture.screen.handle(NavKey::kInventory, kPicture), UiCommand::kShowInventory);
 }
 
 }  // namespace

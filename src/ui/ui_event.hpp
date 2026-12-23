@@ -21,7 +21,7 @@ enum class NavKey : std::uint8_t {
     kRight,      ///< Moves right in a grid (Right).
     kConfirm,    ///< Activates the control with the focus (Enter or Space).
     kCancel,     ///< Leaves the screen, if it can be left (Escape).
-    kInventory,  ///< The key that opens the party's inventory (I), which also closes it.
+    kInventory,  ///< The key that opens the inventory (I), which also closes it.
     kTakeAll,    ///< Takes all items of a container (T).
     kSpellbook,  ///< The key that opens the party's spellbook (C), which also closes it.
     kParty,      ///< The key that opens the party screen (P), which also closes it.
@@ -29,9 +29,10 @@ enum class NavKey : std::uint8_t {
 
 /// What the pointer (the mouse) did.
 enum class PointerAction : std::uint8_t {
-    kMove,     ///< It moved.
-    kPress,    ///< The main button (the left mouse button) went down.
-    kRelease,  ///< The main button went up.
+    kMove,            ///< It moved.
+    kPress,           ///< The main button (the left mouse button) went down.
+    kRelease,         ///< The main button went up.
+    kSecondaryPress,  ///< The secondary button (the right mouse button) went down.
 };
 
 /// An action of the pointer.

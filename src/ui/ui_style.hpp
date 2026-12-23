@@ -41,6 +41,9 @@ inline constexpr glm::vec4 kUiBlackColor{0.0f, 0.0f, 0.0f, 1.0f};
 /// so thin lines and strokes of the font may vanish: the game isn't meant for such small pictures.
 float ui_scale(const PixelSize& picture);
 
+/// Rounds `pixels` down to whole interface pixels of `scale`, so that the blocky font is drawn evenly.
+float floor_to_scale(float pixels, float scale);
+
 /// Adds a small button of a dialog or a panel to `mesh`: `rect` with `label` in its middle, lighter and with a border
 /// if the pointer is over it (`hovered`). If it isn't `enabled`, its label is gray, and it doesn't change under the
 /// pointer.

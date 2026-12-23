@@ -86,13 +86,17 @@ struct FailureRequest {
 /// Which inventory the `open` command or the inventory key (I) asks the main loop to show, see ConsoleState::inventory.
 struct InventoryRequest {
     // Without the initializers, GCC warns about requests that leave them out, such as `{.drop = true}`.
-    /// The chest of World::chests() whose items to show next to the party's, or nothing for the party's alone.
+    /// The chest of World::chests() whose items to show next to the party's, or nothing for the inventory with
+    /// tabs.
     std::optional<std::size_t> chest = std::nullopt;  // NOLINT(readability-redundant-member-init)
     /// The pile of Game::item_piles() whose items to show next to the party's, unless `chest` is given.
     std::optional<std::size_t> pile = std::nullopt;  // NOLINT(readability-redundant-member-init)
     /// Whether to show the items of the pile that the party drops items into, see Game::drop_pile(), next to the
     /// party's, as the Drop items button does, unless `chest` or `pile` is given.
     bool drop = false;
+    /// The tab to select without `chest`, `pile` and `drop`, see PartyTabs::selection(): the Party tab by default. With
+    /// `drop`, whose items to drop, the party's or the character's of that tab, which are shown instead of the party's.
+    std::size_t tab = 0;
 
     bool operator==(const InventoryRequest&) const = default;
 };

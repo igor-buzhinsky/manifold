@@ -28,7 +28,8 @@ Done so far (v0.1 to v0.5):
 - **Monsters**: skeletons and zombies, drawn as sprites rendered from 3D models, stand across each level, in groups in
   room levels, and wake when they hear or see the party. Then they chase it along navigation meshes, surround it
   and attack it.
-- **Items**: chests in levels hold gems, which the party takes into its shared inventory and can drop on the floor.
+- **Items**: chests in levels hold gems, which the party takes into its shared inventory, gives to its characters, who
+  each have an inventory of their own, and can drop on the floor.
 - **Spells**, cast from a spellbook: Candlelight (a light around the party), Levitate, Waterbreathing and Mass Heal,
   and Burning Hands, which hurts monsters.
 - **Saving**: the game saves itself at the start of each level, every 10 seconds and when it quits, and can go back

@@ -149,6 +149,8 @@ Game::Game(const GameConfig& config, Level level, std::uint64_t seed)
       level_start_party_(party_),
       magic_(PartyMagic::fresh(config.magic)),
       level_start_magic_(magic_),
+      character_inventories_(party_.size()),
+      level_start_character_inventories_(party_.size()),
       chest_inventories_(level_chest_inventories(level_)),
       doors_(level_.world.doors().size()),
       monster_config_(config.monsters),
@@ -272,6 +274,7 @@ void Game::new_game(std::uint64_t seed, std::optional<LayoutKind> layout) {
     party_ = make_new_party(seed);
     magic_ = PartyMagic::fresh(magic_config_);
     inventory_ = Inventory{};
+    character_inventories_.assign(party_.size(), Inventory{});
     start_level(std::move(level), std::move(monsters), seed, 0, layout);
 }
 
@@ -304,6 +307,29 @@ std::vector<SavedItemStack> saved_stacks(const ItemCatalog& catalog, const Inven
     return stacks;
 }
 
+/// The inventories of `stacks`, one for each of `characters` characters, see items_of_stacks(). Those that `stacks`
+/// lacks are empty.
+std::vector<Inventory> items_of_characters(const ItemCatalog& catalog,
+                                           const std::vector<std::vector<SavedItemStack>>& stacks,
+                                           std::size_t characters) {
+    std::vector<Inventory> inventories(characters);
+    for (std::size_t i = 0; i < std::min(characters, stacks.size()); ++i) {
+        inventories[i] = items_of_stacks(catalog, stacks[i], "a character");
+    }
+    return inventories;
+}
+
+/// The stacks of each of `inventories` for a save, see SavedGame::character_inventories.
+std::vector<std::vector<SavedItemStack>> saved_inventories(const ItemCatalog& catalog,
+                                                           std::span<const Inventory> inventories) {
+    std::vector<std::vector<SavedItemStack>> saved;
+    saved.reserve(inventories.size());
+    for (const Inventory& inventory : inventories) {
+        saved.push_back(saved_stacks(catalog, inventory));
+    }
+    return saved;
+}
+
 /// `magic` with its spells cut to their durations of `config`, which the data files may have shortened since a save was
 /// made.
 PartyMagic cut_spells(PartyMagic magic, const MagicConfig& config) {
@@ -333,11 +359,16 @@ void Game::load(const SavedGame& save) {
         monsters = std::make_unique<Monsters>(level.world, monster_config_, std::span<const MonsterSpawn>());
     }
     Inventory start_inventory = items_of_stacks(level_config_.items, save.inventory, "the party");
+    std::vector<Inventory> start_character_inventories =
+        items_of_characters(level_config_.items, save.character_inventories, save.party.size());
     Inventory progress_inventory;
+    std::vector<Inventory> progress_character_inventories;
     std::vector<Inventory> chest_inventories;
     ItemPiles piles;
     if (save.progress) {
         progress_inventory = items_of_stacks(level_config_.items, save.progress->inventory, "the party");
+        progress_character_inventories =
+            items_of_characters(level_config_.items, save.progress->character_inventories, save.progress->party.size());
         for (const std::vector<SavedItemStack>& chest : save.progress->chests) {
             chest_inventories.push_back(items_of_stacks(level_config_.items, chest, "a chest"));
         }
@@ -352,6 +383,7 @@ void Game::load(const SavedGame& save) {
     party_ = save.party;
     magic_ = cut_spells(save.magic, magic_config_);
     inventory_ = std::move(start_inventory);
+    character_inventories_ = std::move(start_character_inventories);
     start_level(std::move(level), std::move(monsters), save.seed, save.level_number, save.layout);
     if (!save.progress) {
         return;
@@ -361,6 +393,7 @@ void Game::load(const SavedGame& save) {
     party_ = progress.party;
     magic_ = cut_spells(progress.magic, magic_config_);
     inventory_ = std::move(progress_inventory);
+    character_inventories_ = std::move(progress_character_inventories);
     chest_inventories_ = std::move(chest_inventories);
     item_piles_ = std::move(piles);
     doors_ = progress.doors;
@@ -436,7 +469,8 @@ SavedGame Game::level_start_save() const {
             .time = level_start_time_,
             .party = level_start_party_,
             .magic = level_start_magic_,
-            .inventory = saved_stacks(level_config_.items, level_start_inventory_)};
+            .inventory = saved_stacks(level_config_.items, level_start_inventory_),
+            .character_inventories = saved_inventories(level_config_.items, level_start_character_inventories_)};
 }
 
 SavedGame Game::progress_save() const {
@@ -445,6 +479,7 @@ SavedGame Game::progress_save() const {
                            .party = party_,
                            .magic = magic_,
                            .inventory = saved_stacks(level_config_.items, inventory_),
+                           .character_inventories = saved_inventories(level_config_.items, character_inventories_),
                            .player = {.position = player_.position(),
                                       .yaw = player_.yaw(),
                                       .pitch = player_.pitch(),
@@ -493,6 +528,7 @@ void Game::start_level(Level level, std::unique_ptr<Monsters> monsters, std::uin
     level_start_party_ = party_;
     level_start_magic_ = magic_;
     level_start_inventory_ = inventory_;
+    level_start_character_inventories_ = character_inventories_;
     chest_inventories_ = level_chest_inventories(level_);
     item_piles_.clear();
     pile_activations_.clear();

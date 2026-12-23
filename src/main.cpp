@@ -84,6 +84,7 @@
 #include "ui/overlay_mesh.hpp"
 #include "ui/party_hud.hpp"
 #include "ui/party_screen.hpp"
+#include "ui/party_tabs.hpp"
 #include "ui/screen.hpp"
 #include "ui/screen_stack.hpp"
 #include "ui/spell_hud.hpp"
@@ -989,7 +990,7 @@ private:
 constexpr SDL_Scancode kConsoleKey = SDL_SCANCODE_GRAVE;
 /// The key that shows and hides the debug overlay.
 constexpr SDL_Keycode kDebugOverlayKey = SDLK_F3;
-/// The key that opens and closes the party's inventory. Like the movement keys, it is the key at the place of I on US
+/// The key that opens and closes the inventory. Like the movement keys, it is the key at the place of I on US
 /// keyboards.
 constexpr SDL_Scancode kInventoryKey = SDL_SCANCODE_I;
 /// The key that takes all items of an open chest, at the place of T on US keyboards.
@@ -1196,7 +1197,7 @@ void handle_screen_key(const SDL_KeyboardEvent& key, Ui& ui) {
 /// Handles a key press: the console key; Escape, which closes the console, leaves the screen on top, or asks `state`
 /// for the game menu; the keys of the console window while it is open; those of the screen on top while one is open,
 /// or the text typed into it; and otherwise the load key, which asks `state` to load the game, the inventory key, which
-/// asks `state` to show the party's inventory, the spellbook key, which asks `state` to show the party's spellbook, the
+/// asks `state` to show the inventory, the spellbook key, which asks `state` to show the party's spellbook, the
 /// party key, which asks `state` to show the party screen, and the mouse look key, which turns `ui.mouse_look` on or
 /// off.
 void handle_key_down(const SDL_KeyboardEvent& key, manifold::ConsoleWindow& console_window,
@@ -1233,7 +1234,7 @@ void handle_key_down(const SDL_KeyboardEvent& key, manifold::ConsoleWindow& cons
     } else if (key.scancode == kSpellbookKey) {
         state.spellbook = true;
     } else if (key.scancode == kPartyKey) {
-        state.party_screen = manifold::PartyScreen::kPartyTab;
+        state.party_screen = manifold::PartyTabs::kPartyTab;
     }
 }
 
@@ -1250,9 +1251,33 @@ glm::vec2 picture_point(const glm::vec2& point, const manifold::Window& window, 
     return manifold::pixel_center(manifold::window_to_viewport(point, window.size(), framebuffer, viewport));
 }
 
+/// A motion of the mouse, or a press or release of the left button or a press of the right one, as an event for a
+/// screen, with its position in the window. Nothing for other events.
+std::optional<manifold::PointerEvent> pointer_event(const SDL_Event& event) {
+    if (event.type == SDL_EVENT_MOUSE_MOTION) {
+        return manifold::PointerEvent{.action = manifold::PointerAction::kMove,
+                                      .position = {event.motion.x, event.motion.y}};
+    }
+    if (event.type != SDL_EVENT_MOUSE_BUTTON_DOWN && event.type != SDL_EVENT_MOUSE_BUTTON_UP) {
+        return std::nullopt;
+    }
+    const bool down = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+    if (event.button.button == SDL_BUTTON_LEFT) {
+        return manifold::PointerEvent{
+            .action = down ? manifold::PointerAction::kPress : manifold::PointerAction::kRelease,
+            .position = {event.button.x, event.button.y},
+            .clicks = event.button.clicks};
+    }
+    if (event.button.button == SDL_BUTTON_RIGHT && down) {
+        return manifold::PointerEvent{.action = manifold::PointerAction::kSecondaryPress,
+                                      .position = {event.button.x, event.button.y}};
+    }
+    return std::nullopt;
+}
+
 /// Passes a mouse event to the screen on top as a pointer event, in pixels of the picture, if it is a motion or the
-/// left button and a screen is open, or as a scroll event if it is a turn of the wheel. Without a screen, a press of
-/// the left button over the picture is kept in `ui.game_click`, to activate what is there, unless it is on the
+/// left or right button and a screen is open, or as a scroll event if it is a turn of the wheel. Without a screen, a
+/// press of the left button over the picture is kept in `ui.game_click`, to activate what is there, unless it is on the
 /// portraits of the party, the spells in effect or the bar of mana, see manifold::party_hud_contains() and
 /// manifold::spell_hud_contains(). While mouse look is active, motion is added to `ui.mouse_motion` instead, and a
 /// press is kept in `ui.center_click`.
@@ -1286,18 +1311,7 @@ void handle_mouse_event(const SDL_Event& event, const manifold::Window& window, 
                                   .position = picture_point({event.wheel.mouse_x, event.wheel.mouse_y}, window, ui)});
         return;
     }
-    std::optional<manifold::PointerEvent> pointer;
-    if (event.type == SDL_EVENT_MOUSE_MOTION) {
-        pointer = manifold::PointerEvent{.action = manifold::PointerAction::kMove,
-                                         .position = {event.motion.x, event.motion.y}};
-    } else if ((event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP) &&
-               event.button.button == SDL_BUTTON_LEFT) {
-        pointer = manifold::PointerEvent{.action = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN
-                                                       ? manifold::PointerAction::kPress
-                                                       : manifold::PointerAction::kRelease,
-                                         .position = {event.button.x, event.button.y},
-                                         .clicks = event.button.clicks};
-    }
+    std::optional<manifold::PointerEvent> pointer = pointer_event(event);
     if (!pointer) {
         return;
     }
@@ -1912,12 +1926,23 @@ void open_inventory(const manifold::InventoryRequest& request, Ui& ui, manifold:
             manifold::log_warning("The level has no pile {}", *pile);
             return;
         }
+        // Only a drop can be from a character's items: a pile that is opened gives its items to the party.
+        if (request.drop && !request.pile && request.tab != manifold::PartyTabs::kPartyTab) {
+            const std::size_t character = request.tab - 1;
+            ui.screens.push(std::make_unique<manifold::InventoryScreen>(
+                game.items(), game.character_inventory(character), game.pile_inventory(*pile), kPileTitle,
+                game.party()[character].name));
+            return;
+        }
         ui.screens.push(std::make_unique<manifold::InventoryScreen>(game.items(), game.inventory(),
                                                                     game.pile_inventory(*pile), kPileTitle));
         return;
     }
     if (!request.chest) {
-        ui.screens.push(std::make_unique<manifold::InventoryScreen>(game.items(), game.inventory(), game.can_drop()));
+        ui.screens.push(std::make_unique<manifold::InventoryScreen>(
+            game.items(), game.inventory(), [&game] { return game.party(); },
+            [&game](std::size_t character) -> manifold::Inventory& { return game.character_inventory(character); },
+            game.can_drop(), request.tab));
         return;
     }
     if (*request.chest >= game.world().chests().size()) {
@@ -1942,6 +1967,17 @@ void follow_objects(manifold::Game& game, Ui& ui, ObjectSounds& sounds, manifold
     } else if (!chests.empty()) {
         open_inventory({.chest = chests.back()}, ui, game);
     }
+}
+
+/// The tab that is selected on the screen on top if it is the inventory or the party screen, see manifold::PartyTabs,
+/// or else the Party tab.
+std::size_t selected_tab(const manifold::ScreenStack& screens) {
+    if (const auto* party = dynamic_cast<const manifold::PartyScreen*>(screens.top())) {
+        return party->selection();
+    }
+    const auto* inventory = dynamic_cast<const manifold::InventoryScreen*>(screens.top());
+    return inventory != nullptr && inventory->tabs() != nullptr ? inventory->tabs()->selection()
+                                                                : manifold::PartyTabs::kPartyTab;
 }
 
 /// Does what a screen of the interface asked for. Loading or starting a new game closes all screens, unless it fails,
@@ -1976,8 +2012,17 @@ void apply_ui_command(manifold::UiCommand command, manifold::ScreenStack& screen
             screens.push(manifold::make_quick_help_screen());
             break;
         case manifold::UiCommand::kDropItems:
-            // Opened at the end of apply_requests(), as the `open drop` command asks, instead of the party's inventory.
-            state.inventory = manifold::InventoryRequest{.drop = true};
+            // Opened at the end of apply_requests(), as the `open drop` command asks, instead of the inventory.
+            state.inventory = manifold::InventoryRequest{.drop = true, .tab = selected_tab(screens)};
+            break;
+        case manifold::UiCommand::kShowParty:
+            // Also opened at the end of apply_requests(), as the `open party` command asks, and the inventory below.
+            state.party_screen = selected_tab(screens);
+            screens.pop();
+            break;
+        case manifold::UiCommand::kShowInventory:
+            state.inventory = manifold::InventoryRequest{.tab = selected_tab(screens)};
+            screens.pop();
             break;
     }
 }

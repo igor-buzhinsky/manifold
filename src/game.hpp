@@ -512,10 +512,17 @@ public:
     const MagicConfig& magic_config() const { return magic_config_; }
     /// All kinds of items, which the inventories refer to, see LevelConfig::items.
     const ItemCatalog& items() const { return level_config_.items; }
-    /// The items that the party carries, which all its characters share. It has no limit of weight. It is kept from
-    /// level to level, and saved.
+    /// The items that the party carries, which all its characters share, next to those of each character, see
+    /// character_inventories(). It has no limit of weight. It is kept from level to level, and saved.
     const Inventory& inventory() const { return inventory_; }
     Inventory& inventory() { return inventory_; }
+    /// The items that each character of party() carries, in the same order. Without a limit of weight, kept and saved
+    /// as inventory(). A dead character keeps them.
+    std::span<const Inventory> character_inventories() const { return character_inventories_; }
+    /// The items of character `index` of party(). The reference stays valid until another level or game starts.
+    ///
+    /// \throws std::out_of_range if there is no such character.
+    Inventory& character_inventory(std::size_t index) { return character_inventories_.at(index); }
     /// What each chest of World::chests() holds, in the same order. At the start of a level, what the chest holds then,
     /// see Chest::items; the party can take items out and put items in. Saved by progress_save(), while a level that
     /// starts again from its start has its chests full again.
@@ -824,11 +831,14 @@ private:
     Level level_;
     Player player_;
     std::vector<Character> party_;
-    std::vector<Character> level_start_party_;    ///< The party when the level started, see level_start_save().
-    PartyMagic magic_;                            ///< See magic().
-    PartyMagic level_start_magic_;                ///< The party's magic when the level started, see level_start_save().
-    Inventory inventory_;                         ///< See inventory().
-    Inventory level_start_inventory_;             ///< The party's items when the level started, see level_start_save().
+    std::vector<Character> level_start_party_;  ///< The party when the level started, see level_start_save().
+    PartyMagic magic_;                          ///< See magic().
+    PartyMagic level_start_magic_;              ///< The party's magic when the level started, see level_start_save().
+    Inventory inventory_;                       ///< See inventory().
+    Inventory level_start_inventory_;           ///< The party's items when the level started, see level_start_save().
+    std::vector<Inventory> character_inventories_;  ///< See character_inventories(), as many as `party_`.
+    /// The characters' items when the level started, see level_start_save().
+    std::vector<Inventory> level_start_character_inventories_;
     std::vector<Inventory> chest_inventories_;    ///< See chest_inventories().
     ItemPiles item_piles_;                        ///< See item_piles().
     std::vector<DoorState> doors_;                ///< The state of each door of the level.

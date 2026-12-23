@@ -411,6 +411,24 @@ SavedMonster parse_monster(const nlohmann::json& object) {
     return monster;
 }
 
+/// Reads the items of the characters of a save or its progress, `object`, see SavedGame::character_inventories.
+///
+/// \param characters How many characters the party has.
+/// \throws std::runtime_error if the field is missing or wrong, or has another number of inventories.
+std::vector<std::vector<SavedItemStack>> parse_character_inventories(const nlohmann::json& object,
+                                                                     std::size_t characters) {
+    const nlohmann::json& array = field(object, "character_inventories");
+    if (!array.is_array() || array.size() != characters) {
+        throw_invalid("character_inventories", array, "an array with an inventory for each character");
+    }
+    std::vector<std::vector<SavedItemStack>> inventories;
+    inventories.reserve(characters);
+    for (const nlohmann::json& inventory : array) {
+        inventories.push_back(parse_item_stacks(inventory, "character_inventories"));
+    }
+    return inventories;
+}
+
 /// Reads the progress of a save made in the middle of a level.
 ///
 /// \param level_time The game time at the start of the level, which the progress can't be before.
@@ -428,6 +446,7 @@ LevelProgress parse_progress(const nlohmann::json& object, double level_time) {
     progress.party = parse_party(object);
     progress.magic = parse_magic(object);
     progress.inventory = parse_item_stacks(field(object, "inventory"), "inventory");
+    progress.character_inventories = parse_character_inventories(object, progress.party.size());
     progress.player = parse_player(field(object, "player"));
     const nlohmann::json& doors = field(object, "doors");
     if (!doors.is_array()) {
@@ -471,7 +490,8 @@ LevelProgress parse_progress(const nlohmann::json& object, double level_time) {
 
 /// Writes a party, its magic and its items into `json`, as save_to_json() does, for a save or its progress.
 void add_party(nlohmann::ordered_json& json, const std::vector<Character>& characters, const PartyMagic& magic,
-               const std::vector<SavedItemStack>& inventory) {
+               const std::vector<SavedItemStack>& inventory,
+               const std::vector<std::vector<SavedItemStack>>& character_inventories) {
     nlohmann::ordered_json party = nlohmann::ordered_json::array();
     for (const Character& character : characters) {
         nlohmann::ordered_json portrait = nullptr;
@@ -506,12 +526,17 @@ void add_party(nlohmann::ordered_json& json, const std::vector<Character>& chara
     }
     json["spells"] = std::move(spells);
     json["inventory"] = item_stacks_to_json(inventory);
+    nlohmann::ordered_json inventories = nlohmann::ordered_json::array();
+    for (const std::vector<SavedItemStack>& stacks : character_inventories) {
+        inventories.push_back(item_stacks_to_json(stacks));
+    }
+    json["character_inventories"] = std::move(inventories);
 }
 
 /// The progress of a save as JSON, see save_to_json().
 nlohmann::ordered_json progress_to_json(const LevelProgress& progress) {
     nlohmann::ordered_json json = {{"time", progress.time}};
-    add_party(json, progress.party, progress.magic, progress.inventory);
+    add_party(json, progress.party, progress.magic, progress.inventory, progress.character_inventories);
     const SavedPlayer& player = progress.player;
     json["player"] = {
         {"position", {player.position.x, player.position.y, player.position.z}},
@@ -575,7 +600,7 @@ std::string save_to_json(const SavedGame& save) {
         {"level_number", save.level_number},
         {"time", save.time},
     };
-    add_party(json, save.party, save.magic, save.inventory);
+    add_party(json, save.party, save.magic, save.inventory, save.character_inventories);
     if (save.layout) {
         json["layout"] = std::string(layout_name(*save.layout));
     }
@@ -626,6 +651,7 @@ SavedGame parse_saved_game(std::string_view json) {
     save.magic = parse_magic(object);
 
     save.inventory = parse_item_stacks(field(object, "inventory"), "inventory");
+    save.character_inventories = parse_character_inventories(object, save.party.size());
 
     if (const auto layout = object.find("layout"); layout != object.end()) {
         if (layout->is_string()) {

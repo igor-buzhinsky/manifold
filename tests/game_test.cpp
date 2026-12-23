@@ -876,6 +876,11 @@ TEST(GameTest, NextLevelChoosesLayoutAtRandomAndFollowsSeeds) {
 /// The characters of the game's party.
 std::vector<Character> party_of(const Game& game) { return {game.party().begin(), game.party().end()}; }
 
+/// The items of the characters of `game` in a save, if they have none.
+std::vector<std::vector<SavedItemStack>> no_items(const Game& game) {
+    return std::vector<std::vector<SavedItemStack>>(game.party().size());
+}
+
 TEST(GameTest, LevelStartSaveIsTheStartOfTheLevel) {
     Game game(make_config(), 3, LayoutKind::kDebug);
     const std::vector<Character> start_party = party_of(game);
@@ -886,7 +891,8 @@ TEST(GameTest, LevelStartSaveIsTheStartOfTheLevel) {
                                                   .layout = LayoutKind::kDebug,
                                                   .time = 0.0,
                                                   .party = start_party,
-                                                  .magic = {}}));
+                                                  .magic = {},
+                                                  .character_inventories = no_items(game)}));
     game.next_level();
     const std::vector<Character> second_party = party_of(game);
     EXPECT_EQ(second_party[1].hp, 40);
@@ -898,7 +904,8 @@ TEST(GameTest, LevelStartSaveIsTheStartOfTheLevel) {
                                                   .layout = std::nullopt,
                                                   .time = 0.5,
                                                   .party = second_party,
-                                                  .magic = {}}));
+                                                  .magic = {},
+                                                  .character_inventories = no_items(game)}));
 }
 
 TEST(GameTest, RestartingTheLevelUndoesRenaming) {
@@ -968,7 +975,8 @@ TEST(GameTest, NewGameStartsAgainFromTheFirstLevel) {
                                                   .layout = LayoutKind::kDebug,
                                                   .time = 0.0,
                                                   .party = party_of(fresh),
-                                                  .magic = {}}));
+                                                  .magic = {},
+                                                  .character_inventories = no_items(game)}));
     EXPECT_EQ(game.time(), 0.0);
     EXPECT_EQ(game.level_starts(), starts + 1);
     EXPECT_EQ(game.player().position(), game.level().player_start);
@@ -1007,6 +1015,7 @@ Game make_changed_game() {
     game.chest_inventory(0).add(kCrown);
     move_stack(game.chest_inventory(0), game.chest_inventory(0).size() - 1, game.inventory());
     game.chest_inventory(1).add(kPebble);
+    game.character_inventory(1).add(kGoldBar, 2);
     return game;
 }
 
@@ -1019,6 +1028,9 @@ TEST(GameTest, ProgressSaveIsTheLevelStartWithTheGameAsItIs) {
     EXPECT_EQ(progress.party, party_of(game));
     EXPECT_EQ(progress.magic, game.magic());
     EXPECT_EQ(progress.inventory, (std::vector<SavedItemStack>{{.key = "crown", .count = 1}}));
+    ASSERT_EQ(progress.character_inventories.size(), game.party().size());
+    EXPECT_TRUE(progress.character_inventories[0].empty());
+    EXPECT_EQ(progress.character_inventories[1], (std::vector<SavedItemStack>{{.key = "gold_bar", .count = 2}}));
     EXPECT_EQ(progress.player.position, game.player().position());
     EXPECT_EQ(progress.player.yaw, game.player().yaw());
     EXPECT_EQ(progress.player.pitch, game.player().pitch());
@@ -1055,6 +1067,7 @@ TEST(GameTest, LoadingAProgressSavePutsTheLevelAsItWasAndItGoesOnTheSame) {
     EXPECT_EQ(party_of(loaded), party_of(game));
     EXPECT_EQ(loaded.magic(), game.magic());
     EXPECT_EQ(loaded.inventory(), game.inventory());
+    EXPECT_TRUE(std::ranges::equal(loaded.character_inventories(), game.character_inventories()));
     EXPECT_TRUE(std::ranges::equal(loaded.chest_inventories(), game.chest_inventories()));
     EXPECT_TRUE(std::ranges::equal(loaded.doors(), game.doors()));
     EXPECT_EQ(loaded.player().position(), game.player().position());
@@ -1792,6 +1805,26 @@ TEST(GameTest, ItemsAreSavedAtTheStartOfTheLevelAndANewGameHasNone) {
     EXPECT_EQ(loaded.inventory(), Inventory({kGoldBar}));
     loaded.new_game(7, LayoutKind::kDebug);
     EXPECT_TRUE(loaded.inventory().empty());
+}
+
+TEST(GameTest, ItemsOfCharactersAreKeptAndSavedAsThoseOfTheParty) {
+    GameConfig config = make_config();
+    config.level.items = make_test_items();
+    Game game(config, 3, LayoutKind::kDebug);
+    ASSERT_EQ(game.character_inventories().size(), game.party().size());
+    EXPECT_THROW(static_cast<void>(game.character_inventory(game.party().size())), std::out_of_range);
+    game.character_inventory(0).add(kGoldBar);
+    EXPECT_TRUE(game.level_start_save().character_inventories.at(0).empty());
+    game.next_level();
+    EXPECT_EQ(game.character_inventories()[0], Inventory({kGoldBar}));
+    game.character_inventory(0).add(kPebble);
+    const SavedGame save = game.level_start_save();
+    // Restart last level brings back what they had at its start.
+    game.load(save);
+    EXPECT_EQ(game.character_inventories()[0], Inventory({kGoldBar}));
+    game.new_game(7, LayoutKind::kDebug);
+    ASSERT_EQ(game.character_inventories().size(), game.party().size());
+    EXPECT_TRUE(game.character_inventories()[0].empty());
 }
 
 TEST(GameTest, LoadingLeavesOutItemsThatAreUnknown) {

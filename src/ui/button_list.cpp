@@ -116,6 +116,8 @@ std::optional<std::size_t> ButtonList::handle(const UiEvent& event, const Placem
             }
             pressed_.reset();
             break;
+        case PointerAction::kSecondaryPress:
+            break;
     }
     return std::nullopt;
 }
