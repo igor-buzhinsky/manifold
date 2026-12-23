@@ -42,6 +42,8 @@ using CastsFree = std::function<bool()>;
 ///   costs, unless spells cost no mana. Only a press on the spell that the press before selected counts as the second
 ///   of a double click, as in the inventory, see InventoryScreen.
 /// - Up and Down move the selection, without wrapping around.
+/// - The inventory key (I) asks for the inventory instead (UiCommand::kShowInventory), and the party key (P) for the
+///   party screen (UiCommand::kShowParty).
 /// - Escape, the spellbook key (C) or the Exit button closes the screen (UiCommand::kResume).
 class SpellbookScreen : public Screen {
 public:

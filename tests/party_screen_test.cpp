@@ -132,7 +132,6 @@ TEST(PartyScreenTest, EscapePartyKeyAndExitButtonClose) {
     EXPECT_EQ(fixture.screen.handle(NavKey::kParty, kPicture), UiCommand::kResume);
     EXPECT_EQ(press(fixture.screen, center(PartyScreen::exit_button(kPicture))), UiCommand::kResume);
     EXPECT_EQ(fixture.screen.handle(NavKey::kConfirm, kPicture), std::nullopt);
-    EXPECT_EQ(fixture.screen.handle(NavKey::kSpellbook, kPicture), std::nullopt);
 }
 
 TEST(PartyScreenTest, RenameButtonRenamesTheSelectedCharacter) {
@@ -329,9 +328,10 @@ TEST(PartyScreenTest, ScreenStackPassesPortraitsToItsLayer) {
     EXPECT_EQ(layers[0].portraits.size(), 2u);
 }
 
-TEST(PartyScreenTest, InventoryKeyAsksForTheInventory) {
+TEST(PartyScreenTest, InventoryAndSpellbookKeysAskForTheirScreens) {
     Fixture fixture;
     EXPECT_EQ(fixture.screen.handle(NavKey::kInventory, kPicture), UiCommand::kShowInventory);
+    EXPECT_EQ(fixture.screen.handle(NavKey::kSpellbook, kPicture), UiCommand::kShowSpellbook);
 }
 
 }  // namespace

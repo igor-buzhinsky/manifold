@@ -2466,13 +2466,14 @@ Status: **ACCEPTED**. Done for v0.6.
 
 Decision: each character has an inventory of their own, without a limit of weight, next to the party's shared one. What
 is picked up from chests and bags still goes to the party. The inventory screen (I) has the same column of tabs as the
-party screen (P), in a panel of the same size, and the two keys switch between the screens and keep the tab. The Party
-tab shows the party's items in a grid of 12 columns; the tab of a character shows the character's items in 7 columns
-and, to the right of them, the party's in 4, which with the gap is as wide. Items move between the two grids as between
-a chest's and the party's. A right click on a tab moves the selected stack to the inventory of that tab. The Drop items
-button drops the items of the selected tab: on the screen it opens for a character, what is taken back out of the bag
-returns to the character, while a bag opened in the level gives its items to the party. Saves keep the characters' items
-as a list beside the party's inventory, one entry for each character.
+party screen (P), in a panel of the same size, and the two keys switch between the screens and keep the tab; C and the
+spellbook take part in this too, without tabs. The Party tab shows the party's items in a grid of 12 columns; the tab of
+a character shows the character's items in 7 columns and, to the right of them, the party's in 4, which with the gap is
+as wide. Items move between the two grids as between a chest's and the party's. A right click on a tab moves the
+selected stack to the inventory of that tab. The Drop items button drops the items of the selected tab: on the screen it
+opens for a character, what is taken back out of the bag returns to the character, while a bag opened in the level gives
+its items to the party. Saves keep the characters' items as a list beside the party's inventory, one entry for each
+character.
 
 Gains:
 

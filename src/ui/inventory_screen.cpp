@@ -354,7 +354,7 @@ std::vector<UiSound> InventoryScreen::take_sounds() { return std::exchange(sound
 
 std::optional<UiCommand> InventoryScreen::handle_split(const UiEvent& event, const PixelSize& picture) {
     if (const NavKey* key = std::get_if<NavKey>(&event);
-        key != nullptr && (*key == NavKey::kInventory || *key == NavKey::kParty)) {
+        key != nullptr && (*key == NavKey::kInventory || *key == NavKey::kParty || *key == NavKey::kSpellbook)) {
         return handle_key(*key);
     }
     if (!split_) {
@@ -383,7 +383,7 @@ std::optional<UiCommand> InventoryScreen::handle_key(NavKey key) {
         case NavKey::kParty:
             return tabs_ ? std::optional(UiCommand::kShowParty) : std::nullopt;
         case NavKey::kSpellbook:
-            break;
+            return tabs_ ? std::optional(UiCommand::kShowSpellbook) : std::nullopt;
         case NavKey::kTakeAll:
             take_all();
             break;

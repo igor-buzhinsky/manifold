@@ -668,9 +668,9 @@ Done:
 - **Inventories of characters** (see [DECISIONS.md](DECISIONS.md)): each character has an inventory of their own
   (`Game::character_inventories()`), next to the party's, which gets what is picked up. The inventory (I) has the tabs
   of the party screen (`PartyTabs`), and the tab of a character shows their items next to the party's. A right click on
-  a tab moves the selected stack there. The Drop items button drops the items of the selected tab. I and P switch
-  between the two screens and keep the tab. `inventory`, `give`, `open inventory` and `open drop` take the number of a
-  character. Saves keep the items (format version 9), which refuses older saves.
+  a tab moves the selected stack there. The Drop items button drops the items of the selected tab. I, P and C switch
+  between these two screens and the spellbook, and I and P keep the tab. `inventory`, `give`, `open inventory` and `open
+  drop` take the number of a character. Saves keep the items (format version 9), which refuses older saves.
 
 ## v0.7 — Better level logic and progressive difficulty
 

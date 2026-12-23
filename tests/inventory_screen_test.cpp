@@ -851,18 +851,21 @@ TEST(InventoryScreenTest, DropItemsButtonOfACharacterDependsOnTheCharactersItems
     EXPECT_EQ(fixture.party, Inventory({kPebble, kGoldBar}));
 }
 
-TEST(InventoryScreenTest, PartyKeyAsksForThePartyScreenOnlyWithTabs) {
+TEST(InventoryScreenTest, PartyAndSpellbookKeysAskForTheirScreensOnlyWithTabs) {
     Fixture fixture;
     fixture.party = make_inventory({{.item = kPebble, .count = 5}});
     InventoryScreen screen = fixture.tabbed();
     EXPECT_EQ(screen.handle(NavKey::kParty, kPicture), UiCommand::kShowParty);
+    EXPECT_EQ(screen.handle(NavKey::kSpellbook, kPicture), UiCommand::kShowSpellbook);
     // Also while the dialog is open.
     screen.handle(press(Fixture::cell_point(screen, 0, 0, fixture.party)), kPicture);
     screen.handle(secondary_press(tab_point(screen, PartyTabs::character_tab(1))), kPicture);
     ASSERT_NE(screen.split_dialog(), nullptr);
     EXPECT_EQ(screen.handle(NavKey::kParty, kPicture), UiCommand::kShowParty);
+    EXPECT_EQ(screen.handle(NavKey::kSpellbook, kPicture), UiCommand::kShowSpellbook);
     InventoryScreen chest(fixture.items, fixture.party, fixture.chest, "Wooden chest");
     EXPECT_EQ(chest.handle(NavKey::kParty, kPicture), std::nullopt);
+    EXPECT_EQ(chest.handle(NavKey::kSpellbook, kPicture), std::nullopt);
 }
 
 }  // namespace

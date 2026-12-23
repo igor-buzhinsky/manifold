@@ -53,7 +53,7 @@ using CharacterInventory = std::function<Inventory&(std::size_t character)>;
 ///   the selected stack tells so.
 /// - A move of a stack of more than one item to another inventory, by any of these, first opens an ItemSplitDialog over
 ///   the screen, which asks how many of them to move, all by default. Within one inventory, stacks can't be split.
-///   While it is open, it gets all events but I, which closes the screen, and P. If only some of the items move, by a
+///   While it is open, it gets all events but I, which closes the screen, P and C. If only some of the items move, by a
 ///   double click, Enter or the secondary button, the rest stays selected.
 /// - Arrow keys move the selection, also from one grid to the other at their edges.
 /// - The Take all button, or T, moves all items of the container to the owner.
@@ -61,7 +61,8 @@ using CharacterInventory = std::function<Inventory&(std::size_t character)>;
 /// - The Drop items button, only with tabs, asks for the items of the pile on the floor that items are dropped into
 ///   (UiCommand::kDropItems), next to those of the selected tab, the party's or the character's. It is grayed out
 ///   without items there, or while the party can't drop them, see Game::drop_point().
-/// - P, only with tabs, asks for the party screen with the same tab selected (UiCommand::kShowParty).
+/// - P, only with tabs, asks for the party screen with the same tab selected (UiCommand::kShowParty), and C for
+///   the spellbook (UiCommand::kShowSpellbook).
 /// - Escape or I closes the screen (UiCommand::kResume).
 ///
 /// Each move of items to another inventory, by any of these, asks for UiSound::kItemMove, see take_sounds(), and so

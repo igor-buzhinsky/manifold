@@ -189,7 +189,8 @@ On the party screen:
 - A click on a tab, or Up and Down, selects it.
 - The Rename character button, left of the Exit button, opens a dialog to type a new name for the character of the
   selected tab. It is gray for the Party tab.
-- I shows the inventory instead, with the same tab selected, see [Inventory](#inventory).
+- I shows the inventory instead, with the same tab selected, see [Inventory](#inventory), and C the spellbook, see
+  [Spells](#spells).
 - Escape, P or the Exit button closes the party screen.
 
 The dialog starts with the character's name. A name has at most 24 characters, of those on a US keyboard, since the font
@@ -225,6 +226,7 @@ are the party's mana, rounded down to whole points, and the Cast and Exit button
 - A click on a spell, or Up and Down, selects it.
 - A double click on a spell, Enter or Space, or the Cast button casts the selected spell and closes the spellbook. The
   Cast button is greyed out, and nothing is cast, while the party has less mana than the spell costs.
+- I shows the inventory instead, and P the party screen, both with the Party tab selected.
 - Escape, C or the Exit button closes the spellbook without casting.
 
 | Spell | Cost | Effect |
@@ -302,6 +304,7 @@ moves everything without asking.
 | T, or the Take all button | With a chest open: move all items of the chest (or the bag) to the other grid, in their order |
 | Drop items button | On the tabs: show the items of the selected tab, the party's or the character's, next to those of the bag on the floor that they would be dropped into, see above |
 | P | On the tabs: show the party screen instead, with the same tab selected |
+| C | On the tabs: show the spellbook instead |
 | Mouse wheel | Scroll the grid under the pointer. Each grid has an empty cell after its stacks, so that a stack can always be put there |
 | Escape or I | Close the inventory. While the dialog that asks how many items to move is open, Escape only closes the dialog |
 
