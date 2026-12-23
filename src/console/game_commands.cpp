@@ -30,7 +30,7 @@
 #include "render/shadow_map.hpp"
 #include "render/viewport.hpp"
 #include "save/saved_game.hpp"
-#include "ui/party_screen.hpp"
+#include "ui/party_tabs.hpp"
 #include "util/asset_mapping.hpp"
 #include "util/log.hpp"
 #include "world/chest.hpp"
@@ -861,15 +861,15 @@ std::size_t parse_pile(const std::string& text, const Game& game) {
     return static_cast<std::size_t>(index);
 }
 
-/// Parses the tab of the party screen that `open party` selects: the number of a character, or `party` for the Party
-/// tab, see PartyScreen::selection().
+/// Parses the tab that `open party`, `open inventory` and `open drop` select, see PartyTabs: the number of a character,
+/// or `party` for the Party tab, see PartyTabs::selection().
 ///
 /// \throws CommandError if the party has no such character.
 std::size_t parse_party_tab(const std::string& text, const Game& game) {
     if (text == "party") {
-        return PartyScreen::kPartyTab;
+        return PartyTabs::kPartyTab;
     }
-    return PartyScreen::character_tab(parse_character_argument(text, game));
+    return PartyTabs::character_tab(parse_character_argument(text, game));
 }
 
 /// Asks `state` for what the `open` command's `arguments` name: an inventory, the spellbook or the party screen.
@@ -879,14 +879,18 @@ void request_open(std::span<const std::string> arguments, const Game& game, Cons
                   const std::string& usage) {
     if (arguments.size() == 1 && arguments[0] == "inventory") {
         state.inventory = InventoryRequest{};
+    } else if (arguments.size() == 2 && arguments[0] == "inventory") {
+        state.inventory = InventoryRequest{.tab = parse_party_tab(arguments[1], game)};
     } else if (arguments.size() == 1 && arguments[0] == "spellbook") {
         state.spellbook = true;
     } else if (arguments.size() == 1 && arguments[0] == "party") {
-        state.party_screen = PartyScreen::kPartyTab;
+        state.party_screen = PartyTabs::kPartyTab;
     } else if (arguments.size() == 2 && arguments[0] == "party") {
         state.party_screen = parse_party_tab(arguments[1], game);
     } else if (arguments.size() == 1 && arguments[0] == "drop") {
         state.inventory = InventoryRequest{.drop = true};
+    } else if (arguments.size() == 2 && arguments[0] == "drop") {
+        state.inventory = InventoryRequest{.drop = true, .tab = parse_party_tab(arguments[1], game)};
     } else if (arguments.size() == 2 && arguments[0] == "chest") {
         state.inventory = InventoryRequest{.chest = parse_chest(arguments[1], game)};
     } else if (arguments.size() == 2 && arguments[0] == "pile") {
@@ -905,7 +909,66 @@ std::string item_count(long long count) { return std::format("{} item{}", count,
 /// "1 stack" or "N stacks".
 std::string stack_count(std::size_t count) { return std::format("{} stack{}", count, count == 1 ? "" : "s"); }
 
-/// Adds the commands that inspect and change items: items, inventory, give, chests and open.
+/// The character that argument `index` of a command names, see parse_character_argument(), or nothing, for the party,
+/// if there are fewer arguments.
+///
+/// \throws CommandError if there is no such character.
+std::optional<std::size_t> parse_carrier(std::span<const std::string> arguments, std::size_t index, const Game& game) {
+    if (index >= arguments.size()) {
+        return std::nullopt;
+    }
+    return parse_character_argument(arguments[index], game);
+}
+
+/// The name of `character` of the party for the log, or "The party" if nothing.
+std::string carrier_name(std::optional<std::size_t> character, const Game& game) {
+    return character ? game.party()[*character].name : "The party";
+}
+
+/// Adds the commands that list and change what the party and its characters carry: inventory and give.
+void add_inventory_commands(Console& console, Game& game) {
+    console.add("inventory", "inventory [N]",
+                "Lists the items of the party, or of character N, see party, with their total weight and value.",
+                [&game](std::span<const std::string> arguments) {
+                    if (!arguments.empty()) {
+                        expect_count(arguments, 1, "inventory [N]");
+                    }
+                    const std::optional<std::size_t> character = parse_carrier(arguments, 0, game);
+                    const Inventory& inventory =
+                        character ? game.character_inventories()[*character] : game.inventory();
+                    log_info("{} carries {} in {}, weight {}, value {}{}", carrier_name(character, game),
+                             item_count(inventory.item_count()), stack_count(inventory.size()),
+                             format_weight(inventory.weight(game.items())), inventory.value(game.items()),
+                             describe_items(inventory, game.items()));
+                });
+
+    const std::string give_usage = "give ITEM [COUNT [N]]";
+    console.add(
+        "give", give_usage,
+        "Gives the party, or character N, see party, COUNT items of the key ITEM, see items, by default one (a cheat).",
+        [&game, give_usage](std::span<const std::string> arguments) {
+            if (arguments.empty() || arguments.size() > 3) {
+                throw CommandError("usage: " + give_usage);
+            }
+            const std::optional<ItemId> item = game.items().find(arguments[0]);
+            if (!item) {
+                throw CommandError("no such item: " + arguments[0]);
+            }
+            const int count = arguments.size() >= 2 ? parse_int_argument(arguments[1]) : 1;
+            if (count < 1 || count > kMaxGiveCount) {
+                throw CommandError(std::format("count must be from 1 to {}: {}", kMaxGiveCount, arguments[1]));
+            }
+            const std::optional<std::size_t> character = parse_carrier(arguments, 2, game);
+            try {
+                (character ? game.character_inventory(*character) : game.inventory()).add(*item, count);
+            } catch (const std::overflow_error&) {
+                throw CommandError("the stack of that item can't take so many more");
+            }
+            log_info("{} gets {} x {}", carrier_name(character, game), count, game.items().at(*item).name);
+        });
+}
+
+/// Adds the commands that inspect and change items: items, chests and open.
 void add_item_commands(Console& console, CommandQueue& queue, Game& game, ConsoleState& state) {
     console.add("items", "items", "Lists all kinds of items: their keys, names, weights, values and chances.",
                 [&game](std::span<const std::string> arguments) {
@@ -917,37 +980,6 @@ void add_item_commands(Console& console, CommandQueue& queue, Game& game, Consol
                     }
                     log_info("{} kinds of items{}", game.items().items().size(), list);
                 });
-    console.add("inventory", "inventory", "Lists the party's items, with their total weight and value.",
-                [&game](std::span<const std::string> arguments) {
-                    expect_count(arguments, 0, "inventory");
-                    const Inventory& inventory = game.inventory();
-                    log_info("The party carries {} in {}, weight {}, value {}{}", item_count(inventory.item_count()),
-                             stack_count(inventory.size()), format_weight(inventory.weight(game.items())),
-                             inventory.value(game.items()), describe_items(inventory, game.items()));
-                });
-
-    const std::string give_usage = "give ITEM [COUNT]";
-    console.add("give", give_usage, "Gives the party COUNT items of the key ITEM, see items, by default one (a cheat).",
-                [&game, give_usage](std::span<const std::string> arguments) {
-                    if (arguments.size() != 1) {
-                        expect_count(arguments, 2, give_usage);
-                    }
-                    const std::optional<ItemId> item = game.items().find(arguments[0]);
-                    if (!item) {
-                        throw CommandError("no such item: " + arguments[0]);
-                    }
-                    const int count = arguments.size() == 2 ? parse_int_argument(arguments[1]) : 1;
-                    if (count < 1 || count > kMaxGiveCount) {
-                        throw CommandError(std::format("count must be from 1 to {}: {}", kMaxGiveCount, arguments[1]));
-                    }
-                    try {
-                        game.inventory().add(*item, count);
-                    } catch (const std::overflow_error&) {
-                        throw CommandError("the party's stack of that item can't take so many more");
-                    }
-                    log_info("The party gets {} x {}", count, game.items().at(*item).name);
-                });
-
     console.add("chests", "chests",
                 "Lists the chests of the level: what they are made of, where they stand, and their "
                 "items.",
@@ -967,13 +999,13 @@ void add_item_commands(Console& console, CommandQueue& queue, Game& game, Consol
                     log_info("{} chests{}", chests.size(), list);
                 });
 
-    const std::string open_usage = "open inventory|chest N|pile N|drop|spellbook|party [N|party]";
+    const std::string open_usage = "open inventory [N|party]|chest N|pile N|drop [N|party]|spellbook|party [N|party]";
     console.add(
         "open", open_usage,
-        "Shows the party's items, as I does, or those of chest N or pile N next to them, as activating it "
-        "does, or those of the pile that the party drops items into, as the Drop items button does, or the "
-        "party's spellbook, as C does, or the party screen, as P does, with the Party tab or the tab of character N "
-        "(from 0) selected.",
+        "Shows the inventory, as I does, or the items of chest N or pile N next to the party's, as activating it "
+        "does, or those of the pile that items are dropped into next to the party's or those of character N, as the "
+        "Drop items button does, or the party's spellbook, as C does, or the party screen, as P does. The inventory "
+        "and the party screen open with the Party tab or the tab of character N (from 0) selected.",
         [&game, &queue, &state, open_usage](std::span<const std::string> arguments) {
             request_open(arguments, game, state, open_usage);
             // As with `menu`, the main loop opens it at the start of the next frame.
@@ -1089,6 +1121,7 @@ void add_game_commands(Console& console, CommandQueue& queue, Game& game, Consol
     add_activate_command(console, game);
     add_party_commands(console, game);
     add_spell_commands(console, game);
+    add_inventory_commands(console, game);
     add_item_commands(console, queue, game, state);
     add_pile_commands(console, game);
     add_view_commands(console, queue, state);

@@ -22,7 +22,7 @@
 #include "render/camera.hpp"
 #include "save/saved_game.hpp"
 #include "test_items.hpp"
-#include "ui/party_screen.hpp"
+#include "ui/party_tabs.hpp"
 #include "util/log.hpp"
 #include "world/door.hpp"
 #include "world/monster.hpp"
@@ -647,10 +647,14 @@ TEST(GameCommandsTest, GiveAddsItemsToTheParty) {
     fixture.run("give pebble");
     fixture.run("give gold_bar 2");
     EXPECT_EQ(fixture.game.inventory(), Inventory({kPebble, kGoldBar, kGoldBar}));
-    for (const char* command :
-         {"give", "give unicorn", "give pebble 0", "give pebble 1000001", "give pebble x", "give pebble 1 2"}) {
+    for (const char* command : {"give", "give unicorn", "give pebble 0", "give pebble 1000001", "give pebble x",
+                                "give pebble 1 99", "give pebble 1 0 0"}) {
         fixture.expect_error(command);
     }
+    EXPECT_EQ(fixture.game.inventory().item_count(), 3);
+    // To a character.
+    fixture.run("give crown 2 1");
+    EXPECT_EQ(fixture.game.character_inventories()[1], Inventory({kCrown, kCrown}));
     EXPECT_EQ(fixture.game.inventory().item_count(), 3);
     // A large number takes no more room.
     fixture.run("give pebble 1000000");
@@ -674,7 +678,14 @@ TEST(GameCommandsTest, ItemsInventoryAndChestsAreListed) {
         << log;
     EXPECT_NE(log.find(std::format("{} chests\nChest 0: ", fixture.game.world().chests().size())), std::string::npos)
         << log;
-    fixture.expect_error("inventory 1");
+    fixture.expect_error("inventory 99");
+    fixture.expect_error("inventory 0 0");
+    fixture.run("give pebble 3 0");
+    testing::internal::CaptureStderr();
+    fixture.run("inventory 0");
+    const std::string character = testing::internal::GetCapturedStderr();
+    EXPECT_NE(character.find(fixture.game.party()[0].name + " carries 3 items in 1 stack"), std::string::npos)
+        << character;
 }
 
 TEST(GameCommandsTest, OpenAsksForAnInventoryInTheNextFrame) {
@@ -685,6 +696,10 @@ TEST(GameCommandsTest, OpenAsksForAnInventoryInTheNextFrame) {
     EXPECT_EQ(fixture.state.inventory, InventoryRequest{.chest = 0});
     fixture.run("open drop");
     EXPECT_EQ(fixture.state.inventory, InventoryRequest{.drop = true});
+    fixture.run("open inventory 1");
+    EXPECT_EQ(fixture.state.inventory, InventoryRequest{.tab = PartyTabs::character_tab(1)});
+    fixture.run("open drop 0");
+    EXPECT_EQ(fixture.state.inventory, (InventoryRequest{.drop = true, .tab = PartyTabs::character_tab(0)}));
     // Only piles that the level has.
     fixture.expect_error("open pile 0");
     fixture.game.pile_inventory(fixture.game.drop_pile().value()).add(kPebble);
@@ -693,7 +708,7 @@ TEST(GameCommandsTest, OpenAsksForAnInventoryInTheNextFrame) {
     const std::string last = std::to_string(fixture.game.world().chests().size());
     for (const std::string& command :
          std::vector<std::string>{"open", "open chest", "open chest -1", "open chest " + last, "open door 0",
-                                  "open pile 1", "open drop 0"}) {
+                                  "open pile 1", "open drop 99", "open inventory 99"}) {
         fixture.expect_error(command);
     }
 }
@@ -713,15 +728,15 @@ TEST(GameCommandsTest, OpenPartyAsksForThePartyScreenInTheNextFrame) {
     Fixture fixture(make_game_with_items());
     EXPECT_EQ(fixture.state.party_screen, std::nullopt);
     fixture.run("open party");
-    EXPECT_EQ(fixture.state.party_screen, PartyScreen::kPartyTab);
+    EXPECT_EQ(fixture.state.party_screen, PartyTabs::kPartyTab);
     EXPECT_FALSE(fixture.state.spellbook);
     EXPECT_EQ(fixture.state.inventory, std::nullopt);
     // A character's tab, from 0, or the Party tab.
     const std::size_t characters = fixture.game.party().size();
     fixture.run("open party " + std::to_string(characters - 1));
-    EXPECT_EQ(fixture.state.party_screen, PartyScreen::character_tab(characters - 1));
+    EXPECT_EQ(fixture.state.party_screen, PartyTabs::character_tab(characters - 1));
     fixture.run("open party party");
-    EXPECT_EQ(fixture.state.party_screen, PartyScreen::kPartyTab);
+    EXPECT_EQ(fixture.state.party_screen, PartyTabs::kPartyTab);
     fixture.state.party_screen.reset();
     for (const std::string& command : {"open party " + std::to_string(characters), std::string("open party -1"),
                                        std::string("open party x"), std::string("open party 0 1")}) {

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -12,14 +13,18 @@
 
 #include "items/inventory.hpp"
 #include "items/item_catalog.hpp"
+#include "party/party.hpp"
 #include "render/viewport.hpp"
 #include "test_items.hpp"
 #include "ui/item_grid.hpp"
 #include "ui/item_split_dialog.hpp"
 #include "ui/overlay_mesh.hpp"
+#include "ui/party_screen.hpp"
+#include "ui/party_tabs.hpp"
 #include "ui/rect.hpp"
 #include "ui/screen.hpp"
 #include "ui/ui_event.hpp"
+#include "ui/ui_style.hpp"
 
 namespace manifold {
 namespace {
@@ -167,6 +172,19 @@ struct Fixture {
     ItemCatalog items = make_test_items();
     Inventory party{{kPebble, kGoldBar}};
     Inventory chest{{kCrown, kPebble, kGoldBar}};
+    std::vector<Character> characters = std::vector<Character>(
+        3, Character{.name = "Agatha Coffinwright", .portrait = std::nullopt, .hp = 100, .max_hp = 100});
+    std::vector<Inventory> character_items = std::vector<Inventory>(3);
+
+    /// The inventory with tabs, with tab `tab` selected.
+    InventoryScreen tabbed(bool can_drop = false, std::size_t tab = PartyTabs::kPartyTab) {
+        return {items,
+                party,
+                [this] { return std::span<const Character>(characters); },
+                [this](std::size_t character) -> Inventory& { return character_items.at(character); },
+                can_drop,
+                tab};
+    }
 
     /// The point in the middle of cell `cell` of grid `side` of `screen`.
     static glm::vec2 cell_point(const InventoryScreen& screen, std::size_t side, std::size_t cell,
@@ -177,13 +195,23 @@ struct Fixture {
     }
 };
 
+/// The middle of tab `tab` of `screen`.
+glm::vec2 tab_point(const InventoryScreen& screen, std::size_t tab) {
+    return middle(screen.tabs()->tab_rect(tab, PartyTabs::placement(kPicture)));
+}
+
+/// A press of the secondary button at `point`.
+UiEvent secondary_press(const glm::vec2& point) {
+    return PointerEvent{.action = PointerAction::kSecondaryPress, .position = point};
+}
+
 /// A press of the main button at `point`.
 UiEvent press(const glm::vec2& point) { return PointerEvent{.action = PointerAction::kPress, .position = point}; }
 
 TEST(InventoryScreenTest, ClickSelectsAnItemAndAClickOnAnEmptyCellMovesItToTheEnd) {
     Fixture fixture;
     fixture.party = Inventory({kPebble, kGoldBar, kCrown});
-    InventoryScreen screen(fixture.items, fixture.party);
+    InventoryScreen screen = fixture.tabbed();
     EXPECT_EQ(screen.side_count(), 1U);
     EXPECT_FALSE(screen.selection().has_value());
     // An empty cell does nothing without a selection.
@@ -198,7 +226,7 @@ TEST(InventoryScreenTest, ClickSelectsAnItemAndAClickOnAnEmptyCellMovesItToTheEn
 
 TEST(InventoryScreenTest, SelectedItemsNameAndWeightAndTheTotalWeightAreShown) {
     Fixture fixture;
-    InventoryScreen screen(fixture.items, fixture.party);
+    InventoryScreen screen = fixture.tabbed();
     // The text is drawn as quads, so its presence is seen from the number of vertices.
     OverlayMesh before;
     screen.add_to(before, kPicture);
@@ -218,7 +246,7 @@ TEST(InventoryScreenTest, ArrowKeysMoveTheSelectionWithinTheItems) {
     Fixture fixture;
     fixture.items = make_many_items(kColumns + 2);
     fixture.party = make_stacks(kColumns + 2);
-    InventoryScreen screen(fixture.items, fixture.party);
+    InventoryScreen screen = fixture.tabbed();
     screen.handle(NavKey::kRight, kPicture);  // Selects the first item.
     EXPECT_EQ(screen.selection(), (ItemSelection{.side = 0, .index = 0}));
     screen.handle(NavKey::kLeft, kPicture);
@@ -248,13 +276,13 @@ TEST(InventoryScreenTest, KeysScrollToTheSelectionAndTheWheelScrollsTheGridUnder
     Fixture fixture;
     fixture.items = make_many_items(200);
     fixture.party = make_stacks(200);
-    InventoryScreen screen(fixture.items, fixture.party);
+    InventoryScreen screen = fixture.tabbed();
     screen.handle(NavKey::kDown, kPicture);
     for (int i = 0; i < 7; ++i) {
         screen.handle(NavKey::kDown, kPicture);
     }
     EXPECT_EQ(screen.selection()->index, 7 * InventoryScreen::kColumns);
-    // Row 7 is shown at the bottom of the 6 rows.
+    // Row 7 is shown at the bottom of the 7 rows.
     EXPECT_EQ(Fixture::cell_point(screen, 0, 0, fixture.party), glm::vec2(-1.0f));
     const glm::vec2 grid = middle(screen.grid_placement(0, kPicture).area);
     screen.handle(ScrollEvent{.steps = 1.0f, .position = grid}, kPicture);
@@ -266,7 +294,7 @@ TEST(InventoryScreenTest, KeysScrollToTheSelectionAndTheWheelScrollsTheGridUnder
 
 TEST(InventoryScreenTest, EscapeAndTheInventoryKeyClose) {
     Fixture fixture;
-    InventoryScreen screen(fixture.items, fixture.party);
+    InventoryScreen screen = fixture.tabbed();
     EXPECT_EQ(screen.handle(NavKey::kCancel, kPicture), UiCommand::kResume);
     EXPECT_EQ(screen.handle(NavKey::kInventory, kPicture), UiCommand::kResume);
     EXPECT_FALSE(screen.hides_game());
@@ -278,7 +306,7 @@ TEST(InventoryScreenTest, ClicksMoveItemsBetweenTheChestAndTheParty) {
     Fixture fixture;
     InventoryScreen screen(fixture.items, fixture.party, fixture.chest, "Wooden chest");
     ASSERT_EQ(screen.side_count(), 2U);
-    EXPECT_EQ(screen.party_side(), 1U);
+    EXPECT_EQ(screen.tabs(), nullptr);
     // The chest is on the left.
     EXPECT_LT(screen.grid_placement(0, kPicture).area.top_left.x, screen.grid_placement(1, kPicture).area.top_left.x);
     screen.handle(press(Fixture::cell_point(screen, 0, 1, fixture.chest)), kPicture);
@@ -378,7 +406,7 @@ TEST(InventoryScreenTest, ThePressThatOpenedTheScreenIsNoFirstClick) {
 
 TEST(InventoryScreenTest, DoubleClickWithoutAContainerOnlySelects) {
     Fixture fixture;
-    InventoryScreen screen(fixture.items, fixture.party);
+    InventoryScreen screen = fixture.tabbed();
     const glm::vec2 item = Fixture::cell_point(screen, 0, 0, fixture.party);
     screen.handle(press(item), kPicture);
     screen.handle(PointerEvent{.action = PointerAction::kPress, .position = item, .clicks = 2}, kPicture);
@@ -446,7 +474,7 @@ TEST(InventoryScreenTest, MovesToTheOtherInventoryAskForASound) {
 
 TEST(InventoryScreenTest, DropItemsButtonAsksToDropOnlyIfThePartyCan) {
     Fixture fixture;
-    InventoryScreen screen(fixture.items, fixture.party, true);
+    InventoryScreen screen = fixture.tabbed(true);
     const std::optional<Rect> button = screen.drop_button(kPicture);
     ASSERT_TRUE(button.has_value());
     EXPECT_TRUE(screen.can_drop());
@@ -461,11 +489,12 @@ TEST(InventoryScreenTest, DropItemsButtonAsksToDropOnlyIfThePartyCan) {
     EXPECT_EQ(fixture.party, Inventory({kPebble, kGoldBar}));
 
     // Not without items, nor when the party can't drop them.
-    Inventory none;
-    InventoryScreen empty(fixture.items, none, true);
+    Fixture none;
+    none.party = Inventory();
+    InventoryScreen empty = none.tabbed(true);
     EXPECT_FALSE(empty.can_drop());
     EXPECT_EQ(empty.handle(press(middle(*empty.drop_button(kPicture))), kPicture), std::nullopt);
-    InventoryScreen flying(fixture.items, fixture.party);
+    InventoryScreen flying = fixture.tabbed();
     EXPECT_FALSE(flying.can_drop());
     EXPECT_EQ(flying.handle(press(middle(*flying.drop_button(kPicture))), kPicture), std::nullopt);
     OverlayMesh mesh;
@@ -478,7 +507,7 @@ TEST(InventoryScreenTest, DropItemsButtonAsksToDropOnlyIfThePartyCan) {
 
 TEST(InventoryScreenTest, SelectionOfAnItemThatWasTakenElsewhereIsNone) {
     Fixture fixture;
-    InventoryScreen screen(fixture.items, fixture.party);
+    InventoryScreen screen = fixture.tabbed();
     screen.handle(press(Fixture::cell_point(screen, 0, 1, fixture.party)), kPicture);
     ASSERT_TRUE(screen.selection().has_value());
     fixture.party.take(1);
@@ -572,7 +601,7 @@ TEST(InventoryScreenTest, StacksAreNotSplitWithinOneInventory) {
     EXPECT_EQ(fixture.chest, make_inventory({{.item = kGoldBar}, {.item = kCrown, .count = 2}}));
     EXPECT_EQ(screen.selection(), (ItemSelection{.side = 0, .index = 1}));
     // Without a container, there is nothing to split.
-    InventoryScreen alone(fixture.items, fixture.party);
+    InventoryScreen alone = fixture.tabbed();
     alone.handle(press(Fixture::cell_point(alone, 0, 0, fixture.party)), kPicture);
     alone.handle(
         PointerEvent{
@@ -628,7 +657,7 @@ TEST(InventoryScreenTest, ADialogWhoseStackWasTakenElsewhereCloses) {
 TEST(InventoryScreenTest, TheLineOfTheSelectedStackHasItsNumberAndWeight) {
     Fixture fixture;
     fixture.party = make_inventory({{.item = kPebble, .count = 12}});
-    InventoryScreen screen(fixture.items, fixture.party);
+    InventoryScreen screen = fixture.tabbed();
     OverlayMesh before;
     screen.add_to(before, kPicture);
     screen.handle(press(Fixture::cell_point(screen, 0, 0, fixture.party)), kPicture);
@@ -643,6 +672,197 @@ TEST(InventoryScreenTest, TheLineOfTheSelectedStackHasItsNumberAndWeight) {
     OverlayMesh counts;
     screen.add_over_icons(counts, kPicture);
     EXPECT_FALSE(counts.vertices().empty());
+}
+
+TEST(InventoryScreenTest, TabOfACharacterShowsItsItemsNextToThePartysInTheSamePanel) {
+    Fixture fixture;
+    fixture.character_items[1] = Inventory({kCrown});
+    InventoryScreen screen = fixture.tabbed();
+    EXPECT_EQ(screen.tabs()->selection(), PartyTabs::kPartyTab);
+    const Rect panel = screen.panel(kPicture);
+    const Rect wide = screen.grid_placement(0, kPicture).area;
+    screen.handle(press(tab_point(screen, PartyTabs::character_tab(1))), kPicture);
+    EXPECT_EQ(screen.tabs()->selected_character(), 1U);
+    ASSERT_EQ(screen.side_count(), 2U);
+    EXPECT_EQ(screen.panel(kPicture), panel);
+    EXPECT_EQ(PartyScreen::panel(kPicture), panel);
+    const Rect left = screen.grid_placement(0, kPicture).area;
+    const Rect right = screen.grid_placement(1, kPicture).area;
+    EXPECT_GT(left.size.x, right.size.x);
+    EXPECT_EQ(left.top_left, wide.top_left);
+    EXPECT_FLOAT_EQ(right.top_left.x + right.size.x, wide.top_left.x + wide.size.x);
+    EXPECT_FLOAT_EQ(wide.size.x, PartyTabs::kContentWidth * ui_scale(kPicture));
+    std::vector<IconPlacement> icons;
+    screen.add_icons(icons, kPicture);
+    ASSERT_EQ(icons.size(), 3U);
+    EXPECT_EQ(icons[0].item, kCrown);
+    std::vector<PortraitPlacement> portraits;
+    screen.add_portraits(portraits, kPicture);
+    EXPECT_EQ(portraits.size(), 3U);
+    screen.handle(press(tab_point(screen, PartyTabs::kPartyTab)), kPicture);
+    EXPECT_EQ(screen.side_count(), 1U);
+    // It can open with a tab of a character.
+    EXPECT_EQ(fixture.tabbed(false, PartyTabs::character_tab(2)).side_count(), 2U);
+}
+
+TEST(InventoryScreenTest, EverythingOnATabIsInsideThePanelAlsoWithALongNameAndHeavyItems) {
+    Fixture fixture;
+    fixture.characters[0].name = std::string(24, 'W');
+    fixture.party = make_inventory({{.item = kCrown, .count = 9999}});
+    fixture.character_items[0] = make_inventory({{.item = kCrown, .count = 9999}});
+    for (const std::size_t tab : {PartyTabs::kPartyTab, PartyTabs::character_tab(0)}) {
+        InventoryScreen screen = fixture.tabbed(true, tab);
+        screen.handle(NavKey::kRight, kPicture);
+        ASSERT_TRUE(screen.selection().has_value());
+        OverlayMesh mesh;
+        screen.add_to(mesh, kPicture);
+        const Rect panel = screen.panel(kPicture);
+        const float border = ui_scale(kPicture);
+        // The first rectangle dims the whole picture.
+        for (std::size_t i = 6; i < mesh.vertices().size(); ++i) {
+            const glm::vec2 point = mesh.vertices()[i].position;
+            ASSERT_GE(point.x, panel.top_left.x - border - 0.01f);
+            ASSERT_GE(point.y, panel.top_left.y - border - 0.01f);
+            ASSERT_LE(point.x, panel.top_left.x + panel.size.x + border + 0.01f);
+            ASSERT_LE(point.y, panel.top_left.y + panel.size.y + border + 0.01f);
+        }
+    }
+}
+
+TEST(InventoryScreenTest, ItemsMoveBetweenACharacterAndTheParty) {
+    Fixture fixture;
+    InventoryScreen screen = fixture.tabbed(false, PartyTabs::character_tab(0));
+    const glm::vec2 pebble = Fixture::cell_point(screen, 1, 0, fixture.party);
+    screen.handle(press(pebble), kPicture);
+    screen.handle(PointerEvent{.action = PointerAction::kPress, .position = pebble, .clicks = 2}, kPicture);
+    EXPECT_EQ(fixture.character_items[0], Inventory({kPebble}));
+    EXPECT_EQ(fixture.party, Inventory({kGoldBar}));
+    EXPECT_EQ(screen.take_sounds().size(), 1U);
+    screen.handle(press(Fixture::cell_point(screen, 0, 0, fixture.character_items[0])), kPicture);
+    screen.handle(NavKey::kConfirm, kPicture);
+    EXPECT_TRUE(fixture.character_items[0].empty());
+    EXPECT_EQ(fixture.party, Inventory({kGoldBar, kPebble}));
+    // There is nothing to take all of.
+    screen.handle(NavKey::kTakeAll, kPicture);
+    EXPECT_TRUE(fixture.character_items[0].empty());
+    EXPECT_EQ(fixture.party, Inventory({kGoldBar, kPebble}));
+}
+
+TEST(InventoryScreenTest, SelectedStackOfThePartyStaysSelectedOnOtherTabs) {
+    Fixture fixture;
+    fixture.character_items[0] = Inventory({kCrown});
+    InventoryScreen screen = fixture.tabbed();
+    screen.handle(press(Fixture::cell_point(screen, 0, 1, fixture.party)), kPicture);
+    screen.handle(press(tab_point(screen, PartyTabs::character_tab(0))), kPicture);
+    EXPECT_EQ(screen.selection(), (ItemSelection{.side = 1, .index = 1}));
+    screen.handle(press(tab_point(screen, PartyTabs::kPartyTab)), kPicture);
+    EXPECT_EQ(screen.selection(), (ItemSelection{.side = 0, .index = 1}));
+    // A character's stack doesn't.
+    screen.select_tab(PartyTabs::character_tab(0));
+    screen.handle(press(Fixture::cell_point(screen, 0, 0, fixture.character_items[0])), kPicture);
+    ASSERT_TRUE(screen.selection().has_value());
+    screen.handle(press(tab_point(screen, PartyTabs::character_tab(1))), kPicture);
+    EXPECT_FALSE(screen.selection().has_value());
+}
+
+TEST(InventoryScreenTest, SecondaryPressOnATabMovesTheSelectedStackThere) {
+    Fixture fixture;
+    InventoryScreen screen = fixture.tabbed();
+    // Nothing is selected.
+    screen.handle(secondary_press(tab_point(screen, PartyTabs::character_tab(2))), kPicture);
+    EXPECT_EQ(fixture.party, Inventory({kPebble, kGoldBar}));
+    // From the party to a character, whose tab isn't selected by it.
+    screen.handle(press(Fixture::cell_point(screen, 0, 0, fixture.party)), kPicture);
+    screen.handle(secondary_press(tab_point(screen, PartyTabs::character_tab(2))), kPicture);
+    EXPECT_EQ(fixture.character_items[2], Inventory({kPebble}));
+    EXPECT_EQ(fixture.party, Inventory({kGoldBar}));
+    EXPECT_EQ(screen.tabs()->selection(), PartyTabs::kPartyTab);
+    EXPECT_EQ(screen.selection(), (ItemSelection{.side = 0, .index = 0}));
+    EXPECT_EQ(screen.take_sounds().size(), 1U);
+    // To the tab where it is, nothing.
+    screen.handle(secondary_press(tab_point(screen, PartyTabs::kPartyTab)), kPicture);
+    EXPECT_EQ(fixture.party, Inventory({kGoldBar}));
+    EXPECT_TRUE(screen.take_sounds().empty());
+    // From one character to another, and to the party.
+    screen.select_tab(PartyTabs::character_tab(2));
+    screen.handle(press(Fixture::cell_point(screen, 0, 0, fixture.character_items[2])), kPicture);
+    screen.handle(secondary_press(tab_point(screen, PartyTabs::character_tab(0))), kPicture);
+    EXPECT_TRUE(fixture.character_items[2].empty());
+    EXPECT_EQ(fixture.character_items[0], Inventory({kPebble}));
+    screen.select_tab(PartyTabs::character_tab(0));
+    screen.handle(press(Fixture::cell_point(screen, 0, 0, fixture.character_items[0])), kPicture);
+    screen.handle(secondary_press(tab_point(screen, PartyTabs::kPartyTab)), kPicture);
+    EXPECT_EQ(fixture.party, Inventory({kGoldBar, kPebble}));
+}
+
+TEST(InventoryScreenTest, SecondaryPressOnATabAsksHowManyOfAStackToMove) {
+    Fixture fixture;
+    fixture.party = make_inventory({{.item = kPebble, .count = 5}});
+    InventoryScreen screen = fixture.tabbed();
+    screen.handle(press(Fixture::cell_point(screen, 0, 0, fixture.party)), kPicture);
+    const glm::vec2 tab = tab_point(screen, PartyTabs::character_tab(1));
+    screen.handle(secondary_press(tab), kPicture);
+    ASSERT_NE(screen.split_dialog(), nullptr);
+    // The dialog ignores the secondary button.
+    screen.handle(secondary_press(tab), kPicture);
+    ASSERT_NE(screen.split_dialog(), nullptr);
+    screen.handle(NavKey::kLeft, kPicture);
+    screen.handle(NavKey::kConfirm, kPicture);
+    EXPECT_EQ(screen.split_dialog(), nullptr);
+    EXPECT_EQ(fixture.character_items[1], make_inventory({{.item = kPebble, .count = 4}}));
+    EXPECT_EQ(fixture.party, Inventory({kPebble}));
+    EXPECT_EQ(screen.selection(), (ItemSelection{.side = 0, .index = 0}));
+}
+
+TEST(InventoryScreenTest, LineOfTheSelectedStackTellsOfTheSecondaryButtonOverATab) {
+    Fixture fixture;
+    InventoryScreen screen = fixture.tabbed();
+    screen.handle(press(Fixture::cell_point(screen, 0, 0, fixture.party)), kPicture);
+    const auto vertices_over = [&screen](std::size_t tab) {
+        screen.handle(PointerEvent{.action = PointerAction::kMove, .position = tab_point(screen, tab)}, kPicture);
+        OverlayMesh mesh;
+        screen.add_to(mesh, kPicture);
+        return mesh.vertices().size();
+    };
+    OverlayMesh name;
+    name.add_text({0.0f, 0.0f}, "Pebble, weight 0.250", 1.0f, {1.0f, 1.0f, 1.0f, 1.0f});
+    OverlayMesh hint;
+    hint.add_text({0.0f, 0.0f}, "Right click to move here", 1.0f, {1.0f, 1.0f, 1.0f, 1.0f});
+    EXPECT_EQ(vertices_over(PartyTabs::character_tab(0)) + name.vertices().size(),
+              vertices_over(PartyTabs::kPartyTab) + hint.vertices().size());
+}
+
+TEST(InventoryScreenTest, DropItemsButtonOfACharacterDependsOnTheCharactersItems) {
+    Fixture fixture;
+    InventoryScreen screen = fixture.tabbed(true, PartyTabs::character_tab(0));
+    EXPECT_FALSE(screen.can_drop());  // Though the party has items.
+    fixture.character_items[0].add(kCrown);
+    EXPECT_TRUE(screen.can_drop());
+    const std::optional<Rect> button = screen.drop_button(kPicture);
+    ASSERT_TRUE(button.has_value());
+    const Rect grid = screen.grid_placement(0, kPicture).area;
+    EXPECT_FLOAT_EQ(button->top_left.x + button->size.x, grid.top_left.x + grid.size.x);
+    EXPECT_EQ(screen.handle(press(middle(*button)), kPicture), UiCommand::kDropItems);
+    // The screen that follows gives what is taken back to the character.
+    Inventory pile({kPebble});
+    InventoryScreen drop(fixture.items, fixture.character_items[0], pile, "Items on the floor", "Agatha");
+    drop.handle(NavKey::kTakeAll, kPicture);
+    EXPECT_EQ(fixture.character_items[0], Inventory({kCrown, kPebble}));
+    EXPECT_EQ(fixture.party, Inventory({kPebble, kGoldBar}));
+}
+
+TEST(InventoryScreenTest, PartyKeyAsksForThePartyScreenOnlyWithTabs) {
+    Fixture fixture;
+    fixture.party = make_inventory({{.item = kPebble, .count = 5}});
+    InventoryScreen screen = fixture.tabbed();
+    EXPECT_EQ(screen.handle(NavKey::kParty, kPicture), UiCommand::kShowParty);
+    // Also while the dialog is open.
+    screen.handle(press(Fixture::cell_point(screen, 0, 0, fixture.party)), kPicture);
+    screen.handle(secondary_press(tab_point(screen, PartyTabs::character_tab(1))), kPicture);
+    ASSERT_NE(screen.split_dialog(), nullptr);
+    EXPECT_EQ(screen.handle(NavKey::kParty, kPicture), UiCommand::kShowParty);
+    InventoryScreen chest(fixture.items, fixture.party, fixture.chest, "Wooden chest");
+    EXPECT_EQ(chest.handle(NavKey::kParty, kPicture), std::nullopt);
 }
 
 }  // namespace

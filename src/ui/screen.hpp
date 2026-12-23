@@ -22,9 +22,12 @@ enum class UiCommand : std::uint8_t {
     kLoadLevelStart,
     kExit,       ///< Quit the game.
     kQuickHelp,  ///< Show the quick help over the open screens, see make_quick_help_screen().
-    /// Close the screen and show the party's items next to those of the pile on the floor that they would be dropped
-    /// into, see Game::drop_pile().
+    /// Close the screen and show the items of the selected tab, the party's or a character's, see
+    /// InventoryScreen::selected_character(), next to those of the pile on the floor that they would be dropped into,
+    /// see Game::drop_pile().
     kDropItems,
+    kShowParty,      ///< Show the party screen instead of the inventory on top, with the same tab, see PartyTabs.
+    kShowInventory,  ///< Show the inventory instead of the party screen on top, with the same tab, see PartyTabs.
 };
 
 /// A sound that a screen asks the game to play, e.g. when items move, see Screen::take_sounds().

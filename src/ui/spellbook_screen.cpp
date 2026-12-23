@@ -29,9 +29,6 @@ constexpr glm::vec4 kRowColor{0.1f, 0.1f, 0.11f, 1.0f};
 /// Border of the selected row.
 constexpr glm::vec4 kSelectedBorderColor = kUiTitleColor;
 
-/// Rounds `pixels` down to whole interface pixels of `scale`, so that the blocky font is drawn evenly.
-float floor_to_scale(float pixels, float scale) { return std::floor(pixels / scale) * scale; }
-
 /// A line of the text about the selected spell, see SpellbookScreen::details_lines().
 struct DetailLine {
     std::string text;

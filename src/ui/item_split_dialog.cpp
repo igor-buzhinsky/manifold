@@ -26,9 +26,6 @@ constexpr glm::vec4 kKnobColor = kUiTitleColor;
 /// Height of the line of the slider at scale 1, in interface pixels.
 constexpr float kTrackHeight = 2.0f;
 
-/// Rounds `pixels` down to whole interface pixels of `scale`, so that the blocky font is drawn evenly.
-float floor_to_scale(float pixels, float scale) { return std::floor(pixels / scale) * scale; }
-
 /// The width of a button with `label` at scale 1.
 float button_width(const char* label) { return text_width(label, 1.0f) + (2.0f * ItemSplitDialog::kLabelPadding); }
 
@@ -170,6 +167,8 @@ SplitAction ItemSplitDialog::handle_pointer(const PointerEvent& pointer, const P
             return SplitAction::kNone;
         case PointerAction::kRelease:
             dragging_ = false;
+            return SplitAction::kNone;
+        case PointerAction::kSecondaryPress:
             return SplitAction::kNone;
         case PointerAction::kPress:
             break;

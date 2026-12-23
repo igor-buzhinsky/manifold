@@ -830,7 +830,8 @@ Drawbacks:
 
 Status: **ACCEPTED**. Done in v0.4. The limits of chests and the chance of golden chests moved to
 `data/constants.json` on 2026-11-27, see "Game settings in strict JSON files of `data/`". Items of a kind are stacked
-in one cell since 2026-11-28, and saved as stacks of keys with numbers, see "Items of a kind stacked in one cell".
+in one cell since 2026-11-28, and saved as stacks of keys with numbers, see "Items of a kind stacked in one cell". Since
+2026-12-23, each character has an inventory too, see "An inventory for each character, with the party's tabs".
 
 Decision: the kinds of items are listed in `data/items.json`, each with a key, a name, a value, a weight in grams and a
 chance; their icons are in `ITEM_ICONS` of the asset mapping, by the same keys. `data/` is a new directory, found like
@@ -876,7 +877,7 @@ Rejected alternatives:
 - **`items.json` in `assets/`**: it holds rules, such as values and chances, not files of assets. **`config/`** as the
   name of the new directory: it reads like the player's configuration, which `settings.json` is.
 - **An inventory for each character**: needs moving items between characters before there is any reason to, such as
-  equipment or a limit of weight per character.
+  equipment or a limit of weight per character. Added on 2026-12-23.
 - **Drag and drop**: more code for the same moves; selecting and clicking, and double clicking, also work without it.
 - **Stacking items of a kind in one cell**: worth doing, but later, see ROADMAP.md. Done on 2026-11-28.
 
@@ -1017,7 +1018,8 @@ Drawbacks:
 ## 2026-11-28: Items of a kind stacked in one cell, split with a dialog when moved between inventories
 
 Status: **ACCEPTED**. Done in v0.4. Since 2026-12-21, saves older than format version 7 are refused, so the keys of
-single items of older saves are no longer read.
+single items of older saves are no longer read. Since 2026-12-23, stacks also move between the party and its characters,
+with the same dialog, see "An inventory for each character, with the party's tabs".
 
 Decision: an inventory holds stacks (`ItemStack`: the kind of item and how many, at least 1), at most one of each kind,
 in a list that keeps their order, with a hash map from the kind to the place of its stack (`Inventory`). Adding items
@@ -1131,7 +1133,8 @@ Status: **ACCEPTED**. Done in v0.4. Since then, a drop also works while levitati
 Since 2026-12-12, the player is 1.7 m tall, so looking down by 45° meets the floor 2.2 m from the eyes. Since
 2026-12-14, a bag turns and leans back to face the camera's position rather than lie parallel to the view, see "Sprites
 of objects in the world face the camera's position". Since 2026-12-21, saves older than format version 7 are refused, so
-`piles` must be in a save, see the drawbacks.
+`piles` must be in a save, see the drawbacks. Since 2026-12-23, the button drops the items of the selected tab, the
+party's or a character's, see "An inventory for each character, with the party's tabs".
 
 Decision: the Drop items button of the party's inventory shows the party's items next to those of a pile on the floor,
 where they are moved as into a chest. A drop puts its pile 0.4 m in front of the player, in the direction they face, on
@@ -2456,3 +2459,40 @@ Drawbacks:
 
 - Saves of format version 7 are refused, so a player loses a saved game when updating.
 - The attributes are shown before they do anything.
+
+## 2026-12-23: An inventory for each character, with the party's tabs
+
+Status: **ACCEPTED**. Done for v0.6.
+
+Decision: each character has an inventory of their own, without a limit of weight, next to the party's shared one. What
+is picked up from chests and bags still goes to the party. The inventory screen (I) has the same column of tabs as the
+party screen (P), in a panel of the same size, and the two keys switch between the screens and keep the tab. The Party
+tab shows the party's items in a grid of 12 columns; the tab of a character shows the character's items in 7 columns
+and, to the right of them, the party's in 4, which with the gap is as wide. Items move between the two grids as between
+a chest's and the party's. A right click on a tab moves the selected stack to the inventory of that tab. The Drop items
+button drops the items of the selected tab: on the screen it opens for a character, what is taken back out of the bag
+returns to the character, while a bag opened in the level gives its items to the party. Saves keep the characters' items
+as a list beside the party's inventory, one entry for each character.
+
+Gains:
+
+- Characters can carry what they will equip (v0.6), and weight can later be limited for each of them.
+- Moving items works as with a chest, with the party on the right in both, so there is little new to learn.
+- A right click moves items from one character straight to another, and from the Party tab to anyone, in one step.
+- A mistaken drop from a character is undone on the same screen.
+
+Rejected alternatives:
+
+- **Only the two grids, without right clicks**: an item goes from one character to another in two moves with a change of
+  tab between them, and the Party tab can't give items to anyone.
+- **Drag and drop** onto grids and tabs: the most familiar way, but much more code. It can still be added to this
+  layout.
+- **Picking items up into the inventory of a chosen character**: each chest would need a choice of whom to give to.
+- **The items in `Character`**: saves name items by keys rather than by `ItemId`, so a character in a save would differ
+  from one in the game.
+
+Drawbacks:
+
+- Right clicks are hard to discover: only the line of the selected stack tells of them, while the pointer is over a tab.
+- With the keyboard alone, tabs can be selected only on the party screen, which P opens from the inventory.
+- The party's grid on the tab of a character is narrow, so many kinds of items need scrolling there.

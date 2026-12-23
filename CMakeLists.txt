@@ -202,6 +202,7 @@ add_library(manifold_core STATIC
     src/ui/overlay_mesh.cpp
     src/ui/party_hud.cpp
     src/ui/party_screen.cpp
+    src/ui/party_tabs.cpp
     src/ui/rename_dialog.cpp
     src/ui/screen_stack.cpp
     src/ui/spell_hud.cpp

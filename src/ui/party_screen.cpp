@@ -20,6 +20,7 @@
 #include "party/spells.hpp"
 #include "render/viewport.hpp"
 #include "ui/overlay_mesh.hpp"
+#include "ui/party_tabs.hpp"
 #include "ui/rect.hpp"
 #include "ui/rename_dialog.hpp"
 #include "ui/screen.hpp"
@@ -29,16 +30,6 @@
 namespace manifold {
 
 namespace {
-
-/// Background of a tab that isn't selected.
-constexpr glm::vec4 kTabColor{0.1f, 0.1f, 0.11f, 1.0f};
-/// Border of the selected tab.
-constexpr glm::vec4 kSelectedBorderColor = kUiTitleColor;
-/// Where a portrait goes, which shows when it has no image.
-constexpr glm::vec4 kPortraitColor{0.05f, 0.05f, 0.06f, 1.0f};
-
-/// Rounds `pixels` down to whole interface pixels of `scale`, so that the blocky font is drawn evenly.
-float floor_to_scale(float pixels, float scale) { return std::floor(pixels / scale) * scale; }
 
 /// A line of the text of the selected tab, see PartyScreen::details_lines().
 struct DetailLine {
@@ -95,7 +86,7 @@ std::vector<DetailLine> character_lines(const Character& character) {
 /// The lines of the text of the Party tab.
 std::vector<DetailLine> party_lines(const PartyMagic& magic, const MagicConfig& config) {
     std::vector<DetailLine> lines{
-        {.text = PartyScreen::kPartyLabel, .color = kUiTitleColor},
+        {.text = PartyTabs::kPartyLabel, .color = kUiTitleColor},
         {.text = "", .color = kUiTextColor},
         {.text = mana_text(magic), .color = kUiTextColor},
         {.text = "", .color = kUiTextColor},
@@ -129,7 +120,7 @@ std::vector<DetailLine> tab_lines(std::optional<std::size_t> character, std::spa
         // The first line of an item is wrapped as narrow as the others, so that its text is broken where theirs is.
         const std::string_view indent = line.list_item ? kListIndent : "";
         const std::vector<std::string> texts =
-            wrap_text(line.text, PartyScreen::kDetailsWidth - text_width(indent, 1.0f), 1.0f);
+            wrap_text(line.text, PartyTabs::kContentWidth - text_width(indent, 1.0f), 1.0f);
         for (std::size_t i = 0; i < texts.size(); ++i) {
             wrapped.push_back({.text = std::string(i == 0 ? "" : indent) + texts[i], .color = line.color});
         }
@@ -141,34 +132,19 @@ std::vector<DetailLine> tab_lines(std::optional<std::size_t> character, std::spa
 
 PartyScreen::PartyScreen(PartyCharacters party, RenameCharacter rename, std::size_t max_name_length,
                          const PartyMagic& magic, const MagicConfig& config, std::size_t tab)
-    : party_(std::move(party)),
+    : tabs_(std::move(party), tab),
       rename_(std::move(rename)),
       max_name_length_(max_name_length),
       magic_(&magic),
-      config_(&config),
-      selection_(tab) {}
-
-std::size_t PartyScreen::character_count() const { return party_().size(); }
-
-std::size_t PartyScreen::tab_count() const { return character_count() + 1; }
-
-std::size_t PartyScreen::selection() const { return std::min(selection_, tab_count() - 1); }
+      config_(&config) {}
 
 void PartyScreen::select(std::size_t tab) {
-    selection_ = tab;
+    tabs_.select(tab);
     renaming_.reset();
 }
 
-std::optional<std::size_t> PartyScreen::selected_character() const {
-    const std::size_t tab = selection();
-    if (tab == kPartyTab) {
-        return std::nullopt;
-    }
-    return tab - 1;
-}
-
 std::vector<std::string> PartyScreen::details_lines() const {
-    std::vector<DetailLine> lines = tab_lines(selected_character(), party_(), *magic_, *config_);
+    std::vector<DetailLine> lines = tab_lines(selected_character(), tabs_.party(), *magic_, *config_);
     std::vector<std::string> texts;
     texts.reserve(lines.size());
     for (DetailLine& line : lines) {
@@ -177,77 +153,39 @@ std::vector<std::string> PartyScreen::details_lines() const {
     return texts;
 }
 
-float PartyScreen::character_tab_height() const {
-    const std::size_t count = character_count();
-    if (count == 0) {
-        return kCharacterTabHeight;
-    }
-    const float available = kTabsHeight - kPartyTabGap - kPartyTabHeight;
-    const auto n = static_cast<float>(count);
-    return std::min(kCharacterTabHeight, std::floor((available - ((n - 1.0f) * kTabGap)) / n));
-}
-
-glm::vec2 PartyScreen::content_size(float scale) {
-    return glm::vec2(kTabWidth + kDetailsGap + kDetailsWidth, kTabsHeight + kGap + kButtonHeight) * scale;
-}
-
-Rect PartyScreen::panel(const PixelSize& picture) {
-    const float scale = ui_scale(picture);
-    const glm::vec2 size = content_size(scale) + glm::vec2(2.0f * kPadding * scale);
-    // Centered, at whole interface pixels.
-    const glm::vec2 top_left{floor_to_scale((static_cast<float>(picture.width) - size.x) / 2.0f, scale),
-                             floor_to_scale((static_cast<float>(picture.height) - size.y) / 2.0f, scale)};
-    return {.top_left = top_left, .size = size};
-}
-
 Rect PartyScreen::tab_rect(std::size_t tab, const PixelSize& picture) const {
-    const float scale = ui_scale(picture);
-    const glm::vec2 top_left = panel(picture).top_left + glm::vec2(kPadding * scale);
-    if (tab == kPartyTab) {
-        return {.top_left = top_left, .size = glm::vec2(kTabWidth, kPartyTabHeight) * scale};
-    }
-    // The tabs of the characters, below the Party tab.
-    const float height = character_tab_height();
-    const float y = kPartyTabHeight + kPartyTabGap + (static_cast<float>(tab - 1) * (height + kTabGap));
-    return {.top_left = top_left + glm::vec2(0.0f, y * scale), .size = glm::vec2(kTabWidth, height) * scale};
+    return tabs_.tab_rect(tab, PartyTabs::placement(picture));
 }
 
 Rect PartyScreen::portrait_rect(std::size_t character, const PixelSize& picture) const {
-    const float scale = ui_scale(picture);
-    const Rect tab = tab_rect(character_tab(character), picture);
-    const float height = character_tab_height() - (2.0f * kPortraitPadding);
-    // As wide as the portraits' files for their height, in whole interface pixels.
-    const float width = std::min(kPortraitWidth, std::floor(height * kPortraitWidth / kPortraitHeight));
-    const float x = std::floor((kTabWidth - width) / 2.0f);
-    return {.top_left = tab.top_left + glm::vec2(x, kPortraitPadding) * scale,
-            .size = glm::vec2(width, height) * scale};
+    return tabs_.portrait_rect(character, PartyTabs::placement(picture));
 }
 
 Rect PartyScreen::details_area(const PixelSize& picture) {
-    const float scale = ui_scale(picture);
-    return {.top_left = panel(picture).top_left + glm::vec2(kPadding + kTabWidth + kDetailsGap, kPadding) * scale,
-            .size = glm::vec2(kDetailsWidth, kTabsHeight) * scale};
+    const Placement tabs = PartyTabs::placement(picture);
+    return {.top_left = tabs.area.top_left + glm::vec2((PartyTabs::kWidth + PartyTabs::kContentGap) * tabs.scale, 0.0f),
+            .size = glm::vec2(PartyTabs::kContentWidth, PartyTabs::kHeight) * tabs.scale};
 }
 
 Rect PartyScreen::exit_button(const PixelSize& picture) {
     const Rect frame = panel(picture);
     const float scale = ui_scale(picture);
-    const glm::vec2 bottom_right = frame.top_left + frame.size - glm::vec2(kPadding * scale);
-    const glm::vec2 size = glm::vec2(kButtonWidth, kButtonHeight) * scale;
+    const glm::vec2 bottom_right = frame.top_left + frame.size - glm::vec2(PartyTabs::kPadding * scale);
+    const glm::vec2 size = glm::vec2(kButtonWidth, PartyTabs::kButtonHeight) * scale;
     return {.top_left = bottom_right - size, .size = size};
 }
 
 Rect PartyScreen::rename_button(const PixelSize& picture) {
     const Rect exit = exit_button(picture);
     const float scale = ui_scale(picture);
-    return {.top_left = exit.top_left - glm::vec2((kGap + kRenameButtonWidth) * scale, 0.0f),
-            .size = glm::vec2(kRenameButtonWidth, kButtonHeight) * scale};
+    return {.top_left = exit.top_left - glm::vec2((kButtonGap + kRenameButtonWidth) * scale, 0.0f),
+            .size = glm::vec2(kRenameButtonWidth, PartyTabs::kButtonHeight) * scale};
 }
 
 void PartyScreen::open_rename_dialog() {
     if (const std::optional<std::size_t> character = selected_character()) {
-        renaming_.emplace(
-            Renaming{.character = *character, .dialog = RenameDialog(party_()[*character].name, max_name_length_)});
+        renaming_.emplace(Renaming{.character = *character,
+                                   .dialog = RenameDialog(tabs_.party()[*character].name, max_name_length_)});
         rename_hovered_ = false;
     }
 }
@@ -257,7 +195,7 @@ void PartyScreen::handle_dialog(Renaming& renaming, const UiEvent& event, const 
     if (action == RenameAction::kNone) {
         return;
     }
-    if (action == RenameAction::kRename && renaming.character < character_count()) {
+    if (action == RenameAction::kRename && renaming.character < tabs_.party().size()) {
         rename_(renaming.character, renaming.dialog.name());
     }
     renaming_.reset();
@@ -268,16 +206,17 @@ std::optional<UiCommand> PartyScreen::handle_key(NavKey key) {
         case NavKey::kCancel:
         case NavKey::kParty:
             return UiCommand::kResume;
+        case NavKey::kInventory:
+            return UiCommand::kShowInventory;
         case NavKey::kUp:
-            selection_ = selection() > 0 ? selection() - 1 : 0;
+            tabs_.select(selection() > 0 ? selection() - 1 : 0);
             break;
         case NavKey::kDown:
-            selection_ = std::min(selection() + 1, tab_count() - 1);
+            tabs_.select(std::min(selection() + 1, tab_count() - 1));
             break;
         case NavKey::kLeft:
         case NavKey::kRight:
         case NavKey::kConfirm:
-        case NavKey::kInventory:
         case NavKey::kTakeAll:
         case NavKey::kSpellbook:
             break;
@@ -298,11 +237,8 @@ std::optional<UiCommand> PartyScreen::handle_pointer(const PointerEvent& pointer
         open_rename_dialog();
         return std::nullopt;
     }
-    for (std::size_t index = 0; index < tab_count(); ++index) {
-        if (tab_rect(index, picture).contains(pointer.position)) {
-            selection_ = index;
-            break;
-        }
+    if (const std::optional<std::size_t> tab = tabs_.tab_at(pointer.position, PartyTabs::placement(picture))) {
+        tabs_.select(*tab);
     }
     return std::nullopt;
 }
@@ -330,31 +266,12 @@ void PartyScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const {
     mesh.add_rectangle(frame.top_left - glm::vec2(scale), frame.size + glm::vec2(2.0f * scale), kUiBorderColor);
     mesh.add_rectangle(frame.top_left, frame.size, kUiPanelColor);
 
-    // The tabs, the selected one lighter and with a border. The portraits are drawn over them separately.
-    for (std::size_t index = 0; index < tab_count(); ++index) {
-        const Rect tab = tab_rect(index, picture);
-        const bool selected = selection() == index;
-        if (selected) {
-            mesh.add_rectangle(tab.top_left - glm::vec2(scale), tab.size + glm::vec2(2.0f * scale),
-                               kSelectedBorderColor);
-        }
-        mesh.add_rectangle(tab.top_left, tab.size, selected ? kUiFocusColor : kTabColor);
-        if (index == kPartyTab) {
-            const float label_x =
-                tab.top_left.x + floor_to_scale((tab.size.x - text_width(kPartyLabel, scale)) / 2.0f, scale);
-            const float label_y =
-                tab.top_left.y + floor_to_scale((tab.size.y - (kTextLetterHeight * scale)) / 2.0f, scale);
-            mesh.add_text({label_x, label_y}, kPartyLabel, scale, kUiTextColor);
-        } else {
-            const Rect portrait = portrait_rect(index - 1, picture);
-            mesh.add_rectangle(portrait.top_left, portrait.size, kPortraitColor);
-        }
-    }
+    tabs_.add_to(mesh, PartyTabs::placement(picture));
 
     // The text of the selected tab, as many lines as fit.
     const Rect area = details_area(picture);
-    const std::vector<DetailLine> lines = tab_lines(selected_character(), party_(), *magic_, *config_);
-    const auto visible = static_cast<std::size_t>(kTabsHeight / kTextLineHeight);
+    const std::vector<DetailLine> lines = tab_lines(selected_character(), tabs_.party(), *magic_, *config_);
+    const auto visible = static_cast<std::size_t>(PartyTabs::kHeight / kTextLineHeight);
     for (std::size_t i = 0; i < std::min(lines.size(), visible); ++i) {
         const float y = area.top_left.y + (static_cast<float>(i) * kTextLineHeight * scale);
         mesh.add_text({area.top_left.x, y}, lines[i].text, scale, lines[i].color);
@@ -373,10 +290,7 @@ void PartyScreen::add_over_icons(OverlayMesh& mesh, const PixelSize& picture) co
 }
 
 void PartyScreen::add_portraits(std::vector<PortraitPlacement>& portraits, const PixelSize& picture) const {
-    const std::span<const Character> party = party_();
-    for (std::size_t index = 0; index < party.size(); ++index) {
-        portraits.push_back({.character = index, .area = portrait_rect(index, picture), .gray = party[index].dead()});
-    }
+    tabs_.add_portraits(portraits, PartyTabs::placement(picture));
 }
 
 }  // namespace manifold

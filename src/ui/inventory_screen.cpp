@@ -1,7 +1,6 @@
 #include "ui/inventory_screen.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <optional>
 #include <stdexcept>
@@ -19,6 +18,7 @@
 #include "ui/item_grid.hpp"
 #include "ui/item_split_dialog.hpp"
 #include "ui/overlay_mesh.hpp"
+#include "ui/party_tabs.hpp"
 #include "ui/rect.hpp"
 #include "ui/screen.hpp"
 #include "ui/ui_event.hpp"
@@ -29,28 +29,73 @@ namespace manifold {
 
 namespace {
 
-/// The title of the party's grid when a container is open.
-constexpr const char* kPartyTitle = "Party";
-/// The title of the panel of the party alone.
-constexpr const char* kInventoryTitle = "Inventory";
-
-/// Rounds `pixels` down to whole interface pixels of `scale`, so that the blocky font is drawn evenly.
-float floor_to_scale(float pixels, float scale) { return std::floor(pixels / scale) * scale; }
+/// The title of the party's grid on the Party tab.
+constexpr const char* kInventoryTitle = "Party inventory";
+/// Shown while the pointer is over a tab that the selected stack can be moved to.
+constexpr const char* kMoveToTabHint = "Right click to move here";
+/// Between the line with the weights and the line of the selected stack on the tabs, at scale 1.
+constexpr float kWeightGap = 2.0f;
 
 }  // namespace
 
-InventoryScreen::InventoryScreen(const ItemCatalog& catalog, Inventory& party, bool can_drop)
-    : catalog_(&catalog), party_can_drop_(can_drop) {
-    sides_.push_back({.inventory = &party, .title = kInventoryTitle, .grid = ItemGrid(kColumns, kRows)});
+InventoryScreen::InventoryScreen(const ItemCatalog& catalog, Inventory& party, PartyCharacters characters,
+                                 CharacterInventory character_inventory, bool can_drop, std::size_t tab)
+    : catalog_(&catalog),
+      tabs_(PartyTabs(std::move(characters), tab)),
+      party_(&party),
+      character_inventory_(std::move(character_inventory)),
+      party_can_drop_(can_drop) {
+    show_tab(*tabs_);
 }
 
-InventoryScreen::InventoryScreen(const ItemCatalog& catalog, Inventory& party, Inventory& container,
-                                 std::string container_title)
+InventoryScreen::InventoryScreen(const ItemCatalog& catalog, Inventory& owner, Inventory& container,
+                                 std::string container_title, std::string owner_title)
     : catalog_(&catalog) {
     sides_.push_back({.inventory = &container,
                       .title = std::move(container_title),
                       .grid = ItemGrid(kContainerColumns, kContainerRows)});
-    sides_.push_back({.inventory = &party, .title = kPartyTitle, .grid = ItemGrid(kContainerColumns, kContainerRows)});
+    sides_.push_back(
+        {.inventory = &owner, .title = std::move(owner_title), .grid = ItemGrid(kContainerColumns, kContainerRows)});
+}
+
+Inventory& InventoryScreen::tab_inventory(std::size_t tab) const {
+    return tab == PartyTabs::kPartyTab ? *party_ : character_inventory_(tab - 1);
+}
+
+void InventoryScreen::show_tab(const PartyTabs& tabs) {
+    sides_.clear();
+    if (const std::optional<std::size_t> character = tabs.selected_character()) {
+        sides_.push_back({.inventory = &character_inventory_(*character),
+                          .title = tabs.party()[*character].name,
+                          .grid = ItemGrid(kCharacterColumns, kRows)});
+        sides_.push_back(
+            {.inventory = party_, .title = PartyTabs::kPartyLabel, .grid = ItemGrid(kCharacterPartyColumns, kRows)});
+    } else {
+        sides_.push_back({.inventory = party_, .title = kInventoryTitle, .grid = ItemGrid(kColumns, kRows)});
+    }
+}
+
+void InventoryScreen::select_tab(std::size_t tab) {
+    if (!tabs_ || std::min(tab, tabs_->count() - 1) == tabs_->selection()) {
+        return;
+    }
+    // The party's items are the last side of every tab.
+    const std::optional<ItemSelection> old = selection();
+    const bool keep = old && old->side == sides_.size() - 1 && sides_[old->side].inventory == party_;
+    split_.reset();
+    selection_.reset();
+    last_selecting_press_.reset();
+    last_empty_press_.reset();
+    tabs_->select(tab);
+    show_tab(*tabs_);
+    if (keep) {
+        select({.side = sides_.size() - 1, .index = old->index});
+    }
+}
+
+bool InventoryScreen::can_move_to_tab(std::size_t tab) const {
+    const std::optional<ItemSelection> current = selection();
+    return tabs_ && current && &tab_inventory(tab) != sides_[current->side].inventory;
 }
 
 std::optional<ItemSelection> InventoryScreen::selection() const {
@@ -60,7 +105,7 @@ std::optional<ItemSelection> InventoryScreen::selection() const {
     return std::nullopt;
 }
 
-glm::vec2 InventoryScreen::content_size(float scale) const {
+glm::vec2 InventoryScreen::container_content_size(float scale) const {
     float width = 0.0f;
     float grid_height = 0.0f;
     for (const Side& side : sides_) {
@@ -69,14 +114,17 @@ glm::vec2 InventoryScreen::content_size(float scale) const {
         grid_height = std::max(grid_height, grid.y);
     }
     width += static_cast<float>(sides_.size() - 1) * kSideGap * scale;
-    // The titles, the grids, the row of the button or the weight, and the line of the selected item.
+    // The titles, the grids, the row of the button and the weight, and the line of the selected item.
     const float rows = kTextLineHeight + kGap + kGap + kButtonHeight + kGap + kTextLineHeight;
     return {width, grid_height + (rows * scale)};
 }
 
 Rect InventoryScreen::panel(const PixelSize& picture) const {
+    if (tabs_) {
+        return PartyTabs::panel(picture);
+    }
     const float scale = ui_scale(picture);
-    const glm::vec2 size = content_size(scale) + glm::vec2(2.0f * kPadding * scale);
+    const glm::vec2 size = container_content_size(scale) + glm::vec2(2.0f * kPadding * scale);
     // Centered, at whole interface pixels.
     const glm::vec2 top_left{floor_to_scale((static_cast<float>(picture.width) - size.x) / 2.0f, scale),
                              floor_to_scale((static_cast<float>(picture.height) - size.y) / 2.0f, scale)};
@@ -86,14 +134,28 @@ Rect InventoryScreen::panel(const PixelSize& picture) const {
 Placement InventoryScreen::grid_placement(std::size_t side, const PixelSize& picture) const {
     const float scale = ui_scale(picture);
     glm::vec2 top_left = panel(picture).top_left + (glm::vec2(kPadding, kPadding + kTextLineHeight + kGap) * scale);
+    if (tabs_) {
+        top_left.x += (PartyTabs::kWidth + PartyTabs::kContentGap) * scale;
+    }
+    const float gap = tabs_ ? kCharacterSideGap : kSideGap;
     for (std::size_t i = 0; i < side; ++i) {
-        top_left.x += sides_[i].grid.size(scale).x + (kSideGap * scale);
+        top_left.x += sides_[i].grid.size(scale).x + (gap * scale);
     }
     return {.area = {.top_left = top_left, .size = sides_.at(side).grid.size(scale)}, .scale = scale};
 }
 
+float InventoryScreen::text_left(std::size_t side, float width, bool centered, const PixelSize& picture) const {
+    const Placement grid = grid_placement(side, picture);
+    const float left = grid.area.top_left.x;
+    const float room = grid.area.size.x - width;
+    if (room < 0.0f && side + 1 == sides_.size()) {
+        return left + room;
+    }
+    return centered && room > 0.0f ? left + floor_to_scale(room / 2.0f, grid.scale) : left;
+}
+
 std::optional<Rect> InventoryScreen::take_all_button(const PixelSize& picture) const {
-    if (sides_.size() < 2) {
+    if (tabs_) {
         return std::nullopt;
     }
     const Placement grid = grid_placement(0, picture);
@@ -104,19 +166,20 @@ std::optional<Rect> InventoryScreen::take_all_button(const PixelSize& picture) c
 }
 
 std::optional<Rect> InventoryScreen::drop_button(const PixelSize& picture) const {
-    if (sides_.size() != 1) {
+    if (!tabs_) {
         return std::nullopt;
     }
     const Placement grid = grid_placement(0, picture);
     const float scale = grid.scale;
     const float width = text_width(kDropLabel, scale) + (2.0f * kLabelPadding * scale);
-    return Rect{.top_left = grid.area.top_left + glm::vec2(grid.area.size.x - width, grid.area.size.y + (kGap * scale)),
+    // On the row of the buttons of the party screen, at the right end of the grid whose items it drops.
+    const Rect frame = panel(picture);
+    const float bottom = frame.top_left.y + frame.size.y - (PartyTabs::kPadding * scale);
+    return Rect{.top_left = {grid.area.top_left.x + grid.area.size.x - width, bottom - (kButtonHeight * scale)},
                 .size = {width, kButtonHeight * scale}};
 }
 
-bool InventoryScreen::can_drop() const {
-    return sides_.size() == 1 && party_can_drop_ && !sides_[0].inventory->empty();
-}
+bool InventoryScreen::can_drop() const { return tabs_ && party_can_drop_ && !sides_[0].inventory->empty(); }
 
 void InventoryScreen::select(ItemSelection selection) {
     selection_ = selection;
@@ -200,22 +263,23 @@ const ItemSplitDialog* InventoryScreen::split_dialog() const {
     return &split_->dialog;
 }
 
-void InventoryScreen::move(ItemSelection from, std::size_t side, int count, bool select_moved) {
+void InventoryScreen::move(ItemSelection from, Inventory& to, int count, bool select_moved) {
     Inventory& source = *sides_[from.side].inventory;
     const bool whole = count == source.stacks()[from.index].count;
     std::size_t index = 0;
     try {
-        index = move_items(source, from.index, count, *sides_[side].inventory);
+        index = move_items(source, from.index, count, to);
     } catch (const std::overflow_error&) {
         log_warning("The stack of {} can't take {} more items", catalog_->at(source.stacks()[from.index].item).name,
                     count);
         return;
     }
-    if (side != from.side) {
+    if (&to != &source) {
         sounds_.push_back(UiSound::kItemMove);
     }
     if (select_moved) {
-        select({.side = side, .index = index});
+        const auto shown = std::ranges::find(sides_, &to, &Side::inventory);
+        select({.side = static_cast<std::size_t>(shown - sides_.begin()), .index = index});
     } else if (!whole) {
         select(from);
     } else if (source.empty()) {
@@ -226,43 +290,51 @@ void InventoryScreen::move(ItemSelection from, std::size_t side, int count, bool
     }
 }
 
-void InventoryScreen::request_move(std::size_t side, bool select_moved) {
+void InventoryScreen::request_move(Inventory& to, bool select_moved) {
     const std::optional<ItemSelection> current = selection();
     if (!current) {
         return;
     }
-    const ItemStack stack = sides_[current->side].inventory->stacks()[current->index];
-    if (side == current->side || stack.count == 1) {
-        move(*current, side, stack.count, select_moved);
+    const Inventory& from = *sides_[current->side].inventory;
+    const ItemStack stack = from.stacks()[current->index];
+    if (&to == &from || stack.count == 1) {
+        move(*current, to, stack.count, select_moved);
         return;
     }
     split_.emplace(PendingSplit{.from = *current,
                                 .item = stack.item,
-                                .to_side = side,
+                                .to = &to,
                                 .select_moved = select_moved,
                                 .dialog = ItemSplitDialog(catalog_->at(stack.item).name, stack.count)});
     take_all_hovered_ = false;
+    hovered_tab_.reset();
     last_selecting_press_.reset();
 }
 
-void InventoryScreen::move_selected_to(std::size_t side) { request_move(side, true); }
+void InventoryScreen::move_selected_to(std::size_t side) { request_move(*sides_[side].inventory, true); }
+
+void InventoryScreen::move_selected_to_tab(std::size_t tab) {
+    if (can_move_to_tab(tab)) {
+        request_move(tab_inventory(tab), false);
+    }
+}
 
 void InventoryScreen::move_selected_across() {
     if (const std::optional<ItemSelection> current = selection(); current && sides_.size() == 2) {
-        request_move(1 - current->side, false);
+        request_move(*sides_[1 - current->side].inventory, false);
     }
 }
 
 void InventoryScreen::take_all() {
-    if (sides_.size() < 2) {
+    if (tabs_) {
         return;
     }
     Inventory& container = *sides_[0].inventory;
-    Inventory& party = *sides_[party_side()].inventory;
+    Inventory& owner = *sides_[1].inventory;
     bool moved = false;
     while (!container.empty()) {
         try {
-            move_stack(container, 0, party);
+            move_stack(container, 0, owner);
             moved = true;
         } catch (const std::overflow_error&) {
             log_warning("The stack of {} can't take {} more items", catalog_->at(container.stacks()[0].item).name,
@@ -281,8 +353,9 @@ void InventoryScreen::take_all() {
 std::vector<UiSound> InventoryScreen::take_sounds() { return std::exchange(sounds_, {}); }
 
 std::optional<UiCommand> InventoryScreen::handle_split(const UiEvent& event, const PixelSize& picture) {
-    if (const NavKey* key = std::get_if<NavKey>(&event); key != nullptr && *key == NavKey::kInventory) {
-        return UiCommand::kResume;
+    if (const NavKey* key = std::get_if<NavKey>(&event);
+        key != nullptr && (*key == NavKey::kInventory || *key == NavKey::kParty)) {
+        return handle_key(*key);
     }
     if (!split_) {
         return std::nullopt;
@@ -297,7 +370,7 @@ std::optional<UiCommand> InventoryScreen::handle_split(const UiEvent& event, con
         // At most what the stack has, which a console command may have changed.
         const int count =
             std::min(split.dialog.amount(), sides_[split.from.side].inventory->stacks()[split.from.index].count);
-        move(split.from, split.to_side, count, split.select_moved);
+        move(split.from, *split.to, count, split.select_moved);
     }
     return std::nullopt;
 }
@@ -307,8 +380,9 @@ std::optional<UiCommand> InventoryScreen::handle_key(NavKey key) {
         case NavKey::kCancel:
         case NavKey::kInventory:
             return UiCommand::kResume;
-        case NavKey::kSpellbook:
         case NavKey::kParty:
+            return tabs_ ? std::optional(UiCommand::kShowParty) : std::nullopt;
+        case NavKey::kSpellbook:
             break;
         case NavKey::kTakeAll:
             take_all();
@@ -340,7 +414,20 @@ std::optional<UiCommand> InventoryScreen::handle_pointer(const PointerEvent& poi
     take_all_hovered_ = button && button->contains(pointer.position);
     const std::optional<Rect> drop = drop_button(picture);
     drop_hovered_ = drop && drop->contains(pointer.position);
+    hovered_tab_ = tabs_ ? tabs_->tab_at(pointer.position, PartyTabs::placement(picture)) : std::nullopt;
+    if (pointer.action == PointerAction::kSecondaryPress) {
+        last_selecting_press_.reset();
+        if (hovered_tab_) {
+            move_selected_to_tab(*hovered_tab_);
+        }
+        return std::nullopt;
+    }
     if (pointer.action != PointerAction::kPress) {
+        return std::nullopt;
+    }
+    if (hovered_tab_) {
+        last_selecting_press_.reset();
+        select_tab(*hovered_tab_);
         return std::nullopt;
     }
     if (take_all_hovered_) {
@@ -419,28 +506,27 @@ void InventoryScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
     mesh.add_rectangle(frame.top_left - glm::vec2(scale), frame.size + glm::vec2(2.0f * scale), kUiBorderColor);
     mesh.add_rectangle(frame.top_left, frame.size, kUiPanelColor);
 
+    if (tabs_) {
+        tabs_->add_to(mesh, PartyTabs::placement(picture));
+    }
+
     const std::optional<ItemSelection> selected = selection();
-    float below_grids = 0.0f;
+    const Placement first = grid_placement(0, picture);
+    const float below_grids = first.area.top_left.y + first.area.size.y + (kGap * scale);
+    // With a container, the weight is beside the Take all button, in the middle of its height.
+    const float weight_y =
+        below_grids + (tabs_ ? 0.0f : floor_to_scale(((kButtonHeight - kTextLetterHeight) * scale) / 2.0f, scale));
     for (std::size_t side = 0; side < sides_.size(); ++side) {
         const Side& shown = sides_[side];
-        const Placement grid = grid_placement(side, picture);
-        below_grids = grid.area.top_left.y + grid.area.size.y + (kGap * scale);
-        // The title of the party alone is centered over the panel, those of two grids are over each.
-        float title_x = grid.area.top_left.x;
-        if (sides_.size() == 1) {
-            title_x += floor_to_scale((grid.area.size.x - text_width(shown.title, scale)) / 2.0f, scale);
-        }
+        const float title_x = text_left(side, text_width(shown.title, scale), tabs_.has_value(), picture);
         mesh.add_text({title_x, frame.top_left.y + (kPadding * scale)}, shown.title, scale, kUiTitleColor);
-        shown.grid.add_to(mesh, grid, shown.inventory->size(),
+        shown.grid.add_to(mesh, grid_placement(side, picture), shown.inventory->size(),
                           selected && selected->side == side ? std::optional(selected->index) : std::nullopt);
-
-        // The total weight below the party's grid, to the right of the Take all button below the container's.
-        if (side == party_side()) {
+        if (shows_weight(side)) {
             const std::string weight = (sides_.size() == 1 ? "Total weight: " : "Weight: ") +
                                        format_weight(shown.inventory->weight(*catalog_));
-            const float text_y =
-                below_grids + floor_to_scale(((kButtonHeight - kTextLetterHeight) * scale) / 2.0f, scale);
-            mesh.add_text({grid.area.top_left.x, text_y}, weight, scale, kUiTextColor);
+            const float weight_x = text_left(side, text_width(weight, scale), false, picture);
+            mesh.add_text({weight_x, weight_y}, weight, scale, kUiTextColor);
         }
     }
 
@@ -451,15 +537,23 @@ void InventoryScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
         add_button(mesh, *button, kDropLabel, scale, drop_hovered_, can_drop());
     }
 
-    // The selected stack's name, number of items and weight on the last line.
+    // The selected stack's name, number of items and weight, or what a right click on the tab under the pointer does.
     if (selected) {
         const ItemStack& stack = sides_[selected->side].inventory->stacks()[selected->index];
         const ItemType& item = catalog_->at(stack.item);
         const std::string count = stack.count > 1 ? " x" + std::to_string(stack.count) : "";
         const std::string text =
-            item.name + count + ", weight " + format_weight(static_cast<long long>(item.weight) * stack.count);
-        const float text_y = below_grids + ((kButtonHeight + kGap) * scale);
-        mesh.add_text({frame.top_left.x + (kPadding * scale), text_y}, text, scale, kUiTextColor);
+            hovered_tab_ && can_move_to_tab(*hovered_tab_)
+                ? kMoveToTabHint
+                : item.name + count + ", weight " + format_weight(static_cast<long long>(item.weight) * stack.count);
+        const float text_y = below_grids + ((tabs_ ? kTextLineHeight + kWeightGap : kButtonHeight + kGap) * scale);
+        mesh.add_text({first.area.top_left.x, text_y}, text, scale, kUiTextColor);
+    }
+}
+
+void InventoryScreen::add_portraits(std::vector<PortraitPlacement>& portraits, const PixelSize& picture) const {
+    if (tabs_) {
+        tabs_->add_portraits(portraits, PartyTabs::placement(picture));
     }
 }
 

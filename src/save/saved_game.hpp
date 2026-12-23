@@ -77,7 +77,9 @@ struct LevelProgress {
     std::vector<Character> party;  ///< The party when the save was made, see SavedGame::party.
     PartyMagic magic;              ///< The party's mana and spells when the save was made, see SavedGame::magic.
     std::vector<SavedItemStack> inventory;  ///< The party's items, see SavedGame::inventory.
-    SavedPlayer player;                     ///< Where the player was and how they moved.
+    /// The items of each character of `party`, see SavedGame::character_inventories.
+    std::vector<std::vector<SavedItemStack>> character_inventories = {};  // NOLINT(readability-redundant-member-init)
+    SavedPlayer player;                                                   ///< Where the player was and how they moved.
     /// The state of each door of World::doors(), in the same order, see Game::doors().
     std::vector<DoorState> doors;
     /// The items of each chest of World::chests(), in the same order, see Game::chest_inventories().
@@ -117,6 +119,9 @@ struct SavedGame {
     /// The stacks of items that the party carried at the start of the level, in order, see Game::inventory().
     // Without the initializer, GCC warns about saves that leave it out.
     std::vector<SavedItemStack> inventory = {};  // NOLINT(readability-redundant-member-init)
+    /// The stacks of items that each character of `party` carried at the start of the level, in the same order, see
+    /// Game::character_inventories().
+    std::vector<std::vector<SavedItemStack>> character_inventories = {};  // NOLINT(readability-redundant-member-init)
     /// For a save made in the middle of the level, see SaveKind::kProgress, the state of the level and the party when
     /// it was made, which Game::load() restores after starting the level. A save without it, such as one made by an
     /// older version of the game, starts the level from its start.
@@ -131,11 +136,11 @@ struct SavedGame {
 /// Increase it when the fields or their meaning change, e.g. when a field is added or level generation from a seed
 /// changes, so older saves are refused instead of being read wrong or giving other levels. Older formats aren't read,
 /// see AGENTS.md.
-inline constexpr int kSaveFormatVersion = 8;
+inline constexpr int kSaveFormatVersion = 9;
 
 /// Writes a save as JSON: an object with `version` (kSaveFormatVersion), `seed`, `level_number`, `time`, `party`,
-/// `mana`, `max_mana`, `known_spells`, `spells`, `inventory`, only if the layout was given, `layout` with its name, see
-/// layout_name(), and only if the save has SavedGame::progress, `progress`.
+/// `mana`, `max_mana`, `known_spells`, `spells`, `inventory`, `character_inventories`, only if the layout was given,
+/// `layout` with its name, see layout_name(), and only if the save has SavedGame::progress, `progress`.
 ///
 /// `party` is an array with an object for each character: `name`, `portrait` (null for none, otherwise an object with
 /// the `key` of the portrait, see asset_key_name(), and its `index` among the files of the key), `gender` (see
@@ -144,8 +149,10 @@ inline constexpr int kSaveFormatVersion = 8;
 /// `spells` is an array with an object for each spell in effect, in the order of
 /// PartyMagic::spells: `spell` (see spell_key()) and `remaining` (seconds). `inventory` is an array of the keys of
 /// the party's stacks of items, see SavedGame::inventory, each an object with the `item` key and the `count` of items.
+/// `character_inventories` is an array with such an array for each character of `party`.
 ///
-/// `progress` is an object with `time`, `party`, `mana`, `max_mana`, `known_spells`, `spells` and `inventory` as above,
+/// `progress` is an object with `time`, `party`, `mana`, `max_mana`, `known_spells`, `spells`, `inventory` and
+/// `character_inventories` as above,
 /// `player` (an object with `position` [x, y, z], `yaw`, `pitch`, `vertical_speed`, `horizontal_velocity` [x, y] and
 /// `on_ground`), `doors` (an array with an object of `openness` and `target` for each door), `chests` (an array with an
 /// array of stacks of items for each chest, as in `inventory`), `piles` (an array with an object for each pile of items
@@ -164,7 +171,8 @@ std::string save_to_json(const SavedGame& save);
 ///         `known_spells` must name each spell at most once, by its key. Each spell in effect must be one of kAllSpells
 ///         (not necessarily one that the party knows), last (see SpellFields::duration), appear at most once, and have
 ///         a positive `remaining` time, which Game::load() cuts to the spell's duration. `inventory` must be an array
-///         of stacks, each with a string `item` and a positive `count`. `progress` is optional, but if it is there, it
+///         of stacks, each with a string `item` and a positive `count`, and `character_inventories` an array of
+///         as many such arrays as the party has characters. `progress` is optional, but if it is there, it
 ///         must have all its fields, with the same checks, a `time` not before the level's, finite numbers for the
 ///         player, a `pitch` within the limits of Player::pitch() and a `yaw` within [0, 2 pi), doors with an
 ///         `openness` from 0 to 1 and a `target` of 0 or 1, piles with at least one stack, and a `breath` with a

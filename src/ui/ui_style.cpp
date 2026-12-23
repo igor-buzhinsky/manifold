@@ -27,6 +27,8 @@ constexpr glm::vec4 kScrollThumbColor = kUiBorderColor;
 
 float ui_scale(const PixelSize& picture) { return static_cast<float>(picture.height) / kHeightPerScale; }
 
+float floor_to_scale(float pixels, float scale) { return std::floor(pixels / scale) * scale; }
+
 void add_button(OverlayMesh& mesh, const Rect& rect, const char* label, float scale, bool hovered, bool enabled) {
     const bool lit = hovered && enabled;
     if (lit) {
