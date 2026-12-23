@@ -474,12 +474,13 @@ faster rendering, and Windows support. Done:
   job builds the Linux one and makes the draft. The draft release is tried on a real Windows computer before it is
   published. The release notes tell how to start the game, which Windows may warn about since it isn't signed, and
   where its log is.
-- **Sound of moving items**: each move of items between the party's inventory and a chest or a bag on the floor plays
-  a sound of `ITEM_MOVE_SOUNDS` of the asset mapping, "grab-item" (CC0 1.0) from `assets/sounds/item_move/`, and Take
-  all plays one for all items; moves within one grid are silent. `InventoryScreen` asks for it with a `UiSound`
-  (`Screen::take_sounds()`), which `ScreenStack` collects after each event, so it isn't lost when the screen closes,
-  and the main loop plays it. Activating a bag plays a sound of `PILE_OPEN_SOUNDS`, for now the same file, picked at
-  random each time (`ObjectSounds`) rather than when the level is generated, since bags come and go during a level.
+- **Sound of moving items**: each move of items between the party's inventory and a chest or a bag on the floor plays a
+  sound of `ITEM_MOVE_SOUNDS` of the asset mapping, "grab-item" (CC0 1.0) from `assets/sounds/item_move/`, and Take all
+  plays one for all items; moves within one grid are silent. `InventoryScreen` asks for it with a `UiSound`
+  (`Screen::take_sounds()`), which `ScreenStack` collects after each event, so it isn't lost when the screen closes, and
+  the main loop plays it. Activating a bag plays a sound of `PILE_OPEN_SOUNDS`, for now the same file, picked at random
+  each time (`ObjectSounds`) rather than when the level is generated, since bags come and go during a level. (Since
+  v0.6, the first sound also plays for items that move to or from the inventory of a character.)
 - **Sound under water**: while the player's eyes are under water (`Game::eyes_under_water()`), a sound of
   `UNDERWATER_SOUNDS` of the asset mapping plays over and over, at 0.3 of its level, since the party may stay under
   water for minutes, and fades in and out in 0.3 s (`fade_level()`, `WaterSounds` in `main.cpp`). It also plays

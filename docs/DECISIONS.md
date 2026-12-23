@@ -2497,3 +2497,5 @@ Drawbacks:
 - Right clicks are hard to discover: only the line of the selected stack tells of them, while the pointer is over a tab.
 - With the keyboard alone, tabs can be selected only on the party screen, which P opens from the inventory.
 - The party's grid on the tab of a character is narrow, so many kinds of items need scrolling there.
+- The spellbook has no tabs, so I and P open the Party tab from it, whichever tab was selected before.
+- Saves have format version 9, which refuses older saves, so a saved game is lost with the update.

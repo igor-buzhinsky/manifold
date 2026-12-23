@@ -184,6 +184,8 @@ private:
     std::optional<UiCommand> handle_key(NavKey key);
     /// Scrolls the grid under the pointer.
     void handle_scroll(const ScrollEvent& scroll, const PixelSize& picture);
+    /// Notes which button or tab is under the pointer at `point`, also behind the ItemSplitDialog.
+    void update_hovered(const glm::vec2& point, const PixelSize& picture);
     /// Selects a tab, selects or moves items, or takes all with a press of the main button, and moves items to a tab
     /// with the secondary button.
     ///

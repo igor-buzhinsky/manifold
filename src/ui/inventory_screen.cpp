@@ -306,8 +306,6 @@ void InventoryScreen::request_move(Inventory& to, bool select_moved) {
                                 .to = &to,
                                 .select_moved = select_moved,
                                 .dialog = ItemSplitDialog(catalog_->at(stack.item).name, stack.count)});
-    take_all_hovered_ = false;
-    hovered_tab_.reset();
     last_selecting_press_.reset();
 }
 
@@ -409,12 +407,15 @@ void InventoryScreen::handle_scroll(const ScrollEvent& scroll, const PixelSize& 
     }
 }
 
-std::optional<UiCommand> InventoryScreen::handle_pointer(const PointerEvent& pointer, const PixelSize& picture) {
+void InventoryScreen::update_hovered(const glm::vec2& point, const PixelSize& picture) {
     const std::optional<Rect> button = take_all_button(picture);
-    take_all_hovered_ = button && button->contains(pointer.position);
+    take_all_hovered_ = button && button->contains(point);
     const std::optional<Rect> drop = drop_button(picture);
-    drop_hovered_ = drop && drop->contains(pointer.position);
-    hovered_tab_ = tabs_ ? tabs_->tab_at(pointer.position, PartyTabs::placement(picture)) : std::nullopt;
+    drop_hovered_ = drop && drop->contains(point);
+    hovered_tab_ = tabs_ ? tabs_->tab_at(point, PartyTabs::placement(picture)) : std::nullopt;
+}
+
+std::optional<UiCommand> InventoryScreen::handle_pointer(const PointerEvent& pointer, const PixelSize& picture) {
     if (pointer.action == PointerAction::kSecondaryPress) {
         last_selecting_press_.reset();
         if (hovered_tab_) {
@@ -473,6 +474,10 @@ std::optional<ItemSelection> InventoryScreen::cell_at(const glm::vec2& point, co
 }
 
 std::optional<UiCommand> InventoryScreen::handle(const UiEvent& event, const PixelSize& picture) {
+    if (const auto* pointer = std::get_if<PointerEvent>(&event)) {
+        // Also while the dialog is open, so that it is right once the dialog closes.
+        update_hovered(pointer->position, picture);
+    }
     if (const auto* pointer = std::get_if<PointerEvent>(&event);
         pointer != nullptr && pointer->action == PointerAction::kPress) {
         // The second press of a double click on an empty cell would move the stack again, or, on the dialog that the
@@ -510,6 +515,8 @@ void InventoryScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
         tabs_->add_to(mesh, PartyTabs::placement(picture));
     }
 
+    // Nothing is lit or hinted at behind the dialog, which gets the clicks.
+    const bool active = split_dialog() == nullptr;
     const std::optional<ItemSelection> selected = selection();
     const Placement first = grid_placement(0, picture);
     const float below_grids = first.area.top_left.y + first.area.size.y + (kGap * scale);
@@ -531,10 +538,10 @@ void InventoryScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
     }
 
     if (const std::optional<Rect> button = take_all_button(picture)) {
-        add_button(mesh, *button, kTakeAllLabel, scale, take_all_hovered_, !sides_[0].inventory->empty());
+        add_button(mesh, *button, kTakeAllLabel, scale, active && take_all_hovered_, !sides_[0].inventory->empty());
     }
     if (const std::optional<Rect> button = drop_button(picture)) {
-        add_button(mesh, *button, kDropLabel, scale, drop_hovered_, can_drop());
+        add_button(mesh, *button, kDropLabel, scale, active && drop_hovered_, can_drop());
     }
 
     // The selected stack's name, number of items and weight, or what a right click on the tab under the pointer does.
@@ -543,7 +550,7 @@ void InventoryScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
         const ItemType& item = catalog_->at(stack.item);
         const std::string count = stack.count > 1 ? " x" + std::to_string(stack.count) : "";
         const std::string text =
-            hovered_tab_ && can_move_to_tab(*hovered_tab_)
+            active && hovered_tab_ && can_move_to_tab(*hovered_tab_)
                 ? kMoveToTabHint
                 : item.name + count + ", weight " + format_weight(static_cast<long long>(item.weight) * stack.count);
         const float text_y = below_grids + ((tabs_ ? kTextLineHeight + kWeightGap : kButtonHeight + kGap) * scale);
