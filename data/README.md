@@ -64,13 +64,13 @@ here doesn't break them, except a test that these files load without problems or
     up to there, without the heights that the next two forbid), how deep the water is at least on each floor that it
     covers (`min_depth_on_floors`, in metres; above 5% of `player.height`, from where footsteps splash), how far the
     surface is at least below each floor and from each ceiling (`min_gap_to_surfaces`, in metres, so that they don't
-    flicker; a level where these leave no height gets no water, whatever its chance), the chance that the torches of each flame burn under water in a level (`burning_torch_chances`:
-    `orange`, `blue`, `green`, each from 0 to 1), and how the player moves in water (`WaterMovementConfig` in
-    `src/game.hpp`): the depth at the feet, as a part of the player's height, from which running is walking
-    (`max_run_depth`) and from which the player swims (`swim_depth`, at least `max_run_depth`), the `swim_speed` in
-    metres per second (at most `player.walk_speed`), to which walking slows down with the depth, how high above the
-    surface the top of a ledge may be for a swimmer to climb onto it (`max_climb_above_water`, in metres), and the
-    `stop_time` in seconds over which water slows down a fall into it.
+    flicker; a level where these leave no height gets no water, whatever its chance), the chance that the torches of
+    each flame burn under water in a level (`burning_torch_chances`: `orange`, `blue`, `green`, each from 0 to 1), and
+    how the player moves in water (`WaterMovementConfig` in `src/game.hpp`): the depth at the feet, as a part of the
+    player's height, from which running is walking (`max_run_depth`) and from which the player swims (`swim_depth`, at
+    least `max_run_depth`), the `swim_speed` in metres per second (at most `player.walk_speed`), to which walking slows
+    down with the depth, how high above the surface the top of a ledge may be for a swimmer to climb onto it
+    (`max_climb_above_water`, in metres), and the `stop_time` in seconds over which water slows down a fall into it.
   - `drowning`: how long the party holds its `breath` under water, in seconds, the least damage per second after that
     (`min_damage_per_second`, in hit points), how long it takes the damage that grows with the square of the time
     without air to reach 100 hit points (`full_damage_time`, in seconds; the damage per second follows it once it grows
