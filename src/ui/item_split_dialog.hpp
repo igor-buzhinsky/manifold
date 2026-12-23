@@ -51,8 +51,8 @@ public:
     int amount() const { return amount_; }
     int max_count() const { return max_count_; }
 
-    /// Handles an event, with the panel laid out over a picture of `picture` size. The I, P and T keys do
-    /// nothing: InventoryScreen handles I and P itself, and leaves T out while the dialog is open.
+    /// Handles an event, with the panel laid out over a picture of `picture` size. The I, P, C and T keys
+    /// do nothing: InventoryScreen handles I, P and C itself, and leaves T out while the dialog is open.
     SplitAction handle(const UiEvent& event, const PixelSize& picture);
 
     /// Adds the panel, laid out over a picture of `picture` size, to `mesh`.

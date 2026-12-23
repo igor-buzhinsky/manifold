@@ -35,7 +35,8 @@ using RenameCharacter = std::function<void(std::size_t index, const std::string&
 /// - Up and Down select the tab above or below, without wrapping around.
 /// - The Rename character button opens a RenameDialog for the character of the selected tab, which gets all events
 ///   until it closes.
-/// - The inventory key (I) asks for the inventory instead, with the same tab selected (UiCommand::kShowInventory).
+/// - The inventory key (I) asks for the inventory instead, with the same tab selected (UiCommand::kShowInventory),
+///   and the spellbook key (C) for the spellbook (UiCommand::kShowSpellbook).
 /// - Escape, the party key (P) or the Exit button closes the screen (UiCommand::kResume).
 class PartyScreen : public Screen {
 public:

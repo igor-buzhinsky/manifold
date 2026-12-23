@@ -2016,12 +2016,17 @@ void apply_ui_command(manifold::UiCommand command, manifold::ScreenStack& screen
             state.inventory = manifold::InventoryRequest{.drop = true, .tab = selected_tab(screens)};
             break;
         case manifold::UiCommand::kShowParty:
-            // Also opened at the end of apply_requests(), as the `open party` command asks, and the inventory below.
+            // Also opened at the end of apply_requests(), as the `open party` command asks, and so are the
+            // inventory and the spellbook below.
             state.party_screen = selected_tab(screens);
             screens.pop();
             break;
         case manifold::UiCommand::kShowInventory:
             state.inventory = manifold::InventoryRequest{.tab = selected_tab(screens)};
+            screens.pop();
+            break;
+        case manifold::UiCommand::kShowSpellbook:
+            state.spellbook = true;
             screens.pop();
             break;
     }

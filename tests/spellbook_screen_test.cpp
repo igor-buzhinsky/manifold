@@ -122,6 +122,9 @@ TEST(SpellbookScreenTest, ExitEscapeAndTheSpellbookKeyClose) {
     EXPECT_EQ(press(*book.screen, center(SpellbookScreen::exit_button(kPicture))), UiCommand::kResume);
     EXPECT_EQ(book.screen->handle(NavKey::kCancel, kPicture), UiCommand::kResume);
     EXPECT_EQ(book.screen->handle(NavKey::kSpellbook, kPicture), UiCommand::kResume);
+    // The keys of the other screens ask for them, without casting.
+    EXPECT_EQ(book.screen->handle(NavKey::kInventory, kPicture), UiCommand::kShowInventory);
+    EXPECT_EQ(book.screen->handle(NavKey::kParty, kPicture), UiCommand::kShowParty);
     EXPECT_TRUE(book.cast.empty());
 }
 

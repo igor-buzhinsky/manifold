@@ -208,6 +208,8 @@ std::optional<UiCommand> PartyScreen::handle_key(NavKey key) {
             return UiCommand::kResume;
         case NavKey::kInventory:
             return UiCommand::kShowInventory;
+        case NavKey::kSpellbook:
+            return UiCommand::kShowSpellbook;
         case NavKey::kUp:
             tabs_.select(selection() > 0 ? selection() - 1 : 0);
             break;
@@ -218,7 +220,6 @@ std::optional<UiCommand> PartyScreen::handle_key(NavKey key) {
         case NavKey::kRight:
         case NavKey::kConfirm:
         case NavKey::kTakeAll:
-        case NavKey::kSpellbook:
             break;
     }
     return std::nullopt;

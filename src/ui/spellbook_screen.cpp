@@ -213,6 +213,10 @@ std::optional<UiCommand> SpellbookScreen::handle_key(NavKey key) {
         case NavKey::kCancel:
         case NavKey::kSpellbook:
             return UiCommand::kResume;
+        case NavKey::kInventory:
+            return UiCommand::kShowInventory;
+        case NavKey::kParty:
+            return UiCommand::kShowParty;
         case NavKey::kConfirm:
             return cast_selected();
         case NavKey::kUp:
@@ -227,9 +231,7 @@ std::optional<UiCommand> SpellbookScreen::handle_key(NavKey key) {
             break;
         case NavKey::kLeft:
         case NavKey::kRight:
-        case NavKey::kInventory:
         case NavKey::kTakeAll:
-        case NavKey::kParty:
             break;
     }
     return std::nullopt;

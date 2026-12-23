@@ -26,8 +26,13 @@ enum class UiCommand : std::uint8_t {
     /// InventoryScreen::tabs(), next to those of the pile on the floor that they would be dropped into, see
     /// Game::drop_pile().
     kDropItems,
-    kShowParty,      ///< Show the party screen instead of the inventory on top, with the same tab, see PartyTabs.
-    kShowInventory,  ///< Show the inventory instead of the party screen on top, with the same tab, see PartyTabs.
+    /// Show the party screen instead of the screen on top, with the same tab if that is the inventory, see PartyTabs,
+    /// and otherwise with the Party tab.
+    kShowParty,
+    /// Show the inventory instead of the screen on top, with the same tab if that is the party screen, and otherwise
+    /// with the Party tab.
+    kShowInventory,
+    kShowSpellbook,  ///< Show the spellbook instead of the screen on top.
 };
 
 /// A sound that a screen asks the game to play, e.g. when items move, see Screen::take_sounds().
