@@ -32,6 +32,8 @@ enum class Exertion : std::uint8_t {
 
 /// How much stamina `exertion` costs per second, see StaminaConfig, without the regeneration.
 ///
+/// \param config      The costs.
+/// \param exertion    What the party does.
 /// \param without_air Whether the party is under water and can't breathe there, which adds
 ///                    StaminaConfig::underwater_cost.
 float stamina_cost(const StaminaConfig& config, Exertion exertion, bool without_air = false);

@@ -1,7 +1,11 @@
 #include "util/message_queue.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <string>
 
+#include <glm/common.hpp>
+#include <glm/vec2.hpp>
 #include <gtest/gtest.h>
 
 #include "render/viewport.hpp"
@@ -66,6 +70,29 @@ TEST(MessageHudTest, BoxesGoDownFromTheTopLeftCorner) {
     EXPECT_FLOAT_EQ(bottom(), (2.0f * kHudMargin) + height);
     queue.add("World");
     EXPECT_FLOAT_EQ(bottom(), (2.0f * kHudMargin) + (2.0f * height) + (2.0f * kHudMessageGap));
+}
+
+TEST(MessageHudTest, LongMessagesAreWrappedInAHigherBox) {
+    const PixelSize picture{.width = 1000, .height = 600};  // Two pixels per interface pixel.
+    std::string text = "word";
+    for (int i = 0; i < 30; ++i) {
+        text += " word";
+    }
+    const std::size_t lines = wrap_text(text, kHudMessageMaxWidth, 1.0f).size();
+    ASSERT_GT(lines, 1U);
+    MessageQueue queue;
+    queue.add(text);
+    OverlayMesh mesh;
+    add_message_hud(mesh, picture, queue.messages());
+    glm::vec2 end{0.0f};
+    for (const OverlayVertex& vertex : mesh.vertices()) {
+        end = glm::max(end, vertex.position);
+    }
+    // No text reaches beyond the box.
+    const float height =
+        (static_cast<float>(lines - 1) * kTextLineHeight) + kTextLetterHeight + (2.0f * kHudMessagePadding);
+    EXPECT_FLOAT_EQ(end.y, 2.0f * (kHudMargin + height));
+    EXPECT_LE(end.x, 2.0f * (kHudMargin + kHudMessageMaxWidth + (2.0f * kHudMessagePadding)));
 }
 
 }  // namespace

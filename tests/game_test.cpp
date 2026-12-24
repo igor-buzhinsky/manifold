@@ -1268,7 +1268,7 @@ TEST(GameTest, RunningGoesOnUntilACharacterHasNoStamina) {
     run(game, kRunForward, 0.6f);
     EXPECT_NEAR(glm::length(game.player().horizontal_velocity()), 2.0f, 1e-3f);
     ASSERT_EQ(game.messages().size(), 1U);
-    EXPECT_EQ(game.messages()[0].text, "Too tired to run: each character needs at least 10 stamina");
+    EXPECT_EQ(game.messages()[0].text, "Too tired to run: each living character needs at least 10 stamina");
 }
 
 TEST(GameTest, RunningStartsOnlyWithEnoughStaminaOfTheLiving) {
@@ -1361,6 +1361,27 @@ TEST(GameTest, RunningInGodModeOrWithNoclipNeedsNoStamina) {
         EXPECT_NEAR(stamina_of(game), 1.0f, 1e-3f);
         EXPECT_TRUE(game.messages().empty());
     }
+}
+
+TEST(GameTest, ATeleportEndsTheCostOfARunningJump) {
+    Game game(make_config(), 1, LayoutKind::kDebug);
+    game.update({.forward = 1.0f, .run = true, .rise = 1.0f}, 0.01f);
+    run(game, kRunForward, 0.1f);
+    ASSERT_FALSE(game.player().on_ground());
+    game.teleport(game.player().position() + glm::vec3(0.0f, 0.0f, 0.5f));
+    set_all_stamina(game, 50.0f);
+    run(game, {}, 0.1f);
+    ASSERT_FALSE(game.player().on_ground());
+    EXPECT_NEAR(stamina_of(game), 50.1f, 1e-3f);
+}
+
+TEST(GameTest, MessagesStayInTheNextLevel) {
+    Game game(make_config(), 1, LayoutKind::kDebug);
+    set_all_stamina(game, 5.0f);
+    run(game, kRunForward, 0.1f);
+    ASSERT_EQ(game.messages().size(), 1U);
+    game.next_level();
+    EXPECT_EQ(game.messages().size(), 1U);
 }
 
 TEST(GameTest, ANewGameAndALoadedOneShowNoOldMessages) {
