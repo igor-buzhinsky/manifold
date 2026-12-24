@@ -530,8 +530,10 @@ public:
     /// The last attack of a monster in this level that hurt the party, the one that did the most damage of those in
     /// its frame, e.g. to flash the picture red, or nothing if none did since the level started or was loaded.
     const std::optional<MonsterAttack>& last_monster_attack() const { return last_monster_attack_; }
-    /// The messages to the player that are shown now, such as why the party can't run or jump, see update(). Their time
-    /// is game time. They stay in the next level, but not in a new game or a loaded one.
+    /// The messages to the player that are shown now, see update(): why the party can't run or jump, that a character
+    /// died, also by set_hp(), until it is alive again, and how many seconds of breath() are left. Their time is game
+    /// time. They stay in the next level, but not in a new game or a loaded one. That of the breath is always at the
+    /// bottom, and is shown as long as the party holds its breath under water or drowns, and no longer.
     std::span<const Message> messages() const { return messages_.messages(); }
     /// The party's shared mana, and the spells in effect.
     const PartyMagic& magic() const { return magic_; }
@@ -724,6 +726,16 @@ private:
     /// \param exertion What move_player() returned.
     /// \param dt       Time of the frame, in seconds.
     void change_stamina(Exertion exertion, float dt);
+
+    /// Whether the party is under water and can't breathe there, so that it holds its breath or drowns.
+    bool without_air() const;
+    /// Shows how many seconds the party can still hold its breath, or that it can't any more, while it is
+    /// without_air(), and removes that message otherwise.
+    void update_breath_message();
+    /// The indices of the characters of the party who are alive.
+    std::vector<std::size_t> living_characters() const;
+    /// Adds a message for each character of `living`, see living_characters(), who is dead now.
+    void announce_deaths(std::span<const std::size_t> living);
 
     /// Forgets that the player runs or was refused to, so that running needs enough stamina to start again, see
     /// decide_run().

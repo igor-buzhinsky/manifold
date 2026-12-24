@@ -21,6 +21,8 @@ namespace {
 
 /// Behind the text, so that it can be read in front of anything.
 constexpr glm::vec4 kMessageBoxColor{0.0f, 0.0f, 0.0f, 0.6f};
+/// The text of the death of a character.
+constexpr glm::vec4 kDeathMessageColor{1.0f, 0.25f, 0.2f, 1.0f};
 
 }  // namespace
 
@@ -32,6 +34,7 @@ void add_message_hud(OverlayMesh& mesh, const PixelSize& picture, std::span<cons
         if (lines.empty()) {
             continue;
         }
+        const glm::vec4& color = message.key.kind == MessageKind::kCharacterDied ? kDeathMessageColor : kUiTextColor;
         float width = 0.0f;
         for (const std::string& line : lines) {
             width = std::max(width, text_width(line, 1.0f));
@@ -41,7 +44,7 @@ void add_message_hud(OverlayMesh& mesh, const PixelSize& picture, std::span<cons
         mesh.add_rectangle(glm::vec2(kHudMargin, top) * scale, size * scale, kMessageBoxColor);
         for (std::size_t i = 0; i < lines.size(); ++i) {
             const float y = top + kHudMessagePadding + (static_cast<float>(i) * kTextLineHeight);
-            mesh.add_text(glm::vec2(kHudMargin + kHudMessagePadding, y) * scale, lines[i], scale, kUiTextColor);
+            mesh.add_text(glm::vec2(kHudMargin + kHudMessagePadding, y) * scale, lines[i], scale, color);
         }
         top += size.y + kHudMessageGap;
     }

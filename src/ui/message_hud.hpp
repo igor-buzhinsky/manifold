@@ -19,7 +19,7 @@ inline constexpr float kHudMessageGap = 1.0f;
 /// Width of the text of a message at most, in interface pixels, about half of the picture. Longer ones are wrapped.
 inline constexpr float kHudMessageMaxWidth = 260.0f;
 
-/// Adds the boxes of `messages` with their text to `mesh`.
+/// Adds the boxes of `messages` with their text to `mesh`, red for the death of a character.
 ///
 /// \param[out] mesh Where the shapes are appended.
 /// \param picture   Size of the picture.

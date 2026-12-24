@@ -35,6 +35,7 @@
 #include "physics/raycast.hpp"
 #include "save/saved_game.hpp"
 #include "util/log.hpp"
+#include "util/message_queue.hpp"
 #include "util/random.hpp"
 #include "world/chest.hpp"
 #include "world/door.hpp"
@@ -237,7 +238,12 @@ std::vector<Character> Game::make_new_party(std::uint64_t seed) const {
 
 void Game::set_hp(std::size_t index, int hp) {
     Character& character = party_.at(index);
+    const std::vector<std::size_t> living = living_characters();
     character.hp = std::clamp(hp, 0, character.max_hp);
+    announce_deaths(living);
+    if (!character.dead()) {
+        messages_.remove({.kind = MessageKind::kCharacterDied, .character = index});
+    }
 }
 
 void Game::set_stamina(std::size_t index, float stamina) {
@@ -571,6 +577,7 @@ void Game::start_level(Level level, std::unique_ptr<Monsters> monsters, std::uin
     attack_random_.seed(seed ^ kAttackSeedSalt);
     last_monster_attack_.reset();
     breath_ = Breath::full(drowning_config_);
+    messages_.remove({.kind = MessageKind::kBreath});
     climbing_ = false;
 }
 
@@ -629,6 +636,7 @@ void Game::update(const PlayerInput& input, float dt) {
     // Whether the eyes were under water before the move, after changes between updates such as the water draining,
     // so that only the move can surface.
     const bool was_under_water = eyes_under_water();
+    const std::vector<std::size_t> living = living_characters();
     change_stamina(move_player(input, dt, door_blockers()), dt);
     update_monsters(dt);
     if (eyes_under_water()) {
@@ -644,6 +652,9 @@ void Game::update(const PlayerInput& input, float dt) {
     if (drowning > 0) {
         hurt_party([drowning](std::span<Character> party) { apply_drowning_damage(party, drowning); });
     }
+    announce_deaths(living);
+    // Last, so that it stays at the bottom.
+    update_breath_message();
     const bool activate_pressed = input.activate && !activate_held_;
     activate_held_ = input.activate;
     if (activate_pressed) {
@@ -666,8 +677,38 @@ void Game::change_stamina(Exertion exertion, float dt) {
         advance_stamina(party_, stamina_config_, Exertion::kNone, dt);
         return;
     }
-    const bool without_air = eyes_under_water() && !noclip_ && !magic_.active(Spell::kWaterbreathing);
-    advance_stamina(party_, stamina_config_, exertion, dt, without_air);
+    advance_stamina(party_, stamina_config_, exertion, dt, without_air());
+}
+
+bool Game::without_air() const { return eyes_under_water() && !noclip_ && !magic_.active(Spell::kWaterbreathing); }
+
+void Game::update_breath_message() {
+    constexpr MessageKey kKey{.kind = MessageKind::kBreath};
+    if (!without_air() || defeated()) {
+        messages_.remove(kKey);
+        return;
+    }
+    // Rounded up, so that it never shows 0 seconds while there is breath left.
+    messages_.add(kKey,
+                  breath_.air > 0.0f ? std::format("Breath: {:.0f} s", std::ceil(breath_.air)) : "Out of breath!");
+}
+
+std::vector<std::size_t> Game::living_characters() const {
+    std::vector<std::size_t> living;
+    for (std::size_t i = 0; i < party_.size(); ++i) {
+        if (!party_[i].dead()) {
+            living.push_back(i);
+        }
+    }
+    return living;
+}
+
+void Game::announce_deaths(std::span<const std::size_t> living) {
+    for (const std::size_t i : living) {
+        if (party_[i].dead()) {
+            messages_.add({.kind = MessageKind::kCharacterDied, .character = i}, party_[i].name + " died!");
+        }
+    }
 }
 
 glm::vec3 Game::drop_spot() const {
@@ -896,7 +937,8 @@ bool Game::decide_run(const PlayerInput& input, float run_extra, bool on_monster
     const float lowest = lowest_stamina(party_);
     running_ = god_mode_ || (running_ ? lowest > 0.0f : lowest >= stamina_config_.min_to_start_running);
     if (!running_ && !run_refused_) {
-        messages_.add(std::format("Too tired to run: each living character needs at least {:g} stamina",
+        messages_.add({.kind = MessageKind::kTooTiredToRun},
+                      std::format("Too tired to run: each living character needs at least {:g} stamina",
                                   stamina_config_.min_to_start_running));
     }
     run_refused_ = !running_;
@@ -908,7 +950,8 @@ bool Game::start_jump() {
         return true;
     }
     if (lowest_stamina(party_) < stamina_config_.min_to_jump) {
-        messages_.add(std::format("Too tired to jump: each living character needs at least {:g} stamina",
+        messages_.add({.kind = MessageKind::kTooTiredToJump},
+                      std::format("Too tired to jump: each living character needs at least {:g} stamina",
                                   stamina_config_.min_to_jump));
         return false;
     }
