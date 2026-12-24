@@ -8,7 +8,10 @@
 
 namespace manifold {
 
-float stamina_cost(const StaminaConfig& config, Exertion exertion) {
+namespace {
+
+/// The cost of `exertion` alone, see stamina_cost().
+float exertion_cost(const StaminaConfig& config, Exertion exertion) {
     switch (exertion) {
         case Exertion::kNone:
             return 0.0f;
@@ -22,8 +25,15 @@ float stamina_cost(const StaminaConfig& config, Exertion exertion) {
     return 0.0f;
 }
 
-void advance_stamina(std::span<Character> party, const StaminaConfig& config, Exertion exertion, float dt) {
-    const float change = (config.regeneration - stamina_cost(config, exertion)) * dt;
+}  // namespace
+
+float stamina_cost(const StaminaConfig& config, Exertion exertion, bool without_air) {
+    return exertion_cost(config, exertion) + (without_air ? config.underwater_cost : 0.0f);
+}
+
+void advance_stamina(std::span<Character> party, const StaminaConfig& config, Exertion exertion, float dt,
+                     bool without_air) {
+    const float change = (config.regeneration - stamina_cost(config, exertion, without_air)) * dt;
     for (Character& character : party) {
         character.stamina = std::clamp(character.stamina + change, 0.0f, character.max_stamina);
     }

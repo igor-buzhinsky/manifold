@@ -584,6 +584,7 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     stamina.number("run_cost", game.stamina.run_cost, kNonNegative);
     stamina.number("swim_cost", game.stamina.swim_cost, kNonNegative);
     stamina.number("float_cost", game.stamina.float_cost, kNonNegative);
+    stamina.number("underwater_cost", game.stamina.underwater_cost, kNonNegative);
     stamina.number("min_to_start_running", game.stamina.min_to_start_running, kPositive);
     stamina.check(game.stamina.min_to_start_running <= game.party.max_stamina,
                   "has a min_to_start_running above party.max_stamina");

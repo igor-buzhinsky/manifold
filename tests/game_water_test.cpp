@@ -628,28 +628,70 @@ TEST(GameWaterTest, TheBreathIsSavedAndFullInTheNextLevel) {
     EXPECT_EQ(game.breath(), Breath::full(DrowningConfig{}));
 }
 
-TEST(GameWaterTest, SwimmingAndFloatingCostStamina) {
+/// How much the stamina of the first character changes from 50 in 1 s with `input`.
+float stamina_change_in_a_second(Game& game, const PlayerInput& input) {
+    game.set_stamina(0, 50.0f);
+    run(game, input, 1.0f);
+    return game.party()[0].stamina - 50.0f;
+}
+
+TEST(GameWaterTest, SwimmingAndFloatingAtTheSurfaceCostStamina) {
     Game game = make_game(5.0f);
-    ASSERT_TRUE(game.swimming());
-    const auto change_in_a_second = [&game](const PlayerInput& input) {
-        game.set_stamina(0, 50.0f);
-        run(game, input, 1.0f);
-        return game.party()[0].stamina - 50.0f;
-    };
-    // The costs of 1 and 0.5 per second, and the regeneration of 1.
-    EXPECT_NEAR(change_in_a_second({.forward = 1.0f, .run = true}), 0.0f, 1e-3f);
-    EXPECT_NEAR(change_in_a_second({.rise = 1.0f}), 0.0f, 1e-3f);
-    EXPECT_NEAR(change_in_a_second({}), 0.5f, 1e-3f);
-    // Swimming up at the surface moves the player no higher, so they float.
     ASSERT_TRUE(run_until(game, {.rise = 1.0f}, [&game] { return !game.eyes_under_water(); }));
     run(game, {.rise = 1.0f}, 1.0f);
-    EXPECT_NEAR(change_in_a_second({.rise = 1.0f}), 0.5f, 1e-3f);
+    // The costs of 1 and 0.5 per second, and the regeneration of 1.
+    EXPECT_NEAR(stamina_change_in_a_second(game, {.forward = 1.0f, .run = true}), 0.0f, 1e-3f);
+    EXPECT_NEAR(stamina_change_in_a_second(game, {}), 0.5f, 1e-3f);
+    // Swimming up at the surface moves the player no higher, so they float.
+    EXPECT_NEAR(stamina_change_in_a_second(game, {.rise = 1.0f}), 0.5f, 1e-3f);
     game.set_god_mode(true);
-    EXPECT_NEAR(change_in_a_second({.forward = 1.0f}), 1.0f, 1e-3f);
+    EXPECT_NEAR(stamina_change_in_a_second(game, {.forward = 1.0f}), 1.0f, 1e-3f);
     game.set_god_mode(false);
     ASSERT_TRUE(game.cast(Spell::kLevitate));
-    EXPECT_NEAR(change_in_a_second({.forward = 1.0f}), 1.0f, 1e-3f);
+    EXPECT_NEAR(stamina_change_in_a_second(game, {.forward = 1.0f}), 1.0f, 1e-3f);
     EXPECT_TRUE(game.messages().empty());
+}
+
+TEST(GameWaterTest, BeingUnderWaterCostsStaminaUnlessThePartyBreathesThere) {
+    Game game = make_game(5.0f);
+    ASSERT_TRUE(game.eyes_under_water());
+    // The cost of 1 for the breath, on top of 0.5 for floating or 1 for swimming, and the regeneration of 1.
+    EXPECT_NEAR(stamina_change_in_a_second(game, {}), -0.5f, 1e-3f);
+    EXPECT_NEAR(stamina_change_in_a_second(game, {.forward = 1.0f}), -1.0f, 1e-3f);
+    game.set_god_mode(true);
+    EXPECT_NEAR(stamina_change_in_a_second(game, {}), 1.0f, 1e-3f);
+    game.set_god_mode(false);
+    game.set_noclip(true);
+    EXPECT_NEAR(stamina_change_in_a_second(game, {}), 1.0f, 1e-3f);
+    game.set_noclip(false);
+    // Only the breath costs nothing then.
+    ASSERT_TRUE(game.cast(Spell::kWaterbreathing));
+    EXPECT_NEAR(stamina_change_in_a_second(game, {}), 0.5f, 1e-3f);
+    EXPECT_NEAR(stamina_change_in_a_second(game, {.forward = 1.0f}), 0.0f, 1e-3f);
+    EXPECT_NEAR(stamina_change_in_a_second(game, {.rise = 1.0f}), 0.0f, 1e-3f);
+    EXPECT_TRUE(game.eyes_under_water());
+}
+
+TEST(GameWaterTest, LevitatingUnderWaterCostsStaminaSinceTheBreathIsHeld) {
+    Game game = make_game(5.0f);
+    ASSERT_TRUE(game.cast(Spell::kLevitate));
+    EXPECT_NEAR(stamina_change_in_a_second(game, {}), 0.0f, 1e-3f);
+    EXPECT_TRUE(game.eyes_under_water());
+}
+
+TEST(GameWaterTest, DrowningTakesAsMuchStaminaAsHitPoints) {
+    Game game = make_game(5.0f);
+    run(game, {}, 100.0f);  // Out of breath after 60 s.
+    const int lost = 100 - game.party()[0].hp;
+    ASSERT_GT(lost, 30);
+    ASSERT_FALSE(game.party()[0].dead());
+    // Besides, floating under water takes 0.5 per second, with the regeneration.
+    EXPECT_NEAR(game.party()[0].stamina, 50.0f - static_cast<float>(lost), 0.05f);
+
+    game.set_god_mode(true);
+    game.set_stamina(0, 50.0f);
+    run(game, {}, 5.0f);
+    EXPECT_NEAR(game.party()[0].stamina, 55.0f, 0.02f);
 }
 
 }  // namespace

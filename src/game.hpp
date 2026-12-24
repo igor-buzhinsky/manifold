@@ -84,7 +84,7 @@ struct GameConfig {
     PartyConfig party;
     /// The mana of a new party, how fast it comes back, and what spells cost and how long they last.
     MagicConfig magic;
-    /// How fast the characters regain stamina, and what running and swimming cost.
+    /// How fast the characters regain stamina, and what running, swimming and being under water cost.
     StaminaConfig stamina;
     /// How much landing from a fall hurts the characters.
     FallDamageConfig fall_damage;
@@ -213,7 +213,8 @@ public:
     /// Noclip and Levitate ignore the water, except for the breath.
     ///
     /// While the player's eyes are under water, without noclip, the party holds its breath, and when it runs out, each
-    /// living character drowns, see advance_breath() and GameConfig::drowning. Above water, the breath comes back.
+    /// living character drowns, which takes hit points and as much stamina, see advance_breath() and
+    /// GameConfig::drowning. Above water, the breath comes back.
     /// While Waterbreathing is in effect, the party doesn't drown under water, but has no breath there either.
     ///
     /// A swimmer who swims up and towards a ledge right in front (kLedgeReach), whose top is above floating, at most
@@ -231,11 +232,11 @@ public:
     ///
     /// The stamina of the characters changes with what the player does, see StaminaConfig: it comes back, and running
     /// (also in the air after running off the ground, but not in a frame that something slows down to walking),
-    /// swimming and floating without moving use it up. Flying with noclip or Levitate costs nothing. The
-    /// player can start to run only while each living character has at least StaminaConfig::min_to_start_running, and
-    /// stops when one has none left. Then, and each time the player tries to run without enough, a message says why,
-    /// see messages(). While the keys to run stay held, the player runs again as soon as there is enough. Running with
-    /// noclip needs no stamina.
+    /// swimming, floating without moving and holding the breath under water, also while drowning, use it up. Flying
+    /// with noclip or, above water, with Levitate costs nothing. The player can start to run only while each living
+    /// character has at least StaminaConfig::min_to_start_running, and stops when one has none left. Then, and each
+    /// time the player tries to run without enough, a message says why, see messages(). While the keys to run stay
+    /// held, the player runs again as soon as there is enough. Running with noclip needs no stamina.
     ///
     /// Landing from a fall hurts the characters of the party who are alive, each by its own random damage of the
     /// landing's vertical speed, see apply_fall_damage() and GameConfig::fall_damage. A landing that hurts is kept as
@@ -508,8 +509,8 @@ public:
     /// so that the screen flashes red, but no character loses hit points; the party still loses its breath under
     /// water, see breath(). So the damage is drawn as without god mode until a character would have died without it,
     /// after which the living characters, among whom damage is drawn, differ. cast() needs no mana and takes none, see
-    /// PartyMagic::cast(). Running and swimming take no stamina, which still comes back, and the party can run without
-    /// any.
+    /// PartyMagic::cast(). Running, swimming and being under water take no stamina, which still comes back, and the
+    /// party can run without any.
     void set_god_mode(bool on) { god_mode_ = on; }
 
     const Level& level() const { return level_; }
@@ -710,6 +711,11 @@ private:
     /// \param run_extra  What running adds to the speed of walking, see wading_speeds(). At 0, running is impossible.
     /// \param on_monster Whether the player stands on a monster, where they can't run.
     bool decide_run(const PlayerInput& input, float run_extra, bool on_monster);
+
+    /// Changes the stamina of the characters after the player moved in a frame of `dt` seconds, see update().
+    ///
+    /// \param exertion What move_player() returned.
+    void change_stamina(Exertion exertion, float dt);
 
     /// Forgets that the player runs or was refused to, so that running needs enough stamina to start again, see
     /// decide_run().

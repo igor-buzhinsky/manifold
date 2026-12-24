@@ -28,6 +28,14 @@ TEST(StaminaTest, CostsAddToTheRegeneration) {
     EXPECT_FLOAT_EQ(after_two_seconds(Exertion::kFloating), 51.0f);
 }
 
+TEST(StaminaTest, BeingWithoutAirAddsItsCost) {
+    const StaminaConfig config;
+    EXPECT_FLOAT_EQ(stamina_cost(config, Exertion::kNone, true), 1.0f);
+    EXPECT_FLOAT_EQ(stamina_cost(config, Exertion::kFloating, true), 1.5f);
+    EXPECT_FLOAT_EQ(stamina_cost(config, Exertion::kSwimming, true), 2.0f);
+    EXPECT_FLOAT_EQ(stamina_cost(config, Exertion::kFloating, false), 0.5f);
+}
+
 TEST(StaminaTest, StaysBetweenZeroAndTheMaximum) {
     std::vector<Character> party{with_stamina(0.5f), with_stamina(99.5f)};
     advance_stamina(party, {}, Exertion::kRunning, 1.0f);

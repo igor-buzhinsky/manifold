@@ -68,8 +68,8 @@ void parse_level_layouts(std::string_view json, std::string_view source, LevelCo
 ///   MagicConfig, `attributes` with `base`, `random_points` and `max_initial` (integers from 0 to 1000), see
 ///   AttributeConfig, and `names` with `max_length` and the arrays `male`, `female`, `other` and `surnames`, see
 ///   NameConfig, whose names are printable ASCII, without spaces at their ends or two in a row;
-/// - `stamina`: `regeneration`, `run_cost`, `swim_cost` and `float_cost` (per second) and `min_to_start_running`, see
-///   StaminaConfig;
+/// - `stamina`: `regeneration`, `run_cost`, `swim_cost`, `float_cost` and `underwater_cost` (per second) and
+///   `min_to_start_running`, see StaminaConfig;
 /// - `level_objects`: `torch_flames`, an object with the weights `orange`, `blue` and `green`, and
 ///   `golden_chest_chance`, see LevelObjectChances, and `wooden_chest` and `golden_chest`, each an object with the
 ///   fields of ContainerLoot, see ChestLoot;

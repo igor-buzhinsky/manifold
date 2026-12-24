@@ -354,8 +354,8 @@ void add_player_commands(Console& console, CommandQueue& queue, Game& game, Cons
         [&game] { return game.monster_ai(); }, [&game](bool on) { game.set_monster_ai(on); });
     add_switch(
         console, "god", "God mode",
-        "Lets the party take no damage, cast spells without mana and run and swim without losing stamina, or not (a "
-        "cheat). It still flashes red when hurt and loses its breath under water.",
+        "Lets the party take no damage, cast spells without mana and run, swim and be under water without losing "
+        "stamina, or not (a cheat). It still flashes red when hurt and loses its breath under water.",
         [&game] { return game.god_mode(); }, [&game](bool on) { game.set_god_mode(on); });
 }
 
