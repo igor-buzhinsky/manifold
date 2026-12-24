@@ -8,7 +8,6 @@
 #include <stdexcept>
 #include <utility>
 
-#include <glm/geometric.hpp>
 #include <gtest/gtest.h>
 
 #include "items/inventory.hpp"

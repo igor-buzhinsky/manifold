@@ -2554,8 +2554,8 @@ Gains:
 
 Rejected alternatives:
 
-- **Only choosing a torch in view, or turning the player**, with the start on any tile: the torch would often be 3 to 5 m
-  away, leaving the player's own surroundings dim.
+- **Only choosing a torch in view, or turning the player**, with the start on any tile: the torch would often be 3 to 5
+  m away, leaving the player's own surroundings dim.
 - **Choosing the start room first and keeping holes and ramps out of it**: constrains the holes, which connect the
   layers, for no gain, since there are always rooms without them.
 - **The same start in all levels**: later on, the party can have Candlelight, and starts would be more alike.
@@ -2564,6 +2564,6 @@ Drawbacks:
 
 - First levels start more alike, and never in a room of a single tile.
 - The far end of a large room can still be dark.
-- The seed of a later level, given to a new game, gives another start, exit, chests and monsters than that level had,
-  though the same rooms, holes and ramps.
+- The seed of a later level, given to a new game, gives another start, exit, chests, monsters and water height than
+  that level had, though the same rooms, holes and ramps.
 - Saves have format version 11, which refuses older saves, since the same seed gives another first level.
