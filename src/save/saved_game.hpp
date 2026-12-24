@@ -144,8 +144,8 @@ inline constexpr int kSaveFormatVersion = 12;
 ///
 /// `party` is an array with an object for each character: `name`, `portrait` (null for none, otherwise an object with
 /// the `key` of the portrait, see asset_key_name(), and its `index` among the files of the key), `gender` (see
-/// gender_name()), `hp`, `max_hp`, `stamina` (0 for a dead character, whatever the save says), `max_stamina` and
-/// `attributes` (an object with the value of each attribute by its attribute_abbreviation(), e.g. `STR`).
+/// gender_name()), `hp`, `max_hp`, `stamina` (0 for a dead character; a valid one above 0 is read as 0), `max_stamina`
+/// and `attributes` (an object with the value of each attribute by its attribute_abbreviation(), e.g. `STR`).
 /// `known_spells` is an array of the keys of PartyMagic::known, see spell_key(). `spells` is an array with an object
 /// for each spell in effect, in the order of PartyMagic::spells: `spell` (see spell_key()) and `remaining` (seconds).
 /// `inventory` is an array of the keys of the party's stacks of items, see SavedGame::inventory, each an object with
