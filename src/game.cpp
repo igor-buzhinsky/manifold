@@ -78,7 +78,7 @@ Player at_start(PlayerParams params, const Level& level) {
 }
 
 /// Generates the level of a game, see generate_level(), with water, see choose_water_level(). The first level of a game
-/// starts beside a wall with a torch in view, see LevelStart::kBesideTorch, since the party has no light of its own
+/// starts beside a wall with a torch close by, see LevelStart::kBesideTorch, since the party has no light of its own
 /// until it casts Candlelight.
 ///
 /// \param player       The player, whose radius must stay free of obstacles at the start, and the height of whose

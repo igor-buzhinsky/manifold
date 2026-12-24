@@ -435,7 +435,8 @@ TEST(LayeredPlanTest, ExitIsOnFloorTileOfAnotherLayerAwayFromHolesAndOpenings) {
 
 TEST(LayeredPlanTest, StartBesideATorchFacesAlongAWallInARoomWithoutRampsAndFloorHoles) {
     constexpr std::array<std::pair<int, int>, 4> kSteps{{{1, 0}, {0, 1}, {-1, 0}, {0, -1}}};
-    std::set<std::pair<int, int>> poses;
+    std::set<int> directions;
+    std::set<int> turns;  // From the direction to the wall: 1 if it is on the left, 3 on the right.
     for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
         EXPECT_FALSE(make_layered_plan(seed).start_torch_side) << "seed " << seed;
         const LayeredPlan plan = make_layered_plan(seed, make_config(), LevelStart::kBesideTorch);
@@ -443,7 +444,8 @@ TEST(LayeredPlanTest, StartBesideATorchFacesAlongAWallInARoomWithoutRampsAndFloo
         const int room = layer.room_at(plan.start_x, plan.start_y);
         ASSERT_GE(room, 0) << "seed " << seed;
         ASSERT_TRUE(plan.start_torch_side) << "seed " << seed;
-        poses.emplace(plan.start_direction, *plan.start_torch_side);
+        directions.insert(plan.start_direction);
+        turns.insert((*plan.start_torch_side - plan.start_direction + 4) % 4);
         const auto [ahead_x, ahead_y] = kSteps.at(static_cast<std::size_t>(plan.start_direction));
         const auto [side_x, side_y] = kSteps.at(static_cast<std::size_t>(*plan.start_torch_side));
         EXPECT_EQ((ahead_x * side_x) + (ahead_y * side_y), 0) << "seed " << seed;
@@ -462,7 +464,8 @@ TEST(LayeredPlanTest, StartBesideATorchFacesAlongAWallInARoomWithoutRampsAndFloo
             });
         }
     }
-    EXPECT_EQ(poses.size(), 8U);  // Each direction, with the wall on either side.
+    EXPECT_EQ(directions.size(), 4U);
+    EXPECT_EQ(turns, (std::set<int>{1, 3}));
 }
 
 TEST(LayeredPlanTest, ExitOfSingleLayerIsNotOnStart) {
@@ -915,7 +918,7 @@ TEST(RoomLayoutTest, TorchesHangOnWallsFacingRooms) {
     }
 }
 
-TEST(RoomLayoutTest, StartTorchHangsBesideTheStartInViewWhateverTheChances) {
+TEST(RoomLayoutTest, StartTorchHangsBesideOrAheadOfTheStartWhateverTheChances) {
     RoomLayoutConfig none = make_config();
     none.min_torch_chance = 0.0f;
     none.max_torch_chance = 0.0f;
@@ -923,6 +926,8 @@ TEST(RoomLayoutTest, StartTorchHangsBesideTheStartInViewWhateverTheChances) {
     all.min_torch_chance = 1.0f;
     all.max_torch_chance = 1.0f;
     const float tile = make_config().tile_size;
+    int ahead = 0;
+    int beside = 0;
     for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
         // Without other torches, the start torch is the only one.
         const Level level = generate(seed, none, LevelStart::kBesideTorch);
@@ -930,10 +935,13 @@ TEST(RoomLayoutTest, StartTorchHangsBesideTheStartInViewWhateverTheChances) {
         const Torch& torch = level.world.torches().front();
         EXPECT_TRUE(inside_obstacle(level.world, torch.mount - (0.1f * torch.outward()))) << "seed " << seed;
         EXPECT_FALSE(inside_obstacle(level.world, torch.tip())) << "seed " << seed;
-        // It hangs one tile ahead, on the wall at half a tile to the left or to the right, and faces across the view.
+        // It hangs right beside the start or one tile ahead, on the wall at half a tile to the left or to the right,
+        // and faces across the view.
         const glm::vec3 forward{std::cos(level.player_yaw), std::sin(level.player_yaw), 0.0f};
         const glm::vec3 to_torch = torch.mount - level.player_start;
-        EXPECT_NEAR(glm::dot(to_torch, forward), tile, 1e-3f) << "seed " << seed;
+        const bool is_ahead = glm::dot(to_torch, forward) > tile / 2.0f;
+        EXPECT_NEAR(glm::dot(to_torch, forward), is_ahead ? tile : 0.0f, 1e-3f) << "seed " << seed;
+        (is_ahead ? ahead : beside) += 1;
         EXPECT_NEAR(glm::dot(to_torch, torch.outward()), -tile / 2.0f, 1e-3f) << "seed " << seed;
         EXPECT_NEAR(glm::dot(torch.outward(), forward), 0.0f, 1e-3f) << "seed " << seed;
         EXPECT_NEAR(to_torch.z, make_config().torch_height, 1e-3f) << "seed " << seed;
@@ -949,6 +957,8 @@ TEST(RoomLayoutTest, StartTorchHangsBesideTheStartInViewWhateverTheChances) {
             << "seed " << seed;
         EXPECT_TRUE(generate(seed, none).world.torches().empty()) << "seed " << seed;
     }
+    EXPECT_GT(ahead, 0);
+    EXPECT_GT(beside, 0);
 }
 
 TEST(RoomLayoutTest, StartTorchChangesNoOtherTorchesOrDoors) {

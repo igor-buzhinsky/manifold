@@ -482,12 +482,16 @@ bool choose_start_beside_torch(LayeredPlan& plan, const std::vector<std::pair<in
     }
     const auto& [layer, tile] = fitting.at(random_index(rng, fitting.size()));
     const std::vector<StartPose> poses = poses_beside_torch(plan, layer, tile);
-    const StartPose& pose = poses.at(random_index(rng, poses.size()));
+    // One draw for the pose and the place of the torch, as many as choose_random_start() makes for the direction, so
+    // that the later random choices of a seed don't depend on the kind of start.
+    const std::size_t choice = random_index(rng, 2 * poses.size());
+    const StartPose& pose = poses.at(choice / 2);
     plan.start_layer = layer;
     plan.start_x = tile.x;
     plan.start_y = tile.y;
     plan.start_direction = pose.direction;
     plan.start_torch_side = pose.torch_side;
+    plan.start_torch_ahead = choice % 2 == 0;
     return true;
 }
 
@@ -837,7 +841,8 @@ bool is_start_torch(const LayeredPlan& plan, const TorchSpot& spot) {
     }
     const TilePosition& ahead = kNeighborSteps.at(static_cast<std::size_t>(plan.start_direction));
     const TilePosition& side = kNeighborSteps.at(static_cast<std::size_t>(*plan.start_torch_side));
-    const TilePosition front{.x = plan.start_x + ahead.x, .y = plan.start_y + ahead.y};
+    const int steps = plan.start_torch_ahead ? 1 : 0;
+    const TilePosition front{.x = plan.start_x + (steps * ahead.x), .y = plan.start_y + (steps * ahead.y)};
     return spot.front.x == front.x && spot.front.y == front.y && spot.wall.x == front.x + side.x &&
            spot.wall.y == front.y + side.y;
 }

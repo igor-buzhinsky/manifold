@@ -165,8 +165,8 @@ class Game {
 public:
     /// Generates the level, places the player at its start, and makes a new party, see new_game().
     ///
-    /// In the first level of a game, here and in new_game() and load(), the player starts beside a wall with a torch in
-    /// view, in a room without ramps and holes in its floor (see LevelStart::kBesideTorch), since the party has no
+    /// In the first level of a game, here and in new_game() and load(), the player starts beside a wall with a torch
+    /// close by, in a room without ramps and holes in its floor (see LevelStart::kBesideTorch), since the party has no
     /// light of its own until it casts Candlelight. The debug layout has no rooms, so there the start is as in other
     /// levels.
     ///

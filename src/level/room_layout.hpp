@@ -142,8 +142,11 @@ struct LayeredPlan {
     /// 2 is -x and 3 is -y.
     int start_direction = 0;
     /// Direction from the start tile to the wall beside it that has the start torch, like `start_direction`, or
-    /// nothing if there is no start torch. The torch hangs on that wall one tile ahead of the start.
+    /// nothing if there is no start torch.
     std::optional<int> start_torch_side;
+    /// Whether the start torch hangs on that wall one tile ahead of the start, in view, rather than right beside the
+    /// player, out of view.
+    bool start_torch_ahead = false;
     int exit_layer = 0;  ///< Index in `layers` of the layer with the level exit.
     int exit_x = 0;      ///< Tile of the level exit along x.
     int exit_y = 0;      ///< Tile of the level exit along y.
@@ -189,10 +192,11 @@ RoomPlan plan_rooms(const RoomLayoutConfig& config, LevelRng& rng);
 /// floor or ceiling, unless all four neighbors are such tiles.
 ///
 /// With LevelStart::kBesideTorch, the player starts in a room without ramps and without holes in its floor, right
-/// beside a wall and facing along it, with a start torch on the wall one tile ahead, see
-/// LayeredPlan::start_torch_side. So the tile ahead must be floor of the same room and not below a hole, and both it
-/// and the start tile must have a wall, not an opening, on that side. All tiles where this is possible have the same
-/// chance, and so have all ways to face along a wall from the chosen tile. The room may have a hole in its ceiling.
+/// beside a wall and facing along it, with a start torch on the wall, with equal chances one tile ahead or right beside
+/// the start, see LayeredPlan::start_torch_side. So the tile ahead must be floor of the same room and not below a hole,
+/// and both it and the start tile must have a wall, not an opening, on that side. All tiles where this is possible have
+/// the same chance, and so have all ways to face along a wall from the chosen tile. The room may have a hole in its
+/// ceiling.
 ///
 /// The level exit is in the center of a random floor tile of another layer than the start. The tile is not part
 /// of a hole in its floor or ceiling, and doesn't share a side with an opening, so the exit doesn't block a way
