@@ -951,6 +951,26 @@ TEST(RoomLayoutTest, StartTorchHangsBesideTheStartInViewWhateverTheChances) {
     }
 }
 
+TEST(RoomLayoutTest, StartTorchChangesNoOtherTorchesOrDoors) {
+    for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
+        const World random = generate(seed).world;
+        const World beside = generate(seed, make_config(), LevelStart::kBesideTorch).world;
+        // The start torch is an extra one, unless a torch hangs in its place anyway.
+        EXPECT_GE(beside.torches().size(), random.torches().size()) << "seed " << seed;
+        EXPECT_LE(beside.torches().size(), random.torches().size() + 1) << "seed " << seed;
+        for (const Torch& torch : random.torches()) {
+            EXPECT_TRUE(std::ranges::any_of(beside.torches(),
+                                            [&](const Torch& other) {
+                                                return other.mount == torch.mount && other.yaw == torch.yaw &&
+                                                       other.flame == torch.flame;
+                                            }))
+                << "seed " << seed;
+        }
+        EXPECT_EQ(beside.doors().size(), random.doors().size()) << "seed " << seed;
+        EXPECT_EQ(beside.door_look(), random.door_look()) << "seed " << seed;
+    }
+}
+
 TEST(RoomLayoutTest, TorchChanceControlsTorchCount) {
     RoomLayoutConfig config = make_config();
     config.min_torch_chance = 0.0f;
