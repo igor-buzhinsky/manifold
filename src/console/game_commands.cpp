@@ -592,10 +592,14 @@ void add_party_commands(Console& console, Game& game) {
 
     const std::string stamina_usage = "stamina N VALUE";
     console.add(
-        "stamina", stamina_usage, "Sets the stamina of character N, see party, from 0 to its maximum (a cheat).",
+        "stamina", stamina_usage,
+        "Sets the stamina of character N, see party, who must be alive, from 0 to its maximum (a cheat).",
         [&game, stamina_usage](std::span<const std::string> arguments) {
             expect_count(arguments, 2, stamina_usage);
             const std::size_t character = parse_character_argument(arguments[0], game);
+            if (game.party()[character].dead()) {
+                throw CommandError(std::format("character {} is dead, so its stamina stays 0", character));
+            }
             const float max_stamina = game.party()[character].max_stamina;
             const float stamina = parse_float_argument(arguments[1]);
             if (stamina < 0.0f || stamina > max_stamina) {

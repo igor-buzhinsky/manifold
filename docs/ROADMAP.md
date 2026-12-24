@@ -682,9 +682,9 @@ Done:
   `stamina` group of `data/constants.json`), but nothing in god mode. A jump takes 3 at once. Under water without
   Waterbreathing, holding the breath costs 1 more, and drowning takes as much stamina as hit points on top. When a
   living character has none left, running stops, and it can't start while one has less than 10, nor can the party jump
-  then. All characters lose the same so far, but the `stamina` cheat sets that of one. A green bar below the hit points
-  of each portrait shows it, as do the party screen and `party`. Saves keep it (format version 12), which refuses older
-  saves.
+  then. A character who dies loses all stamina and regains none. All living characters lose the same so far, but the
+  `stamina` cheat sets that of one. A green bar below the hit points of each portrait shows it, as do the party screen
+  and `party`. Saves keep it (format version 12), which refuses older saves.
 - **Messages to the player** in the top-left corner, each for 10 seconds of game time (`MessageQueue`,
   `add_message_hud()`): why the party can't run or jump, and, in red, that a character died. The newest is at the
   bottom, and a message with the key of another (`MessageKey`) replaces it there with its full time. Below them, as long

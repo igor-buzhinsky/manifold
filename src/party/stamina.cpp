@@ -35,13 +35,17 @@ void advance_stamina(std::span<Character> party, const StaminaConfig& config, Ex
                      bool without_air) {
     const float change = (config.regeneration - stamina_cost(config, exertion, without_air)) * dt;
     for (Character& character : party) {
-        character.stamina = std::clamp(character.stamina + change, 0.0f, character.max_stamina);
+        if (!character.dead()) {
+            character.stamina = std::clamp(character.stamina + change, 0.0f, character.max_stamina);
+        }
     }
 }
 
 void spend_stamina(std::span<Character> party, float amount) {
     for (Character& character : party) {
-        character.stamina = std::max(character.stamina - amount, 0.0f);
+        if (!character.dead()) {
+            character.stamina = std::max(character.stamina - amount, 0.0f);
+        }
     }
 }
 
