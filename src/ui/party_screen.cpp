@@ -1,6 +1,7 @@
 #include "ui/party_screen.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <format>
@@ -68,19 +69,50 @@ std::vector<DetailLine> attribute_lines(const Attributes& attributes) {
     return lines;
 }
 
+/// The lines of the hit points and stamina of `character`, with the values and the maximums each in a column, aligned
+/// to the right as in attribute_lines().
+std::vector<DetailLine> condition_lines(const Character& character) {
+    struct Row {
+        std::string_view label;
+        std::string value;
+        std::string max;
+    };
+    const std::array<Row, 2> rows{{
+        {.label = "HP:", .value = std::to_string(character.hp), .max = std::to_string(character.max_hp)},
+        // Rounded down, as mana is, so that it doesn't show enough to run when it isn't.
+        {.label = "Stamina:",
+         .value = format_spell_amount(std::floor(character.stamina)),
+         .max = format_spell_amount(std::floor(character.max_stamina))},
+    }};
+    std::size_t label_width = 0;
+    // Room for three digits at least, so that the columns stay in place for the usual values.
+    std::size_t value_width = 3;
+    std::size_t max_width = 3;
+    for (const Row& row : rows) {
+        label_width = std::max(label_width, row.label.size());
+        value_width = std::max(value_width, row.value.size());
+        max_width = std::max(max_width, row.max.size());
+    }
+    std::vector<DetailLine> lines;
+    lines.reserve(rows.size());
+    for (const Row& row : rows) {
+        lines.push_back({.text = std::format("{:<{}} {:>{}} / {:>{}}", row.label, label_width, row.value, value_width,
+                                             row.max, max_width),
+                         .color = kUiTextColor});
+    }
+    return lines;
+}
+
 /// The lines of the text of the tab of `character`.
 std::vector<DetailLine> character_lines(const Character& character) {
     std::vector<DetailLine> lines{
         {.text = character.name, .color = kUiTitleColor},
         {.text = "", .color = kUiTextColor},
-        {.text = "HP: " + std::to_string(character.hp) + " / " + std::to_string(character.max_hp),
-         .color = kUiTextColor},
-        // Rounded down, as mana is, so that it doesn't show enough to run when it isn't.
-        {.text = "Stamina: " + format_spell_amount(std::floor(character.stamina)) + " / " +
-                 format_spell_amount(std::floor(character.max_stamina)),
-         .color = kUiTextColor},
-        {.text = "", .color = kUiTextColor},
     };
+    for (DetailLine& line : condition_lines(character)) {
+        lines.push_back(std::move(line));
+    }
+    lines.push_back({.text = "", .color = kUiTextColor});
     for (DetailLine& line : attribute_lines(character.attributes)) {
         lines.push_back(std::move(line));
     }
