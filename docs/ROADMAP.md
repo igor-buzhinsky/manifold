@@ -674,7 +674,7 @@ Done:
 - **A lit start** (see [DECISIONS.md](DECISIONS.md)): in the first level of a game, the player starts right beside a
   wall, facing along it, with a torch on that wall one tile ahead, in a room without ramps and without holes in its
   floor (`LevelStart::kBesideTorch`, `choose_start_beside_torch()`). Before, the extra torch of v0.3 on the nearest wall
-  was usually behind the player or to the side, who could face the dark part of a room. Later levels start anywhere, as
+  was usually behind or beside the player, who could face the dark part of a room. Later levels start anywhere, as
   before. The save format version is 11, which refuses older saves, since a seed gives another first level.
 
 ## v0.7 — Better level logic and progressive difficulty
