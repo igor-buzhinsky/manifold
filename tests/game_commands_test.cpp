@@ -208,6 +208,35 @@ TEST(GameCommandsTest, JumpAsksForAPressOfTheKey) {
     EXPECT_TRUE(fixture.state.jump);
 }
 
+TEST(GameCommandsTest, WalkRunAndJumpAddToTheInputOfTheirFrames) {
+    Fixture fixture;
+    fixture.run("run 2");
+    fixture.run("jump");
+    PlayerInput input{.strafe = 1.0f};
+    add_command_moves(input, fixture.state);
+    EXPECT_EQ(input.forward, 1.0f);
+    EXPECT_TRUE(input.run);
+    EXPECT_EQ(input.strafe, 1.0f);
+    EXPECT_EQ(input.rise, 1.0f);
+    // The key is pressed for one frame, while the run goes on.
+    input = {};
+    add_command_moves(input, fixture.state);
+    EXPECT_EQ(input.forward, 1.0f);
+    EXPECT_TRUE(input.run);
+    EXPECT_EQ(input.rise, 0.0f);
+    // Then only the keys count.
+    input = {.forward = -1.0f, .rise = -1.0f};
+    add_command_moves(input, fixture.state);
+    EXPECT_EQ(input.forward, -1.0f);
+    EXPECT_FALSE(input.run);
+    EXPECT_EQ(input.rise, -1.0f);
+    // Walking doesn't stop a run of the keys.
+    fixture.run("walk 1");
+    input = {.run = true};
+    add_command_moves(input, fixture.state);
+    EXPECT_TRUE(input.run);
+}
+
 TEST(GameCommandsTest, WaterIsShownSetAndDrained) {
     Fixture fixture;
     fixture.run("water");

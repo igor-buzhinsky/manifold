@@ -154,4 +154,10 @@ inline constexpr int kMaxScreenshotSize = 8192;
 /// \param state   What the commands change. It must outlive the console.
 void add_game_commands(Console& console, CommandQueue& queue, Game& game, ConsoleState& state);
 
+/// Adds what the commands `walk`, `run` and `jump` ask for in this frame to the player's input, and counts it as done.
+///
+/// \param[in,out] input The input of the frame, from the keys.
+/// \param[in,out] state See ConsoleState::walk_frames and ConsoleState::jump.
+void add_command_moves(PlayerInput& input, ConsoleState& state);
+
 }  // namespace manifold
