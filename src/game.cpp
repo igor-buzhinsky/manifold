@@ -240,7 +240,7 @@ void Game::set_hp(std::size_t index, int hp) {
     Character& character = party_.at(index);
     const std::vector<std::size_t> living = living_characters();
     character.hp = std::clamp(hp, 0, character.max_hp);
-    announce_deaths(living);
+    handle_deaths(living);
     if (!character.dead()) {
         messages_.remove({.kind = MessageKind::kCharacterDied, .character = index});
     }
@@ -248,7 +248,9 @@ void Game::set_hp(std::size_t index, int hp) {
 
 void Game::set_stamina(std::size_t index, float stamina) {
     Character& character = party_.at(index);
-    character.stamina = std::clamp(stamina, 0.0f, character.max_stamina);
+    if (!character.dead()) {
+        character.stamina = std::clamp(stamina, 0.0f, character.max_stamina);
+    }
 }
 
 void Game::set_attribute(std::size_t index, Attribute attribute, int value) {
@@ -652,7 +654,7 @@ void Game::update(const PlayerInput& input, float dt) {
     if (drowning > 0) {
         hurt_party([drowning](std::span<Character> party) { apply_drowning_damage(party, drowning); });
     }
-    announce_deaths(living);
+    handle_deaths(living);
     // Last, so that it stays at the bottom.
     update_breath_message();
     const bool activate_pressed = input.activate && !activate_held_;
@@ -703,9 +705,10 @@ std::vector<std::size_t> Game::living_characters() const {
     return living;
 }
 
-void Game::announce_deaths(std::span<const std::size_t> living) {
+void Game::handle_deaths(std::span<const std::size_t> living) {
     for (const std::size_t i : living) {
         if (party_[i].dead()) {
+            party_[i].stamina = 0.0f;
             messages_.add({.kind = MessageKind::kCharacterDied, .character = i}, party_[i].name + " died!");
         }
     }

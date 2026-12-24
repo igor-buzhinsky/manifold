@@ -166,7 +166,8 @@ Character parse_character(const nlohmann::json& object) {
     if (!is_number_in(stamina, 0.0, character.max_stamina)) {
         throw_invalid("stamina", stamina, "a number from 0 to max_stamina");
     }
-    character.stamina = stamina.get<float>();
+    // Saves made before the dead had none may hold some.
+    character.stamina = character.dead() ? 0.0f : stamina.get<float>();
     character.attributes = parse_attributes(field(object, "attributes"));
     return character;
 }

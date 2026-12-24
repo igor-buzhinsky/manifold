@@ -40,13 +40,12 @@ enum class Exertion : std::uint8_t {
 ///                    StaminaConfig::underwater_cost.
 float stamina_cost(const StaminaConfig& config, Exertion exertion, bool without_air = false);
 
-/// Changes the stamina of each character of `party` by `dt` seconds of regeneration and of the stamina_cost() of
-/// `exertion` and `without_air`, within 0 and Character::max_stamina. That of dead characters changes too, but doesn't
-/// matter, see lowest_stamina().
+/// Changes the stamina of each living character of `party` by `dt` seconds of regeneration and of the stamina_cost() of
+/// `exertion` and `without_air`, within 0 and Character::max_stamina.
 void advance_stamina(std::span<Character> party, const StaminaConfig& config, Exertion exertion, float dt,
                      bool without_air = false);
 
-/// Takes `amount` stamina at once from each character of `party`, down to 0, e.g. StaminaConfig::jump_cost.
+/// Takes `amount` stamina at once from each living character of `party`, down to 0, e.g. StaminaConfig::jump_cost.
 void spend_stamina(std::span<Character> party, float amount);
 
 /// The stamina of the living character of `party` who has the least, or infinity if none is alive.

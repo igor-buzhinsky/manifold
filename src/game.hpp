@@ -241,7 +241,8 @@ public:
     /// noclip needs no stamina. A jump needs StaminaConfig::min_to_jump, also while running, and pressing the key
     /// without it adds a message too.
     ///
-    /// For each character who dies in the update, whatever the cause, a message says so.
+    /// Each character who dies in the update, whatever the cause, loses all stamina, which then stays 0, and a message
+    /// tells the death.
     ///
     /// Landing from a fall hurts the characters of the party who are alive, each by its own random damage of the
     /// landing's vertical speed, see apply_fall_damage() and GameConfig::fall_damage. A landing that hurts is kept as
@@ -354,7 +355,8 @@ public:
     bool set_door_open(std::size_t index, bool open);
 
     /// Sets the hit points of a character of the party, e.g. as a cheat. They are clamped to [0, Character::max_hp].
-    /// If the character dies, a message says so, which goes if the character is alive again, see messages().
+    /// If the character dies, it loses all stamina, and a message tells the death, which goes if the character is alive
+    /// again, see messages().
     ///
     /// \param index Index of the character in party().
     /// \param hp    The new hit points.
@@ -362,6 +364,7 @@ public:
     void set_hp(std::size_t index, int hp);
 
     /// Sets the stamina of a character of the party, e.g. as a cheat. It is clamped to [0, Character::max_stamina].
+    /// Does nothing to a dead character, whose stamina stays 0.
     ///
     /// \param index   Index of the character in party().
     /// \param stamina The new stamina.
@@ -739,8 +742,9 @@ private:
     void update_breath_message();
     /// The indices of the characters of the party who are alive.
     std::vector<std::size_t> living_characters() const;
-    /// Adds a message for each character of `living`, see living_characters(), who is dead now.
-    void announce_deaths(std::span<const std::size_t> living);
+    /// Takes all stamina from each character of `living`, see living_characters(), who is dead now, and adds a message
+    /// that they died.
+    void handle_deaths(std::span<const std::size_t> living);
 
     /// Forgets that the player runs or was refused to, so that running needs enough stamina to start again, see
     /// decide_run().

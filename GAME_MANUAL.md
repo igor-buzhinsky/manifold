@@ -187,8 +187,9 @@ shoulders, e.g. from 2 m/s to 1.2 m/s for a skeleton, and no further in deeper w
 with Burning Hands (see [Spells](#spells)) is gone, also from the saves made later. Restart last level brings it back,
 since it loads the save of the start of the level.
 
-A character without hit points left is dead: a red message says so, and its portrait turns gray. Nothing brings it back
-to life yet. Once all characters are dead, the game is over, see the Game over menu above.
+A character without hit points left is dead: a red message says so, its portrait turns gray, and its stamina falls to 0
+and stays there. Nothing brings it back to life yet. Once all characters are dead, the game is over, see the Game over
+menu above.
 
 P opens the party screen over the darkened game, which is paused while it is open. On the left is a column of tabs: the
 Party tab, and below it one for each character, with its portrait, larger than at the bottom of the screen and gray if

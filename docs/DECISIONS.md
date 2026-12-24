@@ -2614,7 +2614,8 @@ Rejected alternatives:
 - **The larger of the costs under water** instead of their sum: moving under water would cost no more than staying
   still.
 - **Damage or death at 0 stamina**: hit points are there for that.
-- **Dead characters count too**: a character who died exhausted could keep the others from running.
+- **Dead characters count too**: a character who died exhausted could keep the others from running. (The dead have no
+  stamina at all, so that a bar that fills again doesn't look like life.)
 - **A running jump that costs as running until the landing**, instead of a cost of its own: a standing jump would be
   free, and stamina would fall while the party does nothing.
 

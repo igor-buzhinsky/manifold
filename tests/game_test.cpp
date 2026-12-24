@@ -1456,6 +1456,30 @@ TEST(GameTest, AMessageTellsOnceThatACharacterDied) {
     EXPECT_TRUE(game.messages().empty());
 }
 
+TEST(GameTest, ADeadCharacterHasNoStamina) {
+    Game game(make_config(), 1, LayoutKind::kDebug);
+    game.set_hp(1, 0);
+    EXPECT_FLOAT_EQ(game.party()[1].stamina, 0.0f);
+    EXPECT_FLOAT_EQ(game.party()[0].stamina, 100.0f);
+    run(game, {}, 1.0f);
+    game.set_stamina(1, 50.0f);
+    EXPECT_FLOAT_EQ(game.party()[1].stamina, 0.0f);
+    // Alive again, it regains stamina from nothing.
+    game.set_hp(1, 50);
+    run(game, {}, 1.0f);
+    EXPECT_NEAR(game.party()[1].stamina, 1.0f, 1e-3f);
+
+    // Dying of a fall.
+    for (std::size_t i = 0; i < game.party().size(); ++i) {
+        game.set_hp(i, 1);
+    }
+    game.teleport({0.0f, 0.0f, 20.0f});
+    ASSERT_TRUE(run_until(game, {}, [&game] { return game.defeated(); }));
+    for (const Character& character : game.party()) {
+        EXPECT_FLOAT_EQ(character.stamina, 0.0f);
+    }
+}
+
 TEST(GameTest, AFallTellsWhoDiedButNotInGodMode) {
     for (const bool god : {false, true}) {
         Game game(make_config(), 1, LayoutKind::kDebug);

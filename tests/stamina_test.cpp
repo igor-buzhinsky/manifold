@@ -45,6 +45,16 @@ TEST(StaminaTest, StaysBetweenZeroAndTheMaximum) {
     EXPECT_FLOAT_EQ(party[1].stamina, 100.0f);
 }
 
+TEST(StaminaTest, ThatOfTheDeadNeverChanges) {
+    std::vector<Character> party{with_stamina(50.0f, 0), with_stamina(50.0f)};
+    advance_stamina(party, {}, Exertion::kNone, 1.0f);
+    EXPECT_FLOAT_EQ(party[0].stamina, 50.0f);
+    EXPECT_FLOAT_EQ(party[1].stamina, 51.0f);
+    spend_stamina(party, 2.0f);
+    EXPECT_FLOAT_EQ(party[0].stamina, 50.0f);
+    EXPECT_FLOAT_EQ(party[1].stamina, 49.0f);
+}
+
 TEST(StaminaTest, SpendingTakesTheAmountAtOnceDownToZero) {
     std::vector<Character> party{with_stamina(50.0f), with_stamina(1.5f)};
     spend_stamina(party, 2.0f);

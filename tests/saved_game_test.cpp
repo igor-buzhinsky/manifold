@@ -174,6 +174,15 @@ TEST(SavedGameTest, ParsingIgnoresUnknownFields) {
                                .character_inventories = std::vector<std::vector<SavedItemStack>>(1)}));
 }
 
+TEST(SavedGameTest, ParsingLeavesTheDeadNoStamina) {
+    nlohmann::json object =
+        nlohmann::json::parse(with_party(R"("version": 12, "seed": 9, "level_number": 2, "time": 1)"));
+    object["party"][0]["hp"] = 0;
+    const SavedGame save = parse_saved_game(object.dump());
+    EXPECT_TRUE(save.party[0].dead());
+    EXPECT_FLOAT_EQ(save.party[0].stamina, 0.0f);
+}
+
 TEST(SavedGameTest, ParsingReadsStacksOfItems) {
     nlohmann::json object =
         nlohmann::json::parse(with_party(R"("version": 12, "seed": 9, "level_number": 2, "time": 1)"));

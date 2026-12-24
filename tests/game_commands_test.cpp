@@ -514,6 +514,10 @@ TEST(GameCommandsTest, StaminaSetsTheStaminaOfACharacter) {
         fixture.expect_error(command);
     }
     EXPECT_FLOAT_EQ(fixture.game.party()[0].stamina, 100.0f);
+    // A dead character has none.
+    fixture.run("hp 0 0");
+    fixture.expect_error("stamina 0 50");
+    EXPECT_FLOAT_EQ(fixture.game.party()[0].stamina, 0.0f);
 }
 
 TEST(GameCommandsTest, AttributeSetsAnAttributeOfACharacter) {
