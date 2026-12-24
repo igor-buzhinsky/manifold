@@ -1520,18 +1520,6 @@ manifold::PlayerInput read_input(const Ui& ui, const manifold::ViewSettings& vie
     };
 }
 
-/// Adds what the commands `walk`, `run` and `jump` ask for in this frame to `input`, and counts it as done in `state`.
-void add_command_moves(manifold::PlayerInput& input, manifold::ConsoleState& state) {
-    if (state.walk_frames > 0) {
-        input.forward = 1.0f;
-        input.run = input.run || state.walk_runs;
-        --state.walk_frames;
-    }
-    if (std::exchange(state.jump, false)) {
-        input.rise = 1.0f;
-    }
-}
-
 /// Draws the game into the bound framebuffer, as `view` shows it, with the crosshair if the view has it, the red of a
 /// landing that hurt the party, see manifold::damage_flash_opacity(), and of drowning, see
 /// manifold::drowning_opacity(), the portraits of the party, the spells in effect, the bar of mana and the
@@ -2239,7 +2227,7 @@ void run(const Options& options) {
             const bool keys_taken = console_window.is_open() || overlay.wants_keyboard();
             manifold::PlayerInput input =
                 keys_taken ? manifold::PlayerInput{} : read_input(ui, state.view, game.player());
-            add_command_moves(input, state);
+            manifold::add_command_moves(input, state);
             game.update(input, std::min(frame_time, kMaxFrameTime));
         }
         ui.game_click.reset();

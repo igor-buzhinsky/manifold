@@ -1150,4 +1150,15 @@ void add_game_commands(Console& console, CommandQueue& queue, Game& game, Consol
     add_light_commands(console, state);
 }
 
+void add_command_moves(PlayerInput& input, ConsoleState& state) {
+    if (state.walk_frames > 0) {
+        input.forward = 1.0f;
+        input.run = input.run || state.walk_runs;
+        --state.walk_frames;
+    }
+    if (std::exchange(state.jump, false)) {
+        input.rise = 1.0f;
+    }
+}
+
 }  // namespace manifold
