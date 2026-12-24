@@ -163,12 +163,12 @@ so the party loses 1 per second and can run for 100 seconds at a stretch. A jump
 air nothing, also after a run. Swimming uses up 1 per second, so the stamina stays as it is, and floating in the water
 without moving 0.5. With the eyes under water, holding the breath uses up 1 more, unless the spell Waterbreathing is in
 effect, so the party loses 1 per second swimming there and 0.5 floating, and drowning takes as much stamina as hit
-points on top of that. All characters move together, so all lose the same. Once a living character has no stamina left,
-the party stops running and walks on, and it can't start to run while a living character has less than 10; with the keys
-still held, it runs again as soon as each has that much. A message in the top-left corner of the screen says so for 10
-seconds, each time the party fails to run. The party can't jump either while a living character has less than 10, even
-in the middle of a run, and a similar message says so. Low stamina has no other effect yet. Walking, and flying with
-noclip or, above water, with Levitate cost no stamina.
+points on top of that. All characters move together, so all who are alive lose the same. Once a living character has no
+stamina left, the party stops running and walks on, and it can't start to run while a living character has less than 10;
+with the keys still held, it runs again as soon as each has that much. A message in the top-left corner of the screen
+says so for 10 seconds, each time the party fails to run. The party can't jump either while a living character has less
+than 10, even in the middle of a run, and a similar message says so. Low stamina has no other effect yet. Walking, and
+flying with noclip or, above water, with Levitate cost no stamina.
 
 Monsters, thirty in a room level in groups of one to three, likelier near chests and the exit and none within 20 m of
 the start, are skeletons and headless zombies: the monsters of a group are all of one type, and about half of the groups

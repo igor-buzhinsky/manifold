@@ -2622,7 +2622,7 @@ Rejected alternatives:
 Drawbacks:
 
 - Skeletons walk at 2 m/s too, so walking no longer gets away from them, and a tired party can't escape on foot.
-- All characters lose the same so far, so their green bars usually look alike.
+- All living characters lose the same so far, so their green bars usually look alike.
 - Levitate and noclip are slower too, since they fly at the walking speed.
 - Water slows monsters less, to 60% of their speed instead of 48%, since the swimming speed stays 1.2 m/s.
 - Under Earth gravity, a jump takes 0.64 s, so running in jumps tires faster than running. In a level with gravity below
