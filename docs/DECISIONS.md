@@ -2592,8 +2592,8 @@ the time in the air costs nothing. God mode and noclip cost nothing. The numbers
 `data/constants.json`.
 
 Running stops when a living character has no stamina left, and can't start while one has less than 10. Nor can the party
-jump then, also while it runs. A message in the top-left corner tells why for 10 seconds, from a queue where the same
-message again only renews the one on top. Running out of stamina has no other effect yet.
+jump then, also while it runs. A message in the top-left corner tells why for 10 seconds, in a list with the newest at
+the bottom, where the same message again moves instead of being added. Running out of stamina has no other effect yet.
 
 Walking is 2 m/s instead of 2.5 m/s, and running 4 m/s instead of 4.5 m/s.
 

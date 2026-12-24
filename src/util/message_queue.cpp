@@ -2,16 +2,16 @@
 
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace manifold {
 
 void MessageQueue::add(std::string_view text) {
-    if (!messages_.empty() && messages_.front().text == text) {
-        messages_.front().remaining = kDuration;
-        return;
-    }
-    messages_.insert(messages_.begin(), Message{.text = std::string(text), .remaining = kDuration});
+    // Copied first, since `text` may be that of a message which is removed.
+    Message added{.text = std::string(text), .remaining = kDuration};
+    std::erase_if(messages_, [&added](const Message& message) { return message.text == added.text; });
+    messages_.push_back(std::move(added));
 }
 
 void MessageQueue::advance(float dt) {

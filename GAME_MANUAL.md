@@ -81,8 +81,8 @@ The spells in effect are listed in the top-right corner, each name in a white bo
 A box blinks in the last 10 seconds of its spell. The blue bar in the bottom-right corner shows the party's mana.
 Clicks on them, or between the boxes, don't activate what is behind.
 
-Messages to the player, such as why the party can't run, are in the top-left corner, the newest on top, each for
-10 seconds. Clicks go through them.
+Messages to the player, such as why the party can't run, are in the top-left corner, the newest at the bottom, each for
+10 seconds. A message that comes again while it is still there moves to the bottom. Clicks go through them.
 
 ## Mouse look
 
