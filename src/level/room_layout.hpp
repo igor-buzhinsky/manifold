@@ -193,10 +193,10 @@ RoomPlan plan_rooms(const RoomLayoutConfig& config, LevelRng& rng);
 ///
 /// With LevelStart::kBesideTorch, the player starts in a room without ramps and without holes in its floor, right
 /// beside a wall and facing along it, with a start torch on the wall, with equal chances one tile ahead or right beside
-/// the start, see LayeredPlan::start_torch_side. So the tile ahead must be floor of the same room and not below a hole,
-/// and both it and the start tile must have a wall, not an opening, on that side. All tiles where this is possible have
-/// the same chance, and so have all ways to face along a wall from the chosen tile. The room may have a hole in its
-/// ceiling.
+/// the start, see LayeredPlan::start_torch_side. In both cases, the tile ahead must be floor of the same room and not
+/// below a hole, and both it and the start tile must have a wall, not an opening, on that side. All tiles where this is
+/// possible have the same chance, and so have all ways to face along a wall from the chosen tile. The room may have a
+/// hole in its ceiling.
 ///
 /// The level exit is in the center of a random floor tile of another layer than the start. The tile is not part
 /// of a hole in its floor or ceiling, and doesn't share a side with an opening, so the exit doesn't block a way

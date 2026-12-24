@@ -483,15 +483,15 @@ bool choose_start_beside_torch(LayeredPlan& plan, const std::vector<std::pair<in
     const auto& [layer, tile] = fitting.at(random_index(rng, fitting.size()));
     const std::vector<StartPose> poses = poses_beside_torch(plan, layer, tile);
     // One draw for the pose and the place of the torch, as many as choose_random_start() makes for the direction, so
-    // that the later random choices of a seed don't depend on the kind of start.
+    // that later draws, e.g. for torches and doors, get the same random numbers with either kind of start.
     const std::size_t choice = random_index(rng, 2 * poses.size());
-    const StartPose& pose = poses.at(choice / 2);
+    const StartPose& pose = poses.at(choice % poses.size());
     plan.start_layer = layer;
     plan.start_x = tile.x;
     plan.start_y = tile.y;
     plan.start_direction = pose.direction;
     plan.start_torch_side = pose.torch_side;
-    plan.start_torch_ahead = choice % 2 == 0;
+    plan.start_torch_ahead = choice < poses.size();
     return true;
 }
 
