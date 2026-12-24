@@ -118,6 +118,9 @@ struct ConsoleState {
     int walk_frames = 0;
     /// Whether the player runs during walk_frames, as if Shift were held too, see the `run` command.
     bool walk_runs = false;
+    /// Whether the player presses the jump key in the next frame in which the game isn't paused, see the `jump`
+    /// command. The main loop resets this.
+    bool jump = false;
     /// Which save to load at the start of the next frame, if any: `save.json`, as the load key (F9) and the `load`
     /// command ask, or `save_level_start.json`, as `load level_start` asks. The main loop does it and resets this.
     std::optional<SaveKind> load;

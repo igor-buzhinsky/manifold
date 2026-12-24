@@ -90,7 +90,7 @@ int parse_screenshot_size(const std::string& text) {
     return size;
 }
 
-/// Adds the commands that move the player forward for a number of frames: walk and run.
+/// Adds the commands that move the player as the keys do: walk and run, forward for a number of frames, and jump.
 void add_walk_commands(Console& console, ConsoleState& state) {
     // `walk` and `run` differ only in whether the player runs.
     for (const bool runs : {false, true}) {
@@ -109,6 +109,11 @@ void add_walk_commands(Console& console, ConsoleState& state) {
                         state.walk_runs = runs;
                     });
     }
+    console.add("jump", "jump", "Makes the player jump, or fly or swim up for a frame, as a press of Page Up does.",
+                [&state](std::span<const std::string> arguments) {
+                    expect_count(arguments, 0, "jump");
+                    state.jump = true;
+                });
 }
 
 /// Describes the player's state for the player_info command: where they are and look, how they move, noclip and
@@ -259,7 +264,7 @@ void add_spawn_monster_command(Console& console, Game& game) {
 }
 
 /// Adds the commands that inspect and move the player and the camera: level_info, monster_info, player_info, camera,
-/// spawn_monster, teleport, walk, run, next_level, load, water, noclip, monster_ai and god.
+/// spawn_monster, teleport, walk, run, jump, next_level, load, water, noclip, monster_ai and god.
 void add_player_commands(Console& console, CommandQueue& queue, Game& game, ConsoleState& state) {
     add_walk_commands(console, state);
     add_water_command(console, game);

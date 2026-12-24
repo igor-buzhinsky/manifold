@@ -200,6 +200,14 @@ TEST(GameCommandsTest, WalkAndRunSetTheFramesToMove) {
     fixture.expect_error("run");
 }
 
+TEST(GameCommandsTest, JumpAsksForAPressOfTheKey) {
+    Fixture fixture;
+    fixture.expect_error("jump 1");
+    EXPECT_FALSE(fixture.state.jump);
+    fixture.run("jump");
+    EXPECT_TRUE(fixture.state.jump);
+}
+
 TEST(GameCommandsTest, WaterIsShownSetAndDrained) {
     Fixture fixture;
     fixture.run("water");
