@@ -67,7 +67,8 @@ std::uint64_t next_level_seed(std::uint64_t seed);
 /// \param layout      The layout to use. If not given, a random one is chosen.
 /// \param clearance   Radius around the player start that must stay free of obstacles, in metres.
 /// \param seed        Seed for all random choices. The same seed gives the same level.
-/// \param start       How to choose where the player starts. The debug layout ignores it.
+/// \param start       How to choose where the player starts. For the same seed, it also changes the exit, the
+///                    chests and the monsters, but not the rooms, holes and ramps. The debug layout ignores it.
 ///
 /// The assets of the level are chosen last, each kind from its own random numbers, among the files of their keys in
 /// `config.assets`, see choose_asset(), so the rest of the level doesn't depend on them: the sounds of the doors, of
