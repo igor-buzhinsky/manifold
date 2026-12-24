@@ -9,7 +9,7 @@
 | A / D | Step left / right |
 | Left / Right arrow | Turn left / right |
 | Up / Down arrow | Look up / down (at most 45° each way) |
-| Page Up | Jump (0.5 m high under Earth gravity, higher where gravity is weaker). Press again for the next jump. In the air, after a jump or a step off a ledge, the party keeps the horizontal speed and direction it had when it left the ground: the keys don't change them, and turning only turns the view. A wall stops only the part of the movement into it. With noclip or Levitate: fly up. Swimming: swim up, no higher than afloat with the head above water, see Water below |
+| Page Up | Jump, while the party has the stamina for it, see [Party](#party) (0.5 m high under Earth gravity, higher where gravity is weaker). Press again for the next jump. In the air, after a jump or a step off a ledge, the party keeps the horizontal speed and direction it had when it left the ground: the keys don't change them, and turning only turns the view. A wall stops only the part of the movement into it. With noclip or Levitate: fly up. Swimming: swim up, no higher than afloat with the head above water, see Water below |
 | Page Down | With noclip or Levitate: fly down. Swimming: swim down, see Water below |
 | E | Activate what the center of the view points at, up to 2 m away: open a closed door, open or close a door by aiming at one of its dark frames, or open a chest or a bag of items on the floor to see what it holds (see Inventory below). Press again for the next activation |
 | Mouse | With mouse look on: turn left / right and look up / down (at most 45° each way, as with the keys), see Mouse look below |
@@ -157,15 +157,16 @@ screen turns red for a moment when a landing hurts, the more the worse the damag
 more than the hit points left.
 
 A character has 100 stamina, which comes back at 1 per second while the game isn't paused. Running uses up 2 per second,
-also in the air after a running jump, so the party loses 1 per second and can run for 100 seconds at a stretch. Swimming
-uses up 1 per second, so the stamina stays as it is, and floating in the water without moving 0.5. With the eyes under
-water, holding the breath uses up 1 more, unless the spell Waterbreathing is in effect, so the party loses 1 per second
-swimming there and 0.5 floating, and drowning takes as much stamina as hit points on top of that. All characters move
-together, so all lose the same. Once a living character has no stamina left, the party stops running and walks on, and
-it can't start to run while a living character has less than 10; with the keys still held, it runs again as soon as each
-has that much. A message in the top-left corner of the screen says so for 10 seconds, each time the party fails to run.
-Low stamina has no other effect yet. Walking, jumping, and flying with noclip or, above water, with Levitate cost no
-stamina.
+so the party loses 1 per second and can run for 100 seconds at a stretch. A jump takes 2 at once, but the time in the
+air nothing, also after a run. Swimming uses up 1 per second, so the stamina stays as it is, and floating in the water
+without moving 0.5. With the eyes under water, holding the breath uses up 1 more, unless the spell Waterbreathing is in
+effect, so the party loses 1 per second swimming there and 0.5 floating, and drowning takes as much stamina as hit
+points on top of that. All characters move together, so all lose the same. Once a living character has no stamina left,
+the party stops running and walks on, and it can't start to run while a living character has less than 10; with the keys
+still held, it runs again as soon as each has that much. A message in the top-left corner of the screen says so for 10
+seconds, each time the party fails to run. The party can't jump either while a living character has less than 10, even
+in the middle of a run, and a similar message says so. Low stamina has no other effect yet. Walking, and flying with
+noclip or, above water, with Levitate cost no stamina.
 
 Monsters, thirty in a room level in groups of one to three, likelier near chests and the exit and none within 20 m of
 the start, are skeletons and headless zombies: the monsters of a group are all of one type, and about half of the groups

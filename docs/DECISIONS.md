@@ -1212,11 +1212,11 @@ Drawbacks:
 
 ## 2026-11-29: Water as one flat surface per level, drawn as fog, with swimming and drowning by breath
 
-Status: **ACCEPTED**. Done in v0.4. Since 2026-12-12, the player is 1.7 m tall, so the floating feet are 1.36 m
-deep. Since 2026-12-23, the surface keeps away from floors and ceilings, see "No water surface near a floor or a
-ceiling", so it flickers with a floor only when the `water` command puts it there. Since 2026-12-24, swimming, floating
-and being under water cost stamina, drowning takes as much stamina as hit points, and walking is 2 m/s, see "Stamina of
-each character limits running, and slower walking and running".
+Status: **ACCEPTED**. Done in v0.4. Since 2026-12-12, the player is 1.7 m tall, so the floating feet are 1.36 m deep.
+Since 2026-12-23, the surface keeps away from floors and ceilings, see "No water surface near a floor or a ceiling", so
+it flickers with a floor only when the `water` command puts it there. Since 2026-12-24, swimming, floating and being
+under water cost stamina, drowning takes as much stamina as hit points, and walking is 2 m/s, see "Stamina of each
+character limits running and jumping, and slower walking and running".
 
 Decision: a level has at most one water surface, a height below which the whole level is water (`Level::water_level`). A
 level gets it with a chance of 30%, at a height drawn uniformly from the bottom of the level to 1 m below the eyes at
@@ -1330,7 +1330,7 @@ Drawbacks:
 ## 2026-12-01: Waterbreathing, a spell that replaces the breath instead of adding to it
 
 Status: **ACCEPTED**. Since 2026-12-24, the spell also cancels the stamina that holding the breath costs, see "Stamina
-of each character limits running, and slower walking and running".
+of each character limits running and jumping, and slower walking and running".
 
 Decision: a third spell, **Waterbreathing** (cost 10, 120 seconds), lets the party breathe under water. While it is in
 effect with the eyes under water, drowning neither hurts nor goes on, and drowning that had started stops, as above
@@ -2580,19 +2580,20 @@ Drawbacks:
   that level had, though the same rooms, holes and ramps.
 - Saves have format version 11, which refuses older saves, since the same seed gives another first level.
 
-## 2026-12-24: Stamina of each character limits running, and slower walking and running
+## 2026-12-24: Stamina of each character limits running and jumping, and slower walking and running
 
 Status: **ACCEPTED**. Done for v0.6.
 
 Decision: each character has stamina, from 0 to 100, which comes back at 1 per second. What the party does costs stamina
 per second, and all costs add up with the regeneration: running 2, swimming 1, floating without moving 0.5, and holding
 the breath under water 1 more, unless Waterbreathing is in effect. Drowning takes as much stamina as hit points on top.
-So running loses 1 per second, swimming at the surface nothing, and swimming under water 1. God mode and noclip cost
-nothing. The numbers are in the `stamina` group of `data/constants.json`.
+So running loses 1 per second, swimming at the surface nothing, and swimming under water 1. A jump takes 2 at once, and
+the time in the air costs nothing. God mode and noclip cost nothing. The numbers are in the `stamina` group of
+`data/constants.json`.
 
-Running stops when a living character has no stamina left, and can't start while one has less than 10. A message in the
-top-left corner tells why for 10 seconds, from a queue where the same message again only renews the one on top. Running
-out of stamina has no other effect yet. A running jump costs as running until the landing.
+Running stops when a living character has no stamina left, and can't start while one has less than 10. Nor can the party
+jump then, also while it runs. A message in the top-left corner tells why for 10 seconds, from a queue where the same
+message again only renews the one on top. Running out of stamina has no other effect yet.
 
 Walking is 2 m/s instead of 2.5 m/s, and running 4 m/s instead of 4.5 m/s.
 
@@ -2612,7 +2613,8 @@ Rejected alternatives:
   still.
 - **Damage or death at 0 stamina**: hit points are there for that.
 - **Dead characters count too**: a character who died exhausted could keep the others from running.
-- **No cost in the air**: running in jumps would be nearly free.
+- **A running jump that costs as running until the landing**, instead of a cost of its own: a standing jump would be
+  free, and stamina would fall while the party does nothing.
 
 Drawbacks:
 
@@ -2620,4 +2622,7 @@ Drawbacks:
 - All characters lose the same so far, so their green bars usually look alike.
 - Levitate and noclip are slower too, since they fly at the walking speed.
 - Water slows monsters less, to 60% of their speed instead of 48%, since the swimming speed stays 1.2 m/s.
+- Under Earth gravity, a jump takes 0.64 s, so running in jumps tires faster than running. In a level with gravity below
+  about 0.64 of Earth's, where a jump takes over 1 s, it would tire less.
+- A tired party can't jump out of a dead end, and has to rest until it has 10 stamina.
 - Saves have format version 12, which refuses older saves.

@@ -7,8 +7,8 @@
 
 namespace manifold {
 
-/// How fast the characters regain stamina and what uses it up. The costs are per second and add to the regeneration,
-/// so running at a cost of 2 with a regeneration of 1 takes 1 per second. The rates are 0 or more.
+/// How fast the characters regain stamina and what uses it up. The costs, except `jump_cost`, are per second and add to
+/// the regeneration, so running at a cost of 2 with a regeneration of 1 takes 1 per second. The rates are 0 or more.
 struct StaminaConfig {
     float regeneration = 1.0f;  ///< Stamina that each character regains per second of game time, up to its maximum.
     float run_cost = 2.0f;      ///< Per second of running.
@@ -17,14 +17,16 @@ struct StaminaConfig {
     /// Per second of holding the breath under water, or drowning there, on top of the cost of swimming or floating.
     /// Waterbreathing takes away only this part.
     float underwater_cost = 1.0f;
+    float jump_cost = 2.0f;  ///< Of a jump, all at once at the take-off. The time in the air costs nothing.
     /// The least stamina that each living character needs for the party to start to run. Once it runs, it can go on
     /// until a living character has none left. Positive, since with 0, it would start again at once.
     float min_to_start_running = 10.0f;
+    float min_to_jump = 10.0f;  ///< The least stamina that each living character needs for the party to jump.
 };
 
 /// What the party does in a frame that uses up stamina, the same for all its characters.
 enum class Exertion : std::uint8_t {
-    kNone,  ///< Standing, walking, flying and so on, which cost nothing.
+    kNone,  ///< Standing, walking, being in the air, flying and so on, which cost nothing.
     kRunning,
     kSwimming,
     kFloating,
@@ -43,6 +45,9 @@ float stamina_cost(const StaminaConfig& config, Exertion exertion, bool without_
 /// matter, see lowest_stamina().
 void advance_stamina(std::span<Character> party, const StaminaConfig& config, Exertion exertion, float dt,
                      bool without_air = false);
+
+/// Takes `amount` stamina at once from each character of `party`, down to 0, e.g. StaminaConfig::jump_cost.
+void spend_stamina(std::span<Character> party, float amount);
 
 /// The stamina of the living character of `party` who has the least, or infinity if none is alive.
 float lowest_stamina(std::span<const Character> party);

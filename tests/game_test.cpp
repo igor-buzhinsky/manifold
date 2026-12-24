@@ -29,6 +29,7 @@
 #include "save/saved_game.hpp"
 #include "test_items.hpp"
 #include "util/asset_mapping.hpp"
+#include "util/message_queue.hpp"
 #include "world/chest.hpp"
 #include "world/door.hpp"
 #include "world/item_pile.hpp"
@@ -1294,48 +1295,109 @@ TEST(GameTest, RunningStartsOnlyWithEnoughStaminaOfTheLiving) {
     EXPECT_NEAR(glm::length(game.player().horizontal_velocity()), 4.0f, 1e-3f);
 }
 
-TEST(GameTest, ARunningJumpCostsStaminaInTheAir) {
-    Game game(make_config(), 1, LayoutKind::kDebug);
-    set_all_stamina(game, 50.0f);
-    game.update({.forward = 1.0f, .run = true, .rise = 1.0f}, 0.01f);
-    run(game, {}, 0.5f);
-    ASSERT_FALSE(game.player().on_ground());
-    EXPECT_NEAR(stamina_of(game), 49.49f, 1e-3f);
-    // It ends with the landing.
-    ASSERT_TRUE(run_until(game, {}, [&game] { return game.player().on_ground(); }));
-    const float landed = stamina_of(game);
-    run(game, {}, 0.5f);
-    EXPECT_NEAR(stamina_of(game), landed + 0.5f, 1e-3f);
+/// A press of the jump key while running forward.
+constexpr PlayerInput kRunningJump{.forward = 1.0f, .run = true, .rise = 1.0f};
+
+TEST(GameTest, AJumpCostsStaminaOnceAndTheTimeInTheAirNothing) {
+    for (const bool running : {false, true}) {
+        Game game(make_config(), 1, LayoutKind::kDebug);
+        set_all_stamina(game, 50.0f);
+        game.update(running ? kRunningJump : PlayerInput{.rise = 1.0f}, 0.01f);
+        ASSERT_FALSE(game.player().on_ground());
+        // The frame of the take-off is still one of running.
+        EXPECT_NEAR(stamina_of(game), running ? 47.99f : 48.01f, 1e-3f);
+        const float taken_off = stamina_of(game);
+        // Holding the keys costs nothing more.
+        run(game, kRunningJump, 0.5f);
+        ASSERT_FALSE(game.player().on_ground());
+        EXPECT_NEAR(stamina_of(game), taken_off + 0.5f, 1e-3f);
+        EXPECT_TRUE(game.messages().empty());
+    }
 }
 
-TEST(GameTest, AJumpWhileAWallStopsTheRunCostsNoStamina) {
+TEST(GameTest, JumpingNeedsEnoughStaminaOfTheLiving) {
+    Game game(make_config(), 1, LayoutKind::kDebug);
+    game.set_stamina(1, 9.5f);
+    game.update({.rise = 1.0f}, 0.01f);
+    EXPECT_TRUE(game.player().on_ground());
+    EXPECT_NEAR(game.party()[1].stamina, 9.51f, 1e-3f);
+    ASSERT_EQ(game.messages().size(), 1U);
+    EXPECT_EQ(game.messages()[0].text, "Too tired to jump: each living character needs at least 10 stamina");
+    // Holding the key neither renews the message nor jumps once there is enough, but a new press does.
+    run(game, {.rise = 1.0f}, 0.6f);
+    EXPECT_TRUE(game.player().on_ground());
+    EXPECT_NEAR(game.messages()[0].remaining, 9.4f, 0.02f);
+    game.update({}, 0.01f);
+    game.set_stamina(1, 9.0f);
+    game.update({.rise = 1.0f}, 0.01f);
+    EXPECT_TRUE(game.player().on_ground());
+    ASSERT_EQ(game.messages().size(), 1U);
+    EXPECT_FLOAT_EQ(game.messages()[0].remaining, MessageQueue::kDuration);
+    game.update({}, 0.01f);
+    game.set_stamina(1, 10.0f);
+    game.update({.rise = 1.0f}, 0.01f);
+    EXPECT_FALSE(game.player().on_ground());
+
+    ASSERT_TRUE(run_until(game, {}, [&game] { return game.player().on_ground(); }));
+    game.set_stamina(1, 0.0f);
+    game.set_hp(1, 0);
+    game.update({.rise = 1.0f}, 0.01f);
+    EXPECT_FALSE(game.player().on_ground());
+}
+
+TEST(GameTest, PressingJumpInTheAirNeitherCostsStaminaNorAddsAMessage) {
+    for (const float stamina : {50.0f, 5.0f}) {
+        Game game(make_config(), 1, LayoutKind::kDebug);
+        game.update({.rise = 1.0f}, 0.01f);
+        game.update({}, 0.01f);
+        set_all_stamina(game, stamina);
+        game.update({.rise = 1.0f}, 0.01f);
+        ASSERT_FALSE(game.player().on_ground());
+        EXPECT_NEAR(stamina_of(game), stamina + 0.01f, 1e-3f);
+        EXPECT_TRUE(game.messages().empty());
+    }
+}
+
+TEST(GameTest, ATiredPartyRunsOnButCannotJump) {
+    Game game(make_config(), 1, LayoutKind::kDebug);
+    run(game, kRunForward, 0.1f);
+    set_all_stamina(game, 5.0f);
+    game.update(kRunningJump, 0.01f);
+    EXPECT_TRUE(game.player().on_ground());
+    EXPECT_NEAR(glm::length(game.player().horizontal_velocity()), 4.0f, 1e-3f);
+    EXPECT_EQ(game.messages().size(), 1U);
+}
+
+TEST(GameTest, ARunGoesOnAfterAJumpThatLeavesTooLittleToStart) {
+    Game game(make_config(), 1, LayoutKind::kDebug);
+    run(game, kRunForward, 0.1f);
+    set_all_stamina(game, 10.5f);
+    game.update(kRunningJump, 0.01f);
+    ASSERT_FALSE(game.player().on_ground());
+    ASSERT_TRUE(run_until(game, kRunForward, [&game] { return game.player().on_ground(); }));
+    ASSERT_LT(stamina_of(game), 10.0f);
+    run(game, kRunForward, 0.1f);
+    EXPECT_NEAR(glm::length(game.player().horizontal_velocity()), 4.0f, 1e-3f);
+    EXPECT_TRUE(game.messages().empty());
+}
+
+TEST(GameTest, JumpingInGodModeNeedsNoStamina) {
+    Game game(make_config(), 1, LayoutKind::kDebug);
+    game.set_god_mode(true);
+    set_all_stamina(game, 5.0f);
+    game.update({.rise = 1.0f}, 0.01f);
+    EXPECT_FALSE(game.player().on_ground());
+    EXPECT_NEAR(stamina_of(game), 5.01f, 1e-3f);
+    EXPECT_TRUE(game.messages().empty());
+}
+
+TEST(GameTest, RunningIntoAWallCostsNoStamina) {
     Game game(make_config(), 1, LayoutKind::kDebug);
     game.teleport({game.world().bounds().x_max - game.player().radius(), 0.0f, 0.0f}, 0.0f);
     run(game, {}, 0.1f);
     set_all_stamina(game, 50.0f);
     run(game, kRunForward, 0.5f);
     EXPECT_NEAR(stamina_of(game), 50.5f, 0.02f);
-    game.update({.forward = 1.0f, .run = true, .rise = 1.0f}, 0.01f);
-    run(game, kRunForward, 0.49f);
-    ASSERT_FALSE(game.player().on_ground());
-    EXPECT_NEAR(stamina_of(game), 51.0f, 0.02f);
-}
-
-TEST(GameTest, StaminaThatRunsOutInTheAirStopsTheRunAfterLanding) {
-    Game game(make_config(), 1, LayoutKind::kDebug);
-    set_all_stamina(game, 50.0f);
-    game.update({.forward = 1.0f, .run = true, .rise = 1.0f}, 0.01f);
-    set_all_stamina(game, 0.1f);
-    run(game, kRunForward, 0.5f);
-    ASSERT_FALSE(game.player().on_ground());
-    EXPECT_FLOAT_EQ(stamina_of(game), 0.0f);
-    // The momentum of the jump stays.
-    EXPECT_NEAR(glm::length(game.player().horizontal_velocity()), 4.0f, 1e-3f);
-    EXPECT_TRUE(game.messages().empty());
-    ASSERT_TRUE(run_until(game, kRunForward, [&game] { return game.player().on_ground(); }));
-    game.update(kRunForward, 0.01f);
-    EXPECT_NEAR(glm::length(game.player().horizontal_velocity()), 2.0f, 1e-3f);
-    EXPECT_EQ(game.messages().size(), 1U);
 }
 
 TEST(GameTest, ARunThatWasInterruptedNeedsEnoughStaminaAgain) {
@@ -1361,18 +1423,6 @@ TEST(GameTest, RunningInGodModeOrWithNoclipNeedsNoStamina) {
         EXPECT_NEAR(stamina_of(game), 1.0f, 1e-3f);
         EXPECT_TRUE(game.messages().empty());
     }
-}
-
-TEST(GameTest, ATeleportEndsTheCostOfARunningJump) {
-    Game game(make_config(), 1, LayoutKind::kDebug);
-    game.update({.forward = 1.0f, .run = true, .rise = 1.0f}, 0.01f);
-    run(game, kRunForward, 0.1f);
-    ASSERT_FALSE(game.player().on_ground());
-    game.teleport(game.player().position() + glm::vec3(0.0f, 0.0f, 0.5f));
-    set_all_stamina(game, 50.0f);
-    run(game, {}, 0.1f);
-    ASSERT_FALSE(game.player().on_ground());
-    EXPECT_NEAR(stamina_of(game), 50.1f, 1e-3f);
 }
 
 TEST(GameTest, MessagesStayInTheNextLevel) {

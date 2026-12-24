@@ -196,12 +196,12 @@ public:
     /// Turns the player first, then walks in the new direction. Without noclip, the player falls by the
     /// level's gravity and is stopped by obstacles and level walls. Walking into a ramp goes up it, and a
     /// player who walks down a ramp sticks to it instead of falling in small hops. When `input.rise` becomes
-    /// positive, a player who stands on something jumps. Holding it doesn't jump again. In the air, after a jump or a
-    /// step off a ledge, the player keeps the horizontal velocity of the take-off whatever the keys, except for what
-    /// obstacles stop. With noclip, the player flies:
-    /// moves up and down by `input.rise`, doesn't fall, and goes through everything. While Levitate is in effect, the
-    /// player flies the same way but is stopped by obstacles, walls and doors, makes no footsteps and doesn't stick to
-    /// ramps; when it ends in the air, the player falls from rest, also horizontally, as after noclip.
+    /// positive, a player who stands on something jumps, if the party has the stamina. Holding it doesn't jump again.
+    /// In the air, after a jump or a step off a ledge, the player keeps the horizontal velocity of the take-off
+    /// whatever the keys, except for what obstacles stop. With noclip, the player flies: moves up and down by
+    /// `input.rise`, doesn't fall, and goes through everything. While Levitate is in effect, the player flies the same
+    /// way but is stopped by obstacles, walls and doors, makes no footsteps and doesn't stick to ramps; when it ends in
+    /// the air, the player falls from rest, also horizontally, as after noclip.
     ///
     /// In water (see water_level()), walking and running slow down with the depth at the feet, see WaterMovementConfig,
     /// and from WaterMovementConfig::swim_depth, the player swims, see swimming(): moves as with Levitate, at
@@ -231,12 +231,14 @@ public:
     /// turned with the player, so it stays that of the picture that was clicked.
     ///
     /// The stamina of the characters changes with what the player does, see StaminaConfig: it comes back, and running
-    /// (also in the air after running off the ground, but not in a frame that something slows down to walking),
-    /// swimming, floating without moving and holding the breath under water, also while drowning, use it up. Flying
-    /// with noclip or, above water, with Levitate costs nothing. The player can start to run only while each living
-    /// character has at least StaminaConfig::min_to_start_running, and stops when one has none left. Then, and each
-    /// time the player tries to run without enough, a message says why, see messages(). While the keys to run stay
-    /// held, the player runs again as soon as there is enough. Running with noclip needs no stamina.
+    /// on the ground (but not in a frame that something slows down to walking), swimming, floating without moving and
+    /// holding the breath under water, also while drowning, use it up. A jump takes StaminaConfig::jump_cost at once,
+    /// and being in the air nothing. Flying with noclip or, above water, with Levitate costs nothing. The player can
+    /// start to run only while each living character has at least StaminaConfig::min_to_start_running, and stops when
+    /// one has none left. Then, and each time the player tries to run without enough, a message says why, see
+    /// messages(). While the keys to run stay held, the player runs again as soon as there is enough. Running with
+    /// noclip needs no stamina. A jump needs StaminaConfig::min_to_jump, also while running, and pressing the key
+    /// without it adds a message too.
     ///
     /// Landing from a fall hurts the characters of the party who are alive, each by its own random damage of the
     /// landing's vertical speed, see apply_fall_damage() and GameConfig::fall_damage. A landing that hurts is kept as
@@ -509,8 +511,8 @@ public:
     /// so that the screen flashes red, but no character loses hit points; the party still loses its breath under
     /// water, see breath(). So the damage is drawn as without god mode until a character would have died without it,
     /// after which the living characters, among whom damage is drawn, differ. cast() needs no mana and takes none, see
-    /// PartyMagic::cast(). Running, swimming and being under water take no stamina, which still comes back, and the
-    /// party can run without any.
+    /// PartyMagic::cast(). Running, jumping, swimming and being under water take no stamina, which still comes
+    /// back, and the party can run and jump without any.
     void set_god_mode(bool on) { god_mode_ = on; }
 
     const Level& level() const { return level_; }
@@ -528,8 +530,8 @@ public:
     /// The last attack of a monster in this level that hurt the party, the one that did the most damage of those in
     /// its frame, e.g. to flash the picture red, or nothing if none did since the level started or was loaded.
     const std::optional<MonsterAttack>& last_monster_attack() const { return last_monster_attack_; }
-    /// The messages to the player that are shown now, such as why the party can't run, see update(). Their time is game
-    /// time. They stay in the next level, but not in a new game or a loaded one.
+    /// The messages to the player that are shown now, such as why the party can't run or jump, see update(). Their time
+    /// is game time. They stay in the next level, but not in a new game or a loaded one.
     std::span<const Message> messages() const { return messages_.messages(); }
     /// The party's shared mana, and the spells in effect.
     const PartyMagic& magic() const { return magic_; }
@@ -713,6 +715,10 @@ private:
     /// \param on_monster Whether the player stands on a monster, where they can't run.
     bool decide_run(const PlayerInput& input, float run_extra, bool on_monster);
 
+    /// Whether the party has the stamina for a jump that the player asks for with footing. If so, takes its cost, and
+    /// if not, adds a message that says so. In god mode, it always has, at no cost.
+    bool start_jump();
+
     /// Changes the stamina of the characters after the player moved in a frame of `dt` seconds, see update().
     ///
     /// \param exertion What move_player() returned.
@@ -871,8 +877,6 @@ private:
     /// Whether the player started to run with enough stamina and still wants to, see decide_run(), also in frames that
     /// something slows down to walking.
     bool running_ = false;
-    /// Whether the player ran in the last frame on the ground, so that in the air, whether they ran off it.
-    bool ran_on_ground_ = false;
     bool run_refused_ = false;    ///< Whether the player wants to run, but was told that the party is too tired.
     MessageQueue messages_;       ///< See messages().
     bool activate_held_ = false;  ///< Whether input.activate was true in the previous frame.

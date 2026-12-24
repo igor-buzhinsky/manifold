@@ -291,7 +291,8 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["party"]["mana_regeneration"] = 0;
     json["party"]["max_stamina"] = 80.5;
     json["stamina"] = {{"regeneration", 3}, {"run_cost", 4},        {"swim_cost", 5},
-                       {"float_cost", 0},   {"underwater_cost", 7}, {"min_to_start_running", 6}};
+                       {"float_cost", 0},   {"underwater_cost", 7}, {"min_to_start_running", 6},
+                       {"jump_cost", 8},    {"min_to_jump", 9}};
     json["party"]["attributes"] = {{"base", 1}, {"random_points", 54}, {"max_initial", 10}};
     json["party"]["names"]["max_length"] = 30;
     json["party"]["names"]["other"] = {"Rune"};
@@ -342,6 +343,8 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_FLOAT_EQ(game.stamina.float_cost, 0.0f);
     EXPECT_FLOAT_EQ(game.stamina.underwater_cost, 7.0f);
     EXPECT_FLOAT_EQ(game.stamina.min_to_start_running, 6.0f);
+    EXPECT_FLOAT_EQ(game.stamina.jump_cost, 8.0f);
+    EXPECT_FLOAT_EQ(game.stamina.min_to_jump, 9.0f);
     EXPECT_EQ(game.party.attributes.base, 1);
     EXPECT_EQ(game.party.attributes.random_points, 54);
     EXPECT_EQ(game.party.attributes.max_initial, 10);
@@ -521,6 +524,10 @@ TEST(GameDataTest, ChecksTheLimitsOfTheConstants) {
     problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
     EXPECT_EQ(problems, "constants.json: stamina.min_to_start_running is 0, not a positive number");
     json["stamina"]["min_to_start_running"] = 10;
+    json["stamina"]["min_to_jump"] = 101;
+    problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
+    EXPECT_EQ(problems, "constants.json: stamina has a min_to_jump above party.max_stamina");
+    json["stamina"]["min_to_jump"] = 10;
 
     json["fall_damage"]["safe_speed"] = 18;
     problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
