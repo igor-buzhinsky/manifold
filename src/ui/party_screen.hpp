@@ -28,7 +28,7 @@ using RenameCharacter = std::function<void(std::size_t index, const std::string&
 ///
 /// On the left is a column of tabs, the Party tab and one for each character, see PartyTabs, which the inventory has
 /// too, see InventoryScreen. On the right is the text of the selected tab: for the Party tab, the party's mana and a
-/// list of the spells in effect with the seconds that they still last, and for a character, its hit points and
+/// list of the spells in effect with the seconds that they still last, and for a character, its hit points, stamina and
 /// attributes. Below it are the buttons Rename character, which is gray for the Party tab, and Exit.
 ///
 /// - A click on a tab selects it.

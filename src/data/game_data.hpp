@@ -64,10 +64,12 @@ void parse_level_layouts(std::string_view json, std::string_view source, LevelCo
 /// - `player`: `radius`, `height` and `eye_depth` (metres, see PlayerParams), `walk_speed` and `run_speed` (metres
 ///   per second), `turn_speed` and `look_speed` (degrees per second, unlike GameConfig), `jump_height` (metres) and
 ///   `max_snap_slope`, see GameConfig;
-/// - `party`: `size` and `max_hp`, see PartyConfig, `max_mana` and `mana_regeneration` (per second), see MagicConfig,
-///   `attributes` with `base`, `random_points` and `max_initial` (integers from 0 to 1000), see AttributeConfig, and
-///   `names` with `max_length` and the arrays `male`, `female`, `other` and `surnames`, see NameConfig, whose names are
-///   printable ASCII, without spaces at their ends or two in a row;
+/// - `party`: `size`, `max_hp` and `max_stamina`, see PartyConfig, `max_mana` and `mana_regeneration` (per second), see
+///   MagicConfig, `attributes` with `base`, `random_points` and `max_initial` (integers from 0 to 1000), see
+///   AttributeConfig, and `names` with `max_length` and the arrays `male`, `female`, `other` and `surnames`, see
+///   NameConfig, whose names are printable ASCII, without spaces at their ends or two in a row;
+/// - `stamina`: `regeneration`, `run_cost`, `swim_cost` and `float_cost` (per second) and `min_to_start_running`, see
+///   StaminaConfig;
 /// - `level_objects`: `torch_flames`, an object with the weights `orange`, `blue` and `green`, and
 ///   `golden_chest_chance`, see LevelObjectChances, and `wooden_chest` and `golden_chest`, each an object with the
 ///   fields of ContainerLoot, see ChestLoot;
@@ -79,14 +81,14 @@ void parse_level_layouts(std::string_view json, std::string_view source, LevelCo
 ///   `level_ambient` with `chance` and `luminance`, see LevelAmbientConfig; and `ambient_occlusion` with `enabled`,
 ///   `radius`, `strength`, `bias`, `samples` (1 to 64) and `divisor` (1 to 8), see AmbientOcclusionSettings.
 ///
-/// Besides the type and range of each field, it checks that the walk isn't faster than the run, that the smallest of a
-/// range of the loot isn't above its largest, that each size of bags is larger and for heavier items than the one
-/// before, from a weight of 0, that a drop puts its pile closer to the player than the player's radius and may be as
-/// deep as that and the radius together, that not all torch flames have a weight of 0, that there are surnames and
-/// given names for each gender, that the attributes' `base` isn't above their `max_initial`, and that they have room
-/// for all random points. A party has at most 6 characters, which the HUD has room for, the ranges of lights are at
-/// least 0.1 m, and the draws of loot at most 1000.
-/// A loot whose largest total is below its dearest item only gets a warning, see check_container_loot().
+/// Besides the type and range of each field, it checks that the walk isn't faster than the run, that rested
+/// characters can start to run, that the smallest of a range of the loot isn't above its largest, that each size of
+/// bags is larger and for heavier items than the one before, from a weight of 0, that a drop puts its pile closer to
+/// the player than the player's radius and may be as deep as that and the radius together, that not all torch flames
+/// have a weight of 0, that there are surnames and given names for each gender, that the attributes' `base` isn't above
+/// their `max_initial`, and that they have room for all random points. A party has at most 6 characters, which the HUD
+/// has room for, the ranges of lights are at least 0.1 m, and the draws of loot at most 1000. A loot whose largest
+/// total is below its dearest item only gets a warning, see check_container_loot().
 ///
 /// \throws GameDataError if a field is missing, unknown or wrong. Then `game` and `lights` may be partly changed.
 void parse_constants(std::string_view json, std::string_view source, GameConfig& game, LightSettings& lights);

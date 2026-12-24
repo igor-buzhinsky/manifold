@@ -409,10 +409,10 @@ testing::AssertionResult contains(const std::string& text, const std::string& pa
 TEST(GameCommandsTest, PlayerInfoDescribesHowThePlayerMoves) {
     Fixture fixture;
     const LogCapture log;
-    fixture.game.update({.forward = 1.0f}, 0.4f);  // Walks 1 m along +x at 2.5 m/s.
+    fixture.game.update({.forward = 1.0f}, 0.5f);  // Walks 1 m along +x at 2 m/s.
     fixture.run("player_info");
     EXPECT_TRUE(contains(log.last(), "Player at (1.00, 0.00, 0.00), yaw 0.0 deg, pitch 0.0 deg"));
-    EXPECT_TRUE(contains(log.last(), "On the ground, horizontal velocity (2.50, 0.00) m/s, 2.50 m/s"));
+    EXPECT_TRUE(contains(log.last(), "On the ground, horizontal velocity (2.00, 0.00) m/s, 2.00 m/s"));
     EXPECT_TRUE(contains(log.last(), "vertical speed 0.00 m/s"));
     EXPECT_TRUE(contains(log.last(), "Noclip off, Levitate not in effect"));
 
@@ -464,6 +464,19 @@ TEST(GameCommandsTest, PartyListsAndHpSetsTheHitPoints) {
         fixture.expect_error(command);
     }
     EXPECT_EQ(fixture.game.party()[0].hp, fixture.game.party()[0].max_hp);
+}
+
+TEST(GameCommandsTest, StaminaSetsTheStaminaOfACharacter) {
+    Fixture fixture;
+    const LogCapture log;
+    fixture.run("stamina 1 7.5; party");
+    EXPECT_FLOAT_EQ(fixture.game.party()[0].stamina, 100.0f);
+    EXPECT_FLOAT_EQ(fixture.game.party()[1].stamina, 7.5f);
+    EXPECT_TRUE(contains(log.last(), "stamina 7.5/100"));
+    for (const char* command : {"stamina 3 1", "stamina 0 -1", "stamina 0 101", "stamina 0", "stamina 0 x"}) {
+        fixture.expect_error(command);
+    }
+    EXPECT_FLOAT_EQ(fixture.game.party()[0].stamina, 100.0f);
 }
 
 TEST(GameCommandsTest, AttributeSetsAnAttributeOfACharacter) {

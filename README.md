@@ -23,7 +23,7 @@ Done so far (v0.1 to v0.5):
   Some levels are lit only by torches and the player's spells.
 - **Movement and collision** in full 3D: walking, running, jumping with momentum, ramps, doors that block movement
   and light, swimming and diving, and climbing out of the water. Keyboard controls or mouse look.
-- **A party** of three characters with hit points, shared mana and portraits from public-domain artworks in
+- **A party** of three characters with hit points, stamina, shared mana and portraits from public-domain artworks in
   museum collections. Falls from high enough hurt them, and they drown if they stay under water too long.
 - **Monsters**: skeletons and zombies, drawn as sprites rendered from 3D models, stand across each level, in groups in
   room levels, and wake when they hear or see the party. Then they chase it along navigation meshes, surround it

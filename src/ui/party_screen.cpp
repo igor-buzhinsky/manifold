@@ -75,6 +75,10 @@ std::vector<DetailLine> character_lines(const Character& character) {
         {.text = "", .color = kUiTextColor},
         {.text = "HP: " + std::to_string(character.hp) + " / " + std::to_string(character.max_hp),
          .color = kUiTextColor},
+        // Rounded down, as mana is, so that it doesn't show enough to run when it isn't.
+        {.text = "Stamina: " + format_spell_amount(std::floor(character.stamina)) + " / " +
+                 format_spell_amount(std::floor(character.max_stamina)),
+         .color = kUiTextColor},
         {.text = "", .color = kUiTextColor},
     };
     for (DetailLine& line : attribute_lines(character.attributes)) {

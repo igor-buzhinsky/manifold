@@ -30,9 +30,13 @@ TEST(PartyHudTest, PortraitsGoSideBySideInTheBottomLeftCornerWithBarsBelow) {
         EXPECT_EQ(portrait.size, glm::vec2(60.0f, 80.0f));
         EXPECT_EQ(bar.size, glm::vec2(60.0f, 4.0f));
         EXPECT_EQ(bar.top_left.x, portrait.top_left.x);
-        // The bar is one interface pixel below the portrait, and four above the bottom edge.
+        // The bar is one interface pixel below the portrait, and that of stamina one below it, four above the bottom
+        // edge.
         EXPECT_EQ(bar.top_left.y, portrait.top_left.y + 80.0f + 2.0f);
-        EXPECT_EQ(bar.top_left.y + bar.size.y, 600.0f - 8.0f);
+        const Rect& stamina_bar = placements[i].stamina_bar;
+        EXPECT_EQ(stamina_bar.size, bar.size);
+        EXPECT_EQ(stamina_bar.top_left, bar.top_left + glm::vec2(0.0f, 4.0f + 2.0f));
+        EXPECT_EQ(stamina_bar.top_left.y + stamina_bar.size.y, 600.0f - 8.0f);
         if (i > 0) {
             // Two interface pixels between neighbours.
             const Rect& left = placements[i - 1].portrait;
@@ -48,7 +52,7 @@ TEST(PartyHudTest, ContainsThePortraitsTheBarsAndTheGapsBetweenThem) {
     const PixelSize picture{.width = 1000, .height = 600};
     const std::vector<CharacterPlacement> placements = layout_party_hud(picture, 3);
     const Rect& first = placements[0].portrait;
-    const Rect& last_bar = placements[2].hp_bar;
+    const Rect& last_bar = placements[2].stamina_bar;
     EXPECT_TRUE(party_hud_contains(picture, 3, first.top_left));
     EXPECT_TRUE(party_hud_contains(picture, 3, last_bar.top_left + last_bar.size - glm::vec2(1.0f)));
     // The gap between the first two portraits, and the gap between a portrait and its bar.
@@ -65,31 +69,38 @@ TEST(PartyHudTest, ContainsThePortraitsTheBarsAndTheGapsBetweenThem) {
 /// Six vertices per rectangle.
 constexpr std::size_t kRectangleVertices = 6;
 
-TEST(PartyHudTest, BarsAreFilledAsFarAsTheHpGo) {
+TEST(PartyHudTest, BarsAreFilledAsFarAsTheHpAndStaminaGo) {
     const PixelSize picture{.width = 1000, .height = 600};
     const std::vector<CharacterPlacement> placements = layout_party_hud(picture, 3);
-    const std::vector<Character> party = {
-        {.portrait = Portrait{.key = AssetKey::kMalePortraits, .index = 0},
-         .gender = Gender::kMale,
-         .hp = 100,
-         .max_hp = 100},
-        {.portrait = std::nullopt, .gender = Gender::kFemale, .hp = 25, .max_hp = 100},
-        {.portrait = Portrait{.key = AssetKey::kMalePortraits, .index = 1},
-         .gender = Gender::kMale,
-         .hp = 0,
-         .max_hp = 100}};
+    const std::vector<Character> party = {{.portrait = Portrait{.key = AssetKey::kMalePortraits, .index = 0},
+                                           .gender = Gender::kMale,
+                                           .hp = 100,
+                                           .max_hp = 100},
+                                          {.portrait = std::nullopt,
+                                           .gender = Gender::kFemale,
+                                           .hp = 25,
+                                           .max_hp = 100,
+                                           .stamina = 50.0f,
+                                           .max_stamina = 100.0f},
+                                          {.portrait = Portrait{.key = AssetKey::kMalePortraits, .index = 1},
+                                           .gender = Gender::kMale,
+                                           .hp = 0,
+                                           .max_hp = 100}};
     OverlayMesh mesh;
     add_party_hud(mesh, placements, party);
-    // A place for each portrait and a bar for each, and a red part for those with hit points.
-    ASSERT_EQ(mesh.vertices().size(), (3 + 3 + 2) * kRectangleVertices);
-    // The red part of the second character: the fourth rectangle of the second character's three, after the first
-    // character's three.
-    const std::size_t red = (3 + 2) * kRectangleVertices;
-    float right = 0.0f;
-    for (std::size_t i = red; i < red + kRectangleVertices; ++i) {
-        right = std::max(right, mesh.vertices()[i].position.x);
-    }
-    EXPECT_EQ(right, placements[1].hp_bar.top_left.x + 15.0f);
+    // A place for each portrait and two bars for each, a red part for those with hit points, and a green one for the
+    // second character, the only one with stamina.
+    ASSERT_EQ(mesh.vertices().size(), (3 + 6 + 2 + 1) * kRectangleVertices);
+    const auto right_of = [&mesh](std::size_t rectangle) {
+        float right = 0.0f;
+        for (std::size_t i = 0; i < kRectangleVertices; ++i) {
+            right = std::max(right, mesh.vertices()[(rectangle * kRectangleVertices) + i].position.x);
+        }
+        return right;
+    };
+    // After the first character's four rectangles: the portrait, the red bar and its filled part, and the green ones.
+    EXPECT_EQ(right_of(4 + 2), placements[1].hp_bar.top_left.x + 15.0f);
+    EXPECT_EQ(right_of(4 + 4), placements[1].stamina_bar.top_left.x + 30.0f);
 }
 
 TEST(PartyHudTest, AnyHpLeftShowsAtLeastOnePixel) {
@@ -97,7 +108,7 @@ TEST(PartyHudTest, AnyHpLeftShowsAtLeastOnePixel) {
     OverlayMesh mesh;
     add_party_hud(mesh, placements,
                   std::vector<Character>{{.portrait = std::nullopt, .gender = Gender::kMale, .hp = 1, .max_hp = 1000}});
-    ASSERT_EQ(mesh.vertices().size(), 3 * kRectangleVertices);
+    ASSERT_EQ(mesh.vertices().size(), 4 * kRectangleVertices);
     float right = 0.0f;
     for (std::size_t i = 2 * kRectangleVertices; i < 3 * kRectangleVertices; ++i) {
         right = std::max(right, mesh.vertices()[i].position.x);

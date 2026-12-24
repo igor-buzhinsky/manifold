@@ -4,8 +4,8 @@
 
 | Key | Action |
 |---|---|
-| W / S | Walk forward / backward, at 2.5 m/s (a brisk walk) |
-| Shift (left or right) + W | Run forward, at 4.5 m/s. Only the forward part of the movement is faster: walking backward and stepping aside stay at walking speed. Running into a wall, a block or a door at more than 30° from along it slows down to walking speed, also when sliding along it; at a shallower angle, the party slides along it at running speed. Running works on the ground and with noclip, but not while Levitate is in effect, and it slows down in water, see Water below. In the air, the party keeps the speed it had when it left the ground, so a running jump goes farther |
+| W / S | Walk forward / backward, at 2 m/s (a brisk walk) |
+| Shift (left or right) + W | Run forward, at 4 m/s, while the party has the stamina for it, see [Party](#party). Only the forward part of the movement is faster: walking backward and stepping aside stay at walking speed. Running into a wall, a block or a door at more than 30° from along it slows down to walking speed, also when sliding along it; at a shallower angle, the party slides along it at running speed. Running works on the ground and with noclip, but not while Levitate is in effect, and it slows down in water, see Water below. In the air, the party keeps the speed it had when it left the ground, so a running jump goes farther |
 | A / D | Step left / right |
 | Left / Right arrow | Turn left / right |
 | Up / Down arrow | Look up / down (at most 45° each way) |
@@ -17,7 +17,7 @@
 | I | Open or close the inventory of the party and its characters, see Inventory below |
 | M | Turn mouse look on or off, see Mouse look below |
 | C | Open or close the party's spellbook, to cast spells, see Spells below |
-| P | Open or close the party screen, with the characters' names, which can be changed there, hit points and attributes, the party's mana and the spells in effect, see Party below |
+| P | Open or close the party screen, with the characters' names, which can be changed there, hit points, stamina and attributes, the party's mana and the spells in effect, see Party below |
 | F9 | Load the saved game as it was at the last autosave or exit (`save.json`), see Saving below |
 | `/~ (left of 1) | Open or close the console, see [DEBUGGING.md](DEBUGGING.md#console) |
 | F3 | Show or hide the debug overlay, see [DEBUGGING.md](DEBUGGING.md#debug-overlay) |
@@ -81,6 +81,9 @@ The spells in effect are listed in the top-right corner, each name in a white bo
 A box blinks in the last 10 seconds of its spell. The blue bar in the bottom-right corner shows the party's mana.
 Clicks on them, or between the boxes, don't activate what is behind.
 
+Messages to the player, such as why the party can't run, are in the top-left corner, the newest on top, each for
+10 seconds. Clicks go through them.
+
 ## Mouse look
 
 With mouse look on, the mouse turns the view, as the arrow keys do: moving it left or right turns, and moving it up or
@@ -137,9 +140,9 @@ type or value is skipped as a whole, with an error in the log. The settings are 
 ## Party
 
 The player leads a party of three characters, who move together. Their portraits are in the bottom-left corner of the
-screen, with a thin red bar below each that shows how many of the character's hit points are left. Each new game
-chooses the portraits at random, all different, and each character's gender goes with the portrait. Clicking a
-portrait, or between them, does nothing yet, and doesn't activate what is behind it. If the game has fewer portraits
+screen, with a thin red bar below each that shows how many of the character's hit points are left, and a green one
+below that for its stamina. Each new game chooses the portraits at random, all different, and each character's gender
+goes with the portrait. Clicking a portrait, or between them, does nothing yet, and doesn't activate what is behind it. If the game has fewer portraits
 than characters, the last characters have an empty dark place instead.
 
 A character has 100 hit points, those of an ordinary person, and only falls, drowning (see Water below) and monsters
@@ -153,6 +156,14 @@ makes the same fall gentler. Flying down with Levitate doesn't hurt, but a fall 
 screen turns red for a moment when a landing hurts, the more the worse the damage, counted in full also when it is
 more than the hit points left.
 
+A character has 100 stamina, which comes back at 1 per second while the game isn't paused. Running uses up 2 per second,
+also in the air after a running jump, so the party loses 1 per second and can run for 100 seconds at a stretch. Swimming
+uses up 1 per second, so the stamina stays as it is, and floating in the water without moving 0.5. All characters move
+together, so all lose the same. Once a living character has no stamina left, the party stops running and walks on, and
+it can't start to run while a living character has less than 10; with the keys still held, it runs again as soon as each
+has that much. A message in the top-left corner of the screen says so for 10 seconds, each time the party fails to run.
+Low stamina has no other effect yet. Walking, jumping, and flying with Levitate or noclip cost no stamina.
+
 Monsters, thirty in a room level in groups of one to three, likelier near chests and the exit and none within 20 m of
 the start, are skeletons and headless zombies: the monsters of a group are all of one type, and about half of the groups
 are zombies. They stand dormant where they are until they notice the party: they hear it within 12 m, if the way to it
@@ -162,13 +173,13 @@ those within 6 m of it, which wake others in turn. Awake monsters walk up to the
 they are once the party has been more than 60 m away for 30 seconds. Each one that is close enough to touch the party,
 at the same height, attacks it, taking hit points from a random living character: a skeleton 3 to 6 once every
 2 seconds, with the sound of a strike, and a zombie 3 to 5 once every 2.5 seconds, with a growl. The screen turns red
-for a moment then too. Walking away is faster than monsters walk, skeletons at 2 m/s and zombies at 1.4 m/s, and a
-monster doesn't reach a party that stands on its head or flies above it, but it walks on the floor under water, so it
-reaches a party that swims in shallow water. Water slows monsters down in the proportion that it slows the party's
-walking: from their speed on dry ground to 48% of it where the water reaches their shoulders, e.g. from 2 m/s to
-0.96 m/s for a skeleton, and no further in deeper water. A monster that the party kills with Burning Hands (see
-[Spells](#spells)) is gone, also from the saves made later. Restart last level brings it back, since it loads the save
-of the start of the level.
+for a moment then too. Walking away is faster than zombies walk, at 1.4 m/s, but only as fast as skeletons, at 2 m/s:
+running gets the party away from them. A monster doesn't reach a party that stands on its head or flies above it, but it
+walks on the floor under water, so it reaches a party that swims in shallow water. Water slows monsters down in the
+proportion that it slows the party's walking: from their speed on dry ground to 60% of it where the water reaches their
+shoulders, e.g. from 2 m/s to 1.2 m/s for a skeleton, and no further in deeper water. A monster that the party kills
+with Burning Hands (see [Spells](#spells)) is gone, also from the saves made later. Restart last level brings it back,
+since it loads the save of the start of the level.
 
 A character without hit points left is dead, and its portrait turns gray. Nothing brings it back to life yet. Once all characters are dead, the game is
 over, see the Game over menu above.
@@ -177,8 +188,8 @@ P opens the party screen over the darkened game, which is paused while it is ope
 Party tab, and below it one for each character, with its portrait, larger than at the bottom of the screen and gray if
 the character is dead. On the right is what the selected tab tells: the party's mana, rounded down to whole points as in
 the spellbook, and a list of the spells in effect with the seconds that they still last, rounded up, or a character's
-name, hit points and attributes. Each character gets a random name when the party is made. The Party tab is selected
-when the screen opens.
+name, hit points, stamina and attributes. Each character gets a random name when the party is made. The Party tab is
+selected when the screen opens.
 
 The attributes are Strength (STR), Dexterity (DEX), Endurance (END), Intelligence (INT), Personality (PER) and Willpower
 (WIL). In a new party, each is from 2 to 6, chosen at random, and they add up to 24 for every character. They have no
@@ -344,7 +355,7 @@ Torches whose flame is under water go out, unless their fire burns under water i
 level of ten, a blue flame in half of the levels, and a green one in two of five. All torches of a level have the same
 flame, so in a flooded level either all of its torches under water burn or none does.
 
-Walking slows down with the depth of the water, from 2.5 m/s on dry ground to 1.2 m/s, the speed of swimming, where the
+Walking slows down with the depth of the water, from 2 m/s on dry ground to 1.2 m/s, the speed of swimming, where the
 water reaches the shoulders, and running slows down faster, down to walking where the water reaches the waist (half of
 the party's height), and from there on, running is walking. Where the water reaches the shoulders (80% of the height,
 1.36 m), the party swims: it doesn't fall, moves at 1.2 m/s in every direction, Page Up and Page Down swim up and down
@@ -394,11 +405,11 @@ temporary file next to it first, which then replaces it, so a game that stops wh
 
 Both saves hold the seed of the level, how many levels came before it, the game time at its start, the party as it was
 then (each character's name, portrait, as its key and index in the asset mapping, see
-[DEBUGGING.md](DEBUGGING.md#assets), gender, hit points and attributes, the party's mana and the spells in effect with
-the time left of each, and the keys of the items that it and each of its characters carried with the number of each
-stack, see [DEBUGGING.md](DEBUGGING.md#items)), and the layout if it was given with `--layout`. `save.json` also holds
-the progress in the level: the game time, the party, its mana, spells and items, and those of its characters, when it
-was saved, where the player was, where they looked and how they moved, how far each door was open and where it moved,
+[DEBUGGING.md](DEBUGGING.md#assets), gender, hit points, stamina and attributes, the party's mana and the spells in
+effect with the time left of each, and the keys of the items that it and each of its characters carried with the number
+of each stack, see [DEBUGGING.md](DEBUGGING.md#items)), and the layout if it was given with `--layout`. `save.json` also
+holds the progress in the level: the game time, the party, its mana, spells and items, and those of its characters, when
+it was saved, where the player was, where they looked and how they moved, how far each door was open and where it moved,
 what each chest held, the bags of items on the floor and the party's breath. Noclip isn't saved. Levels are generated
 again from their seed, so a save of an older version of the game may give another level, or be refused if the save
 format changed; a `save.json` whose level has other numbers of doors or chests than the level generated again can't be

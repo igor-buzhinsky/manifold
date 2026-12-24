@@ -1,0 +1,40 @@
+#pragma once
+
+#include <cstdint>
+#include <span>
+
+#include "party/party.hpp"
+
+namespace manifold {
+
+/// How fast the characters regain stamina and what uses it up. The costs are per second and add to the regeneration,
+/// so running at a cost of 2 with a regeneration of 1 takes 1 per second. The rates are 0 or more.
+struct StaminaConfig {
+    float regeneration = 1.0f;  ///< Stamina that each character regains per second of game time, up to its maximum.
+    float run_cost = 2.0f;      ///< Per second of running.
+    float swim_cost = 1.0f;     ///< Per second of swimming, moving in any direction.
+    float float_cost = 0.5f;    ///< Per second of floating in the water without moving.
+    /// The least stamina that each living character needs for the party to start to run. Once it runs, it can go on
+    /// until a living character has none left. Positive, since with 0, it would start again at once.
+    float min_to_start_running = 10.0f;
+};
+
+/// What the party does in a frame that uses up stamina, the same for all its characters.
+enum class Exertion : std::uint8_t {
+    kNone,  ///< Standing, walking, flying and so on, which cost nothing.
+    kRunning,
+    kSwimming,
+    kFloating,
+};
+
+/// How much stamina `exertion` costs per second, see StaminaConfig, without the regeneration.
+float stamina_cost(const StaminaConfig& config, Exertion exertion);
+
+/// Changes the stamina of each character of `party` by `dt` seconds of regeneration and of `exertion`, within 0 and
+/// Character::max_stamina. That of dead characters changes too, but doesn't matter, see lowest_stamina().
+void advance_stamina(std::span<Character> party, const StaminaConfig& config, Exertion exertion, float dt);
+
+/// The stamina of the living character of `party` who has the least, or infinity if none is alive.
+float lowest_stamina(std::span<const Character> party);
+
+}  // namespace manifold

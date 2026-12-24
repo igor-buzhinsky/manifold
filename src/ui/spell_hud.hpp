@@ -38,7 +38,7 @@ inline constexpr float kHudSpellBlinkPeriod = 1.0f;
 std::vector<Rect> layout_spell_hud(const PixelSize& picture, const MagicConfig& config, std::size_t count);
 
 /// Where the bar of mana goes in a picture of `picture` size: kHudMargin left of the right edge and above the bottom
-/// edge, which puts its bottom at the height of that of the bars of hit points.
+/// edge, which puts its bottom at the height of that of the bars of stamina.
 Rect layout_mana_bar(const PixelSize& picture);
 
 /// Whether `point` is on the boxes of the spells in effect, also those that spell_box_visible() hides, or in the gaps

@@ -354,8 +354,8 @@ void add_player_commands(Console& console, CommandQueue& queue, Game& game, Cons
         [&game] { return game.monster_ai(); }, [&game](bool on) { game.set_monster_ai(on); });
     add_switch(
         console, "god", "God mode",
-        "Lets the party take no damage and cast spells without mana, or not (a cheat). It still flashes red when hurt "
-        "and loses its breath under water.",
+        "Lets the party take no damage, cast spells without mana and run and swim without losing stamina, or not (a "
+        "cheat). It still flashes red when hurt and loses its breath under water.",
         [&game] { return game.god_mode(); }, [&game](bool on) { game.set_god_mode(on); });
 }
 
@@ -544,11 +544,12 @@ void add_attribute_command(Console& console, Game& game) {
                 });
 }
 
-/// Adds the commands that inspect and change the party and its magic: party, hp, attribute and mana.
+/// Adds the commands that inspect and change the party and its magic: party, hp, stamina,
+/// attribute and mana.
 void add_party_commands(Console& console, Game& game) {
     console.add("party", "party",
-                "Lists the characters of the party: their name, gender, hit points, attributes and portrait, and the "
-                "party's magic.",
+                "Lists the characters of the party: their name, gender, hit points, stamina, attributes and "
+                "portrait, and the party's magic.",
                 [&game](std::span<const std::string> arguments) {
                     expect_count(arguments, 0, "party");
                     const std::span<const Character> party = game.party();
@@ -557,8 +558,9 @@ void add_party_commands(Console& console, Game& game) {
                         const Character& character = party[i];
                         const std::optional<Portrait>& portrait = character.portrait;
                         list += std::format(
-                            "\nCharacter {}: {}, {}, {}/{} HP, {}, portrait {}", i, character.name,
+                            "\nCharacter {}: {}, {}, {}/{} HP, stamina {:.1f}/{:g}, {}, portrait {}", i, character.name,
                             gender_name(character.gender), character.hp, character.max_hp,
+                            std::floor(character.stamina * 10.0f) / 10.0f, character.max_stamina,
                             describe_attributes(character.attributes),
                             portrait ? std::format("{} {}", asset_key_name(portrait->key), portrait->index) : "none");
                     }
@@ -582,6 +584,20 @@ void add_party_commands(Console& console, Game& game) {
                     }
                     game.set_hp(character, hp);
                 });
+
+    const std::string stamina_usage = "stamina N VALUE";
+    console.add(
+        "stamina", stamina_usage, "Sets the stamina of character N, see party, from 0 to its maximum (a cheat).",
+        [&game, stamina_usage](std::span<const std::string> arguments) {
+            expect_count(arguments, 2, stamina_usage);
+            const std::size_t character = parse_character_argument(arguments[0], game);
+            const float max_stamina = game.party()[character].max_stamina;
+            const float stamina = parse_float_argument(arguments[1]);
+            if (stamina < 0.0f || stamina > max_stamina) {
+                throw CommandError(std::format("stamina must be from 0 to {:g}: {}", max_stamina, arguments[1]));
+            }
+            game.set_stamina(character, stamina);
+        });
 
     add_attribute_command(console, game);
 

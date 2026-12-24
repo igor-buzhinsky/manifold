@@ -628,5 +628,29 @@ TEST(GameWaterTest, TheBreathIsSavedAndFullInTheNextLevel) {
     EXPECT_EQ(game.breath(), Breath::full(DrowningConfig{}));
 }
 
+TEST(GameWaterTest, SwimmingAndFloatingCostStamina) {
+    Game game = make_game(5.0f);
+    ASSERT_TRUE(game.swimming());
+    const auto change_in_a_second = [&game](const PlayerInput& input) {
+        game.set_stamina(0, 50.0f);
+        run(game, input, 1.0f);
+        return game.party()[0].stamina - 50.0f;
+    };
+    // The costs of 1 and 0.5 per second, and the regeneration of 1.
+    EXPECT_NEAR(change_in_a_second({.forward = 1.0f, .run = true}), 0.0f, 1e-3f);
+    EXPECT_NEAR(change_in_a_second({.rise = 1.0f}), 0.0f, 1e-3f);
+    EXPECT_NEAR(change_in_a_second({}), 0.5f, 1e-3f);
+    // Swimming up at the surface moves the player no higher, so they float.
+    ASSERT_TRUE(run_until(game, {.rise = 1.0f}, [&game] { return !game.eyes_under_water(); }));
+    run(game, {.rise = 1.0f}, 1.0f);
+    EXPECT_NEAR(change_in_a_second({.rise = 1.0f}), 0.5f, 1e-3f);
+    game.set_god_mode(true);
+    EXPECT_NEAR(change_in_a_second({.forward = 1.0f}), 1.0f, 1e-3f);
+    game.set_god_mode(false);
+    ASSERT_TRUE(game.cast(Spell::kLevitate));
+    EXPECT_NEAR(change_in_a_second({.forward = 1.0f}), 1.0f, 1e-3f);
+    EXPECT_TRUE(game.messages().empty());
+}
+
 }  // namespace
 }  // namespace manifold

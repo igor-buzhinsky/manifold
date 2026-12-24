@@ -136,7 +136,7 @@ struct SavedGame {
 /// Increase it when the fields or their meaning change, e.g. when a field is added or level generation from a seed
 /// changes, so older saves are refused instead of being read wrong or giving other levels. Older formats aren't read,
 /// see AGENTS.md.
-inline constexpr int kSaveFormatVersion = 11;
+inline constexpr int kSaveFormatVersion = 12;
 
 /// Writes a save as JSON: an object with `version` (kSaveFormatVersion), `seed`, `level_number`, `time`, `party`,
 /// `mana`, `max_mana`, `known_spells`, `spells`, `inventory`, `character_inventories`, only if the layout was given,
@@ -144,11 +144,11 @@ inline constexpr int kSaveFormatVersion = 11;
 ///
 /// `party` is an array with an object for each character: `name`, `portrait` (null for none, otherwise an object with
 /// the `key` of the portrait, see asset_key_name(), and its `index` among the files of the key), `gender` (see
-/// gender_name()), `hp`, `max_hp` and `attributes` (an object with the value of each attribute by its
-/// attribute_abbreviation(), e.g. `STR`). `known_spells` is an array of the keys of PartyMagic::known, see spell_key().
-/// `spells` is an array with an object for each spell in effect, in the order of
-/// PartyMagic::spells: `spell` (see spell_key()) and `remaining` (seconds). `inventory` is an array of the keys of
-/// the party's stacks of items, see SavedGame::inventory, each an object with the `item` key and the `count` of items.
+/// gender_name()), `hp`, `max_hp`, `stamina`, `max_stamina` and `attributes` (an object with the value of each
+/// attribute by its attribute_abbreviation(), e.g. `STR`). `known_spells` is an array of the keys of PartyMagic::known,
+/// see spell_key(). `spells` is an array with an object for each spell in effect, in the order of PartyMagic::spells:
+/// `spell` (see spell_key()) and `remaining` (seconds). `inventory` is an array of the keys of the party's stacks of
+/// items, see SavedGame::inventory, each an object with the `item` key and the `count` of items.
 /// `character_inventories` is an array with such an array for each character of `party`.
 ///
 /// `progress` is an object with `time`, `party`, `mana`, `max_mana`, `known_spells`, `spells`, `inventory` and
@@ -165,7 +165,8 @@ std::string save_to_json(const SavedGame& save);
 ///
 /// \throws std::runtime_error if `json` is not valid JSON, has another version, or lacks a field or has a wrong one,
 ///         such as a negative level number or an unknown layout. A party must have at least one character, and each a
-///         string `name` that isn't empty, a positive `max_hp`, an `hp` from 0 to it, all `attributes` as integers of 0
+///         string `name` that isn't empty, a positive `max_hp`, an `hp` from 0 to it, the same for
+///         `max_stamina` and `stamina`, all `attributes` as integers of 0
 ///         or more, and a portrait that is null or of a portrait key with a non-negative index, which may be beyond the
 ///         files of the key, see AssetMapping::path(). `max_mana` must be positive and `mana` from 0 to it.
 ///         `known_spells` must name each spell at most once, by its key. Each spell in effect must be one of kAllSpells

@@ -80,6 +80,7 @@
 #include "ui/debug_overlay.hpp"
 #include "ui/game_menus.hpp"
 #include "ui/inventory_screen.hpp"
+#include "ui/message_hud.hpp"
 #include "ui/mouse_look.hpp"
 #include "ui/overlay_mesh.hpp"
 #include "ui/party_hud.hpp"
@@ -453,7 +454,7 @@ void start_level(std::optional<manifold::Renderer>& renderer, const manifold::Ga
 }
 
 /// The images of the portraits of the party, which are loaded again whenever the party gets other portraits, and draws
-/// them with the bars of hit points, see manifold::layout_party_hud().
+/// them with the bars of hit points and stamina, see manifold::layout_party_hud().
 ///
 /// Needs a current OpenGL 4.1 core context, see manifold::Window for its whole lifetime.
 class PartyPortraits {
@@ -1521,7 +1522,8 @@ manifold::PlayerInput read_input(const Ui& ui, const manifold::ViewSettings& vie
 
 /// Draws the game into the bound framebuffer, as `view` shows it, with the crosshair if the view has it, the red of a
 /// landing that hurt the party, see manifold::damage_flash_opacity(), and of drowning, see
-/// manifold::drowning_opacity(), the portraits of the party, the spells in effect and the bar of mana.
+/// manifold::drowning_opacity(), the portraits of the party, the spells in effect, the bar of mana and the
+/// messages to the player.
 ///
 /// \param renderer         Draws the world.
 /// \param overlay_renderer Draws the crosshair.
@@ -1601,6 +1603,9 @@ void draw_game(manifold::Renderer& renderer, const manifold::OverlayRenderer& ov
     manifold::add_spell_hud(magic, {.width = viewport.width, .height = viewport.height}, game.magic(),
                             game.magic_config());
     overlay_renderer.draw(magic, viewport);
+    manifold::OverlayMesh messages;
+    manifold::add_message_hud(messages, {.width = viewport.width, .height = viewport.height}, game.messages());
+    overlay_renderer.draw(messages, viewport);
 }
 
 /// Draws the game into the bound framebuffer, as draw_game() does, with the open screens of the interface over it, or

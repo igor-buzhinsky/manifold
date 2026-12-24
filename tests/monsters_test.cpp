@@ -1066,7 +1066,7 @@ TEST(GameMonstersTest, TheWaterOfTheLevelSlowsMonstersDownAsItSlowsThePlayer) {
         fastest = std::max(fastest, glm::length(glm::vec2(game.monsters()[0].velocity)));
     }
     EXPECT_NEAR(fastest, expected, 0.01f);
-    EXPECT_LT(expected, config.monsters.stats(MonsterType::kSkeleton).speed - 0.5f);
+    EXPECT_LT(expected, config.monsters.stats(MonsterType::kSkeleton).speed - 0.4f);
 }
 
 TEST(GameMonstersTest, AMonsterAtAWallBlocksThePlayer) {
@@ -1090,7 +1090,7 @@ TEST(GameMonstersTest, AMonsterAtAWallBlocksThePlayer) {
 TEST(GameMonstersTest, ANoclipPlayerFliesThroughMonstersWithoutMovingThem) {
     Game game(GameConfig{}, open_level({2.0f, 0.0f, 0.0f}));
     game.set_noclip(true);
-    for (int frame = 0; frame < 100; ++frame) {
+    for (int frame = 0; frame < 125; ++frame) {
         game.update({.forward = 1.0f}, kFrame);
     }
     EXPECT_GT(game.player().position().x, 4.0f);

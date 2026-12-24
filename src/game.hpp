@@ -26,8 +26,10 @@
 #include "party/monster_attack.hpp"
 #include "party/party.hpp"
 #include "party/spells.hpp"
+#include "party/stamina.hpp"
 #include "physics/collision.hpp"
 #include "save/saved_game.hpp"
+#include "util/message_queue.hpp"
 #include "util/random.hpp"
 #include "world/door.hpp"
 #include "world/item_pile.hpp"
@@ -69,9 +71,9 @@ struct GameConfig {
     float look_speed = std::numbers::pi_v<float> / 3.0f;  ///< Radians per second: 60 degrees.
     /// Metres per second: walking, stepping aside, rising and sinking with noclip or Levitate, and what running
     /// becomes when it runs into something. A brisk walk.
-    float walk_speed = 2.5f;
-    /// Forward speed while running, in metres per second, see PlayerInput::run. A fast run, at 3:42 minutes per km.
-    float run_speed = 4.5f;
+    float walk_speed = 2.0f;
+    /// Forward speed while running, in metres per second, see PlayerInput::run. A run at 4:10 minutes per km.
+    float run_speed = 4.0f;
     /// Steepest slope, as height per horizontal distance, that the player sticks to when walking down.
     float max_snap_slope = 1.0f;
     /// How high a jump lifts the player's feet under Earth gravity, in metres. The take-off speed is the same
@@ -82,6 +84,8 @@ struct GameConfig {
     PartyConfig party;
     /// The mana of a new party, how fast it comes back, and what spells cost and how long they last.
     MagicConfig magic;
+    /// How fast the characters regain stamina, and what running and swimming cost.
+    StaminaConfig stamina;
     /// How much landing from a fall hurts the characters.
     FallDamageConfig fall_damage;
     /// How the player moves in water.
@@ -109,7 +113,7 @@ struct PlayerInput {
     /// the forward part of the movement is faster, not walking backward or stepping aside. It has no effect while
     /// Levitate is in effect, nor in the air, where the velocity of the take-off is kept, and in a frame where the
     /// faster movement would run into something at more than 30 degrees from along it, the player moves at walking
-    /// speed instead.
+    /// speed instead. Nor does it when the party is too tired, see Game::update().
     bool run = false;
     float strafe = 0.0f;  ///< Positive steps right, negative left.
     /// Positive jumps, or flies up with noclip or levitation, or swims up. Negative flies or swims down. A jump needs a
@@ -225,6 +229,14 @@ public:
     /// what is in its direction, see activate(). Both happen after the player moved. The click's direction is not
     /// turned with the player, so it stays that of the picture that was clicked.
     ///
+    /// The stamina of the characters changes with what the player does, see StaminaConfig: it comes back, and running
+    /// (also in the air after running off the ground, but not in a frame that something slows down to walking),
+    /// swimming and floating without moving use it up. Flying with noclip or Levitate costs nothing. The
+    /// player can start to run only while each living character has at least StaminaConfig::min_to_start_running, and
+    /// stops when one has none left. Then, and each time the player tries to run without enough, a message says why,
+    /// see messages(). While the keys to run stay held, the player runs again as soon as there is enough. Running with
+    /// noclip needs no stamina.
+    ///
     /// Landing from a fall hurts the characters of the party who are alive, each by its own random damage of the
     /// landing's vertical speed, see apply_fall_damage() and GameConfig::fall_damage. A landing that hurts is kept as
     /// last_fall_impact(). The game goes on when the whole party is dead, see defeated(): the main loop shows the Game
@@ -244,7 +256,7 @@ public:
     /// If the player then touches the level exit, also with noclip, the next level starts, see next_level(), unless the
     /// whole party is dead, also by a landing, a monster's attack or drowning in this frame.
     ///
-    /// In god mode, landings, attacks and drowning take no hit points, see set_god_mode().
+    /// In god mode, landings, attacks and drowning take no hit points, and nothing takes stamina, see set_god_mode().
     ///
     /// \param input What the player wants to do.
     /// \param dt    Duration of the frame in seconds.
@@ -341,6 +353,13 @@ public:
     /// \param hp    The new hit points.
     /// \throws std::out_of_range if there is no such character.
     void set_hp(std::size_t index, int hp);
+
+    /// Sets the stamina of a character of the party, e.g. as a cheat. It is clamped to [0, Character::max_stamina].
+    ///
+    /// \param index   Index of the character in party().
+    /// \param stamina The new stamina.
+    /// \throws std::out_of_range if there is no such character.
+    void set_stamina(std::size_t index, float stamina);
 
     /// Sets an attribute of a character of the party, e.g. as a cheat. Negative values are raised to 0.
     ///
@@ -480,15 +499,17 @@ public:
     /// \throws std::runtime_error if the navigation mesh can't be built.
     std::optional<std::size_t> spawn_monster(MonsterType type, const glm::vec3& position, bool awake);
 
-    /// Whether god mode is on: the party takes no damage, and spells cost no mana, see set_god_mode(). Off at first;
-    /// it stays as it is in other levels, in a new game and after loading a save, which doesn't keep it.
+    /// Whether god mode is on: the party takes no damage, spells cost no mana, and nothing costs stamina, see
+    /// set_god_mode(). Off at first; it stays as it is in other levels, in a new game and after loading a save, which
+    /// doesn't keep it.
     bool god_mode() const { return god_mode_; }
     /// Turns god mode on or off, a cheat. While it is on, landings, attacks of monsters and drowning still deal their
     /// damage to the party as it is, and last_fall_impact(), last_monster_attack() and take_monster_attacks() tell it,
     /// so that the screen flashes red, but no character loses hit points; the party still loses its breath under
     /// water, see breath(). So the damage is drawn as without god mode until a character would have died without it,
     /// after which the living characters, among whom damage is drawn, differ. cast() needs no mana and takes none, see
-    /// PartyMagic::cast().
+    /// PartyMagic::cast(). Running and swimming take no stamina, which still comes back, and the party can run without
+    /// any.
     void set_god_mode(bool on) { god_mode_ = on; }
 
     const Level& level() const { return level_; }
@@ -506,6 +527,9 @@ public:
     /// The last attack of a monster in this level that hurt the party, the one that did the most damage of those in
     /// its frame, e.g. to flash the picture red, or nothing if none did since the level started or was loaded.
     const std::optional<MonsterAttack>& last_monster_attack() const { return last_monster_attack_; }
+    /// The messages to the player that are shown now, such as why the party can't run, see update(). Their time is game
+    /// time. They stay in the next level, but not in a new game or a loaded one.
+    std::span<const Message> messages() const { return messages_.messages(); }
     /// The party's shared mana, and the spells in effect.
     const PartyMagic& magic() const { return magic_; }
     /// The settings of the magic, such as the names, costs, durations and effect strengths of the spells, see
@@ -627,11 +651,11 @@ public:
 
     /// Length of the cycle of animation_time(), in seconds: one hour.
     static constexpr double kAnimationPeriod = 3600.0;
-    /// How far the player walks per footstep, in metres. At the default walk_speed of 2.5 m/s, that is 2.5 steps per
+    /// How far the player walks per footstep, in metres. At the default walk_speed of 2 m/s, that is 2 steps per
     /// second.
     static constexpr float kWalkStepLength = 1.0f;
-    /// How far the player runs per footstep, in metres. At the default run_speed of 4.5 m/s, that is 3 steps per
-    /// second, a usual cadence of running.
+    /// How far the player runs per footstep, in metres. At the default run_speed of 4 m/s, that is about 2.7
+    /// steps per second, a usual cadence of running.
     static constexpr float kRunStepLength = 1.5f;
     /// The slowest vertical speed of landing that makes a footstep, in metres per second. A jump of 0.5 m lands at
     /// about 3 m/s, and walking down a ramp lands much slower.
@@ -676,7 +700,20 @@ private:
     /// Turns and moves the player, see update().
     ///
     /// \param doors The blockers of the doors that aren't passable, see door_blockers().
-    void move_player(const PlayerInput& input, float dt, std::span<const Obstacle> doors);
+    /// \return What the player did that uses up stamina.
+    Exertion move_player(const PlayerInput& input, float dt, std::span<const Obstacle> doors);
+
+    /// Whether the player runs in this frame, see update(): if the keys ask for it where running is possible, and the
+    /// party has the stamina. If only that is missing, adds a message that says so, once until the player no longer
+    /// wants to run or does run. In the air, the player doesn't run, and nothing changes until they land.
+    ///
+    /// \param run_extra  What running adds to the speed of walking, see wading_speeds(). At 0, running is impossible.
+    /// \param on_monster Whether the player stands on a monster, where they can't run.
+    bool decide_run(const PlayerInput& input, float run_extra, bool on_monster);
+
+    /// Forgets that the player runs or was refused to, so that running needs enough stamina to start again, see
+    /// decide_run().
+    void stop_running();
 
     /// Puts the player at the start of a new level, which replaces the current one, see next_level().
     ///
@@ -805,6 +842,7 @@ private:
     float jump_speed_;  ///< Take-off speed of a jump, in metres per second.
     PartyConfig party_config_;
     MagicConfig magic_config_;
+    StaminaConfig stamina_config_;
     FallDamageConfig fall_damage_config_;
     WaterMovementConfig water_config_;
     DrowningConfig drowning_config_;
@@ -819,9 +857,16 @@ private:
     Rng attack_random_;
     std::optional<MonsterAttack> last_monster_attack_;  ///< See last_monster_attack().
     bool noclip_ = false;
-    bool monster_ai_ = true;      ///< See monster_ai().
-    bool god_mode_ = false;       ///< See god_mode().
-    bool rise_held_ = false;      ///< Whether input.rise was positive in the previous frame.
+    bool monster_ai_ = true;  ///< See monster_ai().
+    bool god_mode_ = false;   ///< See god_mode().
+    bool rise_held_ = false;  ///< Whether input.rise was positive in the previous frame.
+    /// Whether the player started to run with enough stamina and still wants to, see decide_run(), also in frames that
+    /// something slows down to walking.
+    bool running_ = false;
+    /// Whether the player ran in the last frame on the ground, so that in the air, whether they ran off it.
+    bool ran_on_ground_ = false;
+    bool run_refused_ = false;    ///< Whether the player wants to run, but was told that the party is too tired.
+    MessageQueue messages_;       ///< See messages().
     bool activate_held_ = false;  ///< Whether input.activate was true in the previous frame.
     double time_ = 0.0;
     double level_start_time_ = 0.0;  ///< The game time when the level started.
