@@ -1216,7 +1216,8 @@ Status: **ACCEPTED**. Done in v0.4. Since 2026-12-12, the player is 1.7 m tall, 
 Since 2026-12-23, the surface keeps away from floors and ceilings, see "No water surface near a floor or a ceiling", so
 it flickers with a floor only when the `water` command puts it there. Since 2026-12-24, swimming, floating and being
 under water cost stamina, drowning takes as much stamina as hit points, and walking is 2 m/s, see "Stamina of each
-character limits running and jumping, and slower walking and running".
+character limits running and jumping, and slower walking and running". Also since then, a message counts the seconds of
+breath down.
 
 Decision: a level has at most one water surface, a height below which the whole level is water (`Level::water_level`). A
 level gets it with a chance of 30%, at a height drawn uniformly from the bottom of the level to 1 m below the eyes at
@@ -1330,7 +1331,8 @@ Drawbacks:
 ## 2026-12-01: Waterbreathing, a spell that replaces the breath instead of adding to it
 
 Status: **ACCEPTED**. Since 2026-12-24, the spell also cancels the stamina that holding the breath costs, see "Stamina
-of each character limits running and jumping, and slower walking and running".
+of each character limits running and jumping, and slower walking and running". Also since then, a message tells the
+breath under water, but not while the spell lasts.
 
 Decision: a third spell, **Waterbreathing** (cost 10, 120 seconds), lets the party breathe under water. While it is in
 effect with the eyes under water, drowning neither hurts nor goes on, and drowning that had started stops, as above

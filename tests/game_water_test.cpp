@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -17,6 +18,7 @@
 #include "party/party.hpp"
 #include "party/spells.hpp"
 #include "save/saved_game.hpp"
+#include "util/message_queue.hpp"
 #include "world/player.hpp"
 #include "world/torch.hpp"
 #include "world/world.hpp"
@@ -626,6 +628,80 @@ TEST(GameWaterTest, TheBreathIsSavedAndFullInTheNextLevel) {
     EXPECT_EQ(loaded.breath(), game.breath());
     game.next_level();
     EXPECT_EQ(game.breath(), Breath::full(DrowningConfig{}));
+}
+
+/// The texts of the messages to the player, from the top.
+std::vector<std::string> messages_of(const Game& game) {
+    std::vector<std::string> texts;
+    for (const Message& message : game.messages()) {
+        texts.push_back(message.text);
+    }
+    return texts;
+}
+
+TEST(GameWaterTest, AMessageCountsTheBreathDownUnderWater) {
+    Game game = make_game(10.0f);
+    game.update({}, 0.01f);
+    EXPECT_EQ(messages_of(game), (std::vector<std::string>{"Breath: 60 s"}));
+    run(game, {}, 1.5f);
+    EXPECT_EQ(messages_of(game), (std::vector<std::string>{"Breath: 59 s"}));
+    run(game, {}, 58.0f);
+    EXPECT_EQ(messages_of(game), (std::vector<std::string>{"Breath: 1 s"}));
+    run(game, {}, 20.0f);
+    EXPECT_EQ(messages_of(game), (std::vector<std::string>{"Out of breath!"}));
+    // It goes at once with the eyes above the water, and starts again from what came back.
+    game.set_water_level(std::nullopt);
+    run(game, {}, 1.0f);
+    EXPECT_TRUE(game.messages().empty());
+    game.set_water_level(10.0f);
+    game.update({}, 0.01f);
+    EXPECT_EQ(messages_of(game), (std::vector<std::string>{"Breath: 10 s"}));
+}
+
+TEST(GameWaterTest, NoMessageTellsTheBreathOfAPartyThatHoldsNone) {
+    Game game = make_game(10.0f);
+    run(game, {}, 1.0f);
+    ASSERT_EQ(game.messages().size(), 1U);
+    ASSERT_TRUE(game.cast(Spell::kWaterbreathing));
+    game.update({}, 0.01f);
+    EXPECT_TRUE(game.messages().empty());
+
+    Game flying = make_game(10.0f);
+    flying.set_noclip(true);
+    run(flying, {}, 1.0f);
+    ASSERT_TRUE(flying.eyes_under_water());
+    EXPECT_TRUE(flying.messages().empty());
+}
+
+TEST(GameWaterTest, AMessageTellsTheBreathAlsoInGodMode) {
+    Game game = make_game(10.0f);
+    game.set_god_mode(true);
+    run(game, {}, 10.5f);
+    EXPECT_EQ(messages_of(game), (std::vector<std::string>{"Breath: 50 s"}));
+}
+
+TEST(GameWaterTest, TheMessageOfTheBreathEndsWithTheLevel) {
+    Game game = make_game(10.0f);
+    run(game, {}, 1.0f);
+    game.set_hp(1, 0);
+    ASSERT_EQ(game.messages().size(), 2U);
+    game.next_level();
+    EXPECT_EQ(messages_of(game), (std::vector<std::string>{game.party()[1].name + " died!"}));
+}
+
+TEST(GameWaterTest, MessagesTellWhoDrowned) {
+    Game game = make_game(10.0f);
+    game.set_hp(1, 5);
+    // The breath stays at the bottom, also in the frame of the death.
+    ASSERT_TRUE(run_until(game, {}, [&game] { return game.party()[1].dead(); }, 70.0f));
+    EXPECT_EQ(messages_of(game), (std::vector<std::string>{game.party()[1].name + " died!", "Out of breath!"}));
+    // Once all are dead, only the deaths are left.
+    game.set_hp(0, 1);
+    game.set_hp(2, 1);
+    ASSERT_TRUE(run_until(game, {}, [&game] { return game.defeated(); }));
+    EXPECT_EQ(messages_of(game),
+              (std::vector<std::string>{game.party()[1].name + " died!", game.party()[0].name + " died!",
+                                        game.party()[2].name + " died!"}));
 }
 
 /// How much the stamina of the first character changes from 50 in 1 s with `input`.

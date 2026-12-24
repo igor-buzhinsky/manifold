@@ -1438,6 +1438,38 @@ TEST(GameTest, RunningInGodModeOrWithNoclipNeedsNoStamina) {
     }
 }
 
+TEST(GameTest, AMessageTellsOnceThatACharacterDied) {
+    Game game(make_config(), 1, LayoutKind::kDebug);
+    game.set_hp(1, 1);
+    EXPECT_TRUE(game.messages().empty());
+    game.set_hp(1, 0);
+    ASSERT_EQ(game.messages().size(), 1U);
+    EXPECT_EQ(game.messages()[0].text, game.party()[1].name + " died!");
+    EXPECT_EQ(game.messages()[0].key, (MessageKey{.kind = MessageKind::kCharacterDied, .character = 1}));
+    // Being dead isn't dying again.
+    run(game, {}, 1.0f);
+    game.set_hp(1, 0);
+    ASSERT_EQ(game.messages().size(), 1U);
+    EXPECT_NEAR(game.messages()[0].remaining, 9.0f, 0.02f);
+    // It doesn't stay for a character who is alive again.
+    game.set_hp(1, 50);
+    EXPECT_TRUE(game.messages().empty());
+}
+
+TEST(GameTest, AFallTellsWhoDiedButNotInGodMode) {
+    for (const bool god : {false, true}) {
+        Game game(make_config(), 1, LayoutKind::kDebug);
+        game.set_god_mode(god);
+        for (std::size_t i = 0; i < game.party().size(); ++i) {
+            game.set_hp(i, 1);
+        }
+        game.teleport({0.0f, 0.0f, 20.0f});
+        ASSERT_TRUE(run_until(game, {}, [&game] { return game.player().on_ground(); }));
+        EXPECT_EQ(game.defeated(), !god);
+        EXPECT_EQ(game.messages().size(), god ? 0U : game.party().size());
+    }
+}
+
 TEST(GameTest, MessagesStayInTheNextLevel) {
     Game game(make_config(), 1, LayoutKind::kDebug);
     set_all_stamina(game, 5.0f);

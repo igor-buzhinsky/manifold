@@ -81,8 +81,10 @@ The spells in effect are listed in the top-right corner, each name in a white bo
 A box blinks in the last 10 seconds of its spell. The blue bar in the bottom-right corner shows the party's mana.
 Clicks on them, or between the boxes, don't activate what is behind.
 
-Messages to the player, such as why the party can't run, are in the top-left corner, the newest at the bottom, each for
-10 seconds. A message that comes again while it is still there moves to the bottom. Clicks go through them.
+Messages to the player are in the top-left corner, the newest at the bottom, each for 10 seconds: why the party can't
+run or jump, and, in red, that a character died. A message that comes again while it is still there moves to the bottom.
+Below them, as long as the party's eyes are under water and it can't breathe there, another tells how many seconds of
+breath are left. Clicks go through the messages.
 
 ## Mouse look
 
@@ -185,8 +187,8 @@ shoulders, e.g. from 2 m/s to 1.2 m/s for a skeleton, and no further in deeper w
 with Burning Hands (see [Spells](#spells)) is gone, also from the saves made later. Restart last level brings it back,
 since it loads the save of the start of the level.
 
-A character without hit points left is dead, and its portrait turns gray. Nothing brings it back to life yet. Once all characters are dead, the game is
-over, see the Game over menu above.
+A character without hit points left is dead: a red message says so, and its portrait turns gray. Nothing brings it back
+to life yet. Once all characters are dead, the game is over, see the Game over menu above.
 
 P opens the party screen over the darkened game, which is paused while it is open. On the left is a column of tabs: the
 Party tab, and below it one for each character, with its portrait, larger than at the bottom of the screen and gray if
@@ -372,13 +374,13 @@ Page Up: the party rises along it, at the speed of swimming, until it is up ther
 drops it back into the water. While swimming, items can be dropped only with the feet on the floor: swim down onto
 it first. Swimming makes no footsteps, but splashes, see above. Noclip and Levitate fly as without water.
 
-While the eyes are under water, the party holds its breath for 60 seconds. Then it drowns: each character loses a hit
-point every second, and after 72 seconds ever faster, so that an ordinary person of 100 hit points is dead about 96
-seconds later, after about 2.6 minutes under water in all, and a character with more hit points lasts longer. It loses
-as much stamina as hit points, see [Party](#party). The screen turns slightly red while the party drowns, redder as it
-goes on. Back above water, drowning stops at once, and the breath comes back within 6 seconds. Each level starts with a
-full breath. Noclip needs no air, and the spell Waterbreathing lets the party breathe under water, see
-[Spells](#spells).
+While the eyes are under water, the party holds its breath for 60 seconds, which a message in the top-left corner counts
+down. Then it drowns, as the message says too: each character loses a hit point every second, and after 72 seconds ever
+faster, so that an ordinary person of 100 hit points is dead about 96 seconds later, after about 2.6 minutes under water
+in all, and a character with more hit points lasts longer. It loses as much stamina as hit points, see [Party](#party).
+The screen turns slightly red while the party drowns, redder as it goes on. Back above water, drowning stops at once,
+and the breath comes back within 6 seconds. Each level starts with a full breath. Noclip needs no air, and the spell
+Waterbreathing lets the party breathe under water, see [Spells](#spells).
 
 ### Chests
 
