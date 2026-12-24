@@ -1305,7 +1305,7 @@ TEST(GameTest, AJumpCostsStaminaOnceAndTheTimeInTheAirNothing) {
         game.update(running ? kRunningJump : PlayerInput{.rise = 1.0f}, 0.01f);
         ASSERT_FALSE(game.player().on_ground());
         // The frame of the take-off is still one of running.
-        EXPECT_NEAR(stamina_of(game), running ? 47.99f : 48.01f, 1e-3f);
+        EXPECT_NEAR(stamina_of(game), running ? 46.99f : 47.01f, 1e-3f);
         const float taken_off = stamina_of(game);
         // Holding the keys costs nothing more.
         run(game, kRunningJump, 0.5f);

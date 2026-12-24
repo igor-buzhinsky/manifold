@@ -679,7 +679,7 @@ Done:
   gives another first level.
 - **Stamina** of each character (see [DECISIONS.md](DECISIONS.md); `src/party/stamina.hpp`), 100 at the start, which
   comes back at 1 per second. Running costs 2 per second on top of that, swimming 1 and floating without moving 0.5 (the
-  `stamina` group of `data/constants.json`), but nothing in god mode. A jump takes 2 at once. Under water without
+  `stamina` group of `data/constants.json`), but nothing in god mode. A jump takes 3 at once. Under water without
   Waterbreathing, holding the breath costs 1 more, and drowning takes as much stamina as hit points on top. When a
   living character has none left, running stops, and it can't start while one has less than 10, nor can the party jump
   then. All characters lose the same so far, but the `stamina` cheat sets that of one. A green bar below the hit points

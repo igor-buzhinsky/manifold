@@ -2587,7 +2587,7 @@ Status: **ACCEPTED**. Done for v0.6.
 Decision: each character has stamina, from 0 to 100, which comes back at 1 per second. What the party does costs stamina
 per second, and all costs add up with the regeneration: running 2, swimming 1, floating without moving 0.5, and holding
 the breath under water 1 more, unless Waterbreathing is in effect. Drowning takes as much stamina as hit points on top.
-So running loses 1 per second, swimming at the surface nothing, and swimming under water 1. A jump takes 2 at once, and
+So running loses 1 per second, swimming at the surface nothing, and swimming under water 1. A jump takes 3 at once, and
 the time in the air costs nothing. God mode and noclip cost nothing. The numbers are in the `stamina` group of
 `data/constants.json`.
 
@@ -2623,6 +2623,6 @@ Drawbacks:
 - Levitate and noclip are slower too, since they fly at the walking speed.
 - Water slows monsters less, to 60% of their speed instead of 48%, since the swimming speed stays 1.2 m/s.
 - Under Earth gravity, a jump takes 0.64 s, so running in jumps tires faster than running. In a level with gravity below
-  about 0.64 of Earth's, where a jump takes over 1 s, it would tire less.
+  about 0.43 of Earth's, where a jump takes over 1.5 s, it would tire less.
 - A tired party can't jump out of a dead end, and has to rest until it has 10 stamina.
 - Saves have format version 12, which refuses older saves.

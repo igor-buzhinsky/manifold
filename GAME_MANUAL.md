@@ -157,7 +157,7 @@ screen turns red for a moment when a landing hurts, the more the worse the damag
 more than the hit points left.
 
 A character has 100 stamina, which comes back at 1 per second while the game isn't paused. Running uses up 2 per second,
-so the party loses 1 per second and can run for 100 seconds at a stretch. A jump takes 2 at once, but the time in the
+so the party loses 1 per second and can run for 100 seconds at a stretch. A jump takes 3 at once, but the time in the
 air nothing, also after a run. Swimming uses up 1 per second, so the stamina stays as it is, and floating in the water
 without moving 0.5. With the eyes under water, holding the breath uses up 1 more, unless the spell Waterbreathing is in
 effect, so the party loses 1 per second swimming there and 0.5 floating, and drowning takes as much stamina as hit
