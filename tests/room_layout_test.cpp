@@ -435,8 +435,7 @@ TEST(LayeredPlanTest, ExitIsOnFloorTileOfAnotherLayerAwayFromHolesAndOpenings) {
 
 TEST(LayeredPlanTest, StartBesideATorchFacesAlongAWallInARoomWithoutRampsAndFloorHoles) {
     constexpr std::array<std::pair<int, int>, 4> kSteps{{{1, 0}, {0, 1}, {-1, 0}, {0, -1}}};
-    std::set<int> directions;
-    std::set<int> turns;  // From the direction to the wall: 1 if it is on the left, 3 on the right.
+    std::set<std::pair<int, int>> poses;
     for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
         EXPECT_FALSE(make_layered_plan(seed).start_torch_side) << "seed " << seed;
         const LayeredPlan plan = make_layered_plan(seed, make_config(), LevelStart::kBesideTorch);
@@ -444,8 +443,7 @@ TEST(LayeredPlanTest, StartBesideATorchFacesAlongAWallInARoomWithoutRampsAndFloo
         const int room = layer.room_at(plan.start_x, plan.start_y);
         ASSERT_GE(room, 0) << "seed " << seed;
         ASSERT_TRUE(plan.start_torch_side) << "seed " << seed;
-        directions.insert(plan.start_direction);
-        turns.insert((*plan.start_torch_side - plan.start_direction + 4) % 4);
+        poses.emplace(plan.start_direction, *plan.start_torch_side);
         const auto [ahead_x, ahead_y] = kSteps.at(static_cast<std::size_t>(plan.start_direction));
         const auto [side_x, side_y] = kSteps.at(static_cast<std::size_t>(*plan.start_torch_side));
         EXPECT_EQ((ahead_x * side_x) + (ahead_y * side_y), 0) << "seed " << seed;
@@ -464,8 +462,19 @@ TEST(LayeredPlanTest, StartBesideATorchFacesAlongAWallInARoomWithoutRampsAndFloo
             });
         }
     }
-    EXPECT_EQ(directions.size(), 4U);
-    EXPECT_EQ(turns, (std::set<int>{1, 3}));
+    EXPECT_EQ(poses.size(), 8U);  // Each direction, with the wall on either side.
+}
+
+TEST(LayeredPlanTest, StartTorchIsAheadOrBesideTheStartWithEqualChances) {
+    RoomLayoutConfig config = make_config();
+    config.placement_attempts = 200;
+    config.layer_count = 1;
+    constexpr int kPlans = 400;
+    int ahead = 0;
+    for (std::uint64_t seed = 0; seed < kPlans; ++seed) {
+        ahead += make_layered_plan(seed, config, LevelStart::kBesideTorch).start_torch_ahead ? 1 : 0;
+    }
+    EXPECT_NEAR(ahead / static_cast<double>(kPlans), 0.5, 0.1);  // 4 standard deviations.
 }
 
 TEST(LayeredPlanTest, ExitOfSingleLayerIsNotOnStart) {
