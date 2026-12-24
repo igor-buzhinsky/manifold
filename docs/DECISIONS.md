@@ -582,7 +582,8 @@ Drawbacks:
 
 ## 2026-11-19: Torch range of 9 m and a torch next to the start of the first level
 
-Status: **ACCEPTED**. Done in v0.3.
+Status: **ACCEPTED**. Done in v0.3. The torch next to the start is replaced since v0.6, see the entry
+on the start beside a torch (2026-12-24).
 
 Decision: torch lights reach 9 m instead of 6 m. The first level of a game also gets an extra torch on the wall side of
 the start room nearest to the player start that has no torch, whether or not the room has torches or the level has
@@ -2529,3 +2530,40 @@ Drawbacks:
 
 - Where a ramp rises out of the water, a step in less than 8.5 cm of water still sounds dry.
 - Saves have format version 10, which refuses older saves, since the same seed gives water at another height.
+
+## 2026-12-24: The first level starts beside a torch in view
+
+Status: **ACCEPTED**. Done for v0.6.
+
+Decision: in the first level of a game, the player starts on a tile right beside a wall, facing along that wall, and a
+torch hangs on it one tile ahead: 2.2 m away and 27° off the view. The start room has no ramps and no holes in its
+floor; a hole in its ceiling is allowed, but not above the start or the tile ahead. The start is chosen among all such
+tiles after the holes and ramps (`LevelStart::kBesideTorch`), and the level is planned again if there is none. If the
+torch chance already gives that place a torch, it gets no second one. Later levels start on any free tile, as before.
+
+This replaces the extra torch on the wall nearest to the start (2026-11-19). The start faces no adjacent wall, while the
+nearest wall is usually adjacent, so in 2000 levels that torch was behind the player in 31% and in view (within 45°) in
+only 7%. In 49%, no torch within 9 m was in view.
+
+Gains:
+
+- A new game always shows a lit wall and a burning torch at once, however large the room is.
+- The party can't walk into a hole in the first room before it sees, and no ramp hides the torch.
+- The torch is part of the plan, so the level no longer keeps a list of free places for it.
+- In 500 levels, the new start never needed another attempt at planning.
+
+Rejected alternatives:
+
+- **Only choosing a torch in view, or turning the player**, with the start on any tile: the torch would often be 3 to 5 m
+  away, leaving the player's own surroundings dim.
+- **Choosing the start room first and keeping holes and ramps out of it**: constrains the holes, which connect the
+  layers, for no gain, since there are always rooms without them.
+- **The same start in all levels**: later on, the party can have Candlelight, and starts would be more alike.
+
+Drawbacks:
+
+- First levels start more alike, and never in a room of a single tile.
+- The far end of a large room can still be dark.
+- The seed of a later level, given to a new game, gives another start, exit, chests and monsters than that level had,
+  though the same rooms, holes and ramps.
+- Saves have format version 11, which refuses older saves, since the same seed gives another first level.

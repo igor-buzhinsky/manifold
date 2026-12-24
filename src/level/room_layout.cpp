@@ -389,45 +389,17 @@ bool choose_exit(LayeredPlan& plan, const std::vector<std::pair<int, TilePositio
     return true;
 }
 
-/// Plans all layers and the holes between them once.
+/// Chooses a random start tile and direction, see plan_layers().
 ///
-/// \return The plan, or nothing if the holes don't fit.
-std::optional<LayeredPlan> try_plan_layers(const RoomLayoutConfig& config, LevelRng& rng) {
-    LayeredPlan plan;
-    RoomFlags has_hole;
-    for (int layer = 0; layer < config.layer_count; ++layer) {
-        plan.layers.push_back(plan_rooms(config, rng));
-        has_hole.emplace_back(plan.layers.back().rooms.size(), false);
+/// \param[out] plan  The plan, which gets the start.
+/// \param tiles      The floor tiles without holes, as layer index and tile.
+/// \param rng        Random number generator.
+/// \return False if there is no tile.
+bool choose_random_start(LayeredPlan& plan, const std::vector<std::pair<int, TilePosition>>& tiles, LevelRng& rng) {
+    if (tiles.empty()) {
+        return false;
     }
-    for (int lower = 0; lower + 1 < config.layer_count; ++lower) {
-        if (!add_holes(plan, lower, config, has_hole, rng)) {
-            return std::nullopt;
-        }
-    }
-    for (int lower = 0; lower + 1 < config.layer_count; ++lower) {
-        if (!add_ramps(plan, lower, config, rng)) {
-            return std::nullopt;
-        }
-    }
-
-    // The player starts at the center of a random floor tile. Above a hole in the floor the player would
-    // fall right away, and below a hole in the ceiling there may be a ramp, so tiles of holes are skipped.
-    std::vector<std::pair<int, TilePosition>> starts;
-    for (std::size_t index = 0; index < plan.layers.size(); ++index) {
-        const RoomPlan& layer = plan.layers[index];
-        const auto layer_number = static_cast<int>(index);
-        for (int y = 0; y < layer.height; ++y) {
-            for (int x = 0; x < layer.width; ++x) {
-                if (layer.tile(x, y) == Tile::kFloor && !find_hole(plan, layer_number, x, y)) {
-                    starts.emplace_back(layer_number, TilePosition{.x = x, .y = y});
-                }
-            }
-        }
-    }
-    if (starts.empty()) {
-        return std::nullopt;
-    }
-    const auto& [start_layer, start] = starts.at(random_index(rng, starts.size()));
+    const auto& [start_layer, start] = tiles.at(random_index(rng, tiles.size()));
     plan.start_layer = start_layer;
     plan.start_x = start.x;
     plan.start_y = start.y;
@@ -448,6 +420,117 @@ std::optional<LayeredPlan> try_plan_layers(const RoomLayoutConfig& config, Level
         directions = {0, 1, 2, 3};
     }
     plan.start_direction = directions.at(random_index(rng, directions.size()));
+    return true;
+}
+
+/// Checks whether a room has a ramp in it or a hole in its floor.
+bool has_ramp_or_floor_hole(const LayeredPlan& plan, int layer, int room) {
+    const RoomPlan& rooms = plan.layers.at(static_cast<std::size_t>(layer));
+    return std::ranges::any_of(plan.holes, [&](const Hole& hole) {
+        const bool ramp_here = hole.layer == layer && hole.ramp != RampRise::kNone;
+        const bool in_floor = hole.layer == layer - 1;
+        // A hole lies inside one room, so any of its tiles tells which.
+        return (ramp_here || in_floor) && rooms.room_at(hole.x, hole.y) == room;
+    });
+}
+
+/// A way to stand beside a wall with a start torch, see plan_layers(). Both directions are indices of kNeighborSteps.
+struct StartPose {
+    int direction = 0;   ///< Where the player faces.
+    int torch_side = 0;  ///< Where the wall with the torch is.
+};
+
+/// The ways to stand on a floor tile without holes, facing along a wall that can have the start torch.
+std::vector<StartPose> poses_beside_torch(const LayeredPlan& plan, int layer, const TilePosition& tile) {
+    const RoomPlan& rooms = plan.layers.at(static_cast<std::size_t>(layer));
+    std::vector<StartPose> poses;
+    for (int direction = 0; std::cmp_less(direction, kNeighborSteps.size()); ++direction) {
+        const TilePosition& step = kNeighborSteps.at(static_cast<std::size_t>(direction));
+        const TilePosition ahead{.x = tile.x + step.x, .y = tile.y + step.y};
+        if (rooms.room_at(ahead.x, ahead.y) != rooms.room_at(tile.x, tile.y) ||
+            find_hole(plan, layer, ahead.x, ahead.y)) {
+            continue;
+        }
+        for (const int side : {(direction + 1) % 4, (direction + 3) % 4}) {
+            const TilePosition& out = kNeighborSteps.at(static_cast<std::size_t>(side));
+            if (rooms.tile(tile.x + out.x, tile.y + out.y) == Tile::kWall &&
+                rooms.tile(ahead.x + out.x, ahead.y + out.y) == Tile::kWall) {
+                poses.push_back({.direction = direction, .torch_side = side});
+            }
+        }
+    }
+    return poses;
+}
+
+/// Chooses a start beside a wall with a start torch, see plan_layers(). The holes and ramps must be chosen already.
+///
+/// \param[out] plan  The plan, which gets the start and the side of its torch.
+/// \param tiles      The floor tiles without holes, as layer index and tile.
+/// \param rng        Random number generator.
+/// \return False if no tile fits.
+bool choose_start_beside_torch(LayeredPlan& plan, const std::vector<std::pair<int, TilePosition>>& tiles,
+                               LevelRng& rng) {
+    std::vector<std::pair<int, TilePosition>> fitting;
+    for (const auto& [layer, tile] : tiles) {
+        const int room = plan.layers.at(static_cast<std::size_t>(layer)).room_at(tile.x, tile.y);
+        if (!has_ramp_or_floor_hole(plan, layer, room) && !poses_beside_torch(plan, layer, tile).empty()) {
+            fitting.emplace_back(layer, tile);
+        }
+    }
+    if (fitting.empty()) {
+        return false;
+    }
+    const auto& [layer, tile] = fitting.at(random_index(rng, fitting.size()));
+    const std::vector<StartPose> poses = poses_beside_torch(plan, layer, tile);
+    const StartPose& pose = poses.at(random_index(rng, poses.size()));
+    plan.start_layer = layer;
+    plan.start_x = tile.x;
+    plan.start_y = tile.y;
+    plan.start_direction = pose.direction;
+    plan.start_torch_side = pose.torch_side;
+    return true;
+}
+
+/// Plans all layers and the holes between them once.
+///
+/// \return The plan, or nothing if the holes don't fit.
+std::optional<LayeredPlan> try_plan_layers(const RoomLayoutConfig& config, LevelRng& rng, LevelStart start) {
+    LayeredPlan plan;
+    RoomFlags has_hole;
+    for (int layer = 0; layer < config.layer_count; ++layer) {
+        plan.layers.push_back(plan_rooms(config, rng));
+        has_hole.emplace_back(plan.layers.back().rooms.size(), false);
+    }
+    for (int lower = 0; lower + 1 < config.layer_count; ++lower) {
+        if (!add_holes(plan, lower, config, has_hole, rng)) {
+            return std::nullopt;
+        }
+    }
+    for (int lower = 0; lower + 1 < config.layer_count; ++lower) {
+        if (!add_ramps(plan, lower, config, rng)) {
+            return std::nullopt;
+        }
+    }
+
+    // The player starts at the center of a floor tile. Above a hole in the floor the player would
+    // fall right away, and below a hole in the ceiling there may be a ramp, so tiles of holes are skipped.
+    std::vector<std::pair<int, TilePosition>> starts;
+    for (std::size_t index = 0; index < plan.layers.size(); ++index) {
+        const RoomPlan& layer = plan.layers[index];
+        const auto layer_number = static_cast<int>(index);
+        for (int y = 0; y < layer.height; ++y) {
+            for (int x = 0; x < layer.width; ++x) {
+                if (layer.tile(x, y) == Tile::kFloor && !find_hole(plan, layer_number, x, y)) {
+                    starts.emplace_back(layer_number, TilePosition{.x = x, .y = y});
+                }
+            }
+        }
+    }
+    const bool start_fits = start == LevelStart::kBesideTorch ? choose_start_beside_torch(plan, starts, rng)
+                                                              : choose_random_start(plan, starts, rng);
+    if (!start_fits) {
+        return std::nullopt;
+    }
     if (!choose_exit(plan, starts, rng)) {
         return std::nullopt;
     }
@@ -500,7 +583,7 @@ RoomPlan plan_rooms(const RoomLayoutConfig& config, LevelRng& rng) {
     return plan;
 }
 
-LayeredPlan plan_layers(const RoomLayoutConfig& config, LevelRng& rng) {
+LayeredPlan plan_layers(const RoomLayoutConfig& config, LevelRng& rng, LevelStart start) {
     if (config.layer_count < 1 || config.hole_length < 1 || config.min_holes < 0 ||
         config.min_holes > config.max_holes || config.max_plan_attempts < 1) {
         throw std::invalid_argument("invalid room layout settings for layers and holes");
@@ -511,7 +594,7 @@ LayeredPlan plan_layers(const RoomLayoutConfig& config, LevelRng& rng) {
             "invalid room layout settings for ramps: need 0 <= min_ramps <= max_ramps and min_ramps <= min_holes");
     }
     for (int attempt = 1; attempt <= config.max_plan_attempts; ++attempt) {
-        std::optional<LayeredPlan> plan = try_plan_layers(config, rng);
+        std::optional<LayeredPlan> plan = try_plan_layers(config, rng, start);
         if (!plan) {
             continue;
         }
@@ -706,9 +789,10 @@ bool valid_chances(float min, float max) {
 
 /// A place for a torch: the side of a wall tile that faces the floor of a room, where no ramp runs along the wall.
 struct TorchSpot {
-    Torch torch;    ///< The torch that would hang there.
-    int layer = 0;  ///< Index of the layer.
-    int room = 0;   ///< Index of the room it faces, in its layer.
+    Torch torch;              ///< The torch that would hang there.
+    int layer = 0;            ///< Index of the layer.
+    TilePosition wall = {};   ///< The wall tile.
+    TilePosition front = {};  ///< The floor tile that the side faces.
 };
 
 /// All places for torches, layer by layer, row by row, see TorchSpot. The torches have the flame `flame`.
@@ -727,8 +811,7 @@ std::vector<TorchSpot> find_torch_spots(const LayeredPlan& plan, const GridPlace
                     const int front_y = y + direction.y;
                     const std::optional<Hole> hole = plan.hole_at(static_cast<int>(index), front_x, front_y);
                     const bool ramp_in_front = hole && hole->ramp != RampRise::kNone;
-                    const int room = layer.room_at(front_x, front_y);
-                    if (room < 0 || ramp_in_front) {
+                    if (layer.room_at(front_x, front_y) < 0 || ramp_in_front) {
                         continue;
                     }
                     const glm::vec3 outward{static_cast<float>(direction.x), static_cast<float>(direction.y), 0.0f};
@@ -738,7 +821,8 @@ std::vector<TorchSpot> find_torch_spots(const LayeredPlan& plan, const GridPlace
                                                .yaw = std::atan2(outward.y, outward.x),
                                                .flame = flame},
                                      .layer = static_cast<int>(index),
-                                     .room = room});
+                                     .wall = {.x = x, .y = y},
+                                     .front = {.x = front_x, .y = front_y}});
                 }
             }
         }
@@ -746,28 +830,32 @@ std::vector<TorchSpot> find_torch_spots(const LayeredPlan& plan, const GridPlace
     return spots;
 }
 
+/// Checks whether `spot` is the place of the start torch, see LayeredPlan::start_torch_side.
+bool is_start_torch(const LayeredPlan& plan, const TorchSpot& spot) {
+    if (!plan.start_torch_side || spot.layer != plan.start_layer) {
+        return false;
+    }
+    const TilePosition& ahead = kNeighborSteps.at(static_cast<std::size_t>(plan.start_direction));
+    const TilePosition& side = kNeighborSteps.at(static_cast<std::size_t>(*plan.start_torch_side));
+    const TilePosition front{.x = plan.start_x + ahead.x, .y = plan.start_y + ahead.y};
+    return spot.front.x == front.x && spot.front.y == front.y && spot.wall.x == front.x + side.x &&
+           spot.wall.y == front.y + side.y;
+}
+
 /// Hangs torches on the sides of wall tiles that face the floor of a room, see RoomLayout.
 ///
 /// The torch chances must be valid, see RoomLayout::generate().
-///
-/// \return The torches that could hang in the room where the player starts but didn't get one, see
-///         Level::free_start_torches.
-std::vector<Torch> add_torches(World& world, const LayeredPlan& plan, const GridPlacement& grid,
-                               const RoomLayoutConfig& config, const LevelObjectChances& chances, LevelRng& rng) {
-    const int start_room =
-        plan.layers.at(static_cast<std::size_t>(plan.start_layer)).room_at(plan.start_x, plan.start_y);
+void add_torches(World& world, const LayeredPlan& plan, const GridPlacement& grid, const RoomLayoutConfig& config,
+                 const LevelObjectChances& chances, LevelRng& rng) {
     const TorchFlame flame = choose_torch_flame(rng, chances);
     const float torch_chance = random_float(rng, config.min_torch_chance, config.max_torch_chance);
-    std::vector<Torch> free;
     for (const TorchSpot& spot : find_torch_spots(plan, grid, config, flame)) {
-        const bool in_start_room = spot.layer == plan.start_layer && spot.room == start_room;
-        if (random_chance(rng, torch_chance)) {
+        // Drawn for the start torch too, so that the torch changes no other random choice.
+        const bool drawn = random_chance(rng, torch_chance);
+        if (drawn || is_start_torch(plan, spot)) {
             world.add_torch(spot.torch);
-        } else if (in_start_room) {
-            free.push_back(spot.torch);
         }
     }
-    return free;
 }
 
 /// The doors of a room level, see add_doors().
@@ -1225,7 +1313,7 @@ std::string describe(const LayeredPlan& plan, const GridPlacement& grid, float h
 
 }  // namespace
 
-Level RoomLayout::generate(float clearance, LevelRng& rng) const {
+Level RoomLayout::generate(float clearance, LevelRng& rng, LevelStart start) const {
     // The player starts in the center of a tile, which is at least half a tile away from any wall.
     if (config_.tile_size / 2.0f <= clearance) {
         throw std::runtime_error("level generation failed: tiles are too small for the player");
@@ -1257,7 +1345,7 @@ Level RoomLayout::generate(float clearance, LevelRng& rng) const {
         !std::ranges::any_of(config_.monster_type_weights, [](float weight) { return weight > 0.0f; })) {
         throw std::invalid_argument("the weights of the types of monsters must be 0 or more and finite, one above 0");
     }
-    const LayeredPlan plan = plan_layers(config_, rng);
+    const LayeredPlan plan = plan_layers(config_, rng, start);
     const RoomPlan& bottom = plan.layers.at(0);
 
     // The grid is centered on the origin. Each layer's floor is the top of the slab below it. Adding up
@@ -1278,13 +1366,13 @@ Level RoomLayout::generate(float clearance, LevelRng& rng) const {
     add_walls(world, plan, grid, config_.height);
     add_slabs(world, plan, grid, config_.height, config_.slab_thickness);
     build_ramps(world, plan, grid);
-    std::vector<Torch> free_start_torches = add_torches(world, plan, grid, config_, chances_, rng);
+    add_torches(world, plan, grid, config_, chances_, rng);
     const PlacedDoors doors = add_doors(world, plan, grid, config_, rng);
     // Chests and then monsters come last, so they don't change the other random choices of a seed.
     const std::vector<PlacedChest> chests = add_chests(world, plan, grid, config_, chances_, rng);
-    const glm::vec3 start =
+    const glm::vec3 player_start =
         grid.tile_center(plan.start_x, plan.start_y, grid.floor_z.at(static_cast<std::size_t>(plan.start_layer)));
-    std::vector<MonsterSpawn> monsters = place_monsters(plan, grid, config_, doors, chests, start, rng);
+    std::vector<MonsterSpawn> monsters = place_monsters(plan, grid, config_, doors, chests, player_start, rng);
     std::string info = describe(plan, grid, config_.height, doors, world.door_look(), chests, monsters);
     world.set_exit({.floor_point = grid.tile_center(plan.exit_x, plan.exit_y,
                                                     grid.floor_z.at(static_cast<std::size_t>(plan.exit_layer)))});
@@ -1296,10 +1384,9 @@ Level RoomLayout::generate(float clearance, LevelRng& rng) const {
 
     return {.layout = LayoutKind::kRooms,
             .world = std::move(world),
-            .player_start = start,
+            .player_start = player_start,
             .player_yaw = static_cast<float>(plan.start_direction) * std::numbers::pi_v<float> / 2.0f,
             .info = std::move(info),
-            .free_start_torches = std::move(free_start_torches),
             .surfaces = std::move(surfaces),
             .monsters = std::move(monsters)};
 }

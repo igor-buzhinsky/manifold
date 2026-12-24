@@ -102,7 +102,7 @@ TEST(SavedGameTest, JsonHasTheLayoutOnlyIfItWasGiven) {
                                            .party = make_party(),
                                            .magic = {},
                                            .character_inventories = {{}, {}}});
-    EXPECT_NE(json.find("\"version\": 10"), std::string::npos) << json;
+    EXPECT_NE(json.find("\"version\": 11"), std::string::npos) << json;
     EXPECT_NE(json.find("\"seed\": 5"), std::string::npos) << json;
     EXPECT_NE(json.find(R"("portrait": {
         "key": "PORTRAITS_FEMALE",
@@ -146,7 +146,7 @@ std::string with_party(const std::string& fields) { return "{" + fields + ", " +
 
 TEST(SavedGameTest, ParsingIgnoresUnknownFields) {
     const SavedGame save =
-        parse_saved_game(with_party(R"("version": 10, "seed": 9, "level_number": 2, "time": 1, "note": "hello")"));
+        parse_saved_game(with_party(R"("version": 11, "seed": 9, "level_number": 2, "time": 1, "note": "hello")"));
     EXPECT_EQ(save, (SavedGame{.seed = 9,
                                .level_number = 2,
                                .layout = std::nullopt,
@@ -163,7 +163,7 @@ TEST(SavedGameTest, ParsingIgnoresUnknownFields) {
 
 TEST(SavedGameTest, ParsingReadsStacksOfItems) {
     nlohmann::json object =
-        nlohmann::json::parse(with_party(R"("version": 10, "seed": 9, "level_number": 2, "time": 1)"));
+        nlohmann::json::parse(with_party(R"("version": 11, "seed": 9, "level_number": 2, "time": 1)"));
     object["inventory"] = nlohmann::json::parse(R"([{"item": "A", "count": 1}, {"item": "B", "count": 3}])");
     EXPECT_EQ(parse_saved_game(object.dump()).inventory,
               (std::vector<SavedItemStack>{{.key = "A", .count = 1}, {.key = "B", .count = 3}}));
@@ -192,20 +192,21 @@ TEST(SavedGameTest, ParsingRejectsInvalidSaves) {
         R"("version": 7, "seed": 1, "level_number": 0, "time": 0)",
         R"("version": 8, "seed": 1, "level_number": 0, "time": 0)",
         R"("version": 9, "seed": 1, "level_number": 0, "time": 0)",
-        R"("version": 11, "seed": 1, "level_number": 0, "time": 0)",
-        R"("version": 10.5, "seed": 1, "level_number": 0, "time": 0)",
-        R"("version": 10, "level_number": 0, "time": 0)",
-        R"("version": 10, "seed": -1, "level_number": 0, "time": 0)",
-        R"("version": 10, "seed": 1.5, "level_number": 0, "time": 0)",
-        R"("version": 10, "seed": "1", "level_number": 0, "time": 0)",
-        R"("version": 10, "seed": 1, "level_number": -1, "time": 0)",
-        R"("version": 10, "seed": 1, "level_number": 3000000000, "time": 0)",
-        R"("version": 10, "seed": 1, "time": 0)",
-        R"("version": 10, "seed": 1, "level_number": 0)",
-        R"("version": 10, "seed": 1, "level_number": 0, "time": -1)",
-        R"("version": 10, "seed": 1, "level_number": 0, "time": "0")",
-        R"("version": 10, "seed": 1, "level_number": 0, "time": 0, "layout": "maze")",
-        R"("version": 10, "seed": 1, "level_number": 0, "time": 0, "layout": 1)",
+        R"("version": 10, "seed": 1, "level_number": 0, "time": 0)",
+        R"("version": 12, "seed": 1, "level_number": 0, "time": 0)",
+        R"("version": 11.5, "seed": 1, "level_number": 0, "time": 0)",
+        R"("version": 11, "level_number": 0, "time": 0)",
+        R"("version": 11, "seed": -1, "level_number": 0, "time": 0)",
+        R"("version": 11, "seed": 1.5, "level_number": 0, "time": 0)",
+        R"("version": 11, "seed": "1", "level_number": 0, "time": 0)",
+        R"("version": 11, "seed": 1, "level_number": -1, "time": 0)",
+        R"("version": 11, "seed": 1, "level_number": 3000000000, "time": 0)",
+        R"("version": 11, "seed": 1, "time": 0)",
+        R"("version": 11, "seed": 1, "level_number": 0)",
+        R"("version": 11, "seed": 1, "level_number": 0, "time": -1)",
+        R"("version": 11, "seed": 1, "level_number": 0, "time": "0")",
+        R"("version": 11, "seed": 1, "level_number": 0, "time": 0, "layout": "maze")",
+        R"("version": 11, "seed": 1, "level_number": 0, "time": 0, "layout": 1)",
     };
     for (const char* fields : invalid_fields) {
         EXPECT_THROW(parse_saved_game(with_party(fields)), std::runtime_error) << fields;
@@ -214,7 +215,7 @@ TEST(SavedGameTest, ParsingRejectsInvalidSaves) {
 
 TEST(SavedGameTest, ParsingRejectsInvalidParties) {
     const std::string fields =
-        R"({"version": 10, "seed": 1, "level_number": 0, "time": 0, "mana": 1, "max_mana": 1, "spells": [], )"
+        R"({"version": 11, "seed": 1, "level_number": 0, "time": 0, "mana": 1, "max_mana": 1, "spells": [], )"
         R"("known_spells": [], "inventory": [], "character_inventories": [[]])";
     EXPECT_THROW(parse_saved_game(fields + "}"), std::runtime_error);
     const std::array invalid_parties = {
@@ -315,7 +316,7 @@ TEST(SavedGameTest, JsonHasTheKnownSpellsByName) {
 }
 
 TEST(SavedGameTest, ParsingRejectsInvalidMagic) {
-    const std::string fields = R"({"version": 10, "seed": 1, "level_number": 0, "time": 0, )" + characters_json() +
+    const std::string fields = R"({"version": 11, "seed": 1, "level_number": 0, "time": 0, )" + characters_json() +
                                R"(, "inventory": [], "character_inventories": [[]])";
     // The known spells are read in the order of kAllSpells, whatever the order of the save.
     const SavedGame valid = parse_saved_game(fields + R"(, "mana": 0, "max_mana": 10, )"
@@ -587,7 +588,7 @@ TEST(SavedGameTest, ParsingRejectsInvalidProgress) {
         EXPECT_THROW(parse_saved_game(json), std::runtime_error) << field;
     }
     for (const char* progress : {R"("progress": 1)", R"("progress": [])", R"("progress": {})"}) {
-        EXPECT_THROW(parse_saved_game(with_party(std::string(R"("version": 10, "seed": 9, "level_number": 2, )"
+        EXPECT_THROW(parse_saved_game(with_party(std::string(R"("version": 11, "seed": 9, "level_number": 2, )"
                                                              R"("time": 1, )") +
                                                  progress)),
                      std::runtime_error)
@@ -640,7 +641,7 @@ TEST_F(SaveFileTest, WritingReplacesTheSaveWithoutLeavingATemporaryFile) {
 TEST_F(SaveFileTest, ReadingFailsForMissingOrBrokenFiles) {
     EXPECT_THROW(read_save_file(dir() / "missing.json"), std::runtime_error);
     const std::filesystem::path broken = dir() / "broken.json";
-    std::ofstream(broken) << R"({"version": 10, "seed": 1)";
+    std::ofstream(broken) << R"({"version": 11, "seed": 1)";
     EXPECT_THROW(read_save_file(broken), std::runtime_error);
 }
 

@@ -776,7 +776,8 @@ GameData load_game_data(const std::filesystem::path& data_dir) {
         for (const LayoutKind kind : {LayoutKind::kRooms, LayoutKind::kDebug}) {
             try {
                 // The level is left out; only whether it can be made counts.
-                static_cast<void>(generate_level(data.game.level, kind, data.game.player.radius, 1));
+                static_cast<void>(
+                    generate_level(data.game.level, kind, data.game.player.radius, 1, LevelStart::kBesideTorch));
             } catch (const std::exception& error) {
                 problems.push_back(
                     std::format("{}: the {} layout can't generate a level for a player of radius {:g} m: {}", layouts,

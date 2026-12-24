@@ -283,7 +283,7 @@ WorldBounds DebugLayoutConfig::bounds() const {
             .height = (5.0f * obstacle_height) + (4.0f * ceiling_thickness)};
 }
 
-Level DebugLayout::generate(float clearance, LevelRng& rng) const {
+Level DebugLayout::generate(float clearance, LevelRng& rng, LevelStart /*start*/) const {
     const WorldBounds bounds = config_.bounds();
     const glm::vec3 start{(bounds.x_min + bounds.x_max) / 2.0f, (bounds.y_min + bounds.y_max) / 2.0f, 0.0f};
     const Circle keep_clear{.center = {start.x, start.y}, .radius = clearance};

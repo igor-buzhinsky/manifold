@@ -67,10 +67,7 @@ std::uint64_t next_level_seed(std::uint64_t seed);
 /// \param layout      The layout to use. If not given, a random one is chosen.
 /// \param clearance   Radius around the player start that must stay free of obstacles, in metres.
 /// \param seed        Seed for all random choices. The same seed gives the same level.
-/// \param start_torch Whether to add a torch on the wall nearest to the player start: the one of
-///                    Level::free_start_torches whose mount is nearest to the start, also if the room has torches
-///                    already. Among equally near ones, it is chosen from its own random numbers. Nothing is added if
-///                    there are none, e.g. for the debug layout. The rest of the level is the same either way.
+/// \param start       How to choose where the player starts. The debug layout ignores it.
 ///
 /// The assets of the level are chosen last, each kind from its own random numbers, among the files of their keys in
 /// `config.assets`, see choose_asset(), so the rest of the level doesn't depend on them: the sounds of the doors, of
@@ -79,6 +76,6 @@ std::uint64_t next_level_seed(std::uint64_t seed);
 /// \throws std::invalid_argument if `layout` is not given and the layout probabilities are invalid.
 /// \throws std::runtime_error if the level can't be generated.
 Level generate_level(const LevelConfig& config, std::optional<LayoutKind> layout, float clearance, std::uint64_t seed,
-                     bool start_torch = false);
+                     LevelStart start = LevelStart::kRandom);
 
 }  // namespace manifold

@@ -141,6 +141,9 @@ struct LayeredPlan {
     /// Direction the player faces at the start, in quarter turns counter-clockwise from +x: 0 is +x, 1 is +y,
     /// 2 is -x and 3 is -y.
     int start_direction = 0;
+    /// Direction from the start tile to the wall beside it that has the start torch, like `start_direction`, or
+    /// nothing if there is no start torch. The torch hangs on that wall one tile ahead of the start.
+    std::optional<int> start_torch_side;
     int exit_layer = 0;  ///< Index in `layers` of the layer with the level exit.
     int exit_x = 0;      ///< Tile of the level exit along x.
     int exit_y = 0;      ///< Tile of the level exit along y.
@@ -185,6 +188,12 @@ RoomPlan plan_rooms(const RoomLayoutConfig& config, LevelRng& rng);
 /// +y, -x or -y at random, but not a tile right next to the start that is a wall or part of a hole in its
 /// floor or ceiling, unless all four neighbors are such tiles.
 ///
+/// With LevelStart::kBesideTorch, the player starts in a room without ramps and without holes in its floor, right
+/// beside a wall and facing along it, with a start torch on the wall one tile ahead, see
+/// LayeredPlan::start_torch_side. So the tile ahead must be floor of the same room and not below a hole, and both it
+/// and the start tile must have a wall, not an opening, on that side. All tiles where this is possible have the same
+/// chance, and so have all ways to face along a wall from the chosen tile. The room may have a hole in its ceiling.
+///
 /// The level exit is in the center of a random floor tile of another layer than the start. The tile is not part
 /// of a hole in its floor or ceiling, and doesn't share a side with an opening, so the exit doesn't block a way
 /// between rooms. All such tiles have the same chance. With only one layer, the exit is on the start layer, but
@@ -194,7 +203,7 @@ RoomPlan plan_rooms(const RoomLayoutConfig& config, LevelRng& rng);
 ///         or min_ramps > min_holes.
 /// \throws std::runtime_error if the grid is too small for a room, or the holes, the player start or the exit don't
 ///         fit after `config.max_plan_attempts` attempts.
-LayeredPlan plan_layers(const RoomLayoutConfig& config, LevelRng& rng);
+LayeredPlan plan_layers(const RoomLayoutConfig& config, LevelRng& rng, LevelStart start = LevelStart::kRandom);
 
 /// Draws the plan as text: each layer from the bottom up, one character per tile, with +y up and +x right.
 ///
@@ -236,16 +245,15 @@ std::vector<TileRect> cover_with_rectangles(int width, int height, const std::fu
 /// Ramps are wedges under their holes.
 /// Torches hang in the middle of wall tile sides that face the floor of a room, but not where a ramp runs
 /// along the wall. Each such side gets a torch with the same chance, chosen for the level uniformly from
-/// [`min_torch_chance`, `max_torch_chance`]. All torches of a level have the same flame, see
-/// choose_torch_flame().
-/// Each opening gets a door with the same chance, chosen for the level uniformly from [`min_door_chance`,
-/// `max_door_chance`]. A door fills its opening, with the wall running across the way between the rooms, see Door.
-/// Each room at least 2 tiles wide and deep, except the one where the player starts, gets a small chest with the
-/// chance `chest_chance`. The chest stands in the middle of a side of one of the room's tiles that has a wall behind
-/// it, facing into the room, see Chest::at_wall(). All such sides have the same chance, so corner tiles, with two of
-/// them, are chosen twice as often. Its tile is not part of a hole in its floor or ceiling (where a ramp may be),
-/// doesn't share a side with an opening, and is not the tile of the exit. A room without such a tile gets no chest.
-/// Each chest is golden or wooden, see choose_chest_look().
+/// [`min_torch_chance`, `max_torch_chance`]. The side of the start torch, see plan_layers(), always gets one. All
+/// torches of a level have the same flame, see choose_torch_flame(). Each opening gets a door with the same chance,
+/// chosen for the level uniformly from [`min_door_chance`, `max_door_chance`]. A door fills its opening, with the wall
+/// running across the way between the rooms, see Door. Each room at least 2 tiles wide and deep, except the one where
+/// the player starts, gets a small chest with the chance `chest_chance`. The chest stands in the middle of a side of
+/// one of the room's tiles that has a wall behind it, facing into the room, see Chest::at_wall(). All such sides have
+/// the same chance, so corner tiles, with two of them, are chosen twice as often. Its tile is not part of a hole in its
+/// floor or ceiling (where a ramp may be), doesn't share a side with an opening, and is not the tile of the exit. A
+/// room without such a tile gets no chest. Each chest is golden or wooden, see choose_chest_look().
 ///
 /// Up to `monster_count` monsters stand in the centers of tiles of rooms other than the one where the player starts,
 /// at least `monster_min_start_distance` from the start, one per tile, on tiles that are not part of a hole in their
@@ -261,10 +269,10 @@ std::vector<TileRect> cover_with_rectangles(int width, int height, const std::fu
 /// a group are of one type, chosen at random by `monster_type_weights`. If not all monsters fit, the level has fewer
 /// and a warning is logged.
 ///
-/// The player starts in the center of a random tile, facing a random direction, and the exit is in the center of a
-/// random tile of another layer, see plan_layers(). The level info tells how tiles map to world coordinates, where the
-/// player starts and where the exit is, how many openings have doors, where the chests are, how many monsters there
-/// are, of each type too, and draws the plan, see draw_plan().
+/// The player starts in the center of a random tile, facing a random direction or along a wall, and the exit is in the
+/// center of a random tile of another layer, see plan_layers(). The level info tells how tiles map to world
+/// coordinates, where the player starts and where the exit is, how many openings have doors, where the chests are, how
+/// many monsters there are, of each type too, and draws the plan, see draw_plan().
 class RoomLayout final : public LevelLayout {
 public:
     /// A layout with the settings `config`, whose torches and chests are chosen with `chances`.
@@ -278,7 +286,7 @@ public:
     ///         max_torch_chance, or min_door_chance > max_door_chance, or monster_group_min < 1, or monster_group_min
     ///         > monster_group_max, or a monster weight is not above 0 and finite, or a weight of a type of monsters is
     ///         negative or not finite, or none is above 0.
-    Level generate(float clearance, LevelRng& rng) const override;
+    Level generate(float clearance, LevelRng& rng, LevelStart start) const override;
 
 private:
     RoomLayoutConfig config_;

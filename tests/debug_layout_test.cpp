@@ -35,7 +35,7 @@ DebugLayoutConfig make_config() { return {.y_min = -15.0f, .y_max = 15.0f}; }
 
 Level generate(const DebugLayoutConfig& config, std::uint64_t seed, float clearance = kClearance) {
     LevelRng rng(seed);
-    return DebugLayout(config).generate(clearance, rng);
+    return DebugLayout(config).generate(clearance, rng, LevelStart::kRandom);
 }
 
 /// Splits the blocks of a level into obstacles on the floor and ceiling blocks above them.
