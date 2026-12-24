@@ -1368,6 +1368,19 @@ TEST(GameTest, ATiredPartyRunsOnButCannotJump) {
     EXPECT_EQ(game.messages().size(), 1U);
 }
 
+TEST(GameTest, TryingToRunAndToJumpInTurnsShowsEachMessageOnce) {
+    Game game(make_config(), 1, LayoutKind::kDebug);
+    set_all_stamina(game, 5.0f);
+    for (int i = 0; i < 3; ++i) {
+        game.update(kRunForward, 0.01f);
+        game.update({.rise = 1.0f}, 0.01f);
+        game.update({}, 0.01f);
+    }
+    ASSERT_EQ(game.messages().size(), 2U);
+    EXPECT_TRUE(game.messages()[0].text.starts_with("Too tired to run"));
+    EXPECT_TRUE(game.messages()[1].text.starts_with("Too tired to jump"));
+}
+
 TEST(GameTest, ARunGoesOnAfterAJumpThatLeavesTooLittleToStart) {
     Game game(make_config(), 1, LayoutKind::kDebug);
     run(game, kRunForward, 0.1f);

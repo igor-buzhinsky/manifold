@@ -686,7 +686,8 @@ Done:
   of each portrait shows it, as do the party screen and `party`. Saves keep it (format version 12), which refuses older
   saves.
 - **Messages to the player** in the top-left corner, each for 10 seconds of game time (`MessageQueue`,
-  `add_message_hud()`), so far only why the party can't run or jump. The same message again renews the one on top.
+  `add_message_hud()`), so far only why the party can't run or jump. The newest is at the bottom, and the same message
+  again moves there with its full time.
 - **More realistic speeds**: walking at 2 m/s instead of 2.5 m/s, as fast as skeletons, and running at 4 m/s instead of
   4.5 m/s. Since the swimming speed stays 1.2 m/s, deep water slows monsters down to 60% of their speed, not 48%.
 

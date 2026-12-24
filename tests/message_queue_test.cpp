@@ -22,9 +22,9 @@ TEST(MessageQueueTest, MessagesEndAfterTheirDuration) {
     queue.advance(4.0f);
     queue.add("b");
     ASSERT_EQ(queue.messages().size(), 2U);
-    // The newest on top.
-    EXPECT_EQ(queue.messages()[0], (Message{.text = "b", .remaining = MessageQueue::kDuration}));
-    EXPECT_EQ(queue.messages()[1], (Message{.text = "a", .remaining = MessageQueue::kDuration - 4.0f}));
+    // The newest at the bottom.
+    EXPECT_EQ(queue.messages()[0], (Message{.text = "a", .remaining = MessageQueue::kDuration - 4.0f}));
+    EXPECT_EQ(queue.messages()[1], (Message{.text = "b", .remaining = MessageQueue::kDuration}));
     queue.advance(6.0f);
     ASSERT_EQ(queue.messages().size(), 1U);
     EXPECT_EQ(queue.messages()[0].text, "b");
@@ -32,17 +32,21 @@ TEST(MessageQueueTest, MessagesEndAfterTheirDuration) {
     EXPECT_TRUE(queue.messages().empty());
 }
 
-TEST(MessageQueueTest, TheMessageOnTopIsRenewedRatherThanAddedAgain) {
+TEST(MessageQueueTest, AMessageAddedAgainMovesToTheBottomWithItsFullTime) {
     MessageQueue queue;
     queue.add("a");
-    queue.advance(9.0f);
-    queue.add("a");
-    ASSERT_EQ(queue.messages().size(), 1U);
-    EXPECT_FLOAT_EQ(queue.messages()[0].remaining, MessageQueue::kDuration);
-    // Below another, it isn't on top, so it is added.
+    queue.advance(5.0f);
     queue.add("b");
+    queue.advance(4.0f);
     queue.add("a");
-    EXPECT_EQ(queue.messages().size(), 3U);
+    ASSERT_EQ(queue.messages().size(), 2U);
+    EXPECT_EQ(queue.messages()[0], (Message{.text = "b", .remaining = MessageQueue::kDuration - 4.0f}));
+    EXPECT_EQ(queue.messages()[1], (Message{.text = "a", .remaining = MessageQueue::kDuration}));
+    // Also one that is at the bottom already, and with the text of the queue itself.
+    queue.advance(1.0f);
+    queue.add(queue.messages()[1].text);
+    ASSERT_EQ(queue.messages().size(), 2U);
+    EXPECT_EQ(queue.messages()[1], (Message{.text = "a", .remaining = MessageQueue::kDuration}));
     queue.clear();
     EXPECT_TRUE(queue.messages().empty());
 }
