@@ -54,8 +54,8 @@ void parse_spells(std::string_view json, std::string_view source, MagicConfig& m
 /// `min_holes` and `max_holes`), that `min_ramps` isn't above `min_holes`, that the largest room fits into the grid
 /// with its walls, that the debug level isn't empty, and that not all probabilities are 0. Counts and attempts have
 /// upper limits (1000 and 1000000), and the debug level must lie within 10 km of the origin and get at most 1000
-/// torches, so that a typo can't take all memory or time. load_game_data() also generates a level of each layout,
-/// which finds most of the rest.
+/// torches, so that a typo can't take all memory or time. load_game_data() also generates a level of each layout, which
+/// finds most of the rest.
 ///
 /// \throws GameDataError if a field is missing, unknown or wrong. Then `level` may be partly changed.
 void parse_level_layouts(std::string_view json, std::string_view source, LevelConfig& level);
@@ -68,8 +68,8 @@ void parse_level_layouts(std::string_view json, std::string_view source, LevelCo
 ///   MagicConfig, `attributes` with `base`, `random_points` and `max_initial` (integers from 0 to 1000), see
 ///   AttributeConfig, and `names` with `max_length` and the arrays `male`, `female`, `other` and `surnames`, see
 ///   NameConfig, whose names are printable ASCII, without spaces at their ends or two in a row;
-/// - `stamina`: `regeneration`, `run_cost`, `swim_cost`, `float_cost` and `underwater_cost` (per second) and
-///   `min_to_start_running`, see StaminaConfig;
+/// - `stamina`: `regeneration`, `run_cost`, `swim_cost`, `float_cost` and `underwater_cost` (per second),
+///   `jump_cost`, `min_to_start_running` and `min_to_jump`, see StaminaConfig;
 /// - `level_objects`: `torch_flames`, an object with the weights `orange`, `blue` and `green`, and
 ///   `golden_chest_chance`, see LevelObjectChances, and `wooden_chest` and `golden_chest`, each an object with the
 ///   fields of ContainerLoot, see ChestLoot;
@@ -82,13 +82,13 @@ void parse_level_layouts(std::string_view json, std::string_view source, LevelCo
 ///   `radius`, `strength`, `bias`, `samples` (1 to 64) and `divisor` (1 to 8), see AmbientOcclusionSettings.
 ///
 /// Besides the type and range of each field, it checks that the walk isn't faster than the run, that rested
-/// characters can start to run, that the smallest of a range of the loot isn't above its largest, that each size of
-/// bags is larger and for heavier items than the one before, from a weight of 0, that a drop puts its pile closer to
-/// the player than the player's radius and may be as deep as that and the radius together, that not all torch flames
-/// have a weight of 0, that there are surnames and given names for each gender, that the attributes' `base` isn't above
-/// their `max_initial`, and that they have room for all random points. A party has at most 6 characters, which the HUD
-/// has room for, the ranges of lights are at least 0.1 m, and the draws of loot at most 1000. A loot whose largest
-/// total is below its dearest item only gets a warning, see check_container_loot().
+/// characters can start to run and can jump, that the smallest of a range of the loot isn't above its largest, that
+/// each size of bags is larger and for heavier items than the one before, from a weight of 0, that a drop puts its pile
+/// closer to the player than the player's radius and may be as deep as that and the radius together, that not all torch
+/// flames have a weight of 0, that there are surnames and given names for each gender, that the attributes' `base`
+/// isn't above their `max_initial`, and that they have room for all random points. A party has at most 6 characters,
+/// which the HUD has room for, the ranges of lights are at least 0.1 m, and the draws of loot at most 1000. A loot
+/// whose largest total is below its dearest item only gets a warning, see check_container_loot().
 ///
 /// \throws GameDataError if a field is missing, unknown or wrong. Then `game` and `lights` may be partly changed.
 void parse_constants(std::string_view json, std::string_view source, GameConfig& game, LightSettings& lights);

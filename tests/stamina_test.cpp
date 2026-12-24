@@ -45,6 +45,13 @@ TEST(StaminaTest, StaysBetweenZeroAndTheMaximum) {
     EXPECT_FLOAT_EQ(party[1].stamina, 100.0f);
 }
 
+TEST(StaminaTest, SpendingTakesTheAmountAtOnceDownToZero) {
+    std::vector<Character> party{with_stamina(50.0f), with_stamina(1.5f)};
+    spend_stamina(party, 2.0f);
+    EXPECT_FLOAT_EQ(party[0].stamina, 48.0f);
+    EXPECT_FLOAT_EQ(party[1].stamina, 0.0f);
+}
+
 TEST(StaminaTest, LowestStaminaIsThatOfTheLiving) {
     EXPECT_FLOAT_EQ(lowest_stamina(std::vector<Character>{with_stamina(30.0f), with_stamina(20.0f)}), 20.0f);
     EXPECT_FLOAT_EQ(lowest_stamina(std::vector<Character>{with_stamina(30.0f), with_stamina(0.0f, 0)}), 30.0f);

@@ -263,7 +263,6 @@ void Game::teleport(const glm::vec3& position, std::optional<float> yaw, std::op
     player_.set_vertical_speed(0.0f);
     player_.set_horizontal_velocity(glm::vec2(0.0f));
     player_.set_on_ground(false);
-    ran_on_ground_ = false;  // The momentum of a running jump is gone.
     climbing_ = false;
     footsteps_ = 0;
     surfacings_ = 0;
@@ -882,7 +881,6 @@ std::vector<Obstacle> Game::door_blockers() const {
 
 void Game::stop_running() {
     running_ = false;
-    ran_on_ground_ = false;
     run_refused_ = false;
 }
 
@@ -903,6 +901,19 @@ bool Game::decide_run(const PlayerInput& input, float run_extra, bool on_monster
     }
     run_refused_ = !running_;
     return running_;
+}
+
+bool Game::start_jump() {
+    if (god_mode_) {
+        return true;
+    }
+    if (lowest_stamina(party_) < stamina_config_.min_to_jump) {
+        messages_.add(std::format("Too tired to jump: each living character needs at least {:g} stamina",
+                                  stamina_config_.min_to_jump));
+        return false;
+    }
+    spend_stamina(party_, stamina_config_.jump_cost);
+    return true;
 }
 
 Exertion Game::move_player(const PlayerInput& input, float dt, std::span<const Obstacle> doors) {
@@ -954,7 +965,7 @@ Exertion Game::move_player(const PlayerInput& input, float dt, std::span<const O
     const bool footing = was_on_ground && !on_monster;
 
     float start_speed = player_.vertical_speed();
-    if (rise_pressed && footing) {
+    if (rise_pressed && footing && start_jump()) {
         // The extra half step of gravity makes up for the position lagging behind the speed in the update
         // below, so the peak is the same at any frame rate.
         start_speed = jump_speed_ + (level_.gravity * dt / 2.0f);
@@ -995,10 +1006,7 @@ Exertion Game::move_player(const PlayerInput& input, float dt, std::span<const O
     count_footsteps(glm::length(glm::vec2(player_.position() - start)), landing_speed,
                     running ? kRunStepLength : kWalkStepLength);
     land(landing_speed);
-    if (was_on_ground) {
-        ran_on_ground_ = running;
-    }
-    return run_exertion(ran_on_ground_);
+    return run_exertion(running);
 }
 
 bool Game::meet_monsters(glm::vec3& keys, float dt, std::span<const Obstacle> doors,

@@ -679,13 +679,14 @@ Done:
   gives another first level.
 - **Stamina** of each character (see [DECISIONS.md](DECISIONS.md); `src/party/stamina.hpp`), 100 at the start, which
   comes back at 1 per second. Running costs 2 per second on top of that, swimming 1 and floating without moving 0.5 (the
-  `stamina` group of `data/constants.json`), but nothing in god mode. Under water without Waterbreathing, holding the
-  breath costs 1 more, and drowning takes as much stamina as hit points on top. When a living character has none left,
-  running stops, and it can't start while one has less than 10. All characters lose the same so far, but the `stamina`
-  cheat sets that of one. A green bar below the hit points of each portrait shows it, as do the party screen and
-  `party`. Saves keep it (format version 12), which refuses older saves.
+  `stamina` group of `data/constants.json`), but nothing in god mode. A jump takes 2 at once. Under water without
+  Waterbreathing, holding the breath costs 1 more, and drowning takes as much stamina as hit points on top. When a
+  living character has none left, running stops, and it can't start while one has less than 10, nor can the party jump
+  then. All characters lose the same so far, but the `stamina` cheat sets that of one. A green bar below the hit points
+  of each portrait shows it, as do the party screen and `party`. Saves keep it (format version 12), which refuses older
+  saves.
 - **Messages to the player** in the top-left corner, each for 10 seconds of game time (`MessageQueue`,
-  `add_message_hud()`), so far only why the party can't run. The same message again renews the one on top.
+  `add_message_hud()`), so far only why the party can't run or jump. The same message again renews the one on top.
 - **More realistic speeds**: walking at 2 m/s instead of 2.5 m/s, as fast as skeletons, and running at 4 m/s instead of
   4.5 m/s. Since the swimming speed stays 1.2 m/s, deep water slows monsters down to 60% of their speed, not 48%.
 

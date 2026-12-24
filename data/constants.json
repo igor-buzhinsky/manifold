@@ -61,7 +61,9 @@
     "swim_cost": 1,
     "float_cost": 0.5,
     "underwater_cost": 1,
-    "min_to_start_running": 10
+    "jump_cost": 2,
+    "min_to_start_running": 10,
+    "min_to_jump": 10
   },
   "fall_damage": {
     "safe_speed": 8.5,

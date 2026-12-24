@@ -79,7 +79,7 @@ std::vector<DetailLine> condition_lines(const Character& character) {
     };
     const std::array<Row, 2> rows{{
         {.label = "HP:", .value = std::to_string(character.hp), .max = std::to_string(character.max_hp)},
-        // Rounded down, as mana is, so that it doesn't show enough to run when it isn't.
+        // Rounded down, as mana is, so that it doesn't show enough to run or jump when it isn't.
         {.label = "Stamina:",
          .value = format_spell_amount(std::floor(character.stamina)),
          .max = format_spell_amount(std::floor(character.max_stamina))},

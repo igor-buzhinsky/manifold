@@ -39,6 +39,12 @@ void advance_stamina(std::span<Character> party, const StaminaConfig& config, Ex
     }
 }
 
+void spend_stamina(std::span<Character> party, float amount) {
+    for (Character& character : party) {
+        character.stamina = std::max(character.stamina - amount, 0.0f);
+    }
+}
+
 float lowest_stamina(std::span<const Character> party) {
     float lowest = std::numeric_limits<float>::infinity();
     for (const Character& character : party) {
