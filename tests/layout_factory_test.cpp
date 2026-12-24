@@ -1,6 +1,5 @@
 #include "level/layout_factory.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -21,7 +20,6 @@
 #include "util/asset_mapping.hpp"
 #include "world/chest.hpp"
 #include "world/door.hpp"
-#include "world/torch.hpp"
 
 namespace manifold {
 namespace {
@@ -32,7 +30,7 @@ TEST(LayoutFactoryTest, MakesLayoutsOfRequestedKind) {
         const std::unique_ptr<LevelLayout> layout = make_layout(kind, config);
         ASSERT_NE(layout, nullptr);
         LevelRng rng(1);
-        EXPECT_EQ(layout->generate(0.3f, rng).layout, kind);
+        EXPECT_EQ(layout->generate(0.3f, rng, LevelStart::kRandom).layout, kind);
     }
 }
 
@@ -106,40 +104,16 @@ TEST(LayoutFactoryTest, GenerateLevelUsesGivenLayoutOrRandomOne) {
     EXPECT_EQ(generate_level(config, std::nullopt, 0.3f, 5).info, generate_level(config, std::nullopt, 0.3f, 5).info);
 }
 
-TEST(LayoutFactoryTest, StartTorchIsAddedOnTheNearestFreeWallOnlyIfAsked) {
-    const LevelConfig config;
-    for (std::uint64_t seed = 1; seed <= 5; ++seed) {
-        const Level plain = generate_level(config, LayoutKind::kRooms, 0.3f, seed);
-        ASSERT_FALSE(plain.free_start_torches.empty()) << "seed " << seed;
-        const Level lit = generate_level(config, LayoutKind::kRooms, 0.3f, seed, true);
-        // One more torch, also if the start room has some, the last one.
-        ASSERT_EQ(lit.world.torches().size(), plain.world.torches().size() + 1) << "seed " << seed;
-        const Torch& added = lit.world.torches().back();
-        EXPECT_EQ(lit.free_start_torches.size(), plain.free_start_torches.size() - 1) << "seed " << seed;
-        // No free place is nearer to the start.
-        const float distance = glm::distance(added.mount, lit.player_start);
-        for (const Torch& torch : plain.free_start_torches) {
-            EXPECT_GE(glm::distance(torch.mount, plain.player_start), distance - 1e-3f) << "seed " << seed;
-        }
-        EXPECT_TRUE(std::ranges::any_of(
-            plain.free_start_torches,
-            [&](const Torch& torch) { return torch.mount == added.mount && torch.yaw == added.yaw; }))
-            << "seed " << seed;
-        // The rest of the level stays the same, and the choice depends only on the seed.
-        EXPECT_EQ(lit.info, plain.info);
-        EXPECT_EQ(lit.world.doors().size(), plain.world.doors().size());
-        EXPECT_EQ(generate_level(config, LayoutKind::kRooms, 0.3f, seed, true).world.torches().back().mount,
-                  added.mount);
-    }
-
-    // Without a free place, nothing is added, and the debug layout has no rooms.
-    LevelConfig all = config;
-    all.rooms.min_torch_chance = 1.0f;
-    all.rooms.max_torch_chance = 1.0f;
-    EXPECT_EQ(generate_level(all, LayoutKind::kRooms, 0.3f, 4, true).world.torches().size(),
-              generate_level(all, LayoutKind::kRooms, 0.3f, 4).world.torches().size());
-    EXPECT_EQ(generate_level(config, LayoutKind::kDebug, 0.3f, 4, true).world.torches().size(),
-              generate_level(config, LayoutKind::kDebug, 0.3f, 4).world.torches().size());
+TEST(LayoutFactoryTest, TheStartBesideATorchIsPassedToTheRoomsAndIgnoredByTheDebugLayout) {
+    LevelConfig config;
+    config.rooms.min_torch_chance = 0.0f;
+    config.rooms.max_torch_chance = 0.0f;
+    const auto torches = [&](LayoutKind layout, LevelStart start) {
+        return generate_level(config, layout, 0.3f, 4, start).world.torches().size();
+    };
+    EXPECT_EQ(torches(LayoutKind::kRooms, LevelStart::kRandom), 0U);
+    EXPECT_EQ(torches(LayoutKind::kRooms, LevelStart::kBesideTorch), 1U);
+    EXPECT_EQ(torches(LayoutKind::kDebug, LevelStart::kBesideTorch), torches(LayoutKind::kDebug, LevelStart::kRandom));
 }
 
 /// Asset counts with a few files for each key, and no metal textures.

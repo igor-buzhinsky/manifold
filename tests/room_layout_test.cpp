@@ -199,9 +199,10 @@ TEST(RoomPlanTest, ThrowsWhenGridIsTooSmall) {
     EXPECT_THROW(make_plan(1, config), std::runtime_error);
 }
 
-LayeredPlan make_layered_plan(std::uint64_t seed, const RoomLayoutConfig& config = make_config()) {
+LayeredPlan make_layered_plan(std::uint64_t seed, const RoomLayoutConfig& config = make_config(),
+                              LevelStart start = LevelStart::kRandom) {
     LevelRng rng(seed);
-    return plan_layers(config, rng);
+    return plan_layers(config, rng, start);
 }
 
 /// Calls `visit(x, y)` for every tile of a hole.
@@ -432,6 +433,38 @@ TEST(LayeredPlanTest, ExitIsOnFloorTileOfAnotherLayerAwayFromHolesAndOpenings) {
     EXPECT_GT(exit_layers.size(), 1U);
 }
 
+TEST(LayeredPlanTest, StartBesideATorchFacesAlongAWallInARoomWithoutRampsAndFloorHoles) {
+    constexpr std::array<std::pair<int, int>, 4> kSteps{{{1, 0}, {0, 1}, {-1, 0}, {0, -1}}};
+    std::set<std::pair<int, int>> poses;
+    for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
+        EXPECT_FALSE(make_layered_plan(seed).start_torch_side) << "seed " << seed;
+        const LayeredPlan plan = make_layered_plan(seed, make_config(), LevelStart::kBesideTorch);
+        const RoomPlan& layer = plan.layers.at(static_cast<std::size_t>(plan.start_layer));
+        const int room = layer.room_at(plan.start_x, plan.start_y);
+        ASSERT_GE(room, 0) << "seed " << seed;
+        ASSERT_TRUE(plan.start_torch_side) << "seed " << seed;
+        poses.emplace(plan.start_direction, *plan.start_torch_side);
+        const auto [ahead_x, ahead_y] = kSteps.at(static_cast<std::size_t>(plan.start_direction));
+        const auto [side_x, side_y] = kSteps.at(static_cast<std::size_t>(*plan.start_torch_side));
+        EXPECT_EQ((ahead_x * side_x) + (ahead_y * side_y), 0) << "seed " << seed;
+        EXPECT_EQ(layer.room_at(plan.start_x + ahead_x, plan.start_y + ahead_y), room) << "seed " << seed;
+        for (const int step : {0, 1}) {
+            const int x = plan.start_x + (step * ahead_x);
+            const int y = plan.start_y + (step * ahead_y);
+            EXPECT_FALSE(plan.is_hole(plan.start_layer, x, y)) << "seed " << seed;
+            EXPECT_EQ(layer.tile(x + side_x, y + side_y), Tile::kWall) << "seed " << seed;
+        }
+        for (const Hole& hole : plan.holes) {
+            for_each_hole_tile(hole, [&](int x, int y) {
+                const bool in_floor = hole.layer == plan.start_layer - 1;
+                const bool ramp = hole.layer == plan.start_layer && hole.ramp != RampRise::kNone;
+                EXPECT_FALSE((in_floor || ramp) && layer.room_at(x, y) == room) << "seed " << seed;
+            });
+        }
+    }
+    EXPECT_EQ(poses.size(), 8U);  // Each direction, with the wall on either side.
+}
+
 TEST(LayeredPlanTest, ExitOfSingleLayerIsNotOnStart) {
     RoomLayoutConfig config = make_config();
     config.layer_count = 1;
@@ -545,9 +578,10 @@ TEST(LayeredPlanTest, DrawingShowsAllLayersWithStartExitAndHoles) {
     }
 }
 
-Level generate(std::uint64_t seed, const RoomLayoutConfig& config = make_config()) {
+Level generate(std::uint64_t seed, const RoomLayoutConfig& config = make_config(),
+               LevelStart start = LevelStart::kRandom) {
     LevelRng rng(seed);
-    return RoomLayout(config).generate(0.6f, rng);
+    return RoomLayout(config).generate(0.6f, rng, start);
 }
 
 /// Index of tile (x, y) in a grid `width` tiles wide, row by row.
@@ -881,59 +915,39 @@ TEST(RoomLayoutTest, TorchesHangOnWallsFacingRooms) {
     }
 }
 
-TEST(RoomLayoutTest, FreeStartTorchesAreTheStartRoomsWallSidesWithoutATorch) {
+TEST(RoomLayoutTest, StartTorchHangsBesideTheStartInViewWhateverTheChances) {
     RoomLayoutConfig none = make_config();
     none.min_torch_chance = 0.0f;
     none.max_torch_chance = 0.0f;
     RoomLayoutConfig all = make_config();
     all.min_torch_chance = 1.0f;
     all.max_torch_chance = 1.0f;
+    const float tile = make_config().tile_size;
     for (std::uint64_t seed = 0; seed < kSeeds; ++seed) {
-        // The level is generated from the plan made first from the same seed.
-        LevelRng rng(seed);
-        const LayeredPlan plan = plan_layers(make_config(), rng);
-        const RoomPlan& layer = plan.layers.at(static_cast<std::size_t>(plan.start_layer));
-        const int start_room = layer.room_at(plan.start_x, plan.start_y);
-        const float tile = make_config().tile_size;
-        const glm::vec2 grid_min =
-            -glm::vec2(static_cast<float>(plan.layers[0].width), static_cast<float>(plan.layers[0].height)) * tile /
-            2.0f;
-        const Level level = generate(seed);
-        // Whether a torch hangs on the start layer, facing a tile of the start room.
-        const auto faces_start_room = [&](const Torch& torch) {
-            const glm::vec2 front = (glm::vec2(torch.mount + (torch.outward() * (tile / 2.0f))) - grid_min) / tile;
-            return std::abs(torch.mount.z - level.player_start.z - make_config().torch_height) < 1e-3f &&
-                   layer.room_at(static_cast<int>(std::floor(front.x)), static_cast<int>(std::floor(front.y))) ==
-                       start_room;
-        };
-        const auto same = [](const Torch& torch) {
-            return [&torch](const Torch& other) { return other.mount == torch.mount && other.yaw == torch.yaw; };
-        };
-        // Without torches, every wall side of the start room is free: on a wall, with the torch in the open.
-        const Level bare = generate(seed, none);
-        ASSERT_TRUE(bare.world.torches().empty());
-        ASSERT_FALSE(bare.free_start_torches.empty()) << "seed " << seed;
-        for (const Torch& torch : bare.free_start_torches) {
-            EXPECT_TRUE(faces_start_room(torch)) << "seed " << seed;
-            EXPECT_TRUE(inside_obstacle(bare.world, torch.mount - (0.1f * torch.outward()))) << "seed " << seed;
-            EXPECT_FALSE(inside_obstacle(bare.world, torch.tip())) << "seed " << seed;
-        }
-        // With a torch on every wall side, none is free, and those of the bare level are among them.
-        const Level lit = generate(seed, all);
-        EXPECT_TRUE(lit.free_start_torches.empty()) << "seed " << seed;
-        for (const Torch& torch : bare.free_start_torches) {
-            EXPECT_TRUE(std::ranges::any_of(lit.world.torches(), same(torch))) << "seed " << seed;
-        }
-        // With the usual chances, the free ones and the torches of the start room together are those of the bare
-        // level.
-        const auto in_start_room = std::ranges::count_if(level.world.torches(), faces_start_room);
-        EXPECT_EQ(level.free_start_torches.size() + static_cast<std::size_t>(in_start_room),
-                  bare.free_start_torches.size())
+        // Without other torches, the start torch is the only one.
+        const Level level = generate(seed, none, LevelStart::kBesideTorch);
+        ASSERT_EQ(level.world.torches().size(), 1U) << "seed " << seed;
+        const Torch& torch = level.world.torches().front();
+        EXPECT_TRUE(inside_obstacle(level.world, torch.mount - (0.1f * torch.outward()))) << "seed " << seed;
+        EXPECT_FALSE(inside_obstacle(level.world, torch.tip())) << "seed " << seed;
+        // It hangs one tile ahead, on the wall at half a tile to the left or to the right, and faces across the view.
+        const glm::vec3 forward{std::cos(level.player_yaw), std::sin(level.player_yaw), 0.0f};
+        const glm::vec3 to_torch = torch.mount - level.player_start;
+        EXPECT_NEAR(glm::dot(to_torch, forward), tile, 1e-3f) << "seed " << seed;
+        EXPECT_NEAR(glm::dot(to_torch, torch.outward()), -tile / 2.0f, 1e-3f) << "seed " << seed;
+        EXPECT_NEAR(glm::dot(torch.outward(), forward), 0.0f, 1e-3f) << "seed " << seed;
+        EXPECT_NEAR(to_torch.z, make_config().torch_height, 1e-3f) << "seed " << seed;
+
+        // It is not hung twice where a torch hangs anyway.
+        const Level lit = generate(seed, all, LevelStart::kBesideTorch);
+        EXPECT_EQ(std::ranges::count_if(lit.world.torches(),
+                                        [&](const Torch& other) {
+                                            return glm::distance(other.mount, torch.mount) < 1e-3f &&
+                                                   glm::dot(other.outward(), torch.outward()) > 0.9f;
+                                        }),
+                  1)
             << "seed " << seed;
-        for (const Torch& torch : level.free_start_torches) {
-            EXPECT_TRUE(faces_start_room(torch)) << "seed " << seed;
-            EXPECT_FALSE(std::ranges::any_of(level.world.torches(), same(torch))) << "seed " << seed;
-        }
+        EXPECT_TRUE(generate(seed, none).world.torches().empty()) << "seed " << seed;
     }
 }
 
@@ -1474,7 +1488,7 @@ void expect_monster_in_part(RoomLayoutConfig config, Wanted wanted) {
         const LayeredPlan plan = make_layered_plan(seed);
         LevelRng rng(seed);
         // Golden and wooden chests are equally likely.
-        const Level level = RoomLayout(config, {.golden_chest = 0.5}).generate(0.6f, rng);
+        const Level level = RoomLayout(config, {.golden_chest = 0.5}).generate(0.6f, rng, LevelStart::kRandom);
         const std::map<RoomId, RoomId> parts = monster_parts(plan, level.world.doors());
         bool any_wanted = false;
         for (const auto& [layer, x, y] :
@@ -1694,13 +1708,13 @@ TEST(RoomLayoutTest, ThrowsOnInvalidChestChance) {
 
 TEST(RoomLayoutTest, ThrowsWhenTilesAreTooSmallForClearance) {
     LevelRng rng(1);
-    EXPECT_THROW(RoomLayout(make_config()).generate(1.0f, rng), std::runtime_error);
+    EXPECT_THROW(RoomLayout(make_config()).generate(1.0f, rng, LevelStart::kRandom), std::runtime_error);
     // A 2 m tile leaves 1.6 m between the frames of a door: enough for a radius of 0.6 m, too little for 0.85 m.
-    EXPECT_THROW(RoomLayout(make_config()).generate(0.85f, rng), std::runtime_error);
+    EXPECT_THROW(RoomLayout(make_config()).generate(0.85f, rng, LevelStart::kRandom), std::runtime_error);
     RoomLayoutConfig no_doors = make_config();
     no_doors.min_door_chance = 0.0f;
     no_doors.max_door_chance = 0.0f;
-    EXPECT_NO_THROW(RoomLayout(no_doors).generate(0.85f, rng));
+    EXPECT_NO_THROW(RoomLayout(no_doors).generate(0.85f, rng, LevelStart::kRandom));
 }
 
 }  // namespace

@@ -861,9 +861,10 @@ TEST(GameTest, NextLevelChoosesLayoutAtRandomAndFollowsSeeds) {
     EXPECT_EQ(game.seed(), next_level_seed(next_level_seed(7)));
     // The given layout is only for the first level. The level settings choose rooms by default.
     EXPECT_EQ(game.level().layout, LayoutKind::kRooms);
-    // The same seed gives the same level as a new game with it.
-    const Game fresh(make_config(), game.seed());
-    EXPECT_EQ(game.level().info, fresh.level().info);
+    // The level is the one of its seed. As the first level of a game, it would have another start.
+    const GameConfig config = make_config();
+    EXPECT_EQ(game.level().info, generate_level(config.level, std::nullopt, config.player.radius, game.seed()).info);
+    EXPECT_NE(game.level().info, Game(config, game.seed()).level().info);
     // Every door of the new level starts closed.
     EXPECT_EQ(game.doors().size(), game.world().doors().size());
     EXPECT_FALSE(game.world().doors().empty());
@@ -1198,7 +1199,7 @@ std::uint64_t seed_with_ambient(bool ambient) {
     return 1;
 }
 
-TEST(GameTest, FirstLevelGetsATorchOnTheNearestWall) {
+TEST(GameTest, FirstLevelStartsBesideATorch) {
     GameConfig config;
     config.level.rooms.min_torch_chance = 0.0f;
     config.level.rooms.max_torch_chance = 0.0f;
@@ -1213,7 +1214,7 @@ TEST(GameTest, FirstLevelGetsATorchOnTheNearestWall) {
     // The levels after the first get none.
     game.next_level();
     EXPECT_TRUE(game.world().torches().empty());
-    // Loading the first level, or a new game, gives it again.
+    // The first level has it again when it is loaded, and so has that of a new game.
     game.load(first);
     EXPECT_EQ(game.world().torches().size(), 1U);
     game.new_game(8, LayoutKind::kRooms);

@@ -70,7 +70,7 @@ public:
     explicit DebugLayout(const DebugLayoutConfig& config, const LevelObjectChances& chances = {})
         : config_(config), chances_(chances) {}
 
-    Level generate(float clearance, LevelRng& rng) const override;
+    Level generate(float clearance, LevelRng& rng, LevelStart start) const override;
 
 private:
     DebugLayoutConfig config_;

@@ -78,15 +78,16 @@ Player at_start(PlayerParams params, const Level& level) {
 }
 
 /// Generates the level of a game, see generate_level(), with water, see choose_water_level(). The first level of a game
-/// gets a torch on the free wall side of the start room nearest to where the player starts, if there is one, since the
-/// party has no light of its own until it casts Candlelight.
+/// starts beside a wall with a torch in view, see LevelStart::kBesideTorch, since the party has no light of its own
+/// until it casts Candlelight.
 ///
 /// \param player       The player, whose radius must stay free of obstacles at the start, and the height of whose
 ///                     eyes there limits the water.
 /// \param level_number How many levels came before it: 0 for the first level.
 Level generate_game_level(const LevelConfig& config, std::optional<LayoutKind> layout, const PlayerParams& player,
                           std::uint64_t seed, int level_number) {
-    Level level = generate_level(config, layout, player.radius, seed, level_number == 0);
+    Level level = generate_level(config, layout, player.radius, seed,
+                                 level_number == 0 ? LevelStart::kBesideTorch : LevelStart::kRandom);
     const float eye_height = level.player_start.z + player.height - player.eye_depth;
     level.water_level = choose_water_level(config.water, level.surfaces, eye_height, seed);
     level.torches_burn_under_water = choose_torches_burn_under_water(config.water, seed);

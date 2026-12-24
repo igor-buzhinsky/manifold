@@ -250,11 +250,8 @@ Scope: menus, saving and loading, sound, a party of characters with mana and the
   the mana, and `party` shows both. In v0.4, C opened a spellbook instead, and L no longer casts Levitate, see Spellbook
   there.
 - **A torch at the start**: the first level of a game gets an extra torch on the wall nearest to where the player
-  starts, also when the start room has torches or the level has ambient light, so the party isn't in the dark before
-  casting Candlelight. The room layout keeps the wall sides of the start room that got no torch
-  (`Level::free_start_torches`), and `generate_level()` adds the one nearest to the start, choosing among equally near
-  ones with its own random numbers. So the rest of the level, and all other levels, stay as they were. The debug
-  layout has no rooms and gets no such torch. Loading a save of a first level gives the torch again.
+  starts, so the party isn't in the dark before casting Candlelight. In v0.6, the start is chosen together with its
+  torch instead, see A lit start there.
 - **Torch range** of 9 m instead of 6 m, so rooms are less dark. The light changes little within 3 m, so the gain is in
   the far parts of rooms. More torches now reach a door, whose shadow maps are drawn again in every frame while it
   moves (see Fewer shadow maps per frame below), and more torches compete for the places of the lights drawn.
@@ -674,6 +671,11 @@ Done:
   a tab moves the selected stack there. The Drop items button drops the items of the selected tab. I, P and C switch
   between these two screens and the spellbook, and I and P keep the tab. `inventory`, `give`, `open inventory` and `open
   drop` take the number of a character. Saves keep the items (format version 9), which refuses older saves.
+- **A lit start** (see [DECISIONS.md](DECISIONS.md)): in the first level of a game, the player starts right beside a
+  wall, facing along it, with a torch on that wall one tile ahead, in a room without ramps and without holes in its
+  floor (`LevelStart::kBesideTorch`, `choose_start_beside_torch()`). Before, the extra torch of v0.3 on the nearest wall
+  was usually behind the player or to the side, who could face the dark part of a room. Later levels start anywhere, as
+  before. The save format version is 11, which refuses older saves, since a seed gives another first level.
 
 ## v0.7 — Better level logic and progressive difficulty
 

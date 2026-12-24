@@ -125,6 +125,12 @@ enum class LayoutKind : std::uint8_t {
     kRooms,  ///< Rooms on a grid of square tiles, connected by openings, see RoomLayout.
 };
 
+/// How a layout chooses where the player starts.
+enum class LevelStart : std::uint8_t {
+    kRandom,       ///< Anywhere that is free.
+    kBesideTorch,  ///< Beside a wall with a torch in view, see plan_layers(). Layouts without rooms ignore it.
+};
+
 /// A generated level, ready to play.
 struct Level {
     LayoutKind layout;              ///< The layout that generated the level.
@@ -136,10 +142,6 @@ struct Level {
     /// The texture of its surfaces, which also tells what they are made of, see choose_level_texture().
     // Without the initializer, GCC warns about levels that leave it out, such as those of the layouts.
     LevelTexture texture = {};  // NOLINT(readability-redundant-member-init)
-    /// Torches that could hang on the walls of the room where the player starts, on the wall sides that got none.
-    /// Empty for layouts without rooms. generate_level() may add the one nearest to the start, which takes it out.
-    // Without the initializer, GCC warns about levels that leave it out, such as those built by hand in tests.
-    std::vector<Torch> free_start_torches = {};  // NOLINT(readability-redundant-member-init)
     /// The heights of its floors and ceilings, which the layouts tell.
     // Without the initializer, GCC warns about levels that leave it out, such as those built by hand in tests.
     LevelSurfaces surfaces = {};  // NOLINT(readability-redundant-member-init)
@@ -171,8 +173,9 @@ public:
     ///
     /// \param clearance Radius around the player start that must stay free of obstacles, in metres.
     /// \param rng       Random number generator. The same generator state gives the same level.
+    /// \param start     How to choose where the player starts.
     /// \throws std::runtime_error if the level can't be generated.
-    virtual Level generate(float clearance, LevelRng& rng) const = 0;
+    virtual Level generate(float clearance, LevelRng& rng, LevelStart start) const = 0;
 };
 
 }  // namespace manifold
