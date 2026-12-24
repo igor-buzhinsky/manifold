@@ -20,6 +20,7 @@
 #include "nav/monsters.hpp"
 #include "party/party.hpp"
 #include "save/saved_game.hpp"
+#include "util/message_queue.hpp"
 #include "util/random.hpp"
 #include "world/geometry.hpp"
 #include "world/monster.hpp"
@@ -213,6 +214,19 @@ TEST(GameMonsterAttackTest, AMonsterThatComesUpToThePlayerHurtsThePartyOncePerIn
         }
         EXPECT_EQ(party_hp(game), start_hp - damage);
     }
+}
+
+TEST(GameMonsterAttackTest, AMessageTellsWhomAMonsterKilled) {
+    Game game(GameConfig{}, open_level({1.05f, 0.0f, 0.0f}));
+    for (std::size_t i = 0; i < game.party().size(); ++i) {
+        game.set_hp(i, 1);
+    }
+    game.update({}, kFrame);
+    ASSERT_TRUE(game.last_monster_attack().has_value());
+    ASSERT_EQ(game.messages().size(), 1U);
+    const MessageKey& key = game.messages()[0].key;
+    EXPECT_EQ(key.kind, MessageKind::kCharacterDied);
+    EXPECT_TRUE(game.party()[key.character].dead());
 }
 
 TEST(GameMonsterAttackTest, MonstersDontAttackANoclipPlayerNorADeadParty) {
