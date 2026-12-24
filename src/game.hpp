@@ -214,8 +214,9 @@ public:
     ///
     /// While the player's eyes are under water, without noclip, the party holds its breath, and when it runs out, each
     /// living character drowns, which takes hit points and as much stamina, see advance_breath() and
-    /// GameConfig::drowning. Above water, the breath comes back.
-    /// While Waterbreathing is in effect, the party doesn't drown under water, but has no breath there either.
+    /// GameConfig::drowning. Above water, the breath comes back. While Waterbreathing is in effect, the party doesn't
+    /// drown under water, but has no breath there either. A message tells the seconds of breath left while the party
+    /// holds it, and then that it is out of breath, see messages().
     ///
     /// A swimmer who swims up and towards a ledge right in front (kLedgeReach), whose top is above floating, at most
     /// WaterMovementConfig::max_climb_above_water above the surface, and which they can stand on, climbs: rises above
@@ -239,6 +240,8 @@ public:
     /// messages(). While the keys to run stay held, the player runs again as soon as there is enough. Running with
     /// noclip needs no stamina. A jump needs StaminaConfig::min_to_jump, also while running, and pressing the key
     /// without it adds a message too.
+    ///
+    /// For each character who dies in the update, whatever the cause, a message says so.
     ///
     /// Landing from a fall hurts the characters of the party who are alive, each by its own random damage of the
     /// landing's vertical speed, see apply_fall_damage() and GameConfig::fall_damage. A landing that hurts is kept as
@@ -351,6 +354,7 @@ public:
     bool set_door_open(std::size_t index, bool open);
 
     /// Sets the hit points of a character of the party, e.g. as a cheat. They are clamped to [0, Character::max_hp].
+    /// If the character dies, a message says so, which goes if the character is alive again, see messages().
     ///
     /// \param index Index of the character in party().
     /// \param hp    The new hit points.
@@ -532,8 +536,9 @@ public:
     const std::optional<MonsterAttack>& last_monster_attack() const { return last_monster_attack_; }
     /// The messages to the player that are shown now, see update(): why the party can't run or jump, that a character
     /// died, also by set_hp(), until it is alive again, and how many seconds of breath() are left. Their time is game
-    /// time. They stay in the next level, but not in a new game or a loaded one. That of the breath is always at the
-    /// bottom, and is shown as long as the party holds its breath under water or drowns, and no longer.
+    /// time. They stay in the next level, but not in a new game or a loaded one. update() puts that of the breath at
+    /// the bottom, and removes it once the party neither holds its breath under water nor drowns, so changes between
+    /// updates, such as set_noclip(), show only after the next one.
     std::span<const Message> messages() const { return messages_.messages(); }
     /// The party's shared mana, and the spells in effect.
     const PartyMagic& magic() const { return magic_; }

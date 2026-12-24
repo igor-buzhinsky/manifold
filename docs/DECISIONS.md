@@ -1292,7 +1292,7 @@ Drawbacks:
 - Swimming has no sideways momentum, so a running jump into deep water stops dead there, while a fall slows down.
 - A torch goes out as soon as the bottom of its flame is under water, also with most of the flame above it, and it goes
   out without smoke or sound. A torch lights again at once when the `water` command lowers the water.
-- There is no sound of water and no bar of breath yet: only the red of drowning tells that the breath ran out.
+- There is no bar of breath: only a message tells how much is left, and with the red of drowning, that it ran out.
 
 ## 2026-11-30: A spellbook on C instead of a key for each spell
 
@@ -1359,7 +1359,7 @@ Drawbacks:
 
 - Casting it with a full breath right before diving wastes that breath, which may surprise players; the description
   in the spellbook says so.
-- There is no bar of breath yet, so only the spell in the HUD tells that the party has no air.
+- While the spell lasts under water, only its line in the HUD tells that the party has no air.
 
 ## 2026-12-01: Mass Heal, a spell that takes effect at once, with an effect strength in `spells.json`
 
