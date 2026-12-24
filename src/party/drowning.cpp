@@ -51,6 +51,7 @@ void apply_drowning_damage(std::span<Character> party, int damage) {
     for (Character& character : party) {
         if (!character.dead()) {
             character.hp -= std::min(damage, character.hp);
+            character.stamina = std::max(character.stamina - static_cast<float>(damage), 0.0f);
         }
     }
 }

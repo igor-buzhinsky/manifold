@@ -14,6 +14,9 @@ struct StaminaConfig {
     float run_cost = 2.0f;      ///< Per second of running.
     float swim_cost = 1.0f;     ///< Per second of swimming, moving in any direction.
     float float_cost = 0.5f;    ///< Per second of floating in the water without moving.
+    /// Per second of holding the breath under water, or drowning there, on top of the cost of swimming or floating.
+    /// Waterbreathing takes away only this part.
+    float underwater_cost = 1.0f;
     /// The least stamina that each living character needs for the party to start to run. Once it runs, it can go on
     /// until a living character has none left. Positive, since with 0, it would start again at once.
     float min_to_start_running = 10.0f;
@@ -28,11 +31,16 @@ enum class Exertion : std::uint8_t {
 };
 
 /// How much stamina `exertion` costs per second, see StaminaConfig, without the regeneration.
-float stamina_cost(const StaminaConfig& config, Exertion exertion);
+///
+/// \param without_air Whether the party is under water and can't breathe there, which adds
+///                    StaminaConfig::underwater_cost.
+float stamina_cost(const StaminaConfig& config, Exertion exertion, bool without_air = false);
 
-/// Changes the stamina of each character of `party` by `dt` seconds of regeneration and of `exertion`, within 0 and
-/// Character::max_stamina. That of dead characters changes too, but doesn't matter, see lowest_stamina().
-void advance_stamina(std::span<Character> party, const StaminaConfig& config, Exertion exertion, float dt);
+/// Changes the stamina of each character of `party` by `dt` seconds of regeneration and of the stamina_cost() of
+/// `exertion` and `without_air`, within 0 and Character::max_stamina. That of dead characters changes too, but doesn't
+/// matter, see lowest_stamina().
+void advance_stamina(std::span<Character> party, const StaminaConfig& config, Exertion exertion, float dt,
+                     bool without_air = false);
 
 /// The stamina of the living character of `party` who has the least, or infinity if none is alive.
 float lowest_stamina(std::span<const Character> party);

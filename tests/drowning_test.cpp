@@ -105,13 +105,17 @@ TEST(DrowningTest, NoTimePassingChangesNothing) {
 }
 
 TEST(DrowningTest, DamageHurtsOnlyTheLivingDownToZero) {
-    std::vector<Character> party{{.portrait = std::nullopt, .hp = 10, .max_hp = 100},
-                                 {.portrait = std::nullopt, .hp = 3, .max_hp = 100},
-                                 {.portrait = std::nullopt, .hp = 0, .max_hp = 100}};
+    std::vector<Character> party{
+        {.portrait = std::nullopt, .hp = 10, .max_hp = 100, .stamina = 20.5f, .max_stamina = 100.0f},
+        {.portrait = std::nullopt, .hp = 3, .max_hp = 100, .stamina = 1.5f, .max_stamina = 100.0f},
+        {.portrait = std::nullopt, .hp = 0, .max_hp = 100}};
     apply_drowning_damage(party, 5);
     EXPECT_EQ(party[0].hp, 5);
     EXPECT_EQ(party[1].hp, 0);
     EXPECT_EQ(party[2].hp, 0);
+    // As much stamina, also down to zero.
+    EXPECT_FLOAT_EQ(party[0].stamina, 15.5f);
+    EXPECT_FLOAT_EQ(party[1].stamina, 0.0f);
     apply_drowning_damage(party, 0);
     EXPECT_EQ(party[0].hp, 5);
 }

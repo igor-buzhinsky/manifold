@@ -61,9 +61,10 @@ here doesn't break them, except a test that these files load without problems or
     `spread` of each character's damage around that of the speed, as a part of it from 0 to 1 (0.3: up to 30% more or
     less). The damage grows with the square of the speed above `safe_speed`, and doesn't depend on `max_hp`.
   - `stamina`: how much stamina each character regains per second (`regeneration`), and how much running (`run_cost`),
-    swimming (`swim_cost`) and floating in the water without moving (`float_cost`) cost per second, all 0 or more. The
-    costs add to the regeneration, so a `run_cost` of 2 with a regeneration of 1 takes 1 per second. The party can start
-    to run only while each living character has at least `min_to_start_running` (above 0, at most `party.max_stamina`).
+    swimming (`swim_cost`) and floating in the water without moving (`float_cost`) cost per second, all 0 or more. Under
+    water without Waterbreathing, `underwater_cost` comes on top of these. The costs add to the regeneration, so a
+    `run_cost` of 2 with a regeneration of 1 takes 1 per second. The party can start to run only while each living
+    character has at least `min_to_start_running` (above 0, at most `party.max_stamina`).
   - `water`: the chance that a level is flooded (`level_chance`), how far below the player's eyes at the start its
     surface is at least (`min_depth_below_eyes`, in metres; the surface is drawn uniformly from the bottom of the level
     up to there, without the heights that the next two forbid), how deep the water is at least on each floor that it

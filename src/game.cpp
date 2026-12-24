@@ -629,8 +629,7 @@ void Game::update(const PlayerInput& input, float dt) {
     // Whether the eyes were under water before the move, after changes between updates such as the water draining,
     // so that only the move can surface.
     const bool was_under_water = eyes_under_water();
-    const Exertion exertion = move_player(input, dt, door_blockers());
-    advance_stamina(party_, stamina_config_, god_mode_ ? Exertion::kNone : exertion, dt);
+    change_stamina(move_player(input, dt, door_blockers()), dt);
     update_monsters(dt);
     if (eyes_under_water()) {
         time_under_water_ += dt;
@@ -660,6 +659,15 @@ void Game::update(const PlayerInput& input, float dt) {
     if (exit && !defeated() && exit->touches(player_.body())) {
         next_level();
     }
+}
+
+void Game::change_stamina(Exertion exertion, float dt) {
+    if (god_mode_) {
+        advance_stamina(party_, stamina_config_, Exertion::kNone, dt);
+        return;
+    }
+    const bool without_air = eyes_under_water() && !noclip_ && !magic_.active(Spell::kWaterbreathing);
+    advance_stamina(party_, stamina_config_, exertion, dt, without_air);
 }
 
 glm::vec3 Game::drop_spot() const {

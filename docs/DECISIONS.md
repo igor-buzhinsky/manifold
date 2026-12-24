@@ -2576,3 +2576,45 @@ Drawbacks:
 - The seed of a later level, given to a new game, gives another start, exit, chests, monsters and water height than
   that level had, though the same rooms, holes and ramps.
 - Saves have format version 11, which refuses older saves, since the same seed gives another first level.
+
+## 2026-12-24: Stamina of each character limits running, and slower walking and running
+
+Status: **ACCEPTED**. Done for v0.6.
+
+Decision: each character has stamina, from 0 to 100, which comes back at 1 per second. What the party does costs stamina
+per second, and all costs add up with the regeneration: running 2, swimming 1, floating without moving 0.5, and holding
+the breath under water 1 more, unless Waterbreathing is in effect. Drowning takes as much stamina as hit points on top.
+So running loses 1 per second, swimming at the surface nothing, and swimming under water 1. God mode and noclip cost
+nothing. The numbers are in the `stamina` group of `data/constants.json`.
+
+Running stops when a living character has no stamina left, and can't start while one has less than 10. A message in the
+top-left corner tells why for 10 seconds, from a queue where the same message again only renews the one on top. Running
+out of stamina has no other effect yet. A running jump costs as running until the landing.
+
+Walking is 2 m/s instead of 2.5 m/s, and running 4 m/s instead of 4.5 m/s.
+
+Gains:
+
+- Running is a resource to save for escapes: 100 seconds from full stamina, rather than free at any time.
+- Costs that add up are easy to predict and to extend, and Waterbreathing gets a second use.
+- Each character has a value of their own, so later actions, such as strikes with swords, can cost one character's.
+- The least stamina to start running keeps an exhausted party from switching between running and walking every frame.
+- The speeds are closer to those of real people.
+
+Rejected alternatives:
+
+- **One stamina of the party**, as mana: simpler while all characters lose the same, but it would have to be split up
+  for actions of single characters.
+- **The larger of the costs under water** instead of their sum: moving under water would cost no more than staying
+  still.
+- **Damage or death at 0 stamina**: hit points are there for that.
+- **Dead characters count too**: a character who died exhausted could keep the others from running.
+- **No cost in the air**: running in jumps would be nearly free.
+
+Drawbacks:
+
+- Skeletons walk at 2 m/s too, so walking no longer gets away from them, and a tired party can't escape on foot.
+- All characters lose the same so far, so their green bars usually look alike.
+- Levitate and noclip are slower too, since they fly at the walking speed.
+- Water slows monsters less, to 60% of their speed instead of 48%, since the swimming speed stays 1.2 m/s.
+- Saves have format version 12, which refuses older saves.

@@ -60,6 +60,7 @@
     "run_cost": 2,
     "swim_cost": 1,
     "float_cost": 0.5,
+    "underwater_cost": 1,
     "min_to_start_running": 10
   },
   "fall_damage": {

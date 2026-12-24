@@ -140,10 +140,10 @@ type or value is skipped as a whole, with an error in the log. The settings are 
 ## Party
 
 The player leads a party of three characters, who move together. Their portraits are in the bottom-left corner of the
-screen, with a thin red bar below each that shows how many of the character's hit points are left, and a green one
-below that for its stamina. Each new game chooses the portraits at random, all different, and each character's gender
-goes with the portrait. Clicking a portrait, or between them, does nothing yet, and doesn't activate what is behind it. If the game has fewer portraits
-than characters, the last characters have an empty dark place instead.
+screen, with a thin red bar below each that shows how many of the character's hit points are left, and a green one below
+that for its stamina. Each new game chooses the portraits at random, all different, and each character's gender goes
+with the portrait. Clicking a portrait, or between them, does nothing yet, and doesn't activate what is behind it. If
+the game has fewer portraits than characters, the last characters have an empty dark place instead.
 
 A character has 100 hit points, those of an ordinary person, and only falls, drowning (see Water below) and monsters
 take them away so far. The spell Mass Heal gives some back to the living characters, see [Spells](#spells). Landing
@@ -158,11 +158,14 @@ more than the hit points left.
 
 A character has 100 stamina, which comes back at 1 per second while the game isn't paused. Running uses up 2 per second,
 also in the air after a running jump, so the party loses 1 per second and can run for 100 seconds at a stretch. Swimming
-uses up 1 per second, so the stamina stays as it is, and floating in the water without moving 0.5. All characters move
+uses up 1 per second, so the stamina stays as it is, and floating in the water without moving 0.5. With the eyes under
+water, holding the breath uses up 1 more, unless the spell Waterbreathing is in effect, so the party loses 1 per second
+swimming there and 0.5 floating, and drowning takes as much stamina as hit points on top of that. All characters move
 together, so all lose the same. Once a living character has no stamina left, the party stops running and walks on, and
 it can't start to run while a living character has less than 10; with the keys still held, it runs again as soon as each
 has that much. A message in the top-left corner of the screen says so for 10 seconds, each time the party fails to run.
-Low stamina has no other effect yet. Walking, jumping, and flying with Levitate or noclip cost no stamina.
+Low stamina has no other effect yet. Walking, jumping, and flying with noclip or, above water, with Levitate cost no
+stamina.
 
 Monsters, thirty in a room level in groups of one to three, likelier near chests and the exit and none within 20 m of
 the start, are skeletons and headless zombies: the monsters of a group are all of one type, and about half of the groups
@@ -244,7 +247,7 @@ are the party's mana, rounded down to whole points, and the Cast and Exit button
 |---|---|---|
 | Candlelight | 5 | A warm light at the party's eyes. Without it the party has no light of its own, and sees only by the torches, the portal and the level's ambient light, if any |
 | Levitate | 10 | No gravity: Page Up and Page Down fly up and down, and the party floats where it is. Walls, floors, ceilings and closed doors still stop it, unlike noclip. It makes no footsteps. Items can be dropped only with the feet on the floor: fly down onto it first. When the spell ends in the air, the party falls |
-| Waterbreathing | 10 | The party breathes under water and doesn't drown. It holds no breath there either, so when the spell ends under water, drowning starts at once. Above water, the breath comes back as usual |
+| Waterbreathing | 10 | The party breathes under water and doesn't drown. It holds no breath there either, which saves the stamina for that, but not for swimming, see [Party](#party), and when the spell ends under water, drowning starts at once. Above water, the breath comes back as usual |
 | Mass Heal | 20 | At once, each living character of the party gets 5 hit points back, up to its maximum. Dead characters stay dead. It can be cast also when no one is hurt, which only spends the mana |
 | Burning Hands | 10 | At once, deals 35 damage to a monster in front of the party, within touch: up to 2 m from the eyes, as for opening doors, near the center of the view (up to 15° from it, so the spell needn't be aimed exactly), and not behind a wall or a closed door (ramps don't stop it, as they don't stop activating things). Of several such monsters, it hurts the closest. A skeleton has 100 hit points, so three casts kill it; a zombie has 150 and needs five. A hurt monster turns all white for 0.2 seconds, and a skeleton roars, a zombie groans. So does a killed one, which then disappears; while it flashes, it no longer moves, attacks or stands in the way. Without a monster within touch, the spell is cast all the same, and only spends the mana |
 
@@ -370,10 +373,11 @@ it first. Swimming makes no footsteps, but splashes, see above. Noclip and Levit
 
 While the eyes are under water, the party holds its breath for 60 seconds. Then it drowns: each character loses a hit
 point every second, and after 72 seconds ever faster, so that an ordinary person of 100 hit points is dead about 96
-seconds later, after about 2.6 minutes under water in all, and a character with more hit points lasts longer. The screen
-turns slightly red while the party drowns, redder as it goes on. Back above water, drowning stops at once, and the
-breath comes back within 6 seconds. Each level starts with a full breath. Noclip needs no air, and the spell
-Waterbreathing lets the party breathe under water, see [Spells](#spells).
+seconds later, after about 2.6 minutes under water in all, and a character with more hit points lasts longer. It loses
+as much stamina as hit points, see [Party](#party). The screen turns slightly red while the party drowns, redder as it
+goes on. Back above water, drowning stops at once, and the breath comes back within 6 seconds. Each level starts with a
+full breath. Noclip needs no air, and the spell Waterbreathing lets the party breathe under water, see
+[Spells](#spells).
 
 ### Chests
 

@@ -50,8 +50,9 @@ struct Character {
     Gender gender = Gender::kMale;
     int hp = 0;      ///< Current hit points, from 0 to `max_hp`.
     int max_hp = 0;  ///< Hit points when unhurt, positive.
-    /// Current stamina, from 0 to `max_stamina`, which running and swimming use up, see StaminaConfig. Unlike a
-    /// character without hit points, one without stamina is alive, but the party can't run.
+    /// Current stamina, from 0 to `max_stamina`, which running, swimming, being under water and drowning use
+    /// up, see StaminaConfig and apply_drowning_damage(). Unlike a character without hit points, one without stamina is
+    /// alive, but the party can't run.
     float stamina = 0.0f;
     float max_stamina = 0.0f;  ///< Stamina when rested, positive.
     /// Strength, dexterity and so on, see random_attributes().
