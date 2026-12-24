@@ -3,8 +3,8 @@
     "radius": 0.6,
     "height": 1.7,
     "eye_depth": 0.12,
-    "walk_speed": 2.5,
-    "run_speed": 4.5,
+    "walk_speed": 2.0,
+    "run_speed": 4.0,
     "turn_speed": 90,
     "look_speed": 60,
     "jump_height": 0.5,
@@ -13,6 +13,7 @@
   "party": {
     "size": 3,
     "max_hp": 100,
+    "max_stamina": 100,
     "max_mana": 100,
     "mana_regeneration": 1,
     "attributes": {
@@ -53,6 +54,13 @@
         "the Seldom Seen", "the Unbidden"
       ]
     }
+  },
+  "stamina": {
+    "regeneration": 1,
+    "run_cost": 2,
+    "swim_cost": 1,
+    "float_cost": 0.5,
+    "min_to_start_running": 10
   },
   "fall_damage": {
     "safe_speed": 8.5,

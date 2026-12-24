@@ -14,7 +14,8 @@
 namespace manifold {
 
 // The party's portraits in the bottom-left corner of the picture, side by side, each with a thin red bar below it that
-// shows the character's hit points. All sizes are whole interface pixels, see ui_scale().
+// shows the character's hit points, and a green one below that for its stamina. All sizes are whole interface pixels,
+// see ui_scale().
 
 /// Width and height of a portrait on screen, in interface pixels: an eighth of the 240 x 320 files.
 inline constexpr float kHudPortraitWidth = 30.0f;
@@ -23,7 +24,8 @@ inline constexpr float kHudPortraitHeight = 40.0f;
 inline constexpr float kHudPortraitGap = 2.0f;
 /// Space between the portraits and the left and bottom edges of the picture, in interface pixels.
 inline constexpr float kHudMargin = 4.0f;
-/// Height of the bar of hit points, and the space between it and the portrait above, in interface pixels.
+/// Height of the bar of hit points and of that of stamina, and the space between the first and the portrait above and
+/// between the two, in interface pixels.
 inline constexpr float kHudBarHeight = 2.0f;
 inline constexpr float kHudBarGap = 1.0f;
 
@@ -33,10 +35,11 @@ struct CharacterPlacement {
     /// The whole bar of hit points, as wide as the portrait. Its left part is filled as far as the character has hit
     /// points, see add_party_hud().
     Rect hp_bar;
+    Rect stamina_bar;  ///< The whole bar of stamina, below `hp_bar` and as large, filled in the same way.
 };
 
 /// Where the portraits of a party of `count` characters and their bars go in a picture of `picture` size: from left to
-/// right in the order of the party, the bars kHudMargin above the bottom edge.
+/// right in the order of the party, the bars of stamina kHudMargin above the bottom edge.
 std::vector<CharacterPlacement> layout_party_hud(const PixelSize& picture, std::size_t count);
 
 /// Whether `point` is on the party's portraits and bars, or in the gaps between them: in the smallest rectangle around
@@ -48,8 +51,9 @@ std::vector<CharacterPlacement> layout_party_hud(const PixelSize& picture, std::
 bool party_hud_contains(const PixelSize& picture, std::size_t count, const glm::vec2& point);
 
 /// Adds the shapes of the party to `mesh`: a dark rectangle where each portrait goes, which shows when it has no
-/// image, and each bar of hit points, dark with the part of Character::hp_fraction() from its left red. The red part is
-/// rounded to whole pixels, and is at least one pixel wide while the character has hit points.
+/// image, and each bar of hit points, dark with the part of Character::hp_fraction() from its left red, and of stamina,
+/// dark with the part of Character::stamina_fraction() green. The red and green parts are rounded to whole pixels, and
+/// are at least one pixel wide while the character has hit points or stamina.
 ///
 /// The images of the portraits are drawn over the dark rectangles separately.
 ///

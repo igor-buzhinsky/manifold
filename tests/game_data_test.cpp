@@ -289,6 +289,9 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["player"]["walk_speed"] = 3;
     json["party"]["size"] = 4;
     json["party"]["mana_regeneration"] = 0;
+    json["party"]["max_stamina"] = 80.5;
+    json["stamina"] = {
+        {"regeneration", 3}, {"run_cost", 4}, {"swim_cost", 5}, {"float_cost", 0}, {"min_to_start_running", 6}};
     json["party"]["attributes"] = {{"base", 1}, {"random_points", 54}, {"max_initial", 10}};
     json["party"]["names"]["max_length"] = 30;
     json["party"]["names"]["other"] = {"Rune"};
@@ -332,6 +335,12 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_FLOAT_EQ(game.walk_speed, 3.0f);
     EXPECT_EQ(game.party.size, 4U);
     EXPECT_FLOAT_EQ(game.magic.mana_regeneration, 0.0f);
+    EXPECT_FLOAT_EQ(game.party.max_stamina, 80.5f);
+    EXPECT_FLOAT_EQ(game.stamina.regeneration, 3.0f);
+    EXPECT_FLOAT_EQ(game.stamina.run_cost, 4.0f);
+    EXPECT_FLOAT_EQ(game.stamina.swim_cost, 5.0f);
+    EXPECT_FLOAT_EQ(game.stamina.float_cost, 0.0f);
+    EXPECT_FLOAT_EQ(game.stamina.min_to_start_running, 6.0f);
     EXPECT_EQ(game.party.attributes.base, 1);
     EXPECT_EQ(game.party.attributes.random_points, 54);
     EXPECT_EQ(game.party.attributes.max_initial, 10);
@@ -502,6 +511,16 @@ TEST(GameDataTest, ChecksTheLimitsOfTheConstants) {
     EXPECT_EQ(problems, "constants.json: player.walk_speed 5 is above player.run_speed 4");
 
     json["player"]["walk_speed"] = 3;
+    // Rested characters could never run.
+    json["stamina"]["min_to_start_running"] = 101;
+    problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
+    EXPECT_EQ(problems, "constants.json: stamina has a min_to_start_running above party.max_stamina");
+    // At 0, an exhausted party would start and stop running in turns.
+    json["stamina"]["min_to_start_running"] = 0;
+    problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
+    EXPECT_EQ(problems, "constants.json: stamina.min_to_start_running is 0, not a positive number");
+    json["stamina"]["min_to_start_running"] = 10;
+
     json["fall_damage"]["safe_speed"] = 18;
     problems = problems_of([&] { parse_constants(json.dump(), "constants.json", game, lights); });
     EXPECT_EQ(problems, "constants.json: fall_damage.safe_speed 18 is not below fall_damage.full_damage_speed 18");

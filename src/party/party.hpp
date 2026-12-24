@@ -50,12 +50,18 @@ struct Character {
     Gender gender = Gender::kMale;
     int hp = 0;      ///< Current hit points, from 0 to `max_hp`.
     int max_hp = 0;  ///< Hit points when unhurt, positive.
+    /// Current stamina, from 0 to `max_stamina`, which running and swimming use up, see StaminaConfig. Unlike a
+    /// character without hit points, one without stamina is alive, but the party can't run.
+    float stamina = 0.0f;
+    float max_stamina = 0.0f;  ///< Stamina when rested, positive.
     /// Strength, dexterity and so on, see random_attributes().
     // Without the initializer, GCC warns about characters that leave it out, such as those of tests.
     Attributes attributes = Attributes();  // NOLINT(readability-redundant-member-init)
 
     /// The part of `max_hp` that is left, from 0 to 1. A character without `max_hp` has none left.
     float hp_fraction() const;
+    /// The part of `max_stamina` that is left, from 0 to 1. A character without `max_stamina` has none left.
+    float stamina_fraction() const;
     /// Whether the character is dead: it has no hit points left. Its portrait is then gray, and once all characters of
     /// the party are dead, the game is over, see party_defeated().
     bool dead() const { return hp <= 0; }
@@ -93,6 +99,8 @@ std::string clean_name(std::string_view name);
 struct PartyConfig {
     std::size_t size = 3;  ///< How many characters it has.
     int max_hp = 100;      ///< Hit points of each character, positive.
+    /// Stamina of each character, which starts rested, positive. A loaded party keeps the maximum of its save.
+    float max_stamina = 100.0f;
     /// Where the names of the characters come from.
     // Without the initializer, GCC warns about configurations that leave it out, such as those of tests.
     NameConfig names = {};  // NOLINT(readability-redundant-member-init)
@@ -113,8 +121,8 @@ struct PartyConfig {
 /// \param random Random numbers for the choices.
 void name_characters(std::span<Character> party, const NameConfig& names, Rng& random);
 
-/// Makes a party of new, unhurt characters, each with another portrait chosen at random among the files of the
-/// portrait keys of the asset mapping, a random name, see name_characters(), and random attributes, see
+/// Makes a party of new, unhurt and rested characters, each with another portrait chosen at random among the files of
+/// the portrait keys of the asset mapping, a random name, see name_characters(), and random attributes, see
 /// random_attributes().
 ///
 /// The choices depend only on `seed`, `config` and how many files the portrait keys have. Each character gets the
@@ -124,8 +132,8 @@ void name_characters(std::span<Character> party, const NameConfig& names, Rng& r
 /// only on `seed` and AttributeConfig, not on the portraits and names.
 ///
 /// \param portraits How many files each key has, see AssetMapping::counts(). Only the portrait keys are used.
-/// \param config    How many characters to make, their hit points, the lists of their names and how their attributes
-///                  are chosen.
+/// \param config    How many characters to make, their hit points and stamina, the lists of their names and how their
+///                  attributes are chosen.
 /// \param seed      Seed of the random choices.
 std::vector<Character> make_party(const AssetCounts& portraits, const PartyConfig& config, std::uint64_t seed);
 

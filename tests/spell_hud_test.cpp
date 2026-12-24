@@ -48,12 +48,12 @@ TEST(SpellHudTest, SpellsGoDownFromTheTopRightCornerInBoxesOfOneWidth) {
     EXPECT_TRUE(layout_spell_hud(kPicture, spells(), 0).empty());
 }
 
-TEST(SpellHudTest, ManaBarIsInTheBottomRightCornerLevelWithTheHitPoints) {
+TEST(SpellHudTest, ManaBarIsInTheBottomRightCornerLevelWithTheStamina) {
     const Rect bar = layout_mana_bar(kPicture);
     EXPECT_EQ(bar.size, glm::vec2(2.0f * kHudPortraitWidth, 4.0f * kHudBarHeight) * 2.0f);
     EXPECT_EQ(bar.top_left + bar.size, glm::vec2(1000.0f - 8.0f, 600.0f - 8.0f));
-    const Rect hp_bar = layout_party_hud(kPicture, 1)[0].hp_bar;
-    EXPECT_EQ(bar.top_left.y + bar.size.y, hp_bar.top_left.y + hp_bar.size.y);
+    const Rect stamina_bar = layout_party_hud(kPicture, 1)[0].stamina_bar;
+    EXPECT_EQ(bar.top_left.y + bar.size.y, stamina_bar.top_left.y + stamina_bar.size.y);
 }
 
 TEST(SpellHudTest, ContainsTheBoxesTheGapsAndTheManaBar) {

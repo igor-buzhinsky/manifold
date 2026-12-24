@@ -41,8 +41,8 @@ struct MonsterStats {
     /// its sprites are drawn, see MonsterSprites::body_height. At most MonsterConfig::height, the height that the
     /// navigation mesh is made for.
     float height = 1.7f;
-    /// Fastest walking speed on dry ground, in metres per second: slower than the player walks. Water slows it down,
-    /// see Monsters::set_water().
+    /// Fastest walking speed on dry ground, in metres per second. By default, skeletons are as fast as the player
+    /// walks, and zombies slower. Water slows it down, see Monsters::set_water().
     float speed = 2.0f;
     /// How fast a monster speeds up and slows down, in metres per second squared.
     float acceleration = 8.0f;
@@ -110,8 +110,8 @@ struct MonsterConfig {
     /// with a path of the mesh at most twice as long, both shortened by closed doors. Those wake others in turn, see
     /// Monsters.
     float alert_distance = 6.0f;
-    /// What each type of monsters is like, in the order of MonsterType, see stats(). A skeleton walks a little slower
-    /// than the player, and a zombie slower still, has more hit points and deals less damage less often. A zombie has
+    /// What each type of monsters is like, in the order of MonsterType, see stats(). A skeleton walks as fast as
+    /// the player by default, and a zombie slower, has more hit points and deals less damage less often. A zombie has
     /// no head, so it is lower.
     std::array<MonsterStats, kMonsterTypeCount> types{
         MonsterStats{},

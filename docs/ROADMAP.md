@@ -290,12 +290,12 @@ faster rendering, and Windows support. Done:
   resolution without changing the screen's mode, in its pixels also on high-DPI screens. The 16:9 picture is scaled
   to fit, with black bars, as in a window (`fit_viewport()`). Runs with `--exec` or `--screenshot` stay in a
   window.
-- **Running** with Shift, at 4.5 m/s, and **a slower walk** of 2.5 m/s instead of 3 m/s, which was a jog. Only the
-  forward part of the movement, in the horizontal direction of the view, is faster. A frame in which running would be
-  pushed back sideways by a wall, a block or a door by more than half of its movement, i.e. a run into it at more than
-  30°, moves at walking speed instead; ramps push straight up, so running up them stays fast. Running works with
-  noclip, but not with Levitate. A running footstep is 1.5 m instead of 1 m, about 3 steps per second. The
-  `run FRAMES` console command runs like `walk FRAMES` walks.
+- **Running** with Shift, at 4.5 m/s (4 m/s since v0.6), and **a slower walk** of 2.5 m/s (2 m/s since v0.6) instead of
+  3 m/s, which was a jog. Only the forward part of the movement, in the horizontal direction of the view, is faster. A
+  frame in which running would be pushed back sideways by a wall, a block or a door by more than half of its movement,
+  i.e. a run into it at more than 30°, moves at walking speed instead; ramps push straight up, so running up them stays
+  fast. Running works with noclip, but not with Levitate. A running footstep is 1.5 m instead of 1 m, about 3 steps per
+  second. The `run FRAMES` console command runs like `walk FRAMES` walks.
 - **Momentum in the air**: after a jump or a step off a ledge, without noclip or Levitate, the player keeps the
   horizontal velocity of the take-off (`Player::horizontal_velocity()`, from the actual movement of the last frame),
   whatever the keys, so a running jump goes farther and can't be steered. What stops the player, such as a wall,
@@ -642,7 +642,7 @@ Done:
 - **Party screen**: P opens a screen over the paused game (`PartyScreen`), with a column of tabs on the left: the Party
   tab, selected when it opens, and one for each character, with its portrait, larger than in the HUD and gray if the
   character is dead. On the right, the Party tab shows the party's mana and a list of the spells in effect with the
-  seconds that they still last, and a character's tab their name, hit points and attributes. It leaves room for
+  seconds that they still last, and a character's tab their name, hit points, stamina and attributes. It leaves room for
   the stats of the TODO above. The tabs of a party of more than three characters get smaller, so that all fit. A screen
   shows portraits with `Screen::add_portraits()`, which the main loop draws with the images of the HUD's portraits.
   `open party [N|party]` opens it from the console, with the Party tab or the tab of character N selected.
@@ -677,6 +677,16 @@ Done:
   the extra torch of v0.3 on the nearest wall was usually behind or beside the player, who could face the dark part of a
   room. Later levels start anywhere, as before. The save format version is 11, which refuses older saves, since a seed
   gives another first level.
+- **Stamina** of each character (`src/party/stamina.hpp`), 100 at the start, which comes back at 1 per second. Running
+  costs 2 per second on top of that, swimming 1 and floating without moving 0.5 (the `stamina` group of
+  `data/constants.json`), but nothing in god mode. When a living character has none left, running stops, and it can't
+  start while one has less than 10. All characters lose the same so far, but the `stamina` cheat sets that of one. A
+  green bar below the hit points of each portrait shows it, as do the party screen and `party`. Saves keep it (format
+  version 12), which refuses older saves.
+- **Messages to the player** in the top-left corner, each for 10 seconds of game time (`MessageQueue`,
+  `add_message_hud()`), so far only why the party can't run. The same message again renews the one on top.
+- **More realistic speeds**: walking at 2 m/s instead of 2.5 m/s, as fast as skeletons, and running at 4 m/s instead of
+  4.5 m/s. Since the swimming speed stays 1.2 m/s, deep water slows monsters down to 60% of their speed, not 48%.
 
 ## v0.7 — Better level logic and progressive difficulty
 
@@ -748,8 +758,7 @@ TODO:
 - **macOS support**: possible as long as the renderer runs on OpenGL 4.1 (Apple's newest, and
   deprecated, version). Needs testing on a Mac. If we move to OpenGL 4.5, macOS needs a separate 4.1
   path or another renderer.
-- **Stamina and sanity** of each character of the party, next to its hit points. Running uses up stamina, and the
-  party can't run without it.
+- **Sanity** of each character of the party, next to its hit points and stamina.
 - A way to temporarily transport characters to a pocket dimension.
 - New level layouts: areas with floating platforms and no walls, open areas, pseudo-platformer levels.
 - Story and lore.

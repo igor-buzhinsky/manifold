@@ -30,6 +30,7 @@
 #include "party/monster_attack.hpp"
 #include "party/party.hpp"
 #include "party/spells.hpp"
+#include "party/stamina.hpp"
 #include "physics/collision.hpp"
 #include "physics/raycast.hpp"
 #include "save/saved_game.hpp"
@@ -98,6 +99,16 @@ Level generate_game_level(const LevelConfig& config, std::optional<LayoutKind> l
 /// top keeps swimming despite rounding.
 constexpr float kSwimDepthTolerance = 1e-3f;
 
+/// What a swimmer does whose keys ask to move by `keys` horizontally and by `rise` vertically, and who moved `moved`
+/// metres in the frame: swims, or floats without keys or if something stops them, such as the surface above.
+Exertion swim_exertion(const glm::vec3& keys, float rise, float moved) {
+    const bool wanted = keys != glm::vec3(0.0f) || rise != 0.0f;
+    return wanted && moved >= Game::kStandingDistance ? Exertion::kSwimming : Exertion::kFloating;
+}
+
+/// What a player does who is neither swimming nor flying: runs, or walks or stands, which costs nothing.
+Exertion run_exertion(bool running) { return running ? Exertion::kRunning : Exertion::kNone; }
+
 /// What the chests of `level` hold at its start, see Game::chest_inventories().
 std::vector<Inventory> level_chest_inventories(const Level& level) {
     std::vector<Inventory> inventories;
@@ -136,6 +147,7 @@ Game::Game(const GameConfig& config, Level level, std::uint64_t seed)
       jump_speed_(std::sqrt(2.0f * kEarthGravity * config.jump_height)),
       party_config_(config.party),
       magic_config_(config.magic),
+      stamina_config_(config.stamina),
       fall_damage_config_(config.fall_damage),
       water_config_(config.water),
       drowning_config_(config.drowning),
@@ -228,6 +240,11 @@ void Game::set_hp(std::size_t index, int hp) {
     character.hp = std::clamp(hp, 0, character.max_hp);
 }
 
+void Game::set_stamina(std::size_t index, float stamina) {
+    Character& character = party_.at(index);
+    character.stamina = std::clamp(stamina, 0.0f, character.max_stamina);
+}
+
 void Game::set_attribute(std::size_t index, Attribute attribute, int value) {
     party_.at(index).attributes.set(attribute, std::max(value, 0));
 }
@@ -276,6 +293,8 @@ void Game::new_game(std::uint64_t seed, std::optional<LayoutKind> layout) {
     magic_ = PartyMagic::fresh(magic_config_);
     inventory_ = Inventory{};
     character_inventories_.assign(party_.size(), Inventory{});
+    stop_running();
+    messages_.clear();
     start_level(std::move(level), std::move(monsters), seed, 0, layout);
 }
 
@@ -385,6 +404,8 @@ void Game::load(const SavedGame& save) {
     magic_ = cut_spells(save.magic, magic_config_);
     inventory_ = std::move(start_inventory);
     character_inventories_ = std::move(start_character_inventories);
+    stop_running();
+    messages_.clear();
     start_level(std::move(level), std::move(monsters), save.seed, save.level_number, save.layout);
     if (!save.progress) {
         return;
@@ -601,13 +622,15 @@ void Game::update(const PlayerInput& input, float dt) {
     }
     time_ += dt;
     magic_.advance(dt, magic_config_.mana_regeneration);
+    messages_.advance(dt);
     for (DoorState& door : doors_) {
         door.advance(dt);
     }
     // Whether the eyes were under water before the move, after changes between updates such as the water draining,
     // so that only the move can surface.
     const bool was_under_water = eyes_under_water();
-    move_player(input, dt, door_blockers());
+    const Exertion exertion = move_player(input, dt, door_blockers());
+    advance_stamina(party_, stamina_config_, god_mode_ ? Exertion::kNone : exertion, dt);
     update_monsters(dt);
     if (eyes_under_water()) {
         time_under_water_ += dt;
@@ -848,14 +871,39 @@ std::vector<Obstacle> Game::door_blockers() const {
     return blockers;
 }
 
-void Game::move_player(const PlayerInput& input, float dt, std::span<const Obstacle> doors) {
+void Game::stop_running() {
+    running_ = false;
+    ran_on_ground_ = false;
+    run_refused_ = false;
+}
+
+bool Game::decide_run(const PlayerInput& input, float run_extra, bool on_monster) {
+    if (!player_.on_ground() && !noclip_ && !levitating()) {
+        return false;
+    }
+    const bool wanted = input.run && input.forward > 0.0f && !levitating() && run_extra > 0.0f && !on_monster;
+    if (!wanted || noclip_) {
+        stop_running();
+        return wanted;
+    }
+    const float lowest = lowest_stamina(party_);
+    running_ = god_mode_ || (running_ ? lowest > 0.0f : lowest >= stamina_config_.min_to_start_running);
+    if (!running_ && !run_refused_) {
+        messages_.add(std::format("Too tired to run: each character needs at least {:g} stamina",
+                                  stamina_config_.min_to_start_running));
+    }
+    run_refused_ = !running_;
+    return running_;
+}
+
+Exertion Game::move_player(const PlayerInput& input, float dt, std::span<const Obstacle> doors) {
     const bool rise_pressed = input.rise > 0.0f && !rise_held_;
     rise_held_ = input.rise > 0.0f;
     player_.rotate((input.turn * turn_speed_ * dt) + input.mouse_rotation.x,
                    (input.look * look_speed_ * dt) + input.mouse_rotation.y);
     if (dt <= 0.0f) {
         // Nothing moves, and the player stays on the ground or in the air, with the same velocity.
-        return;
+        return Exertion::kNone;
     }
 
     // Walking is horizontal, in the direction the player faces, whatever the pitch.
@@ -871,25 +919,26 @@ void Game::move_player(const PlayerInput& input, float dt, std::span<const Obsta
     std::vector<VerticalCylinder> monster_bodies;
     const bool on_monster = meet_monsters(keys, dt, doors, monster_bodies);
     const Blockers blockers{.obstacles = doors, .bodies = monster_bodies};
+    const glm::vec3 swim_start = player_.position();
     if (swim(input, keys, dt, blockers)) {
-        return;
+        stop_running();
+        return swim_exertion(keys, input.rise, glm::distance(player_.position(), swim_start));
     }
     const bool flying = noclip_ || levitating();
     const auto [walk_speed, run_extra] = wading_speeds();
     const glm::vec3 walk = keys * walk_speed * dt;
+    const bool was_on_ground = player_.on_ground();
     // Running only adds speed forward, in the horizontal direction of the view.
-    bool running = input.run && direction.x > 0.0f && !levitating() && run_extra > 0.0f && !on_monster;
+    bool running = decide_run(input, run_extra, on_monster);
     glm::vec3 displacement = running ? walk + (direction.x * run_extra * dt * forward) : walk;
     if (flying) {
         displacement.z = input.rise * walk_speed_ * dt;
         fly(displacement, blockers);
-        return;
+        return Exertion::kNone;
     }
     // In the air, there is nothing to push off: the player keeps the horizontal velocity of the take-off, whatever the
     // keys, and turning only turns the view.
-    const bool was_on_ground = player_.on_ground();
     if (!was_on_ground) {
-        running = false;
         displacement = glm::vec3(player_.horizontal_velocity() * dt, 0.0f);
     }
     // Nor on a monster's head, see meet_monsters(), so the player can't stay there by jumping.
@@ -937,6 +986,10 @@ void Game::move_player(const PlayerInput& input, float dt, std::span<const Obsta
     count_footsteps(glm::length(glm::vec2(player_.position() - start)), landing_speed,
                     running ? kRunStepLength : kWalkStepLength);
     land(landing_speed);
+    if (was_on_ground) {
+        ran_on_ground_ = running;
+    }
+    return run_exertion(ran_on_ground_);
 }
 
 bool Game::meet_monsters(glm::vec3& keys, float dt, std::span<const Obstacle> doors,

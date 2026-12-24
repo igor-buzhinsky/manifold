@@ -40,25 +40,30 @@ here doesn't break them, except a test that these files load without problems or
     below the top of the head (`eye_depth`, in metres, at most the `height`), `walk_speed` and `run_speed` in metres
     per second, `turn_speed` and `look_speed` (of the keys) in degrees per second, `jump_height` in metres, and
     `max_snap_slope`, the steepest slope (height per horizontal distance) that the player sticks to when walking down.
-  - `party`: the number of characters of a new party (`size`), their `max_hp`, and the party's `max_mana` and
-    `mana_regeneration` per second. A loaded party keeps its own hit points and mana, and their maximums. `names` holds
-    the lists that the names of new characters are drawn from (`NameConfig` in `src/party/party.hpp`): given names for
-    men (`male`), for women (`female`) and for either (`other`), and `surnames`, which may be epithets such as "the
-    Forgotten", all of printable ASCII characters, without spaces at their ends or two in a row. A name is a given name
-    of the character's gender or of `other` and a surname, each pair at most `max_length` characters long (with the
-    space) being equally likely; if none is that short, one of the shortest is drawn, after a warning. Names that the
-    player types on the party screen are at most `max_length` characters long too. Characters of a party share no given
-    name or surname while others are left. Each gender needs a given name, in its own list or in `other`, and there must
-    be a surname. `attributes` holds how the attributes of each new character are chosen (`AttributeConfig` in
-    `src/party/attributes.hpp`), three integers from 0 to 1000: each attribute starts at `base`, and then
-    `random_points` points are added one by one to random attributes, none of which they raise above `max_initial`
-    (at least `base`). The six attributes must have room for all points: at most 6 × (`max_initial` − `base`). Attributes
-    that change later, e.g. with the `attribute` command, may be above `max_initial`, and a loaded party keeps its own.
+  - `party`: the number of characters of a new party (`size`), their `max_hp` and `max_stamina`, and the party's
+    `max_mana` and `mana_regeneration` per second. A loaded party keeps its own hit points, stamina and mana, and their
+    maximums. `names` holds the lists that the names of new characters are drawn from (`NameConfig` in
+    `src/party/party.hpp`): given names for men (`male`), for women (`female`) and for either (`other`), and `surnames`,
+    which may be epithets such as "the Forgotten", all of printable ASCII characters, without spaces at their ends or
+    two in a row. A name is a given name of the character's gender or of `other` and a surname, each pair at most
+    `max_length` characters long (with the space) being equally likely; if none is that short, one of the shortest is
+    drawn, after a warning. Names that the player types on the party screen are at most `max_length` characters long
+    too. Characters of a party share no given name or surname while others are left. Each gender needs a given name, in
+    its own list or in `other`, and there must be a surname. `attributes` holds how the attributes of each new character
+    are chosen (`AttributeConfig` in `src/party/attributes.hpp`), three integers from 0 to 1000: each attribute starts
+    at `base`, and then `random_points` points are added one by one to random attributes, none of which they raise above
+    `max_initial` (at least `base`). The six attributes must have room for all points: at most 6 × (`max_initial` −
+    `base`). Attributes that change later, e.g. with the `attribute` command, may be above `max_initial`, and a loaded
+    party keeps its own.
   - `fall_damage`: how landing from a fall hurts each character (`FallDamageConfig` in
     `src/party/fall_damage.hpp`): the fastest landing that doesn't hurt (`safe_speed`, in metres per second), the
     landing speed that takes 100 hit points on average (`full_damage_speed`, faster than `safe_speed`), and the
     `spread` of each character's damage around that of the speed, as a part of it from 0 to 1 (0.3: up to 30% more or
     less). The damage grows with the square of the speed above `safe_speed`, and doesn't depend on `max_hp`.
+  - `stamina`: how much stamina each character regains per second (`regeneration`), and how much running (`run_cost`),
+    swimming (`swim_cost`) and floating in the water without moving (`float_cost`) cost per second, all 0 or more. The
+    costs add to the regeneration, so a `run_cost` of 2 with a regeneration of 1 takes 1 per second. The party can start
+    to run only while each living character has at least `min_to_start_running` (above 0, at most `party.max_stamina`).
   - `water`: the chance that a level is flooded (`level_chance`), how far below the player's eyes at the start its
     surface is at least (`min_depth_below_eyes`, in metres; the surface is drawn uniformly from the bottom of the level
     up to there, without the heights that the next two forbid), how deep the water is at least on each floor that it

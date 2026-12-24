@@ -174,6 +174,7 @@ add_library(manifold_core STATIC
     src/party/monster_attack.cpp
     src/party/party.cpp
     src/party/spells.cpp
+    src/party/stamina.cpp
     src/physics/collision.cpp
     src/physics/raycast.cpp
     src/render/camera.cpp
@@ -198,6 +199,7 @@ add_library(manifold_core STATIC
     src/ui/item_grid.cpp
     src/ui/item_split_dialog.cpp
     src/ui/menu_screen.cpp
+    src/ui/message_hud.cpp
     src/ui/mouse_look.cpp
     src/ui/overlay_mesh.cpp
     src/ui/party_hud.cpp
@@ -215,6 +217,7 @@ add_library(manifold_core STATIC
     src/util/frame_profile.cpp
     src/util/frame_times.cpp
     src/util/log.cpp
+    src/util/message_queue.cpp
     src/util/random.cpp
     src/util/text_file.cpp
     src/util/utf8_path.cpp
@@ -385,6 +388,7 @@ if(MANIFOLD_BUILD_TESTS)
         tests/loot_test.cpp
         tests/marker_test.cpp
         tests/menu_screen_test.cpp
+        tests/message_queue_test.cpp
         tests/monster_attack_test.cpp
         tests/monster_sprites_test.cpp
         tests/monsters_test.cpp
@@ -398,6 +402,7 @@ if(MANIFOLD_BUILD_TESTS)
         tests/spellbook_screen_test.cpp
         tests/attributes_test.cpp
         tests/party_test.cpp
+        tests/stamina_test.cpp
         tests/spells_test.cpp
         tests/spell_sounds_test.cpp
         tests/monster_sounds_test.cpp

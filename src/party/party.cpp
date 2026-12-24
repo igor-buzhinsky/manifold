@@ -149,6 +149,13 @@ float Character::hp_fraction() const {
     return std::clamp(static_cast<float>(hp) / static_cast<float>(max_hp), 0.0f, 1.0f);
 }
 
+float Character::stamina_fraction() const {
+    if (max_stamina <= 0.0f) {
+        return 0.0f;
+    }
+    return std::clamp(stamina / max_stamina, 0.0f, 1.0f);
+}
+
 bool party_defeated(std::span<const Character> party) {
     return !party.empty() && std::ranges::all_of(party, [](const Character& character) { return character.dead(); });
 }
@@ -205,7 +212,12 @@ std::vector<Character> make_party(const AssetCounts& portraits, const PartyConfi
     std::vector<Character> party;
     party.reserve(size);
     for (std::size_t i = 0; i < size; ++i) {
-        Character character{.portrait = {}, .gender = Gender::kMale, .hp = config.max_hp, .max_hp = config.max_hp};
+        Character character{.portrait = {},
+                            .gender = Gender::kMale,
+                            .hp = config.max_hp,
+                            .max_hp = config.max_hp,
+                            .stamina = config.max_stamina,
+                            .max_stamina = config.max_stamina};
         std::optional<Gender> gender;
         if (i < shuffled.size()) {
             character.portrait = shuffled[i];

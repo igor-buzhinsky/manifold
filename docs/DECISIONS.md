@@ -332,12 +332,13 @@ Drawbacks:
 
 ## 2026-11-17: Footsteps by distance walked, with sounds chosen by the directory of the level texture
 
-Status: **ACCEPTED**. Done in v0.3. Since running was added (see below), walking is 2.5 m/s, a footstep is 1 m
-walking and 1.5 m running, and the first one comes a quarter of a step after starting from standing. Since the asset
-mapping (see below), the kind is the key of the texture in `assets/asset_mapping.json` (`LEVEL_TEXTURES_GRASS`, ...)
-rather than its directory, and the footsteps are the files of `FOOTSTEP_SOUNDS_GRASS`, ...; level generation chooses
-the texture, and `Game::set_texture_kind()` is gone. A file must be listed in the mapping, wherever it is, rather than
-put in a directory, and a kind without textures in the mapping is left out of the choice when levels are generated.
+Status: **ACCEPTED**. Done in v0.3. Since running was added (see below), walking is 2.5 m/s (2 m/s since 2026-12-24), a
+footstep is 1 m walking and 1.5 m running, and the first one comes a quarter of a step after starting from standing.
+Since the asset mapping (see below), the kind is the key of the texture in `assets/asset_mapping.json`
+(`LEVEL_TEXTURES_GRASS`, ...) rather than its directory, and the footsteps are the files of `FOOTSTEP_SOUNDS_GRASS`,
+...; level generation chooses the texture, and `Game::set_texture_kind()` is gone. A file must be listed in the mapping,
+wherever it is, rather than put in a directory, and a kind without textures in the mapping is left out of the choice
+when levels are generated.
 
 Decision:
 
@@ -682,7 +683,8 @@ Drawbacks:
 
 ## 2026-11-23: Running with Shift at 4.5 m/s, and walking at 2.5 m/s
 
-Status: **ACCEPTED**. Done in v0.4.
+Status: **ACCEPTED**. Done in v0.4. Since 2026-12-24, walking is 2 m/s and running 4 m/s, for more realistic values, and
+running uses up the stamina of the characters, without which they can't run.
 
 Decision: holding Shift makes the player run. Walking slows from 3 m/s to 2.5 m/s, a brisk walk, and running is
 4.5 m/s, a fast run (3:42 minutes per km). Only the forward part of the movement, in the horizontal direction of the
@@ -1626,7 +1628,8 @@ Drawbacks:
 ## 2026-12-05: Monsters attack the party when their bodies touch, with a cooldown per monster
 
 Status: **ACCEPTED**. Since 2026-12-12, `attack_interval`, `min_damage` and `max_damage` are of each type of monsters:
-the values below are a skeleton's, and a zombie attacks every 2.5 s for 3 to 5, see "Types of monsters" below.
+the values below are a skeleton's, and a zombie attacks every 2.5 s for 3 to 5, see "Types of monsters" below. Since
+2026-12-24, the player walks at 2 m/s, as fast as skeletons, so only running gets away from them.
 
 Decision: a monster attacks when the horizontal gap between its body and the player's is at most `attack_reach`
 (0.15 m) and their heights overlap by more than touching. Each monster attacks at most once per `attack_interval`
@@ -1872,7 +1875,8 @@ Drawbacks:
 ## 2026-12-12: Water slows monsters down in the proportion that it slows the player's walking
 
 Status: **ACCEPTED**. Since monsters have types (see "Types of monsters" below), the speed is that of each type,
-`MonsterStats::speed`, which this factor slows down alike: zombies are the first monsters of another speed.
+`MonsterStats::speed`, which this factor slows down alike: zombies are the first monsters of another speed. Since
+2026-12-24, the player walks at 2 m/s, so the factor in deep water is 1.2 / 2 = 0.6.
 
 Decision: a monster's fastest speed is its speed on dry ground times a factor of the depth of the water at its feet, as a
 part of its height, the same factor that slows the player's walking (`WadingSlowdown`): from 1 on dry ground down to

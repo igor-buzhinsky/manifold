@@ -69,6 +69,15 @@ bool is_int_in(const nlohmann::json& value, std::int64_t min, std::int64_t max) 
     return number >= min && number <= max;
 }
 
+/// Whether `value` is a finite number from `min` to `max`.
+bool is_number_in(const nlohmann::json& value, double min, double max) {
+    if (!value.is_number()) {
+        return false;
+    }
+    const auto number = value.get<double>();
+    return std::isfinite(number) && number >= min && number <= max;
+}
+
 /// Reads the portrait of a character of a save: null for none, or an object with a portrait `key` and an `index`.
 ///
 /// \throws std::runtime_error if it is something else.
@@ -146,17 +155,20 @@ Character parse_character(const nlohmann::json& object) {
         throw_invalid("hp", hp, "an integer from 0 to max_hp");
     }
     character.hp = hp.get<int>();
+
+    const nlohmann::json& max_stamina = field(object, "max_stamina");
+    if (!is_number_in(max_stamina, 0.0, std::numeric_limits<float>::max()) || max_stamina.get<float>() <= 0.0f) {
+        throw_invalid("max_stamina", max_stamina, "a positive number");
+    }
+    character.max_stamina = max_stamina.get<float>();
+
+    const nlohmann::json& stamina = field(object, "stamina");
+    if (!is_number_in(stamina, 0.0, character.max_stamina)) {
+        throw_invalid("stamina", stamina, "a number from 0 to max_stamina");
+    }
+    character.stamina = stamina.get<float>();
     character.attributes = parse_attributes(field(object, "attributes"));
     return character;
-}
-
-/// Whether `value` is a finite number from `min` to `max`.
-bool is_number_in(const nlohmann::json& value, double min, double max) {
-    if (!value.is_number()) {
-        return false;
-    }
-    const auto number = value.get<double>();
-    return std::isfinite(number) && number >= min && number <= max;
 }
 
 /// Reads the key of a spell, see spell_key(), from a save.
@@ -509,6 +521,8 @@ void add_party(nlohmann::ordered_json& json, const std::vector<Character>& chara
             {"gender", gender_name(character.gender)},
             {"hp", character.hp},
             {"max_hp", character.max_hp},
+            {"stamina", character.stamina},
+            {"max_stamina", character.max_stamina},
             {"attributes", std::move(attributes)},
         });
     }
