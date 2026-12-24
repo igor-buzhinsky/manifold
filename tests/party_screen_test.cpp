@@ -228,11 +228,32 @@ TEST(PartyScreenTest, CharacterTabShowsNameHitPointsStaminaAndAttributes) {
     press(fixture.screen, center(fixture.screen.tab_rect(PartyTabs::character_tab(1), kPicture)));
     const std::vector<std::string> lines = fixture.screen.details_lines();
     EXPECT_EQ(lines,
-              (std::vector<std::string>{"Agatha Coffinwright", "", "HP: 37 / 100", "Stamina: 9 / 100", "",
+              (std::vector<std::string>{"Agatha Coffinwright", "", "HP:       37 / 100", "Stamina:   9 / 100", "",
                                         "Strength (STR):      6", "Dexterity (DEX):     2", "Endurance (END):     2",
                                         "Intelligence (INT):  2", "Personality (PER):   2", "Willpower (WIL):    10"}));
     // All lines fit, also with a name that takes two.
     EXPECT_LE(static_cast<float>(lines.size() + 1) * kTextLineHeight, PartyTabs::kHeight);
+}
+
+TEST(PartyScreenTest, HitPointsAndStaminaOfAnyLengthAreAlignedToTheRight) {
+    Fixture fixture(1, PartyTabs::character_tab(0));
+    Character& character = fixture.characters[0];
+    const auto lines = [&fixture] {
+        const std::vector<std::string> all = fixture.screen.details_lines();
+        return std::vector<std::string>(all.begin() + 2, all.begin() + 5);
+    };
+    // Shorter than three digits, the columns stay in place.
+    character.hp = 5;
+    character.max_hp = 20;
+    character.stamina = 0.0f;
+    character.max_stamina = 8.0f;
+    EXPECT_EQ(lines(), (std::vector<std::string>{"HP:        5 /  20", "Stamina:   0 /   8", ""}));
+    // Longer values widen the column for both.
+    character.hp = 12345;
+    character.max_hp = 20000;
+    character.stamina = 100.0f;
+    character.max_stamina = 1000.0f;
+    EXPECT_EQ(lines(), (std::vector<std::string>{"HP:      12345 / 20000", "Stamina:   100 /  1000", ""}));
 }
 
 TEST(PartyScreenTest, LargeAttributesStayAlignedOnOneLineEach) {
