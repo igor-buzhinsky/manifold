@@ -708,6 +708,7 @@ private:
     /// party has the stamina. If only that is missing, adds a message that says so, once until the player no longer
     /// wants to run or does run. In the air, the player doesn't run, and nothing changes until they land.
     ///
+    /// \param input      The input of the frame.
     /// \param run_extra  What running adds to the speed of walking, see wading_speeds(). At 0, running is impossible.
     /// \param on_monster Whether the player stands on a monster, where they can't run.
     bool decide_run(const PlayerInput& input, float run_extra, bool on_monster);
@@ -715,6 +716,7 @@ private:
     /// Changes the stamina of the characters after the player moved in a frame of `dt` seconds, see update().
     ///
     /// \param exertion What move_player() returned.
+    /// \param dt       Time of the frame, in seconds.
     void change_stamina(Exertion exertion, float dt);
 
     /// Forgets that the player runs or was refused to, so that running needs enough stamina to start again, see

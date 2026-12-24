@@ -263,6 +263,7 @@ void Game::teleport(const glm::vec3& position, std::optional<float> yaw, std::op
     player_.set_vertical_speed(0.0f);
     player_.set_horizontal_velocity(glm::vec2(0.0f));
     player_.set_on_ground(false);
+    ran_on_ground_ = false;  // The momentum of a running jump is gone.
     climbing_ = false;
     footsteps_ = 0;
     surfacings_ = 0;
@@ -897,7 +898,7 @@ bool Game::decide_run(const PlayerInput& input, float run_extra, bool on_monster
     const float lowest = lowest_stamina(party_);
     running_ = god_mode_ || (running_ ? lowest > 0.0f : lowest >= stamina_config_.min_to_start_running);
     if (!running_ && !run_refused_) {
-        messages_.add(std::format("Too tired to run: each character needs at least {:g} stamina",
+        messages_.add(std::format("Too tired to run: each living character needs at least {:g} stamina",
                                   stamina_config_.min_to_start_running));
     }
     run_refused_ = !running_;
