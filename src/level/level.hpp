@@ -128,7 +128,7 @@ enum class LayoutKind : std::uint8_t {
 /// How a layout chooses where the player starts.
 enum class LevelStart : std::uint8_t {
     kRandom,       ///< Anywhere that is free.
-    kBesideTorch,  ///< Beside a wall with a torch in view, see plan_layers(). Layouts without rooms ignore it.
+    kBesideTorch,  ///< Beside a wall with a torch close by, see plan_layers(). Layouts without rooms ignore it.
 };
 
 /// A generated level, ready to play.

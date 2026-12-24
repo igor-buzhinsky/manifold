@@ -238,8 +238,9 @@ are the party's mana, rounded down to whole points, and the Cast and Exit button
 | Burning Hands | 10 | At once, deals 35 damage to a monster in front of the party, within touch: up to 2 m from the eyes, as for opening doors, near the center of the view (up to 15° from it, so the spell needn't be aimed exactly), and not behind a wall or a closed door (ramps don't stop it, as they don't stop activating things). Of several such monsters, it hurts the closest. A skeleton has 100 hit points, so three casts kill it; a zombie has 150 and needs five. A hurt monster turns all white for 0.2 seconds, and a skeleton roars, a zombie groans. So does a killed one, which then disappears; while it flashes, it no longer moves, attacks or stands in the way. Without a monster within touch, the spell is cast all the same, and only spends the mana |
 
 A new game starts without Candlelight. So that the party can see where it is, it starts the first level right beside a
-wall, facing along it, with a torch on that wall a step ahead. The room where it starts has no ramps and no holes in its
-floor. The debug layout (`--layout debug`) has no rooms, so the party starts there as in any other level.
+wall, facing along it, with a torch on that wall, either a step ahead or directly to the left or right. The room where
+it starts has no ramps and no holes in its floor. The debug layout (`--layout debug`) has no rooms, so the party starts
+there as in any other level.
 
 Mana, the spells in effect and the spells the party knows stay as they are in the next level. The `cast`, `learn` and
 `mana` commands of the console cast spells, teach them to the party and set the mana, see the Console section of
