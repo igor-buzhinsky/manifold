@@ -17,7 +17,7 @@ struct StaminaConfig {
     /// Per second of holding the breath under water, or drowning there, on top of the cost of swimming or floating.
     /// Waterbreathing takes away only this part.
     float underwater_cost = 1.0f;
-    float jump_cost = 2.0f;  ///< Of a jump, all at once at the take-off. The time in the air costs nothing.
+    float jump_cost = 3.0f;  ///< Of a jump, all at once at the take-off. The time in the air costs nothing.
     /// The least stamina that each living character needs for the party to start to run. Once it runs, it can go on
     /// until a living character has none left. Positive, since with 0, it would start again at once.
     float min_to_start_running = 10.0f;

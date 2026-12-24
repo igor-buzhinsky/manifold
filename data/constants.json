@@ -61,7 +61,7 @@
     "swim_cost": 1,
     "float_cost": 0.5,
     "underwater_cost": 1,
-    "jump_cost": 2,
+    "jump_cost": 3,
     "min_to_start_running": 10,
     "min_to_jump": 10
   },
