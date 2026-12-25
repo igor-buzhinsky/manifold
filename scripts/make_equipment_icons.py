@@ -11,7 +11,8 @@ https://opengameart.org/content/osare-weapon-icons, and puts each into the middl
 
 The black background that both packs have becomes transparent: the dark pixels that a dark square of
 BACKGROUND_BRUSH pixels reaches from outside the icon. Dark parts inside an item, such as the opening of a helmet,
-stay opaque. The icons are written in RGBA without metadata.
+stay opaque. The reddish smudge below the blade of the greatsword is removed too, see SMUDGES. The icons are written in
+RGBA without metadata.
 
 Needs Pillow, so run it with ``poetry run`` from this folder, not with ``poetry -C scripts run`` from elsewhere: that
 also runs it in this folder, so relative paths in the arguments would be wrong.
@@ -27,7 +28,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw
 
 ICON_SIZE = 64  # Width and height of an icon, and of a cell of the sheet of armor, in pixels.
 WEAPON_SIZE = 60  # Width and height of an original weapon icon, in pixels.
@@ -48,6 +49,11 @@ ARMOR_ROWS: list[list[str | None]] = [
 
 # The original file of each weapon without its extension. Its icon is named "steel-" and this.
 WEAPONS = ["dagger", "shortsword", "longsword", "greatsword"]
+
+# A pixel of the smudge to remove from an icon, by the name of the icon. The smudge is the visible pixels with little
+# green that are connected to it.
+SMUDGES = {"steel-greatsword": (36, 60)}
+SMUDGE_GREEN = 38  # Pixels of a smudge have less green than this, from 0 to 255. The blade beside it has more.
 
 
 def read_original(path: Path, size: int) -> Image.Image:
@@ -107,6 +113,22 @@ def with_transparent_background(icon: Image.Image) -> Image.Image:
     return result
 
 
+def without_smudge(icon: Image.Image, start: tuple[int, int]) -> Image.Image:
+    """The RGBA image `icon` without the smudge that has the pixel `start`, see SMUDGES.
+
+    Its pixels become transparent, and black, so that its color doesn't show at the edge of the item when the game
+    scales the icon.
+    """
+    _, green, _, alpha = icon.split()
+    # White where the smudge can be, and gray where it is.
+    mask = ImageChops.darker(green.point(lambda g: 255 if g < SMUDGE_GREEN else 0), alpha)
+    ImageDraw.floodfill(mask, start, 128)
+    smudge = mask.point(lambda m: 255 if m == 128 else 0)
+    result = icon.copy()
+    result.paste((0, 0, 0, 0), mask=smudge)
+    return result
+
+
 def armor_icons(sheet_path: Path) -> dict[str, Image.Image]:
     """The icons of the sheet of armor, by their names, see ARMOR_ROWS.
 
@@ -158,6 +180,8 @@ def main() -> int:
     for name, icon in icons.items():
         path = args.output_dir / f"{name}.png"
         result = with_transparent_background(icon)
+        if name in SMUDGES:
+            result = without_smudge(result, SMUDGES[name])
         # A new image from the pixels alone, so that no metadata of the original is kept.
         Image.frombytes("RGBA", result.size, result.tobytes()).save(path, format="PNG", optimize=True)
         print(path)
