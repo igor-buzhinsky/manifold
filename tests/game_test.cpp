@@ -2086,7 +2086,7 @@ TEST(GameTest, LoadingAProgressLeavesOutUnknownItemsOfPilesAndPilesWithoutItems)
         << log;
 }
 
-TEST(GameTest, ItemsAreSavedAtTheStartOfTheLevelAndANewGameHasNone) {
+TEST(GameTest, ItemsOfThePartyAreSavedAtTheStartOfTheLevelAndANewGameHasNone) {
     GameConfig config = make_config();
     config.level.items = make_test_items();
     Game game(config, 3, LayoutKind::kDebug);
@@ -2104,6 +2104,70 @@ TEST(GameTest, ItemsAreSavedAtTheStartOfTheLevelAndANewGameHasNone) {
     EXPECT_EQ(loaded.inventory(), Inventory({kGoldBar}));
     loaded.new_game(7, LayoutKind::kDebug);
     EXPECT_TRUE(loaded.inventory().empty());
+}
+
+TEST(GameTest, EachCharacterOfANewPartyCarriesTheStartingItems) {
+    GameConfig config = make_config();
+    config.level.items = make_test_items();
+    config.party.starting_items = {"crown", "pebble", "crown", "unicorn"};
+    const Inventory expected({kCrown, kCrown, kPebble});
+    testing::internal::CaptureStderr();
+    Game game(config, 3, LayoutKind::kDebug);
+    const std::string log = testing::internal::GetCapturedStderr();
+    EXPECT_NE(log.find("[warning] The starting item unicorn is unknown"), std::string::npos) << log;
+    const auto all_have_them = [&game, &expected] {
+        return game.character_inventories().size() == game.party().size() &&
+               std::ranges::all_of(game.character_inventories(),
+                                   [&expected](const Inventory& items) { return items == expected; });
+    };
+    EXPECT_TRUE(all_have_them());
+    EXPECT_TRUE(game.inventory().empty());
+    // They are what the characters had at the start of the first level, also when it starts again.
+    game.character_inventory(0).take(0);
+    game.load(game.level_start_save());
+    EXPECT_TRUE(all_have_them());
+    // Later levels give no more of them, and a new game gives them again.
+    game.character_inventory(0).take(0);
+    game.next_level();
+    EXPECT_EQ(game.character_inventories()[0], Inventory({kPebble}));
+    game.new_game(7, LayoutKind::kDebug);
+    EXPECT_TRUE(all_have_them());
+}
+
+TEST(GameTest, DebugLevelsStartWithAPileOfOneItemOfEachKindIfAsked) {
+    GameConfig config = make_config();
+    config.level.items = make_test_items();
+    EXPECT_TRUE(Game(config, 3, LayoutKind::kDebug).item_piles().empty());
+    config.level.debug.start_pile = true;
+    const Inventory all({kPebble, kGoldBar, kCrown});
+    Game game(config, 3, LayoutKind::kDebug);
+    ASSERT_EQ(game.item_piles().size(), 1U);
+    EXPECT_EQ(game.item_piles()[0].items, all);
+    // It lies where the party would drop items, and E opens it at once.
+    ASSERT_TRUE(game.drop_point().has_value());
+    EXPECT_NEAR(glm::distance(game.item_piles()[0].center, *game.drop_point()), 0.0f, 1e-3f);
+    EXPECT_EQ(game.activate(), Activation::kPile);
+    // A save keeps what is left of it, and a level that starts again has all of it again.
+    game.pile_inventory(0).take(1);
+    game.load(game.progress_save());
+    ASSERT_EQ(game.item_piles().size(), 1U);
+    EXPECT_EQ(game.item_piles()[0].items, Inventory({kPebble, kCrown}));
+    game.pile_inventory(0).take(0);
+    game.pile_inventory(0).take(0);
+    game.load(game.progress_save());
+    EXPECT_TRUE(game.item_piles().empty());
+    game.load(game.level_start_save());
+    ASSERT_EQ(game.item_piles().size(), 1U);
+    EXPECT_EQ(game.item_piles()[0].items, all);
+    // Levels of rooms have none.
+    game.next_level();
+    ASSERT_EQ(game.level().layout, LayoutKind::kRooms);
+    EXPECT_TRUE(game.item_piles().empty());
+    game.new_game(7, LayoutKind::kDebug);
+    EXPECT_EQ(game.item_piles().size(), 1U);
+    // Without items there is nothing to put into it.
+    config.level.items = ItemCatalog();
+    EXPECT_TRUE(Game(config, 3, LayoutKind::kDebug).item_piles().empty());
 }
 
 TEST(GameTest, ItemsOfCharactersAreKeptAndSavedAsThoseOfTheParty) {

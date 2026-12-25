@@ -119,5 +119,19 @@ TEST(LootTest, ChestsStayWithinTheirLimitsAndTheSameStateGivesTheSameItems) {
     }
 }
 
+TEST(LootTest, ItemsWithoutAChanceDontChangeWhatIsChosen) {
+    const ItemCatalog items = make_test_items();
+    std::vector<ItemType> more(items.items().begin(), items.items().end());
+    more.push_back({.key = "boots", .name = "Boots", .value = 150, .weight = 1000, .chance = 0.0});
+    const ItemCatalog extended(more);
+    for (int seed = 0; seed < 100; ++seed) {
+        Rng rng(static_cast<Rng::result_type>(seed));
+        Rng again(static_cast<Rng::result_type>(seed));
+        EXPECT_EQ(fill_chest(items, ChestLoot{}, ChestLook::kGold, rng),
+                  fill_chest(extended, ChestLoot{}, ChestLook::kGold, again))
+            << seed;
+    }
+}
+
 }  // namespace
 }  // namespace manifold

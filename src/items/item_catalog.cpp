@@ -156,7 +156,12 @@ std::string format_weight(long long grams) {
     const char* sign = grams < 0 ? "-" : "";
     const unsigned long long magnitude =
         grams < 0 ? 0ULL - static_cast<unsigned long long>(grams) : static_cast<unsigned long long>(grams);
-    return std::format("{}{}.{:03}", sign, magnitude / kGramsPerKilogram, magnitude % kGramsPerKilogram);
+    std::string text = std::format("{}{}.{:03}", sign, magnitude / kGramsPerKilogram, magnitude % kGramsPerKilogram);
+    // The digit after the point stays, also if it is 0.
+    while (text.ends_with('0') && text[text.size() - 2] != '.') {
+        text.pop_back();
+    }
+    return text;
 }
 
 }  // namespace manifold

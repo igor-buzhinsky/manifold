@@ -49,14 +49,15 @@ gives the icon of, with an object of:
 
 - `name`: what the player sees, e.g. `"Small ruby"`.
 - `value`: what the item is worth, a positive integer. The player never sees it.
-- `weight`: in grams, an integer of 0 or more. The game shows weights in kilograms with three decimals, without the
-  unit.
+- `weight`: in grams, an integer of 0 or more. The game shows weights in kilograms, without the unit and without zeros at
+  the end, but with at least one decimal, e.g. 1.25 or 3.0.
 - `chance`: how often the item is chosen for a chest, relative to the others in the chest's range of values (see
   below), a number of 0 or more. The chances needn't add up to 1, and an item with 0 is never chosen.
 
 An item that lacks a field or has a wrong one is left out, with a warning in the log. The order of the file is the
-order in which `items` lists them, and it decides the random choices of chests, as the number of items does: changing
-the items changes what the chests of seeds hold.
+order in which `items` lists them. The items that a chest can hold, those with a chance above 0 and a value in its
+range, decide its random choices, also by their order and number: changing them changes what the chests of seeds hold,
+while other items don't matter.
 
 Level generation fills each chest, with random numbers of its own, so the rest of the level doesn't change. It chooses
 how many items to draw, each number in the chest's range with the same chance, and then draws the items one by one, each
@@ -77,6 +78,11 @@ which a dear first draw leaves a chest empty.
 The gems are worth 5000 (diamond), 4000 (ruby), 3000 (emerald), 2500 (sapphire) and 500 (amethyst) when large, a quarter
 of that when small, and weigh 4 grams when large and 1 gram when small. All have the same chance. Large gems other than
 amethysts are worth more than 2000, so they are found only in golden chests.
+
+Clothes, armor and weapons have a chance of 0, so chests never hold them, and their values are only a first guess. Each
+character of a new party gets the `starting_items` of `party` in `data/constants.json`. To see all items in the game,
+start it with `--layout debug`: with `start_pile` in `data/level_layouts.json`, the debug level starts with a bag of one
+item of each kind in front of the player, which E opens, as does the command `open pile 0`.
 
 ## Console
 

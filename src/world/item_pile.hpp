@@ -59,7 +59,8 @@ struct ItemPileConfig {
     float pile_radius(float player_radius) const { return player_radius - drop_distance; }
 };
 
-/// Items that lie on the floor, which the party dropped there.
+/// Items that lie on the floor, which the party dropped there, or which lie there from the start of a debug level, see
+/// DebugLayoutConfig::start_pile.
 ///
 /// A pile is a circle on the floor, of ItemPileConfig::pile_radius(), centered ItemPileConfig::drop_distance in front
 /// of where the player stood when it was made, so that it is within the player's circle. It is drawn as a bag, a sprite

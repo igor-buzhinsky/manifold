@@ -285,7 +285,8 @@ public:
     ///
     /// The level number and the game time start again from 0. Noclip stays as it is. A new party is made with
     /// make_party(), from the portraits of LevelConfig::assets and a seed derived from `seed`, so the
-    /// same seed gives the same party. It has full mana, no spells in effect and no items.
+    /// same seed gives the same party. It has full mana and no spells in effect. Each character carries
+    /// PartyConfig::starting_items, and the party's shared inventory is empty.
     ///
     /// \param seed   Seed for level generation and the party.
     /// \param layout The layout of the first level, or nothing to choose it at random.
@@ -569,10 +570,11 @@ public:
     ///
     /// \throws std::out_of_range if there is no such chest.
     Inventory& chest_inventory(std::size_t index) { return chest_inventories_.at(index); }
-    /// The piles of items on the floor of the level, which the party dropped there, in the order they were made. The
-    /// party can take items out and put items in, see pile_inventory(). A pile without items is removed at the start of
-    /// the next update(), which moves the piles after it down by one, so the screen that shows what a pile holds, which
-    /// pauses the game, must close first. Saved by progress_save(); a level that starts again from its start has none.
+    /// The piles of items on the floor of the level, which the party dropped there, in the order they were made. A
+    /// debug level may start with one, see DebugLayoutConfig::start_pile. The party can take items out and put items
+    /// in, see pile_inventory(). A pile without items is removed at the start of the next update(), which moves the
+    /// piles after it down by one, so the screen that shows what a pile holds, which pauses the game, must close first.
+    /// Saved by progress_save(); a level that starts again from its start has only that one, with all its items.
     const ItemPiles& item_piles() const { return item_piles_; }
     /// What pile `index` of item_piles() holds. The reference stays valid until the next update() or start of a level,
     /// also when drop_pile() adds a pile.
@@ -866,6 +868,12 @@ private:
 
     /// A new party for a game whose first level has the seed `seed`, see new_game().
     std::vector<Character> make_new_party(std::uint64_t seed) const;
+    /// What each character of a new party carries, see PartyConfig::starting_items. Keys that LevelConfig::items
+    /// doesn't have are left out, after a warning.
+    Inventory make_starting_items() const;
+    /// The piles that the level has at its start, with the player there: none, or in a debug level with
+    /// DebugLayoutConfig::start_pile, one of one item of each kind, where a drop would put it, see drop_spot().
+    ItemPiles make_start_piles() const;
 
     LevelConfig level_config_;
     PlayerParams player_params_;

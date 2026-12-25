@@ -107,6 +107,10 @@ struct PartyConfig {
     NameConfig names = {};  // NOLINT(readability-redundant-member-init)
     /// How the attributes of the characters are chosen.
     AttributeConfig attributes = {};  // NOLINT(readability-redundant-member-init)
+    /// The keys of the items that each character of a new party carries, see ItemType::key, in order. A key that comes
+    /// several times gives as many items. None by default, since the catalog of the items is empty by default too.
+    // Without the initializer, GCC warns about configurations that leave it out, such as those of tests.
+    std::vector<std::string> starting_items = {};  // NOLINT(readability-redundant-member-init)
 };
 
 /// Gives a random name to each character of `party` that has none (an empty Character::name).

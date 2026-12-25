@@ -234,7 +234,7 @@ TEST(InventoryScreenTest, SelectedItemsNameAndWeightAndTheTotalWeightAreShown) {
     OverlayMesh after;
     screen.add_to(after, kPicture);
     OverlayMesh name;
-    name.add_text({0.0f, 0.0f}, "Gold bar, weight 1.000", 1.0f, {1.0f, 1.0f, 1.0f, 1.0f});
+    name.add_text({0.0f, 0.0f}, "Gold bar, weight 1.0", 1.0f, {1.0f, 1.0f, 1.0f, 1.0f});
     OverlayMesh border;
     border.add_rectangle({0.0f, 0.0f}, {1.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f});
     EXPECT_EQ(after.vertices().size(), before.vertices().size() + name.vertices().size() + border.vertices().size());
@@ -664,7 +664,7 @@ TEST(InventoryScreenTest, TheLineOfTheSelectedStackHasItsNumberAndWeight) {
     OverlayMesh after;
     screen.add_to(after, kPicture);
     OverlayMesh name;
-    name.add_text({0.0f, 0.0f}, "Pebble x12, weight 3.000", 1.0f, {1.0f, 1.0f, 1.0f, 1.0f});
+    name.add_text({0.0f, 0.0f}, "Pebble x12, weight 3.0", 1.0f, {1.0f, 1.0f, 1.0f, 1.0f});
     OverlayMesh border;
     border.add_rectangle({0.0f, 0.0f}, {1.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f});
     EXPECT_EQ(after.vertices().size(), before.vertices().size() + name.vertices().size() + border.vertices().size());
@@ -825,7 +825,7 @@ TEST(InventoryScreenTest, LineOfTheSelectedStackTellsOfTheSecondaryButtonOverATa
         return mesh.vertices().size();
     };
     OverlayMesh name;
-    name.add_text({0.0f, 0.0f}, "Pebble, weight 0.250", 1.0f, {1.0f, 1.0f, 1.0f, 1.0f});
+    name.add_text({0.0f, 0.0f}, "Pebble, weight 0.25", 1.0f, {1.0f, 1.0f, 1.0f, 1.0f});
     OverlayMesh hint;
     hint.add_text({0.0f, 0.0f}, "Right click to move here", 1.0f, {1.0f, 1.0f, 1.0f, 1.0f});
     EXPECT_EQ(vertices_over(PartyTabs::character_tab(0)) + name.vertices().size(),

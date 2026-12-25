@@ -34,6 +34,10 @@ struct DebugLayoutConfig {
     /// Radius around each monster that stays free of obstacles, ramps and other monsters, in metres: a little more
     /// than a monster's radius, see MonsterConfig::radius.
     float monster_clearance = 0.5f;
+    /// Whether the level starts with a pile of one item of each kind in front of the player, to look at all items. The
+    /// layout doesn't make it: Game does, which knows where piles lie, see Game::item_piles(). Off by default, so that
+    /// tests get no pile unless they ask for it; the layouts file turns it on.
+    bool start_pile = false;
 
     /// The box that encloses the level. It is 5 obstacle heights plus 4 ceiling thicknesses high, like 5
     /// layers of a room level, although only the lowest one is used.

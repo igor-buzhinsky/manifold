@@ -272,8 +272,17 @@ while it is open, as with a menu. On the left are the same tabs as on the party 
 opens, shows a grid of the party's items and their total weight, and the tab of a character shows the character's items,
 with the party's in a narrower grid on the right. Weights are in kilograms, shown without the unit. Items of the same
 kind are stacked: they share a cell, which shows their number in orange at its bottom right if there are more than one
-(above 9999 shortened, e.g. 12k for 12345; the line at the bottom has the exact number). For now, the only items are
-gems: small and large diamonds, rubies, emeralds, sapphires and amethysts.
+(above 9999 shortened, e.g. 12k for 12345; the line at the bottom has the exact number).
+
+These are the items so far:
+
+- Gems: small and large diamonds, rubies, emeralds, sapphires and amethysts, which chests hold.
+- Clothes, breeches, sandals and fingerless gloves; leather armor; and steel armor of chain and of plate, each with a
+  piece for the head, chest, hands, legs and feet.
+- Steel weapons: a dagger, a shortsword, a longsword and a greatsword.
+
+Each character of a new party carries clothes, breeches, sandals and a steel dagger. The other clothes, armor and weapons
+aren't found in levels of rooms yet, and nothing can be worn or wielded yet.
 
 To give items to a character, move them from the party's grid to the character's on the character's tab, in one of the
 ways below. Or select a stack on any tab and click with the right mouse button on another tab, which moves the stack
@@ -301,7 +310,8 @@ is drawn as blocky as the walls, and it doesn't block the way. Activating it, wi
 what it holds next to the party's items, as for a chest. E reaches a bag up to 2 m away horizontally, also when looking
 down at it from farther along the view, and when a bag lies in front of the party's feet, where a drop would put it, E
 opens it if the view points at nothing else, since it is below the center of the view. Bags stay where they are while
-the party is in the level, and are saved; a level that starts again from its start has none.
+the party is in the level, and are saved; a level that starts again from its start has none. Only a level of the debug
+layout (`--layout debug`) starts with a bag, right in front of the party, with one item of each kind: E opens it.
 
 On the screen that a character's Drop items button opens, items taken back out of the bag, also with Take all, go to
 that character. A bag opened in the level shows the party's items instead, so what is taken goes to the party.

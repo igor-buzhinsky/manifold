@@ -87,12 +87,17 @@ TEST(ItemCatalogTest, KeysMustBeUnique) {
     EXPECT_THROW(ItemCatalog({item, item}), std::invalid_argument);
 }
 
-TEST(ItemCatalogTest, WeightsAreShownInKilogramsWithThreeDecimals) {
-    EXPECT_EQ(format_weight(0), "0.000");
+TEST(ItemCatalogTest, WeightsAreShownInKilogramsWithoutZerosAtTheEndButOneDecimal) {
+    EXPECT_EQ(format_weight(0), "0.0");
     EXPECT_EQ(format_weight(4), "0.004");
-    EXPECT_EQ(format_weight(1250), "1.250");
+    EXPECT_EQ(format_weight(1250), "1.25");
+    EXPECT_EQ(format_weight(1500), "1.5");
+    EXPECT_EQ(format_weight(1050), "1.05");
+    EXPECT_EQ(format_weight(3000), "3.0");
+    EXPECT_EQ(format_weight(10000), "10.0");
     EXPECT_EQ(format_weight(123456), "123.456");
     EXPECT_EQ(format_weight(-5), "-0.005");
+    EXPECT_EQ(format_weight(-2000), "-2.0");
 }
 
 /// The items of the game, from its data.

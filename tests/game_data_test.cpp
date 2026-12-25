@@ -179,6 +179,7 @@ TEST(GameDataTest, ReadsTheLevelLayouts) {
     json["debug"]["torches_per_chest"] = 0;
     json["debug"]["monster_counts"]["zombie"] = 7;
     json["debug"]["monster_clearance"] = 0.75;
+    json["debug"]["start_pile"] = false;
     json["rooms"]["monster_count"] = 12;
     json["rooms"]["monster_min_start_distance"] = 5.5;
     json["rooms"]["monster_group_min"] = 2;
@@ -189,7 +190,9 @@ TEST(GameDataTest, ReadsTheLevelLayouts) {
     json["rooms"]["monster_type_weights"]["skeleton"] = 0;
     json["rooms"]["monster_type_weights"]["zombie"] = 2.5;
     LevelConfig level;
+    level.debug.start_pile = true;
     parse_level_layouts(json.dump(), "level_layouts.json", level);
+    EXPECT_FALSE(level.debug.start_pile);
     EXPECT_FLOAT_EQ(level.rooms_probability, 0.75f);
     EXPECT_EQ(level.rooms.layer_count, 5);
     EXPECT_FLOAT_EQ(level.rooms.tile_size, 2.5f);
@@ -290,6 +293,7 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["party"]["size"] = 4;
     json["party"]["mana_regeneration"] = 0;
     json["party"]["max_stamina"] = 80.5;
+    json["party"]["starting_items"] = {"torch", "torch", "rope"};
     json["stamina"] = {{"regeneration", 3}, {"run_cost", 4},        {"swim_cost", 5},
                        {"float_cost", 0},   {"underwater_cost", 7}, {"min_to_start_running", 6},
                        {"jump_cost", 8},    {"min_to_jump", 9}};
@@ -337,6 +341,7 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_EQ(game.party.size, 4U);
     EXPECT_FLOAT_EQ(game.magic.mana_regeneration, 0.0f);
     EXPECT_FLOAT_EQ(game.party.max_stamina, 80.5f);
+    EXPECT_EQ(game.party.starting_items, (std::vector<std::string>{"torch", "torch", "rope"}));
     EXPECT_FLOAT_EQ(game.stamina.regeneration, 3.0f);
     EXPECT_FLOAT_EQ(game.stamina.run_cost, 4.0f);
     EXPECT_FLOAT_EQ(game.stamina.swim_cost, 5.0f);
@@ -752,6 +757,7 @@ TEST_F(GameDataDirTest, ChecksSettingsOfSeveralFilesTogether) {
     Json constants = shipped(kConstantsFileName);
     constants["player"]["height"] = 3.5;
     constants["party"]["max_mana"] = 4;
+    constants["party"]["starting_items"] = {"sandals", "sandal"};
     write(kConstantsFileName, constants);
     Json layouts = shipped(kLevelLayoutsFileName);
     layouts["rooms"]["height"] = 3.0;
@@ -762,6 +768,8 @@ TEST_F(GameDataDirTest, ChecksSettingsOfSeveralFilesTogether) {
     const std::string problems = problems_of([&] { static_cast<void>(load_game_data(dir())); });
     EXPECT_TRUE(contains(problems, "player.height 3.5 is not below rooms.height 3 of level_layouts.json"));
     EXPECT_TRUE(contains(problems, "party.max_mana 4 is below levitate.cost 10 of spells.json"));
+    EXPECT_TRUE(contains(problems, "party.starting_items has sandal, which is not an item of items.json"));
+    EXPECT_FALSE(contains(problems, "has sandals"));
 }
 
 TEST_F(GameDataDirTest, NeedsLayoutsThatCanGenerateALevel) {
