@@ -49,8 +49,8 @@ gives the icon of, with an object of:
 
 - `name`: what the player sees, e.g. `"Small ruby"`.
 - `value`: what the item is worth, a positive integer. The player never sees it.
-- `weight`: in grams, an integer of 0 or more. The game shows weights in kilograms, without the unit and without zeros at
-  the end, but with at least one decimal, e.g. 1.25 or 3.0.
+- `weight`: in grams, an integer of 0 or more. The game shows weights in kilograms, without the unit and without zeros
+  at the end, but with at least one decimal, e.g. 1.25 or 3.0.
 - `chance`: how often the item is chosen for a chest, relative to the others in the chest's range of values (see
   below), a number of 0 or more. The chances needn't add up to 1, and an item with 0 is never chosen.
 

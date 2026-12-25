@@ -281,8 +281,8 @@ These are the items so far:
   piece for the head, chest, hands, legs and feet.
 - Steel weapons: a dagger, a shortsword, a longsword and a greatsword.
 
-Each character of a new party carries clothes, breeches, sandals and a steel dagger. The other clothes, armor and weapons
-aren't found in levels of rooms yet, and nothing can be worn or wielded yet.
+Each character of a new party carries clothes, breeches, sandals and a steel dagger. The other clothes, armor and
+weapons aren't found in levels of rooms yet, and nothing can be worn or wielded yet.
 
 To give items to a character, move them from the party's grid to the character's on the character's tab, in one of the
 ways below. Or select a stack on any tab and click with the right mouse button on another tab, which moves the stack
@@ -310,8 +310,9 @@ is drawn as blocky as the walls, and it doesn't block the way. Activating it, wi
 what it holds next to the party's items, as for a chest. E reaches a bag up to 2 m away horizontally, also when looking
 down at it from farther along the view, and when a bag lies in front of the party's feet, where a drop would put it, E
 opens it if the view points at nothing else, since it is below the center of the view. Bags stay where they are while
-the party is in the level, and are saved; a level that starts again from its start has none. Only a level of the debug
-layout (`--layout debug`) starts with a bag, right in front of the party, with one item of each kind: E opens it.
+the party is in the level, and are saved; a level that starts again from its start has none of the bags dropped there.
+Only a level of the debug layout (`--layout debug`) starts with a bag, also each time it starts again: it lies right in
+front of the party and holds one item of each kind, and E opens it.
 
 On the screen that a character's Drop items button opens, items taken back out of the bag, also with Take all, go to
 that character. A bag opened in the level shows the party's items instead, so what is taken goes to the party.
