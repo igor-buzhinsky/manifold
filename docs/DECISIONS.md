@@ -834,7 +834,9 @@ Drawbacks:
 Status: **ACCEPTED**. Done in v0.4. The limits of chests and the chance of golden chests moved to
 `data/constants.json` on 2026-11-27, see "Game settings in strict JSON files of `data/`". Items of a kind are stacked
 in one cell since 2026-11-28, and saved as stacks of keys with numbers, see "Items of a kind stacked in one cell". Since
-2026-12-23, each character has an inventory too, see "An inventory for each character, with the party's tabs".
+2026-12-23, each character has an inventory too, see "An inventory for each character, with the party's tabs". Since
+2026-12-25, there are also clothes, armor and weapons, whose chance is 0, so chests don't hold them, and adding or moving
+such items doesn't change the chests of seeds.
 
 Decision: the kinds of items are listed in `data/items.json`, each with a key, a name, a value, a weight in grams and a
 chance; their icons are in `ITEM_ICONS` of the asset mapping, by the same keys. `data/` is a new directory, found like

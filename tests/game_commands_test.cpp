@@ -724,10 +724,10 @@ TEST(GameCommandsTest, ItemsInventoryAndChestsAreListed) {
     fixture.run("inventory");
     fixture.run("chests");
     const std::string log = testing::internal::GetCapturedStderr();
-    EXPECT_NE(log.find("3 kinds of items\npebble (Pebble), weight 0.250, value 100, chance 1"), std::string::npos)
+    EXPECT_NE(log.find("3 kinds of items\npebble (Pebble), weight 0.25, value 100, chance 1"), std::string::npos)
         << log;
-    EXPECT_NE(log.find("The party carries 2 items in 1 stack, weight 3.000, value 400\n0: 2 x crown (Crown), weight "
-                       "1.500, value 200"),
+    EXPECT_NE(log.find("The party carries 2 items in 1 stack, weight 3.0, value 400\n0: 2 x crown (Crown), weight "
+                       "1.5, value 200"),
               std::string::npos)
         << log;
     EXPECT_NE(log.find(std::format("{} chests\nChest 0: ", fixture.game.world().chests().size())), std::string::npos)
@@ -835,7 +835,7 @@ TEST(GameCommandsTest, PilesAreListed) {
     testing::internal::CaptureStderr();
     fixture.run("piles");
     log = testing::internal::GetCapturedStderr();
-    EXPECT_NE(log.find(std::format("1 piles\nPile 0: at ({:.2f}, {:.2f}, {:.2f}), 2 items in 1 stack, weight 3.000, "
+    EXPECT_NE(log.find(std::format("1 piles\nPile 0: at ({:.2f}, {:.2f}, {:.2f}), 2 items in 1 stack, weight 3.0, "
                                    "value 400, bag 0.30 m\n0: 2 x crown (Crown)",
                                    center.x, center.y, center.z)),
               std::string::npos)

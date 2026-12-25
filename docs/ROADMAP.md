@@ -325,7 +325,7 @@ faster rendering, and Windows support. Done:
 - **Items and the party's inventory** (see [DECISIONS.md](DECISIONS.md)): `data/items.json` lists the kinds of items
   (`ItemCatalog`), each with a name, a value hidden from the player, a weight in grams and a chance, and `ITEM_ICONS` of
   the asset mapping gives their 64 × 64 icons. `data/` is a new directory for files that define the game rather than how
-  it looks, which later also got the spells, the level layouts and other constants. For now the items are ten gems,
+  it looks, which later also got the spells, the level layouts and other constants. The first items are ten gems,
   small and large, made from "Six grades of gems" (CC-BY 3.0) by `scripts/make_gem_icons.py`. Level generation fills
   each chest (`fill_chest()`, `ContainerLoot`) with 1 to 3 draws for a wooden chest and 3 to 5 for a golden one, each
   choosing an item by its chance among those worth 100 to 2000 (wooden) or 100 to 5000 (golden); an item that would make
@@ -671,6 +671,12 @@ Done:
   a tab moves the selected stack there. The Drop items button drops the items of the selected tab. I, P and C switch
   between these two screens and the spellbook, and I and P keep the tab. `inventory`, `give`, `open inventory` and `open
   drop` take the number of a character. Saves keep the items (format version 9), which refuses older saves.
+- **Clothes, armor and weapons as items**, which can't be equipped yet: clothes, leather armor, steel chain and steel
+  plate, 19 pieces in all, and a steel dagger, shortsword, longsword and greatsword, with icons from two packs of
+  OpenGameArt (CC0) cut, padded and made transparent around the items by `scripts/make_equipment_icons.py`. Their chance
+  is 0, so chests don't hold them yet. Each character of a new party carries clothes, breeches, sandals and a steel
+  dagger (`party.starting_items` in `data/constants.json`), and levels of the debug layout start with a pile of one item
+  of each kind in front of the player (`start_pile` in `data/level_layouts.json`).
 - **A lit start** (see [DECISIONS.md](DECISIONS.md)): in the first level of a game, the player starts right beside a
   wall, facing along it, with a torch on that wall, one tile ahead or right beside the player with equal chances, in a
   room without ramps and without holes in its floor (`LevelStart::kBesideTorch`, `choose_start_beside_torch()`). Before,

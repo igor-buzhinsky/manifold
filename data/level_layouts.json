@@ -56,6 +56,7 @@
       "zombie": 3
     },
     "monster_min_start_distance": 8.0,
-    "monster_clearance": 0.5
+    "monster_clearance": 0.5,
+    "start_pile": true
   }
 }

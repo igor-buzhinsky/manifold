@@ -16,6 +16,7 @@
     "max_stamina": 100,
     "max_mana": 100,
     "mana_regeneration": 1,
+    "starting_items": ["clothes", "breeches", "sandals", "steel_dagger"],
     "attributes": {
       "base": 2,
       "random_points": 12,

@@ -34,7 +34,8 @@ here doesn't break them, except a test that these files load without problems or
   `monster_golden_chest_weight`, `monster_wooden_chest_weight`), and how likely a group is to be of each type
   (`monster_type_weights`, an object with a weight of each type, 0 or more, at least one above 0: all monsters of a
   group are of one type, chosen with a chance proportional to its weight), and, for the debug layout, how much room
-  around each monster stays free (`monster_clearance`, in metres).
+  around each monster stays free (`monster_clearance`, in metres) and whether it starts with a bag of one item of each
+  kind in front of the player (`start_pile`, true or false).
 - `constants.json`: the other constants, in groups:
   - `player`: the `radius` and `height` of the player's body in metres, how far the eyes, where the camera is, are
     below the top of the head (`eye_depth`, in metres, at most the `height`), `walk_speed` and `run_speed` in metres
@@ -42,19 +43,21 @@ here doesn't break them, except a test that these files load without problems or
     `max_snap_slope`, the steepest slope (height per horizontal distance) that the player sticks to when walking down.
   - `party`: the number of characters of a new party (`size`), their `max_hp` and `max_stamina`, and the party's
     `max_mana` and `mana_regeneration` per second. A loaded party keeps its own hit points, stamina and mana, and their
-    maximums. `names` holds the lists that the names of new characters are drawn from (`NameConfig` in
-    `src/party/party.hpp`): given names for men (`male`), for women (`female`) and for either (`other`), and `surnames`,
-    which may be epithets such as "the Forgotten", all of printable ASCII characters, without spaces at their ends or
-    two in a row. A name is a given name of the character's gender or of `other` and a surname, each pair at most
-    `max_length` characters long (with the space) being equally likely; if none is that short, one of the shortest is
-    drawn, after a warning. Names that the player types on the party screen are at most `max_length` characters long
-    too. Characters of a party share no given name or surname while others are left. Each gender needs a given name, in
-    its own list or in `other`, and there must be a surname. `attributes` holds how the attributes of each new character
-    are chosen (`AttributeConfig` in `src/party/attributes.hpp`), three integers from 0 to 1000: each attribute starts
-    at `base`, and then `random_points` points are added one by one to random attributes, none of which they raise above
-    `max_initial` (at least `base`). The six attributes must have room for all points: at most 6 × (`max_initial` −
-    `base`). Attributes that change later, e.g. with the `attribute` command, may be above `max_initial`, and a loaded
-    party keeps its own.
+    maximums. `starting_items` lists the keys of the items of `items.json` that each character of a new party carries,
+    e.g. `"sandals"`; a key that comes twice gives two, and one that `items.json` doesn't have, also because the item is
+    wrong and so left out, is an error. `names` holds the lists that the names of new characters are drawn from
+    (`NameConfig` in `src/party/party.hpp`): given names for men (`male`), for women (`female`) and for either
+    (`other`), and `surnames`, which may be epithets such as "the Forgotten", all of printable ASCII characters, without
+    spaces at their ends or two in a row. A name is a given name of the character's gender or of `other` and a surname,
+    each pair at most `max_length` characters long (with the space) being equally likely; if none is that short, one of
+    the shortest is drawn, after a warning. Names that the player types on the party screen are at most `max_length`
+    characters long too. Characters of a party share no given name or surname while others are left. Each gender needs a
+    given name, in its own list or in `other`, and there must be a surname. `attributes` holds how the attributes of
+    each new character are chosen (`AttributeConfig` in `src/party/attributes.hpp`), three integers from 0 to 1000: each
+    attribute starts at `base`, and then `random_points` points are added one by one to random attributes, none of which
+    they raise above `max_initial` (at least `base`). The six attributes must have room for all points: at most 6 ×
+    (`max_initial` − `base`). Attributes that change later, e.g. with the `attribute` command, may be above
+    `max_initial`, and a loaded party keeps its own.
   - `fall_damage`: how landing from a fall hurts each character (`FallDamageConfig` in
     `src/party/fall_damage.hpp`): the fastest landing that doesn't hurt (`safe_speed`, in metres per second), the
     landing speed that takes 100 hit points on average (`full_damage_speed`, faster than `safe_speed`), and the

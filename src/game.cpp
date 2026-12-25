@@ -163,9 +163,10 @@ Game::Game(const GameConfig& config, Level level, std::uint64_t seed)
       level_start_party_(party_),
       magic_(PartyMagic::fresh(config.magic)),
       level_start_magic_(magic_),
-      character_inventories_(party_.size()),
-      level_start_character_inventories_(party_.size()),
+      character_inventories_(party_.size(), make_starting_items()),
+      level_start_character_inventories_(character_inventories_),
       chest_inventories_(level_chest_inventories(level_)),
+      item_piles_(make_start_piles()),
       doors_(level_.world.doors().size()),
       monster_config_(config.monsters),
       monsters_(make_monsters(level_)) {}
@@ -236,6 +237,30 @@ std::vector<Character> Game::make_new_party(std::uint64_t seed) const {
     return make_party(level_config_.assets, party_config_, seed ^ kPartySeedSalt);
 }
 
+Inventory Game::make_starting_items() const {
+    Inventory inventory;
+    for (const std::string& key : party_config_.starting_items) {
+        if (const std::optional<ItemId> item = level_config_.items.find(key)) {
+            inventory.add(*item);
+        } else {
+            log_warning("The starting item {} is unknown, so new characters don't get it", key);
+        }
+    }
+    return inventory;
+}
+
+ItemPiles Game::make_start_piles() const {
+    if (level_.layout != LayoutKind::kDebug || !level_config_.debug.start_pile || level_config_.items.items().empty()) {
+        return {};
+    }
+    Inventory items;
+    for (std::size_t i = 0; i < level_config_.items.items().size(); ++i) {
+        items.add(static_cast<ItemId>(i));
+    }
+    // The floor of a debug level is flat around the start, so the pile lies at the height of the player's feet.
+    return {{.center = drop_spot(), .items = std::move(items)}};
+}
+
 void Game::set_hp(std::size_t index, int hp) {
     Character& character = party_.at(index);
     const std::vector<std::size_t> living = living_characters();
@@ -300,7 +325,7 @@ void Game::new_game(std::uint64_t seed, std::optional<LayoutKind> layout) {
     party_ = make_new_party(seed);
     magic_ = PartyMagic::fresh(magic_config_);
     inventory_ = Inventory{};
-    character_inventories_.assign(party_.size(), Inventory{});
+    character_inventories_.assign(party_.size(), make_starting_items());
     stop_running();
     messages_.clear();
     start_level(std::move(level), std::move(monsters), seed, 0, layout);
@@ -560,9 +585,9 @@ void Game::start_level(Level level, std::unique_ptr<Monsters> monsters, std::uin
     level_start_inventory_ = inventory_;
     level_start_character_inventories_ = character_inventories_;
     chest_inventories_ = level_chest_inventories(level_);
-    item_piles_.clear();
     pile_activations_.clear();
     player_ = at_start(player_params_, level_);
+    item_piles_ = make_start_piles();
     doors_.assign(level_.world.doors().size(), DoorState{});
     door_moves_.clear();
     chest_activations_.clear();

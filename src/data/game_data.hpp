@@ -66,8 +66,9 @@ void parse_level_layouts(std::string_view json, std::string_view source, LevelCo
 ///   `max_snap_slope`, see GameConfig;
 /// - `party`: `size`, `max_hp` and `max_stamina`, see PartyConfig, `max_mana` and `mana_regeneration` (per second), see
 ///   MagicConfig, `attributes` with `base`, `random_points` and `max_initial` (integers from 0 to 1000), see
-///   AttributeConfig, and `names` with `max_length` and the arrays `male`, `female`, `other` and `surnames`, see
-///   NameConfig, whose names are printable ASCII, without spaces at their ends or two in a row;
+///   AttributeConfig, `starting_items`, an array of keys of items, see PartyConfig, and `names` with `max_length` and
+///   the arrays `male`, `female`, `other` and `surnames`, see NameConfig, whose names are printable ASCII, without
+///   spaces at their ends or two in a row;
 /// - `stamina`: `regeneration`, `run_cost`, `swim_cost`, `float_cost` and `underwater_cost` (per second),
 ///   `jump_cost`, `min_to_start_running` and `min_to_jump`, see StaminaConfig;
 /// - `level_objects`: `torch_flames`, an object with the weights `orange`, `blue` and `green`, and
@@ -102,10 +103,11 @@ struct GameData {
 
 /// Reads all data files of `data_dir`: the items (see ItemCatalog::load(), which only warns about problems),
 /// kSpellsFileName, kLevelLayoutsFileName and kConstantsFileName. Then it checks the settings of several files that
-/// must fit together: the player must be lower than a layer of rooms, and the party's mana must pay for every spell.
-/// Last, it checks that each layout can generate a level, with the seed 1 and the player's radius as the clearance,
-/// since some settings only fail together, such as tiles too small for the player. Settings that fail only for some
-/// seeds, such as too few `max_plan_attempts`, can still pass, and stop the game later when such a level is generated.
+/// must fit together: the player must be lower than a layer of rooms, the party's mana must pay for every spell, and
+/// the party's starting items must be among the items that were read. Last, it checks that each layout can generate a
+/// level, with the seed 1 and the player's radius as the clearance, since some settings only fail together, such as
+/// tiles too small for the player. Settings that fail only for some seeds, such as too few `max_plan_attempts`, can
+/// still pass, and stop the game later when such a level is generated.
 ///
 /// \throws GameDataError with all problems of all files if one is missing or has a problem, or a layout can't generate
 ///         a level.

@@ -21,8 +21,11 @@ namespace manifold {
 
 namespace {
 
-/// Background of a cell, empty or not.
-constexpr glm::vec4 kCellColor{0.1f, 0.1f, 0.11f, 1.0f};
+/// Background of a cell that isn't selected, empty or not.
+constexpr glm::vec4 kCellColor = kUiBlackColor;
+/// Background of the selected cell: only a little lighter than the others, since the dark edges of icons show on
+/// lighter ones. Its border marks it.
+constexpr glm::vec4 kSelectedCellColor{0.06f, 0.06f, 0.07f, 1.0f};
 /// Border of the selected cell.
 constexpr glm::vec4 kSelectedBorderColor = kUiTitleColor;
 /// The number of items of a stack, and its shadow.
@@ -129,7 +132,7 @@ void ItemGrid::add_to(OverlayMesh& mesh, const Placement& placement, std::size_t
             mesh.add_rectangle(rect->top_left - glm::vec2(scale), rect->size + glm::vec2(2.0f * scale),
                                kSelectedBorderColor);
         }
-        mesh.add_rectangle(rect->top_left, rect->size, selected == cell ? kUiFocusColor : kCellColor);
+        mesh.add_rectangle(rect->top_left, rect->size, selected == cell ? kSelectedCellColor : kCellColor);
     }
 
     // The track as high as the grid, and in it the part of the rows that is shown, in whole interface pixels.

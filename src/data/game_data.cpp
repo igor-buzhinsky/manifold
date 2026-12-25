@@ -435,6 +435,7 @@ void read_debug(FieldReader& reader, DebugLayoutConfig& debug) {
     counts.finish();
     reader.number("monster_min_start_distance", debug.monster_min_start_distance, kNonNegative);
     reader.number("monster_clearance", debug.monster_clearance, kPositive);
+    reader.boolean("start_pile", debug.start_pile);
     reader.order("x_min", debug.x_min, "x_max", debug.x_max, true);
     reader.order("y_min", debug.y_min, "y_max", debug.y_max, true);
     // Each wall gets a torch every torch_spacing, see DebugLayout.
@@ -571,6 +572,7 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     party.number("max_stamina", game.party.max_stamina, kPositive);
     party.number("max_mana", game.magic.max_mana, kPositive);
     party.number("mana_regeneration", game.magic.mana_regeneration, kNonNegative);
+    party.texts("starting_items", game.party.starting_items);
     FieldReader names = party.object("names");
     read_names(names, game.party.names);
     names.finish();
@@ -777,6 +779,12 @@ GameData load_game_data(const std::filesystem::path& data_dir) {
         if (data.game.player.height >= rooms.height) {
             problems.push_back(std::format("{}: player.height {:g} is not below rooms.height {:g} of {}", constants,
                                            data.game.player.height, rooms.height, kLevelLayoutsFileName));
+        }
+        for (const std::string& key : data.game.party.starting_items) {
+            if (!data.game.level.items.find(key)) {
+                problems.push_back(std::format("{}: party.starting_items has {}, which is not an item of {}", constants,
+                                               key, kItemsFileName));
+            }
         }
         for (const Spell spell : kAllSpells) {
             const SpellType& type = data.game.magic.spell(spell);

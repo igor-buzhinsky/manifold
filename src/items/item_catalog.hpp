@@ -78,8 +78,8 @@ private:
     std::vector<ItemType> items_;
 };
 
-/// A weight of `grams` as the game shows it: in kilograms with three decimals, without a unit, e.g. "1.250" for 1250
-/// grams and "0.004" for 4 grams.
+/// A weight of `grams` as the game shows it: in kilograms, without a unit and without zeros at the end, but with at
+/// least one decimal, e.g. "1.25" for 1250 grams, "0.004" for 4 grams and "3.0" for 3000 grams.
 std::string format_weight(long long grams);
 
 }  // namespace manifold

@@ -29,7 +29,8 @@ Done so far (v0.1 to v0.5):
   room levels, and wake when they hear or see the party. Then they chase it along navigation meshes, surround it
   and attack it.
 - **Items**: chests in levels hold gems, which the party takes into its shared inventory, gives to its characters, who
-  each have an inventory of their own, and can drop on the floor.
+  each have an inventory of their own, and can drop on the floor. Characters start with clothes and a dagger; there are
+  also armor and swords, but nothing can be equipped yet.
 - **Spells**, cast from a spellbook: Candlelight (a light around the party), Levitate, Waterbreathing and Mass Heal,
   and Burning Hands, which hurts monsters.
 - **Saving**: the game saves itself at the start of each level, every 10 seconds and when it quits, and can go back
@@ -314,6 +315,13 @@ with its source, license, the files taken and how they were processed. A pack wh
   by Coghezzi - Freesound.org (TommasoMotteran there), CC BY 4.0.
 - Gem icons: [Six grades of gems](https://opengameart.org/content/six-grades-of-gems) by
   [Hansjörg Malthaner](http://opengameart.org/users/varkalandar), CC-BY 3.0, recolored and scaled.
+- Icons of clothes and armor:
+  [Armor Icons by Equipment Slot](https://opengameart.org/content/armor-icons-by-equipment-slot) by Clint Bellanger,
+  Blarumyrran, crowline and Justin Nichol, from OpenGameArt, CC0, cut out of their sheet, with the
+  background made transparent.
+- Icons of weapons: [OSARE weapon icons](https://opengameart.org/content/osare-weapon-icons) by
+  [Blarumyrran](https://opengameart.org/users/blarumyrran), drawn over 3D renders by pfunked, from OpenGameArt, CC0,
+  with a margin added and the background made transparent.
 - Bag of items on the floor: [Bag Icon](https://opengameart.org/content/bag-icon) by
   [Flowly](https://opengameart.org/users/flowly), CC0 1.0, cropped.
 - Monsters: sprites rendered from the models of the skeleton and the zombie of [Flare](https://flarerpg.org/),
