@@ -9,10 +9,10 @@ empty, are left out.
 ``weapons`` takes the dagger and the swords, 60 x 60 pixels each, from the files of
 https://opengameart.org/content/osare-weapon-icons, and puts each into the middle of a larger square.
 
-The black background that both packs have becomes transparent: the dark pixels that a dark square of
-BACKGROUND_BRUSH pixels reaches from outside the icon. Dark parts inside an item, such as the opening of a helmet,
-stay opaque. The reddish smudge below the blade of the greatsword is removed too, see SMUDGES. The icons are written in
-RGBA without metadata.
+The black background that both packs have becomes transparent: the dark pixels that a dark square, the brush, reaches
+from outside the icon, see Background. Dark parts inside an item, such as the opening of a helmet, stay opaque. The
+reddish smudge below the blade of the greatsword is removed too, see SMUDGES. The icons are written in RGBA without
+metadata.
 
 Needs Pillow, so run it with ``poetry run`` from this folder, not with ``poetry -C scripts run`` from elsewhere: that
 also runs it in this folder, so relative paths in the arguments would be wrong.
@@ -26,6 +26,7 @@ Usage::
 
 import argparse
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw
@@ -33,10 +34,20 @@ from PIL import Image, ImageChops, ImageDraw
 ICON_SIZE = 64  # Width and height of an icon, and of a cell of the sheet of armor, in pixels.
 WEAPON_SIZE = 60  # Width and height of an original weapon icon, in pixels.
 
-BACKGROUND_BRIGHTNESS = 16  # Pixels whose largest component, from 0 to 255, is below this can be background.
-# Width and height of the square that finds the background, in pixels: gaps in the outline of a dark item that are
-# narrower than this don't let the background into the item.
-BACKGROUND_BRUSH = 3
+
+@dataclass(frozen=True)
+class Background:
+    """How the black background of the icons of a pack is found."""
+
+    max_brightness: int  # The largest component, from 0 to 255, that a pixel of the background can have.
+    # Width and height of the brush in pixels: gaps in the outline of a dark item that are narrower than this don't let
+    # the background into the item.
+    brush: int
+
+
+# As a flood fill with a threshold of 3 in GIMP: the leather and the shadows of the armor are hardly brighter than that.
+ARMOR_BACKGROUND = Background(max_brightness=3, brush=1)
+WEAPON_BACKGROUND = Background(max_brightness=15, brush=3)
 
 # The names of the icons in each row of the sheet of armor, or None for a cell that is left out.
 ARMOR_ROWS: list[list[str | None]] = [
@@ -71,23 +82,24 @@ def read_original(path: Path, size: int) -> Image.Image:
     return result
 
 
-def background(icon: Image.Image) -> set[tuple[int, int]]:
+def background_pixels(icon: Image.Image, background: Background) -> set[tuple[int, int]]:
     """The pixels of the black background around the item of `icon`, an RGB image, see the top of this file."""
-    brush = [(x, y) for x in range(BACKGROUND_BRUSH) for y in range(BACKGROUND_BRUSH)]
+    size = background.brush
+    brush = [(x, y) for x in range(size) for y in range(size)]
     bright = {
         (x, y)
         for x in range(icon.width)
         for y in range(icon.height)
-        if max(icon.crop((x, y, x + 1, y + 1)).tobytes()) >= BACKGROUND_BRIGHTNESS
+        if max(icon.crop((x, y, x + 1, y + 1)).tobytes()) > background.max_brightness
     }
     # The places of the brush's top left corner that it reaches from outside the icon.
-    start = (-BACKGROUND_BRUSH, -BACKGROUND_BRUSH)
+    start = (-size, -size)
     reached = {start}
     waiting = [start]
     while waiting:
         x, y = waiting.pop()
         for place in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-            inside = -BACKGROUND_BRUSH <= place[0] <= icon.width and -BACKGROUND_BRUSH <= place[1] <= icon.height
+            inside = -size <= place[0] <= icon.width and -size <= place[1] <= icon.height
             if (
                 inside
                 and place not in reached
@@ -99,14 +111,14 @@ def background(icon: Image.Image) -> set[tuple[int, int]]:
     return {(x, y) for x, y in covered if 0 <= x < icon.width and 0 <= y < icon.height}
 
 
-def with_transparent_background(icon: Image.Image) -> Image.Image:
-    """The RGB image `icon` in RGBA, with its background() transparent.
+def with_transparent_background(icon: Image.Image, background: Background) -> Image.Image:
+    """The RGB image `icon` in RGBA, with its background_pixels() transparent.
 
     The transparent pixels keep their dark colors, since the game mixes them into the edges when it scales the icon:
     brighter ones would show as outlines.
     """
     alpha = Image.new("L", icon.size, 255)
-    for place in background(icon):
+    for place in background_pixels(icon, background):
         alpha.putpixel(place, 0)
     result = icon.convert("RGBA")
     result.putalpha(alpha)
@@ -172,14 +184,17 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        icons = armor_icons(args.original) if args.pack == "armor" else weapon_icons(args.original)
+        if args.pack == "armor":
+            icons, background = armor_icons(args.original), ARMOR_BACKGROUND
+        else:
+            icons, background = weapon_icons(args.original), WEAPON_BACKGROUND
     except ValueError as error:
         print(error, file=sys.stderr)
         return 1
     args.output_dir.mkdir(parents=True, exist_ok=True)
     for name, icon in icons.items():
         path = args.output_dir / f"{name}.png"
-        result = with_transparent_background(icon)
+        result = with_transparent_background(icon, background)
         if name in SMUDGES:
             result = without_smudge(result, SMUDGES[name])
         # A new image from the pixels alone, so that no metadata of the original is kept.
