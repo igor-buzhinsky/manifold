@@ -9,7 +9,7 @@ Icons of weapons made from [OSARE weapon icons](https://opengameart.org/content/
 - **Processing**: `poetry run python make_equipment_icons.py weapons DIRECTORY_OF_THE_PACK
   ../assets/inventory/weapons/opengameart-org-osare-weapon-icons` in `scripts/`, which adds a margin of 2 pixels on
   each side, so that they are 64 x 64 pixels like the other icons, doesn't scale them, and makes the black background
-  transparent.
+  transparent, and the reddish smudge below the blade of the greatsword.
 
 ## Files
 
