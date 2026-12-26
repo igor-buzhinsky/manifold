@@ -684,9 +684,9 @@ Done:
   character's tab, which plays the sound of moving an item. A new party starts with its items equipped. The equipped
   items of a character weigh at most `max_equipped_weight` (50 kg), and all other items of the party and its characters
   together at most `max_weight` (500 kg), both under `party` in `data/constants.json`. The inventory shows the weights
-  with their limits at the bottom, for which the panel that it shares with the party screen got wider and higher, with
-  more columns in the grids. Items that would make the storage too heavy can't be taken from chests and bags: a message
-  tells why, `ItemSplitDialog` offers only as many as fit, and Take all takes what fits. An equipped item is out of the
+  with their limits at the bottom, for which its panel got wider and higher than that of the party screen, with more
+  columns in the grids. Items that would make the storage too heavy can't be taken from chests and bags: a message tells
+  why, `ItemSplitDialog` offers only as many as fit, and Take all takes what fits. An equipped item is out of the
   storage, so it can't be taken off or replaced by a lighter one if the storage has no room for it. Saves keep what is
   equipped (format version 13), which refuses older saves.
 - **A lit start** (see [DECISIONS.md](DECISIONS.md)): in the first level of a game, the player starts right beside a

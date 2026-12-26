@@ -43,19 +43,19 @@ std::optional<std::size_t> PartyTabs::selected_character() const {
     return tab - 1;
 }
 
-Rect PartyTabs::panel(const PixelSize& picture) {
+Rect PartyTabs::panel(const TabbedPanelSize& size, const PixelSize& picture) {
     const float scale = ui_scale(picture);
-    const glm::vec2 content{kWidth + kContentGap + kContentWidth, kHeight + kFooterGap + kFooterHeight};
-    const glm::vec2 size = (content + glm::vec2(2.0f * kPadding)) * scale;
+    const glm::vec2 content{kWidth + kContentGap + size.content_width, kHeight + kFooterGap + size.footer_height};
+    const glm::vec2 total = (content + glm::vec2(2.0f * kPadding)) * scale;
     // Centered, at whole interface pixels.
-    const glm::vec2 top_left{floor_to_scale((static_cast<float>(picture.width) - size.x) / 2.0f, scale),
-                             floor_to_scale((static_cast<float>(picture.height) - size.y) / 2.0f, scale)};
-    return {.top_left = top_left, .size = size};
+    const glm::vec2 top_left{floor_to_scale((static_cast<float>(picture.width) - total.x) / 2.0f, scale),
+                             floor_to_scale((static_cast<float>(picture.height) - total.y) / 2.0f, scale)};
+    return {.top_left = top_left, .size = total};
 }
 
-Placement PartyTabs::placement(const PixelSize& picture) {
+Placement PartyTabs::placement(const TabbedPanelSize& size, const PixelSize& picture) {
     const float scale = ui_scale(picture);
-    return {.area = {.top_left = panel(picture).top_left + glm::vec2(kPadding * scale),
+    return {.area = {.top_left = panel(size, picture).top_left + glm::vec2(kPadding * scale),
                      .size = glm::vec2(kWidth, kHeight) * scale},
             .scale = scale};
 }

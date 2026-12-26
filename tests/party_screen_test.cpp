@@ -289,7 +289,7 @@ TEST(PartyScreenTest, LongLinesAreWrappedToTheWidthOfTheTextAndIndentedInLists) 
     // The title, an empty line, the mana, an empty line, "Spells in effect:", and the item in more than one line.
     ASSERT_GT(lines.size(), 6u);
     for (const std::string& line : lines) {
-        EXPECT_LE(text_width(line, 1.0f), PartyTabs::kContentWidth) << line;
+        EXPECT_LE(text_width(line, 1.0f), PartyScreen::kPanelSize.content_width) << line;
     }
     EXPECT_TRUE(lines[5].starts_with("- A Very")) << lines[5];
     for (std::size_t i = 6; i < lines.size(); ++i) {
@@ -318,6 +318,19 @@ TEST(PartyScreenTest, PortraitsAreLargerThanInTheHud) {
     EXPECT_GT(PartyTabs::kPortraitWidth, kHudPortraitWidth);
     EXPECT_GT(PartyTabs::kPortraitHeight, kHudPortraitHeight);
     EXPECT_FLOAT_EQ(PartyTabs::kPortraitWidth / PartyTabs::kPortraitHeight, kHudPortraitWidth / kHudPortraitHeight);
+}
+
+TEST(PartyScreenTest, ThePanelHasRoomForItsTextAndButtonsOnly) {
+    const float scale = ui_scale(kPicture);
+    const Rect panel = PartyScreen::panel(kPicture);
+    const Rect details = PartyScreen::details_area(kPicture);
+    const Rect exit = PartyScreen::exit_button(kPicture);
+    const float padding = PartyTabs::kPadding * scale;
+    EXPECT_FLOAT_EQ(details.size.x, 256.0f * scale);
+    EXPECT_FLOAT_EQ(details.top_left.x + details.size.x + padding, panel.top_left.x + panel.size.x);
+    // The buttons are right below the tabs, unlike the higher footer of the inventory.
+    EXPECT_FLOAT_EQ(exit.top_left.y, details.top_left.y + details.size.y + (PartyTabs::kFooterGap * scale));
+    EXPECT_FLOAT_EQ(exit.top_left.y + exit.size.y + padding, panel.top_left.y + panel.size.y);
 }
 
 TEST(PartyScreenTest, TabsOfLargePartiesFitWithoutOverlapping) {
