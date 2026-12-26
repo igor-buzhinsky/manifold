@@ -72,7 +72,8 @@ struct DimensionalStorage {
 ///   the inventories of the party and its characters, which are parts of the same storage, are never refused.
 /// - When something is refused for its weight, message() tells why in the line of the selected stack.
 /// - Arrow keys move the selection, also from one grid to the other at their edges.
-/// - The Take all button, or T, moves all items of the container that fit to the owner.
+/// - The Take all button, or T, moves all items of the container that fit to the owner. A selected stack of which
+///   items stay remains selected.
 /// - The mouse wheel scrolls the grid under the pointer.
 /// - The Drop items button, only with tabs, asks for the items of the pile on the floor that items are dropped into
 ///   (UiCommand::kDropItems), next to those of the selected tab, the party's or the character's. It is grayed out

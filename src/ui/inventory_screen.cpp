@@ -407,6 +407,10 @@ void InventoryScreen::take_all() {
     }
     Inventory& container = *sides_[0].inventory;
     Inventory& owner = *sides_[1].inventory;
+    // Each kind of items has one stack, so the item tells where the selected one is afterwards.
+    const std::optional<ItemSelection> selected = selection();
+    const std::optional<ItemId> selected_item =
+        selected && selected->side == 0 ? std::optional(container.stacks()[selected->index].item) : std::nullopt;
     bool moved = false;
     bool left = false;
     // Stacks that are too heavy stay, or what doesn't fit of them, but lighter ones after them may still fit.
@@ -438,8 +442,12 @@ void InventoryScreen::take_all() {
     if (left) {
         message_ = moved ? "The rest is too heavy for the storage" : too_heavy_message(storage_);
     }
-    if (selection_ && selection_->side == 0) {
-        selection_.reset();
+    if (selected_item) {
+        if (const std::optional<std::size_t> index = container.find(*selected_item)) {
+            select({.side = 0, .index = *index});
+        } else {
+            selection_.reset();
+        }
     }
 }
 

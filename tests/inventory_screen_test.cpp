@@ -1122,7 +1122,9 @@ TEST(InventoryScreenTest, TakeAllLeavesWhatIsTooHeavy) {
     fixture.limits.max_weight = 2300;
     fixture.chest = make_inventory({{.item = kGoldBar, .count = 5}, {.item = kCrown}, {.item = kPebble}});
     InventoryScreen screen(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
+    screen.handle(press(Fixture::cell_point(screen, 0, 2, fixture.chest)), kPicture);
     screen.handle(NavKey::kTakeAll, kPicture);
+    EXPECT_FALSE(screen.selection().has_value());  // The pebble, which moved.
     // Two bars, not the crown, and the pebble after it.
     EXPECT_EQ(fixture.party, make_inventory({{.item = kGoldBar, .count = 2}, {.item = kPebble}}));
     EXPECT_EQ(fixture.chest, make_inventory({{.item = kGoldBar, .count = 3}, {.item = kCrown}}));
@@ -1131,6 +1133,21 @@ TEST(InventoryScreenTest, TakeAllLeavesWhatIsTooHeavy) {
     screen.handle(NavKey::kTakeAll, kPicture);
     EXPECT_EQ(screen.message(), "Too heavy: storage has 2.25 of 2.3");
     EXPECT_TRUE(screen.take_sounds().empty());
+}
+
+TEST(InventoryScreenTest, TakeAllKeepsTheSelectionOfAStackThatStays) {
+    Fixture fixture;
+    fixture.party = Inventory();
+    fixture.limits.max_weight = 300;
+    fixture.chest = Inventory({kPebble, kGoldBar, kCrown});
+    InventoryScreen screen(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
+    screen.handle(press(Fixture::cell_point(screen, 0, 2, fixture.chest)), kPicture);
+    // The pebble moves, so the crown comes one cell before, and stays there when nothing more fits.
+    for (int i = 0; i < 2; ++i) {
+        screen.handle(NavKey::kTakeAll, kPicture);
+        EXPECT_EQ(fixture.chest, Inventory({kGoldBar, kCrown}));
+        EXPECT_EQ(screen.selection(), (ItemSelection{.side = 0, .index = 1}));
+    }
 }
 
 TEST(InventoryScreenTest, MovesBetweenThePartyAndItsCharactersAreNotLimited) {
