@@ -2670,8 +2670,7 @@ Rejected alternatives:
 
 Drawbacks:
 
-- The panel of the inventory and the party screen covers more of the game, and the party screen has more empty space. In
-  a picture of 4:3, the padding at its sides is cut off.
+- The panel of the inventory and the party screen covers more of the game, and the party screen has more empty space.
 - With the items so far, nobody reaches the limit of equipped items: the heaviest set weighs 25.3 kg.
 - Checkboxes work only with the mouse.
 - Cheats can exceed the limit of the storage, after which nothing more can be taken until enough is dropped.
