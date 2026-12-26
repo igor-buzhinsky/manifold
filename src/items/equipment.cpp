@@ -29,7 +29,12 @@ long long equipped_weight(const Inventory& inventory, const ItemCatalog& catalog
     return total;
 }
 
-EquipResult equip(Inventory& inventory, std::size_t index, const ItemCatalog& catalog, long long max_weight) {
+long long stored_weight(const Inventory& inventory, const ItemCatalog& catalog) {
+    return inventory.weight(catalog) - equipped_weight(inventory, catalog);
+}
+
+EquipResult equip(Inventory& inventory, std::size_t index, const ItemCatalog& catalog, const WeightLimits& limits,
+                  long long storage_weight) {
     const ItemStack stack = inventory.stacks()[index];
     if (stack.equipped) {
         return EquipResult::kEquipped;
@@ -40,14 +45,23 @@ EquipResult equip(Inventory& inventory, std::size_t index, const ItemCatalog& ca
     }
     const std::optional<std::size_t> old = equipped_in(inventory, catalog, *item.slot);
     const long long old_weight = old ? catalog.at(inventory.stacks()[*old].item).weight : 0;
-    if (equipped_weight(inventory, catalog) - old_weight + item.weight > max_weight) {
+    if (equipped_weight(inventory, catalog) - old_weight + item.weight > limits.max_equipped_weight) {
         return EquipResult::kTooHeavy;
+    }
+    // The new item leaves the storage, and the old one goes there.
+    if (old_weight > item.weight && storage_weight - item.weight + old_weight > limits.max_weight) {
+        return EquipResult::kStorageFull;
     }
     if (old) {
         inventory.set_equipped(*old, false);
     }
     inventory.set_equipped(index, true);
     return EquipResult::kEquipped;
+}
+
+bool can_take_off(const ItemStack& stack, const ItemCatalog& catalog, const WeightLimits& limits,
+                  long long storage_weight) {
+    return count_that_fits({.item = stack.item, .count = 1}, catalog, storage_weight, limits.max_weight) == 1;
 }
 
 bool equip_in_free_slot(Inventory& inventory, std::size_t index, const ItemCatalog& catalog, long long max_weight) {
@@ -58,7 +72,9 @@ bool equip_in_free_slot(Inventory& inventory, std::size_t index, const ItemCatal
     if (const std::optional<std::size_t> old = equipped_in(inventory, catalog, *slot)) {
         return *old == index;
     }
-    return equip(inventory, index, catalog, max_weight) == EquipResult::kEquipped;
+    // Nothing goes back to the storage.
+    const WeightLimits limits{.max_weight = 0, .max_equipped_weight = max_weight};
+    return equip(inventory, index, catalog, limits, 0) == EquipResult::kEquipped;
 }
 
 int count_that_fits(const ItemStack& stack, const ItemCatalog& catalog, long long weight, long long max_weight) {

@@ -779,21 +779,19 @@ TEST_F(GameDataDirTest, ChecksSettingsOfSeveralFilesTogether) {
 TEST_F(GameDataDirTest, ANewPartyMustBeAbleToCarryAndEquipItsItems) {
     Json constants = shipped(kConstantsFileName);
     constants["party"]["size"] = 3;
-    constants["party"]["starting_items"] = {"steel_plate_cuirass", "leather_cuirass", "steel_greatsword"};  // 15.8 kg.
-    constants["party"]["max_weight"] = 47.4;
-    constants["party"]["max_equipped_weight"] = 11.8;  // Without the second cuirass.
+    constants["party"]["starting_items"] = {"steel_plate_cuirass", "leather_cuirass", "steel_greatsword"};
+    constants["party"]["max_weight"] = 12;             // The leather cuirasses.
+    constants["party"]["max_equipped_weight"] = 11.8;  // The rest of one character.
     write(kConstantsFileName, constants);
     EXPECT_NO_THROW(static_cast<void>(load_game_data(dir())));
-    constants["party"]["max_weight"] = 47.3;
+    constants["party"]["max_weight"] = 11.7;
     constants["party"]["max_equipped_weight"] = 11.7;
     write(kConstantsFileName, constants);
     const std::string problems = problems_of([&] { static_cast<void>(load_game_data(dir())); });
-    EXPECT_TRUE(contains(problems, "party.starting_items of all characters weigh 47.4, above party.max_weight 47.3"));
+    EXPECT_TRUE(contains(problems,
+                         "party.starting_items of all characters that aren't equipped weigh 12.0, above "
+                         "party.max_weight 11.7"));
     EXPECT_TRUE(contains(problems, "party.starting_items weigh 11.8 when equipped, above party.max_equipped_weight"));
-    constants["party"]["max_equipped_weight"] = 48;
-    write(kConstantsFileName, constants);
-    EXPECT_TRUE(contains(problems_of([&] { static_cast<void>(load_game_data(dir())); }),
-                         "party.max_equipped_weight 48 is above party.max_weight 47.3"));
 }
 
 TEST_F(GameDataDirTest, NeedsLayoutsThatCanGenerateALevel) {

@@ -337,7 +337,8 @@ faster rendering, and Windows support. Done:
   grid, with Enter, or, with a chest open, by double clicking them; there is no drag and drop. The console has `items`,
   `inventory`, `give`, `chests` and `open`. (Since Stacking of items below, a cell holds a stack of items of a kind,
   and saves store the number of each stack. Since v0.6, each character has an inventory too, see Inventories of
-  characters below, and the weight of all items is limited, see Equipping items and limits of weight below.)
+  characters below, and the weight of all items that aren't equipped is limited, see Equipping items and limits
+  of weight below.)
 - **Game settings in data files** (see [DECISIONS.md](DECISIONS.md)): besides the items, `data/` holds `spells.json`
   (the names, costs and durations of the spells, and since Mass Heal below, their effect strengths),
   `level_layouts.json` (the settings of the room and debug layouts, such as the number of layers, and their
@@ -681,12 +682,13 @@ Done:
   (weapon, head, chest, arms, legs or feet, none for gems), and a character can equip one item in each
   (`ItemStack::equipped`, `src/items/equipment.hpp`), with a checkbox in the upper left part of its cell on the
   character's tab, which plays the sound of moving an item. A new party starts with its items equipped. The equipped
-  items of a character weigh at most `max_equipped_weight` (50 kg), and all items of the party and its characters
+  items of a character weigh at most `max_equipped_weight` (50 kg), and all other items of the party and its characters
   together at most `max_weight` (500 kg), both under `party` in `data/constants.json`. The inventory shows the weights
   with their limits at the bottom, for which the panel that it shares with the party screen got wider and higher, with
   more columns in the grids. Items that would make the storage too heavy can't be taken from chests and bags: a message
-  tells why, `ItemSplitDialog` offers only as many as fit, and Take all takes what fits. Saves keep what is equipped
-  (format version 13), which refuses older saves.
+  tells why, `ItemSplitDialog` offers only as many as fit, and Take all takes what fits. An equipped item is out of the
+  storage, so it can't be taken off or replaced by a lighter one if the storage has no room for it. Saves keep what is
+  equipped (format version 13), which refuses older saves.
 - **A lit start** (see [DECISIONS.md](DECISIONS.md)): in the first level of a game, the player starts right beside a
   wall, facing along it, with a torch on that wall, one tile ahead or right beside the player with equal chances, in a
   room without ramps and without holes in its floor (`LevelStart::kBesideTorch`, `choose_start_beside_torch()`). Before,

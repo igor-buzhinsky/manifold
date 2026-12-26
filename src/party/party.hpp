@@ -112,8 +112,8 @@ struct PartyConfig {
     /// catalog of the items is empty by default too.
     // Without the initializer, GCC warns about configurations that leave it out, such as those of tests.
     std::vector<std::string> starting_items = {};  // NOLINT(readability-redundant-member-init)
-    /// The most that the items of the party and all its characters may weigh together, in kilograms, positive, see
-    /// Game::storage_weight().
+    /// The most that the items of the party and all its characters may weigh together, without what is equipped, in
+    /// kilograms, positive, see Game::storage_weight().
     float max_weight = 500.0f;
     /// The most that the items that a character has equipped may weigh, in kilograms, positive, see equip().
     float max_equipped_weight = 50.0f;

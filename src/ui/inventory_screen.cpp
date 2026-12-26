@@ -51,6 +51,12 @@ std::string too_heavy_message(const DimensionalStorage& storage) {
            format_weight(storage.limits.max_weight);
 }
 
+/// Why an equipped item can't go back to the storage: `action`, "take off" or "replace", is what was asked for it.
+std::string no_room_message(const std::string& action, const DimensionalStorage& storage) {
+    return "Can't " + action + ": storage has " + format_weight(storage.weight()) + " of " +
+           format_weight(storage.limits.max_weight);
+}
+
 }  // namespace
 
 InventoryScreen::InventoryScreen(const ItemCatalog& catalog, DimensionalStorage storage, Inventory& party,
@@ -205,7 +211,7 @@ std::vector<std::string> InventoryScreen::weight_lines() const {
     const std::string max = format_weight(storage_.limits.max_weight);
     const std::string all = format_weight(storage_.weight());
     const Inventory& shown = *sides_[0].inventory;
-    const std::string weight = format_weight(shown.weight(*catalog_));
+    const std::string weight = format_weight(stored_weight(shown, *catalog_));
     if (!tabs_->selected_character()) {
         return format_value_rows(std::array<ValueRow, 2>{{
             {.label = "Weight in party dimensional storage:", .value = weight, .max = max},
@@ -234,17 +240,34 @@ std::optional<Rect> InventoryScreen::equip_checkbox(std::size_t index, const Pix
 
 void InventoryScreen::toggle_equipped(std::size_t index) {
     Inventory& items = *sides_[0].inventory;
-    if (items.stacks()[index].equipped) {
+    const ItemStack stack = items.stacks()[index];
+    if (stack.equipped) {
+        if (!can_take_off(stack, *catalog_, storage_.limits, storage_.weight())) {
+            message_ = no_room_message("take off", storage_);
+            return;
+        }
         items.set_equipped(index, false);
-    } else if (equip(items, index, *catalog_, storage_.limits.max_equipped_weight) == EquipResult::kTooHeavy) {
-        message_ = "Too heavy to equip: at most " + format_weight(storage_.limits.max_equipped_weight) + " in all";
-        return;
+    } else {
+        const EquipResult result = equip(items, index, *catalog_, storage_.limits, storage_.weight());
+        if (result == EquipResult::kTooHeavy) {
+            message_ = "Too heavy to equip: at most " + format_weight(storage_.limits.max_equipped_weight) + " in all";
+            return;
+        }
+        if (result == EquipResult::kStorageFull) {
+            message_ = no_room_message("replace", storage_);
+            return;
+        }
     }
     sounds_.push_back(UiSound::kItemMove);
 }
 
 int InventoryScreen::count_that_fits_into(const Inventory& to, const ItemStack& stack) const {
-    if (tabs_ || &to != sides_[1].inventory) {
+    if (tabs_) {
+        // Only the equipped item, the last one to leave its stack, isn't in the storage yet.
+        const bool all = !stack.equipped || can_take_off(stack, *catalog_, storage_.limits, storage_.weight());
+        return all ? stack.count : stack.count - 1;
+    }
+    if (&to != sides_[1].inventory) {
         return stack.count;
     }
     return count_that_fits(stack, *catalog_, storage_.weight(), storage_.limits.max_weight);
@@ -372,7 +395,7 @@ void InventoryScreen::request_move(Inventory& to, bool select_moved) {
     }
     const int fitting = count_that_fits_into(to, stack);
     if (fitting == 0) {
-        message_ = too_heavy_message(storage_);
+        message_ = tabs_ ? no_room_message("take off", storage_) : too_heavy_message(storage_);
         return;
     }
     if (stack.count == 1) {
@@ -472,7 +495,7 @@ std::optional<UiCommand> InventoryScreen::handle_split(const UiEvent& event, con
         const ItemStack stack = sides_[split.from.side].inventory->stacks()[split.from.index];
         const int count = std::min(split.dialog.amount(), count_that_fits_into(*split.to, stack));
         if (count == 0) {
-            message_ = too_heavy_message(storage_);
+            message_ = tabs_ ? no_room_message("take off", storage_) : too_heavy_message(storage_);
             return std::nullopt;
         }
         move(split.from, *split.to, count, split.select_moved);
@@ -660,7 +683,7 @@ void InventoryScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
         }
     } else {
         // Beside the Take all button, in the middle of its height.
-        const std::string weight = "Weight: " + format_weight(sides_[1].inventory->weight(*catalog_));
+        const std::string weight = "Stored weight: " + format_weight(stored_weight(*sides_[1].inventory, *catalog_));
         const float y = below_grids + floor_to_scale(((kButtonHeight - kTextLetterHeight) * scale) / 2.0f, scale);
         mesh.add_text({text_left(1, text_width(weight, scale), false, picture), y}, weight, scale, kUiTextColor);
     }

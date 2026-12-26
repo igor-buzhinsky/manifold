@@ -267,15 +267,15 @@ Mana, the spells in effect and the spells the party knows stay as they are in th
 ## Inventory
 
 The party shares one inventory, and each character has one of their own. All of them are parts of one dimensional
-storage, which holds at most 500 kg. Dead characters keep their items, which can still be moved. I opens the inventory
-over the darkened game, which is paused while it is open, as with a menu. On the left are the same tabs as on the party
-screen: the Party tab, selected when it opens, shows a grid of the party's items, and the tab of a character shows the
-character's items, with the party's in a narrower grid on the right. At the bottom are weights with their limits: on a
-character's tab, those of the items that the character has equipped, of all items of the character, equipped ones
-included, and of the whole storage, and on the Party tab, those of the party's items and of the whole storage. Weights
-are in kilograms, shown without the unit. Items of the same kind are stacked: they share a cell, which shows their
-number in orange at its bottom right if there are more than one (above 9999 shortened, e.g. 12k for 12345; the line at
-the bottom has the exact number).
+storage, which holds at most 500 kg; what characters have equipped is out of it. Dead characters keep their items, which
+can still be moved. I opens the inventory over the darkened game, which is paused while it is open, as with a menu. On
+the left are the same tabs as on the party screen: the Party tab, selected when it opens, shows a grid of the party's
+items, and the tab of a character shows the character's items, with the party's in a narrower grid on the right. At the
+bottom are weights with their limits: on a character's tab, those of the items that the character has equipped, of the
+character's other items, and of the whole storage, and on the Party tab, those of the party's items and of the whole
+storage. Weights are in kilograms, shown without the unit. Items of the same kind are stacked: they share a cell, which
+shows their number in orange at its bottom right if there are more than one (above 9999 shortened, e.g. 12k for 12345;
+the line at the bottom has the exact number).
 
 These are the items so far:
 
@@ -291,14 +291,17 @@ A character can equip clothes, armor and weapons, one item in each of six slots:
 feet. Gems can't be equipped. On the character's tab, each item that can be equipped has a checkbox in the upper left
 part of its cell, with a green check mark if it is equipped, and a click on it switches it, with the sound of moving an
 item. Equipping an item takes off the one in the same slot. Of a stack, one item is equipped. Equipped items stay in the
-character's inventory; one that is moved away or dropped is no longer equipped. The equipped items of a character can
-weigh at most 50 kg: an item that would make them heavier isn't equipped, and a message at the bottom tells so. What is
-equipped has no effect on the game yet.
+character's inventory, but don't count towards the weight of the storage; one that is moved away or dropped is no longer
+equipped. The equipped items of a character can weigh at most 50 kg: an item that would make them heavier isn't
+equipped, and a message at the bottom tells so. An item that is taken off goes back into the storage, so it stays
+equipped, again with a message, if the storage has no room for it. This also holds for replacing it with a lighter one,
+and for moving it to the party or another character, but it can always be dropped. What is equipped has no effect on the
+game yet.
 
 Items can't be taken from a chest or a bag if the storage would then hold more than 500 kg: a message at the bottom
 tells so, the dialog that asks how many items of a stack to move offers only as many as fit, and Take all takes what
-fits and leaves the rest. Moving items between the party and its characters is never refused, since it doesn't change
-the weight of the storage.
+fits and leaves the rest. Moving items between the party and its characters doesn't change the weight of the storage, so
+it is never refused, but for equipped items.
 
 To give items to a character, move them from the party's grid to the character's on the character's tab, in one of the
 ways below. Or select a stack on any tab and click with the right mouse button on another tab, which moves the stack
@@ -315,20 +318,21 @@ or start a new stack at its end. Each move to the other grid makes a sound, and 
 
 The Drop items button, below the items of the selected tab, drops them on the floor, the party's on the Party tab and
 the character's on the tab of a character: it shows these items next to those of a bag on the floor, titled "Items on
-the floor", and items are moved into the bag as into a chest. The bag lies 0.4 m in front of the party, where they look,
-so they see it when looking down. It works only while the party's feet touch the ground, also while levitating or
-swimming, but not in the air, afloat in water or with noclip, and only if there is a floor there about as high as the
-party's: up or down a ramp, but not over the edge of a hole or a ledge. A bag lies in a small circle of 0.2 m: if that
-circle overlaps the circle of a bag already there, the items join the bag whose circle it overlaps most, so that the
-floor doesn't fill with bags. A bag that gets no items, or loses all of them, is gone. It has one of four sizes by the
-weight of its items: a pouch of 0.3 m below 5 kg, 0.45 m from 5 kg, 0.6 m from 20 kg and a sack of 0.8 m from 60 kg. It
-is drawn as blocky as the walls, and it doesn't block the way. Activating it, with E or a click, makes a sound and shows
-what it holds next to the party's items, as for a chest. E reaches a bag up to 2 m away horizontally, also when looking
-down at it from farther along the view, and when a bag lies in front of the party's feet, where a drop would put it, E
-opens it if the view points at nothing else, since it is below the center of the view. Bags stay where they are while
-the party is in the level, and are saved; a level that starts again from its start has none of the bags dropped there.
-Only a level of the debug layout (`--layout debug`) starts with a bag, also each time it starts again: it lies right in
-front of the party and holds one item of each kind, and E opens it.
+the floor", and items are moved into the bag as into a chest. The stored weight below a character's items leaves out
+what is equipped. The bag lies 0.4 m in front of the party, where they look, so they see it when looking down. It works
+only while the party's feet touch the ground, also while levitating or swimming, but not in the air, afloat in water or
+with noclip, and only if there is a floor there about as high as the party's: up or down a ramp, but not over the edge
+of a hole or a ledge. A bag lies in a small circle of 0.2 m: if that circle overlaps the circle of a bag already there,
+the items join the bag whose circle it overlaps most, so that the floor doesn't fill with bags. A bag that gets no
+items, or loses all of them, is gone. It has one of four sizes by the weight of its items: a pouch of 0.3 m below 5 kg,
+0.45 m from 5 kg, 0.6 m from 20 kg and a sack of 0.8 m from 60 kg. It is drawn as blocky as the walls, and it doesn't
+block the way. Activating it, with E or a click, makes a sound and shows what it holds next to the party's items, as for
+a chest. E reaches a bag up to 2 m away horizontally, also when looking down at it from farther along the view, and when
+a bag lies in front of the party's feet, where a drop would put it, E opens it if the view points at nothing else, since
+it is below the center of the view. Bags stay where they are while the party is in the level, and are saved; a level
+that starts again from its start has none of the bags dropped there. Only a level of the debug layout (`--layout debug`)
+starts with a bag, also each time it starts again: it lies right in front of the party and holds one item of each kind,
+and E opens it.
 
 On the screen that a character's Drop items button opens, items taken back out of the bag, also with Take all, go to
 that character. A bag opened in the level shows the party's items instead, so what is taken goes to the party.

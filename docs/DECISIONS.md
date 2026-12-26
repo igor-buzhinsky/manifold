@@ -835,9 +835,9 @@ Status: **ACCEPTED**. Done in v0.4. The limits of chests and the chance of golde
 on 2026-11-27, see "Game settings in strict JSON files of `data/`". Items of a kind are stacked in one cell since
 2026-11-28, and saved as stacks of keys with numbers, see "Items of a kind stacked in one cell". Since 2026-12-23, each
 character has an inventory too, see "An inventory for each character, with the party's tabs". Since 2026-12-26, the
-weight of all items is limited, see "Equipped items marked in the inventory, and one limit of weight for the whole
-party". Since 2026-12-25, there are also clothes, armor and weapons, whose chance is 0, so chests don't hold them, and
-adding or moving such items doesn't change the chests of seeds.
+weight of all items that aren't equipped is limited, see "Equipped items marked in the inventory, and one limit of
+weight for the whole party". Since 2026-12-25, there are also clothes, armor and weapons, whose chance is 0, so chests
+don't hold them, and adding or moving such items doesn't change the chests of seeds.
 
 Decision: the kinds of items are listed in `data/items.json`, each with a key, a name, a value, a weight in grams and a
 chance; their icons are in `ITEM_ICONS` of the asset mapping, by the same keys. `data/` is a new directory, found like
@@ -2476,9 +2476,9 @@ Drawbacks:
 
 ## 2026-12-23: An inventory for each character, with the party's tabs
 
-Status: **ACCEPTED**. Done for v0.6. Since 2026-12-26, the weight of all items is limited, and the grids have 16 columns
-on the Party tab, and 9 and 6 on the tab of a character, see "Equipped items marked in the inventory, and one limit of
-weight for the whole party".
+Status: **ACCEPTED**. Done for v0.6. Since 2026-12-26, the weight of all items that aren't equipped is limited, and the
+grids have 16 columns on the Party tab, and 9 and 6 on the tab of a character, see "Equipped items marked in the
+inventory, and one limit of weight for the whole party".
 
 Decision: each character has an inventory of their own, without a limit of weight, next to the party's shared one. What
 is picked up from chests and bags still goes to the party. The inventory screen (I) has the same column of tabs as the
@@ -2644,24 +2644,27 @@ kind of items is in `data/items.json`; gems have none. An equipped item stays in
 stack is marked as equipped, which a checkbox in its cell shows and switches, only on the character's tab. Equipping an
 item takes off the one in its slot. A new party starts with its items equipped. Equipped items have no effect yet.
 
-The inventories of the party and its characters are parts of one dimensional storage, which holds at most 500 kg,
-equipped items included, and the equipped items of a character weigh at most 50 kg (`max_weight` and
-`max_equipped_weight` in `data/constants.json`). The limit of the storage is checked only when items come from outside,
-from a chest or a bag. What doesn't fit is refused with a message at the bottom of the screen, the dialog that splits a
-stack offers only as many items as fit, and Take all takes what fits, also a part of a stack, and leaves the rest. The
-inventory shows the weights with their limits in three lines at the bottom, or two on the Party tab.
+The inventories of the party and its characters are parts of one dimensional storage, which holds at most 500 kg.
+Equipped items are out of the storage, and the equipped items of a character weigh at most 50 kg (`max_weight` and
+`max_equipped_weight` in `data/constants.json`). The limit of the storage is checked when items come into it: from a
+chest or a bag, or from a character who takes off an equipped item, replaces it with a lighter one, or gives it to the
+party or another character. What doesn't fit is refused with a message at the bottom of the screen, the dialog that
+splits a stack offers only as many items as fit, and Take all takes what fits, also a part of a stack, and leaves the
+rest. The inventory shows the weights with their limits in three lines at the bottom, or two on the Party tab.
 
 Gains:
 
 - Equipping takes one click, without another screen, and what is equipped is seen among the other items.
-- Moving items within the party never fails, so they can be sorted freely however full the storage is.
-- Taking an item off never fails either, since it already counts towards the storage.
+- Moving items within the party never fails, but for equipped ones, so they can be sorted freely however full the
+  storage is.
+- Equipping items makes room in the storage, as one would expect of things that are worn.
 - The player sees why something is refused, and never has to find out by trying how many items of a stack fit.
 
 Rejected alternatives:
 
-- **Equipped items outside the inventory**, in slots of their own: taking one off could fail with a full storage, and
-  equipping would be a way around its limit.
+- **Equipped items that count towards the storage**: taking one off would never fail, but what is worn isn't stored.
+- **Equipped items outside the inventory**, in slots of their own: a character's items would be in two places on the
+  screen, which has little room.
 - **A limit for each inventory**: moves within the party would need checks, and the storage is meant to be shared.
 - **Refusing to equip an item while its slot is taken**: two clicks for each change, for no gain.
 - **Take all that takes only whole stacks, or nothing**: the player would split stacks by hand to fill the storage.
@@ -2673,5 +2676,8 @@ Drawbacks:
 - The panel of the inventory and the party screen covers more of the game, and the party screen has more empty space.
 - With the items so far, nobody reaches the limit of equipped items: the heaviest set weighs 25.3 kg.
 - Checkboxes work only with the mouse.
-- Cheats can exceed the limit of the storage, after which nothing more can be taken until enough is dropped.
+- With a full storage, an equipped item can't be taken off, until something is dropped or the item itself is.
+- Equipping is a way around the limit of the storage: each character can carry up to 50 kg more. This is intended.
+- The storage can get too heavy by cheats, or by a save with an equipped item that can't be equipped any more, e.g.
+  after a change of the files in `data/`. Then nothing more can be taken or taken off until enough is dropped.
 - Saves have format version 13, which refuses older saves.

@@ -184,9 +184,9 @@ struct Fixture {
     /// The storage of the inventories of the party and its characters.
     DimensionalStorage storage() {
         return {.limits = limits, .weight = [this] {
-                    long long weight = party.weight(items);
+                    long long weight = stored_weight(party, items);
                     for (const Inventory& inventory : character_items) {
-                        weight += inventory.weight(items);
+                        weight += stored_weight(inventory, items);
                     }
                     return weight;
                 }};
@@ -1035,12 +1035,12 @@ TEST(InventoryScreenTest, WeightsAreShownWithTheirLimitsAlignedToTheRight) {
     fixture.character_items[2] = Inventory({kPebble});
     InventoryScreen screen = fixture.tabbed();
     EXPECT_EQ(screen.weight_lines(), (std::vector<std::string>{"Weight in party dimensional storage:  120.0 / 500.0",
-                                                               "Total weight in dimensional storage: 132.25 / 500.0"}));
+                                                               "Total weight in dimensional storage: 130.25 / 500.0"}));
     screen.select_tab(PartyTabs::character_tab(0));
     EXPECT_EQ(screen.weight_lines(),
               (std::vector<std::string>{"Weight of equipped items:                   2.0 /  50.0",
-                                        "Weight in character dimensional storage:   12.0 / 500.0",
-                                        "Total dimensional storage use:           132.25 / 500.0"}));
+                                        "Weight in character dimensional storage:   10.0 / 500.0",
+                                        "Total dimensional storage use:           130.25 / 500.0"}));
     const InventoryScreen chest(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
     EXPECT_TRUE(chest.weight_lines().empty());
 }
@@ -1148,6 +1148,77 @@ TEST(InventoryScreenTest, TakeAllKeepsTheSelectionOfAStackThatStays) {
         EXPECT_EQ(fixture.chest, Inventory({kGoldBar, kCrown}));
         EXPECT_EQ(screen.selection(), (ItemSelection{.side = 0, .index = 1}));
     }
+}
+
+TEST(InventoryScreenTest, AnEquippedItemStaysOnIfTheStorageHasNoRoomForIt) {
+    Fixture fixture;
+    fixture.items = make_equippable_items();
+    fixture.limits.max_weight = 4400;
+    fixture.party = Inventory();
+    fixture.character_items[0] = make_inventory({{.item = kAxe}, {.item = kSword}, {.item = kHat, .count = 3}});
+    Inventory& items = fixture.character_items[0];
+    items.set_equipped(0, true);
+    items.set_equipped(2, true);
+    const Inventory before = items;
+    InventoryScreen screen = fixture.tabbed(false, PartyTabs::character_tab(0));  // The storage has 3 kg.
+    const std::string message = "Can't take off: storage has 3.0 of 4.4";
+    screen.handle(press(middle(*screen.equip_checkbox(0, kPicture))), kPicture);
+    EXPECT_EQ(screen.message(), message);
+    // Nor can the axe be moved to the party, or straight to another character.
+    screen.handle(press(Fixture::cell_point(screen, 0, 0, items)), kPicture);
+    screen.handle(NavKey::kConfirm, kPicture);
+    EXPECT_EQ(screen.message(), message);
+    screen.handle(press(Fixture::cell_point(screen, 0, 0, items)), kPicture);
+    EXPECT_FALSE(screen.message().has_value());
+    screen.handle(secondary_press(tab_point(screen, PartyTabs::character_tab(1))), kPicture);
+    EXPECT_EQ(screen.message(), message);
+    EXPECT_EQ(items, before);
+    EXPECT_TRUE(screen.take_sounds().empty());
+
+    // The hat has room, but not when the party gets a sword: then only the two that aren't equipped can move.
+    screen.handle(press(Fixture::cell_point(screen, 0, 2, items)), kPicture);
+    screen.handle(NavKey::kConfirm, kPicture);
+    ASSERT_NE(screen.split_dialog(), nullptr);
+    EXPECT_FALSE(screen.split_dialog()->limited());
+    screen.handle(NavKey::kCancel, kPicture);
+    fixture.party.add(kSword);
+    screen.handle(NavKey::kConfirm, kPicture);
+    ASSERT_NE(screen.split_dialog(), nullptr);
+    EXPECT_EQ(screen.split_dialog()->max_count(), 2);
+    screen.handle(NavKey::kConfirm, kPicture);
+    EXPECT_EQ(items.stacks()[2], (ItemStack{.item = kHat, .count = 1, .equipped = true}));
+
+    // The sword can't replace the heavier axe either, until there is room again.
+    fixture.limits.max_weight = fixture.storage().weight() + 999;
+    InventoryScreen full = fixture.tabbed(false, PartyTabs::character_tab(0));
+    full.handle(press(middle(*full.equip_checkbox(1, kPicture))), kPicture);
+    EXPECT_EQ(full.message(), "Can't replace: storage has " + format_weight(fixture.storage().weight()) + " of " +
+                                  format_weight(fixture.limits.max_weight));
+    EXPECT_TRUE(items.stacks()[0].equipped);
+    fixture.limits.max_weight += 1;
+    InventoryScreen roomy = fixture.tabbed(false, PartyTabs::character_tab(0));
+    roomy.handle(press(middle(*roomy.equip_checkbox(1, kPicture))), kPicture);
+    EXPECT_FALSE(roomy.message().has_value());
+    EXPECT_TRUE(items.stacks()[1].equipped);
+}
+
+TEST(InventoryScreenTest, AnEquippedItemCanBeDroppedFromAFullStorage) {
+    Fixture fixture;
+    fixture.items = make_equippable_items();
+    fixture.limits.max_weight = 0;
+    fixture.party = Inventory();
+    fixture.chest = Inventory();
+    fixture.character_items[0] = Inventory({kSword});
+    fixture.character_items[0].set_equipped(0, true);
+    InventoryScreen drop(fixture.items, fixture.storage(), fixture.character_items[0], fixture.chest, "Floor");
+    drop.handle(press(Fixture::cell_point(drop, 1, 0, fixture.character_items[0])), kPicture);
+    drop.handle(NavKey::kConfirm, kPicture);
+    EXPECT_EQ(fixture.chest, Inventory({kSword}));
+    // There is no room to take it back, since it wouldn't be equipped.
+    drop.handle(press(Fixture::cell_point(drop, 0, 0, fixture.chest)), kPicture);
+    drop.handle(NavKey::kConfirm, kPicture);
+    EXPECT_EQ(fixture.chest, Inventory({kSword}));
+    EXPECT_EQ(drop.message(), "Too heavy: storage has 0.0 of 0.0");
 }
 
 TEST(InventoryScreenTest, MovesBetweenThePartyAndItsCharactersAreNotLimited) {

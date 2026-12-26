@@ -77,7 +77,8 @@ public:
     /// \throws std::out_of_range if there is no such stack.
     void set_equipped(std::size_t index, bool equipped) { stacks_.at(index).equipped = equipped; }
 
-    /// The sum of the weights of the items, in grams, see ItemType::weight.
+    /// The sum of the weights of the items, in grams, see ItemType::weight. Equipped items count too, unlike in
+    /// stored_weight().
     ///
     /// \throws std::out_of_range if an item isn't in `catalog`.
     long long weight(const ItemCatalog& catalog) const;

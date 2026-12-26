@@ -580,7 +580,6 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     party.texts("starting_items", game.party.starting_items);
     party.number("max_weight", game.party.max_weight, kWeight);
     party.number("max_equipped_weight", game.party.max_equipped_weight, kWeight);
-    party.order("max_equipped_weight", game.party.max_equipped_weight, "max_weight", game.party.max_weight);
     FieldReader names = party.object("names");
     read_names(names, game.party.names);
     names.finish();
@@ -770,14 +769,15 @@ void check_starting_weight(const GameConfig& game, const std::string& constants,
             inventory.add(*item);
         }
     }
-    const long long weight = inventory.weight(items) * static_cast<long long>(game.party.size);
-    if (weight > to_grams(game.party.max_weight)) {
-        problems.push_back(
-            std::format("{}: party.starting_items of all characters weigh {}, above party.max_weight {:g}", constants,
-                        format_weight(weight), game.party.max_weight));
-    }
     for (std::size_t i = 0; i < inventory.size(); ++i) {
         static_cast<void>(equip_in_free_slot(inventory, i, items, std::numeric_limits<long long>::max()));
+    }
+    const long long stored = stored_weight(inventory, items) * static_cast<long long>(game.party.size);
+    if (stored > to_grams(game.party.max_weight)) {
+        problems.push_back(
+            std::format("{}: party.starting_items of all characters that aren't equipped weigh {}, above "
+                        "party.max_weight {:g}",
+                        constants, format_weight(stored), game.party.max_weight));
     }
     const long long equipped = equipped_weight(inventory, items);
     if (equipped > to_grams(game.party.max_equipped_weight)) {
