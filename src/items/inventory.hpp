@@ -14,6 +14,8 @@ namespace manifold {
 struct ItemStack {
     ItemId item = 0;
     int count = 1;  ///< How many, at least 1.
+    /// Whether a character has one of the items equipped, see equip(). Only stacks of characters are ever equipped.
+    bool equipped = false;
 
     bool operator==(const ItemStack&) const = default;
 };
@@ -69,6 +71,12 @@ public:
     /// \throws std::out_of_range if there is no such stack.
     void move_to_end(std::size_t index);
 
+    /// Sets ItemStack::equipped of the stack at `index`, without any check, unlike equip(). It stays as long as the
+    /// inventory has the stack, also when some of its items are taken; items that are taken aren't equipped.
+    ///
+    /// \throws std::out_of_range if there is no such stack.
+    void set_equipped(std::size_t index, bool equipped) { stacks_.at(index).equipped = equipped; }
+
     /// The sum of the weights of the items, in grams, see ItemType::weight.
     ///
     /// \throws std::out_of_range if an item isn't in `catalog`.
@@ -79,7 +87,7 @@ public:
     /// \throws std::out_of_range if an item isn't in `catalog`.
     long long value(const ItemCatalog& catalog) const;
 
-    /// Equal if the stacks and their order are.
+    /// Equal if the stacks, with what is equipped, and their order are.
     bool operator==(const Inventory& other) const { return stacks_ == other.stacks_; }
 
 private:
@@ -93,7 +101,7 @@ private:
 
 /// Moves `count` items of the stack at `index` of `from` to `to`, see Inventory::add(), so they join the stack of
 /// their kind there, or start one at its end. `from` and `to` may be the same only if the whole stack is moved, which
-/// moves it to the end.
+/// moves it to the end. Items that move to another inventory aren't equipped there, unless the stack that they join is.
 ///
 /// \return The place of their stack in `to`.
 /// \throws std::out_of_range if `from` has no such stack.

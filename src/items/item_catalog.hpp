@@ -1,17 +1,35 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace manifold {
 
 /// Which item of an ItemCatalog: its position in ItemCatalog::items().
 using ItemId = std::uint16_t;
+
+/// Where a character wears or wields an item, at most one item in each slot, see equip().
+enum class EquipmentSlot : std::uint8_t { kWeapon, kHead, kChest, kArms, kLegs, kFeet };
+
+/// The slots with their names in the item file.
+inline constexpr std::array<std::pair<EquipmentSlot, std::string_view>, 6> kEquipmentSlotNames{{
+    {EquipmentSlot::kWeapon, "weapon"},
+    {EquipmentSlot::kHead, "head"},
+    {EquipmentSlot::kChest, "chest"},
+    {EquipmentSlot::kArms, "arms"},
+    {EquipmentSlot::kLegs, "legs"},
+    {EquipmentSlot::kFeet, "feet"},
+}};
+
+/// The name of `slot`, e.g. "head".
+std::string_view equipment_slot_name(EquipmentSlot slot);
 
 /// A kind of item that the party can carry, such as a small ruby, with what the game needs to know about it.
 struct ItemType {
@@ -26,6 +44,9 @@ struct ItemType {
     /// see fill_container(). The chances of all items needn't add up to 1. An item with no chance is never put into a
     /// container.
     double chance = 0.0;
+    /// The slot in which a character can equip the item, or nothing if it can't be equipped, as a gem.
+    // Without the initializer, GCC warns about items that leave it out, such as those of tests.
+    std::optional<EquipmentSlot> slot = std::nullopt;  // NOLINT(readability-redundant-member-init)
 
     bool operator==(const ItemType&) const = default;
 };
@@ -38,7 +59,8 @@ inline constexpr std::string_view kItemsFileName = "items.json";
 ///
 /// The file is an object whose fields are the keys of the items, each an object with `name` (a string that isn't
 /// empty), `value` (a positive integer), `weight` (grams, an integer that isn't negative) and `chance` (a finite number
-/// that isn't negative), e.g. `{"small_ruby": {"name": "Small ruby", "value": 1000, "weight": 1, "chance": 1}}`.
+/// that isn't negative), and, only if it can be equipped, `slot` (a name of kEquipmentSlotNames), e.g. `{"small_ruby":
+/// {"name": "Small ruby", "value": 1000, "weight": 1, "chance": 1}}`.
 /// The items keep the order of the file, which the random choices of containers depend on, see fill_container().
 class ItemCatalog {
 public:
@@ -77,6 +99,10 @@ public:
 private:
     std::vector<ItemType> items_;
 };
+
+/// A weight of `kilograms`, as the constants file has them, in whole grams, as the weights of items are, so that e.g.
+/// 0.1 kg, which a float holds only nearly, is 100 g.
+long long to_grams(float kilograms);
 
 /// A weight of `grams` as the game shows it: in kilograms, without a unit and without zeros at the end, but with at
 /// least one decimal, e.g. "1.25" for 1250 grams, "0.004" for 4 grams and "3.0" for 3000 grams.

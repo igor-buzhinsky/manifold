@@ -1,5 +1,6 @@
 #include "ui/inventory_screen.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -11,6 +12,7 @@
 #include <glm/vec2.hpp>
 #include <gtest/gtest.h>
 
+#include "items/equipment.hpp"
 #include "items/inventory.hpp"
 #include "items/item_catalog.hpp"
 #include "party/party.hpp"
@@ -176,9 +178,24 @@ struct Fixture {
         3, Character{.name = "Agatha Coffinwright", .portrait = std::nullopt, .hp = 100, .max_hp = 100});
     std::vector<Inventory> character_items = std::vector<Inventory>(3);
 
+    /// The limits of weight, by default too high to matter.
+    WeightLimits limits{.max_weight = 1000000000, .max_equipped_weight = 1000000000};
+
+    /// The storage of the inventories of the party and its characters.
+    DimensionalStorage storage() {
+        return {.limits = limits, .weight = [this] {
+                    long long weight = party.weight(items);
+                    for (const Inventory& inventory : character_items) {
+                        weight += inventory.weight(items);
+                    }
+                    return weight;
+                }};
+    }
+
     /// The inventory with tabs, with tab `tab` selected.
     InventoryScreen tabbed(bool can_drop = false, std::size_t tab = PartyTabs::kPartyTab) {
         return {items,
+                storage(),
                 party,
                 [this] { return std::span<const Character>(characters); },
                 [this](std::size_t character) -> Inventory& { return character_items.at(character); },
@@ -304,7 +321,7 @@ TEST(InventoryScreenTest, EscapeAndTheInventoryKeyClose) {
 
 TEST(InventoryScreenTest, ClicksMoveItemsBetweenTheChestAndTheParty) {
     Fixture fixture;
-    InventoryScreen screen(fixture.items, fixture.party, fixture.chest, "Wooden chest");
+    InventoryScreen screen(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
     ASSERT_EQ(screen.side_count(), 2U);
     EXPECT_EQ(screen.tabs(), nullptr);
     // The chest is on the left.
@@ -327,7 +344,7 @@ TEST(InventoryScreenTest, ClicksMoveItemsBetweenTheChestAndTheParty) {
 
 TEST(InventoryScreenTest, KeysMoveTheSelectionAcrossAndEnterMovesTheItemToTheOtherSide) {
     Fixture fixture;
-    InventoryScreen screen(fixture.items, fixture.party, fixture.chest, "Golden chest");
+    InventoryScreen screen(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Golden chest");
     screen.handle(NavKey::kDown, kPicture);
     EXPECT_EQ(screen.selection(), (ItemSelection{.side = 0, .index = 0}));
     screen.handle(NavKey::kRight, kPicture);
@@ -353,7 +370,7 @@ TEST(InventoryScreenTest, KeysMoveTheSelectionAcrossAndEnterMovesTheItemToTheOth
 
 TEST(InventoryScreenTest, DoubleClickMovesAnItemToTheOtherSide) {
     Fixture fixture;
-    InventoryScreen screen(fixture.items, fixture.party, fixture.chest, "Wooden chest");
+    InventoryScreen screen(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
     const glm::vec2 chest_item = Fixture::cell_point(screen, 0, 1, fixture.chest);
     screen.handle(press(chest_item), kPicture);
     screen.handle(PointerEvent{.action = PointerAction::kPress, .position = chest_item, .clicks = 2}, kPicture);
@@ -374,7 +391,7 @@ TEST(InventoryScreenTest, DoubleClickMovesAnItemToTheOtherSide) {
 
 TEST(InventoryScreenTest, DoubleClickNeedsBothPressesOnTheSameItem) {
     Fixture fixture;
-    InventoryScreen screen(fixture.items, fixture.party, fixture.chest, "Wooden chest");
+    InventoryScreen screen(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
     // Quick presses on two neighbouring items, which SDL may count as a double click, only select.
     screen.handle(press(Fixture::cell_point(screen, 0, 0, fixture.chest)), kPicture);
     screen.handle(
@@ -394,7 +411,7 @@ TEST(InventoryScreenTest, DoubleClickNeedsBothPressesOnTheSameItem) {
 
 TEST(InventoryScreenTest, ThePressThatOpenedTheScreenIsNoFirstClick) {
     Fixture fixture;
-    InventoryScreen screen(fixture.items, fixture.party, fixture.chest, "Wooden chest");
+    InventoryScreen screen(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
     // The first press of a double click on the chest in the world opened the screen; the second only selects.
     screen.handle(
         PointerEvent{
@@ -416,7 +433,7 @@ TEST(InventoryScreenTest, DoubleClickOnThePartyTabOnlySelects) {
 
 TEST(InventoryScreenTest, TakeAllMovesTheChestsItemsInTheirOrder) {
     Fixture fixture;
-    InventoryScreen screen(fixture.items, fixture.party, fixture.chest, "Wooden chest");
+    InventoryScreen screen(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
     screen.handle(press(Fixture::cell_point(screen, 0, 0, fixture.chest)), kPicture);
     const std::optional<Rect> button = screen.take_all_button(kPicture);
     ASSERT_TRUE(button.has_value());
@@ -437,7 +454,7 @@ TEST(InventoryScreenTest, MovesToTheOtherInventoryAskForASound) {
     const std::vector<UiSound> one_move{UiSound::kItemMove};
     Fixture fixture;
     fixture.party = make_inventory({{.item = kPebble, .count = 5}, {.item = kGoldBar}});
-    InventoryScreen screen(fixture.items, fixture.party, fixture.chest, "Wooden chest");
+    InventoryScreen screen(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
     EXPECT_TRUE(screen.take_sounds().empty());
     // A move within one inventory makes none.
     screen.handle(press(Fixture::cell_point(screen, 0, 0, fixture.chest)), kPicture);
@@ -500,7 +517,7 @@ TEST(InventoryScreenTest, DropItemsButtonAsksToDropOnlyIfThePartyCan) {
     OverlayMesh mesh;
     flying.add_to(mesh, kPicture);
     // A container's screen has none.
-    const InventoryScreen chest(fixture.items, fixture.party, fixture.chest, "Wooden chest");
+    const InventoryScreen chest(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
     EXPECT_FALSE(chest.drop_button(kPicture).has_value());
     EXPECT_FALSE(chest.can_drop());
 }
@@ -518,7 +535,7 @@ TEST(InventoryScreenTest, SelectionOfAnItemThatWasTakenElsewhereIsNone) {
 
 TEST(InventoryScreenTest, PanelIsCenteredAndHoldsTheGridsAndTheButton) {
     Fixture fixture;
-    const InventoryScreen screen(fixture.items, fixture.party, fixture.chest, "Wooden chest");
+    const InventoryScreen screen(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
     const Rect panel = screen.panel(kPicture);
     EXPECT_NEAR(panel.top_left.x + (panel.size.x / 2.0f), 400.0f, 2.0f);
     EXPECT_NEAR(panel.top_left.y + (panel.size.y / 2.0f), 225.0f, 2.0f);
@@ -538,7 +555,7 @@ TEST(InventoryScreenTest, PanelIsCenteredAndHoldsTheGridsAndTheButton) {
 TEST(InventoryScreenTest, EnterOnAStackOfManyAsksHowManyToMove) {
     Fixture fixture;
     fixture.chest = make_inventory({{.item = kCrown, .count = 3}, {.item = kPebble}});
-    InventoryScreen screen(fixture.items, fixture.party, fixture.chest, "Wooden chest");
+    InventoryScreen screen(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
     screen.handle(NavKey::kDown, kPicture);
     screen.handle(NavKey::kConfirm, kPicture);
     // Nothing moves before the dialog is answered, and it gets the keys.
@@ -567,7 +584,7 @@ TEST(InventoryScreenTest, EnterOnAStackOfManyAsksHowManyToMove) {
 TEST(InventoryScreenTest, AClickOnTheOtherGridAsksHowManyAndSelectsTheMovedItems) {
     Fixture fixture;
     fixture.party = make_inventory({{.item = kPebble, .count = 5}, {.item = kGoldBar}});
-    InventoryScreen screen(fixture.items, fixture.party, fixture.chest, "Wooden chest");
+    InventoryScreen screen(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
     screen.handle(press(Fixture::cell_point(screen, 1, 0, fixture.party)), kPicture);
     const glm::vec2 empty = Fixture::cell_point(screen, 0, 5, fixture.chest);
     // Escape closes only the dialog, and moves nothing.
@@ -593,7 +610,7 @@ TEST(InventoryScreenTest, StacksAreNotSplitWithinOneInventory) {
     Fixture fixture;
     fixture.party = make_inventory({{.item = kPebble, .count = 5}, {.item = kGoldBar}});
     fixture.chest = make_inventory({{.item = kCrown, .count = 2}, {.item = kGoldBar}});
-    InventoryScreen screen(fixture.items, fixture.party, fixture.chest, "Wooden chest");
+    InventoryScreen screen(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
     // An empty cell of the same grid takes the whole stack to its end.
     screen.handle(press(Fixture::cell_point(screen, 0, 0, fixture.chest)), kPicture);
     screen.handle(press(Fixture::cell_point(screen, 0, 4, fixture.chest)), kPicture);
@@ -617,7 +634,7 @@ TEST(InventoryScreenTest, StacksAreNotSplitWithinOneInventory) {
 TEST(InventoryScreenTest, DoubleClickOnAStackOfManyAsksAndTheInventoryKeyCloses) {
     Fixture fixture;
     fixture.chest = make_inventory({{.item = kCrown, .count = 2}});
-    InventoryScreen screen(fixture.items, fixture.party, fixture.chest, "Golden chest");
+    InventoryScreen screen(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Golden chest");
     const glm::vec2 crowns = Fixture::cell_point(screen, 0, 0, fixture.chest);
     screen.handle(press(crowns), kPicture);
     screen.handle(PointerEvent{.action = PointerAction::kPress, .position = crowns, .clicks = 2}, kPicture);
@@ -634,7 +651,7 @@ TEST(InventoryScreenTest, DoubleClickOnAStackOfManyAsksAndTheInventoryKeyCloses)
 TEST(InventoryScreenTest, ADialogWhoseStackWasTakenElsewhereCloses) {
     Fixture fixture;
     fixture.chest = make_inventory({{.item = kCrown, .count = 2}});
-    InventoryScreen screen(fixture.items, fixture.party, fixture.chest, "Golden chest");
+    InventoryScreen screen(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Golden chest");
     screen.handle(NavKey::kDown, kPicture);
     screen.handle(NavKey::kConfirm, kPicture);
     ASSERT_NE(screen.split_dialog(), nullptr);
@@ -708,6 +725,7 @@ TEST(InventoryScreenTest, TabOfACharacterShowsItsItemsNextToThePartysInTheSamePa
 TEST(InventoryScreenTest, EverythingOnATabIsInsideThePanelAlsoWithALongNameAndHeavyItems) {
     Fixture fixture;
     fixture.characters[0].name = std::string(24, 'W');
+    fixture.limits = {.max_weight = 500000, .max_equipped_weight = 50000};
     fixture.party = make_inventory({{.item = kCrown, .count = 9999}});
     fixture.character_items[0] = make_inventory({{.item = kCrown, .count = 9999}});
     for (const std::size_t tab : {PartyTabs::kPartyTab, PartyTabs::character_tab(0)}) {
@@ -882,7 +900,8 @@ TEST(InventoryScreenTest, DropItemsButtonOfACharacterDependsOnTheCharactersItems
     EXPECT_EQ(screen.handle(press(middle(*button)), kPicture), UiCommand::kDropItems);
     // The screen that follows gives what is taken back to the character.
     Inventory pile({kPebble});
-    InventoryScreen drop(fixture.items, fixture.character_items[0], pile, "Items on the floor", "Agatha");
+    InventoryScreen drop(fixture.items, fixture.storage(), fixture.character_items[0], pile, "Items on the floor",
+                         "Agatha");
     drop.handle(NavKey::kTakeAll, kPicture);
     EXPECT_EQ(fixture.character_items[0], Inventory({kCrown, kPebble}));
     EXPECT_EQ(fixture.party, Inventory({kPebble, kGoldBar}));
@@ -900,9 +919,249 @@ TEST(InventoryScreenTest, PartyAndSpellbookKeysAskForTheirScreensOnlyWithTabs) {
     ASSERT_NE(screen.split_dialog(), nullptr);
     EXPECT_EQ(screen.handle(NavKey::kParty, kPicture), UiCommand::kShowParty);
     EXPECT_EQ(screen.handle(NavKey::kSpellbook, kPicture), UiCommand::kShowSpellbook);
-    InventoryScreen chest(fixture.items, fixture.party, fixture.chest, "Wooden chest");
+    InventoryScreen chest(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
     EXPECT_EQ(chest.handle(NavKey::kParty, kPicture), std::nullopt);
     EXPECT_EQ(chest.handle(NavKey::kSpellbook, kPicture), std::nullopt);
+}
+
+/// Whether `mesh` has text of the color of warnings.
+bool has_warning(const InventoryScreen& screen) {
+    OverlayMesh mesh;
+    screen.add_to(mesh, kPicture);
+    return std::ranges::any_of(mesh.vertices(),
+                               [](const OverlayVertex& vertex) { return vertex.color == kUiWarningColor; });
+}
+
+TEST(InventoryScreenTest, CheckboxesEquipItemsOfACharacterOnly) {
+    Fixture fixture;
+    fixture.items = make_equippable_items();
+    fixture.party = Inventory({kSword});
+    fixture.character_items[0] = make_inventory({{.item = kPebble}, {.item = kSword, .count = 2}, {.item = kAxe}});
+    const Inventory& items = fixture.character_items[0];
+    InventoryScreen screen = fixture.tabbed(false, PartyTabs::character_tab(0));
+    EXPECT_FALSE(screen.equip_checkbox(0, kPicture).has_value());  // A pebble.
+    EXPECT_FALSE(screen.equip_checkbox(3, kPicture).has_value());
+    const std::optional<Rect> sword = screen.equip_checkbox(1, kPicture);
+    const std::optional<Rect> axe = screen.equip_checkbox(2, kPicture);
+    ASSERT_TRUE(sword && axe);
+    // In the upper left part of the cell.
+    const Rect cell = *screen.grid(0).cell_rect(1, items.size(), screen.grid_placement(0, kPicture));
+    EXPECT_TRUE(cell.contains(sword->top_left));
+    EXPECT_LT(middle(*sword).x, middle(cell).x);
+    EXPECT_LT(middle(*sword).y, middle(cell).y);
+
+    const auto vertices = [&screen] {
+        OverlayMesh mesh;
+        screen.add_over_icons(mesh, kPicture);
+        return mesh.vertices().size();
+    };
+    const std::size_t unchecked = vertices();
+    screen.handle(press(middle(*sword)), kPicture);
+    EXPECT_TRUE(items.stacks()[1].equipped);
+    EXPECT_GT(vertices(), unchecked);
+    EXPECT_FALSE(screen.selection().has_value());
+    // Another weapon takes its place, and each press switches, also the second of a double click.
+    screen.handle(press(middle(*axe)), kPicture);
+    EXPECT_FALSE(items.stacks()[1].equipped);
+    EXPECT_TRUE(items.stacks()[2].equipped);
+    screen.handle(PointerEvent{.action = PointerAction::kPress, .position = middle(*axe), .clicks = 2}, kPicture);
+    EXPECT_FALSE(items.stacks()[2].equipped);
+    EXPECT_EQ(vertices(), unchecked);
+    EXPECT_EQ(items.size(), 3U);
+    // One sound for each switch, also when an item replaces another.
+    EXPECT_EQ(screen.take_sounds(), std::vector<UiSound>(3, UiSound::kItemMove));
+
+    // The party's items have none, nor those next to a container's.
+    screen.select_tab(PartyTabs::kPartyTab);
+    EXPECT_FALSE(screen.equip_checkbox(0, kPicture).has_value());
+    OverlayMesh none;
+    screen.add_over_icons(none, kPicture);
+    EXPECT_TRUE(none.vertices().empty());
+    const InventoryScreen drop(fixture.items, fixture.storage(), fixture.character_items[0], fixture.chest, "Floor");
+    EXPECT_FALSE(drop.equip_checkbox(1, kPicture).has_value());
+}
+
+TEST(InventoryScreenTest, TheIconShowsThroughAnEmptyCheckbox) {
+    Fixture fixture;
+    fixture.items = make_equippable_items();
+    fixture.character_items[0] = Inventory({kSword});
+    const InventoryScreen screen = fixture.tabbed(false, PartyTabs::character_tab(0));
+    const Rect box = *screen.equip_checkbox(0, kPicture);
+    OverlayMesh mesh;
+    screen.add_over_icons(mesh, kPicture);
+    const std::vector<OverlayVertex>& vertices = mesh.vertices();
+    ASSERT_FALSE(vertices.empty());
+    // Each rectangle, of six vertices, is an edge of the box, so none covers its middle.
+    for (std::size_t i = 0; i + 5 < vertices.size(); i += 6) {
+        glm::vec2 low = vertices[i].position;
+        glm::vec2 high = low;
+        for (std::size_t k = i; k < i + 6; ++k) {
+            low = {std::min(low.x, vertices[k].position.x), std::min(low.y, vertices[k].position.y)};
+            high = {std::max(high.x, vertices[k].position.x), std::max(high.y, vertices[k].position.y)};
+        }
+        EXPECT_FALSE((Rect{.top_left = low, .size = high - low}).contains(middle(box)));
+    }
+}
+
+TEST(InventoryScreenTest, AnItemTooHeavyToEquipIsRefusedWithAMessage) {
+    Fixture fixture;
+    fixture.items = make_equippable_items();
+    fixture.limits.max_equipped_weight = 2400;
+    fixture.character_items[0] = Inventory({kSword, kHat});
+    InventoryScreen screen = fixture.tabbed(false, PartyTabs::character_tab(0));
+    screen.handle(press(middle(*screen.equip_checkbox(0, kPicture))), kPicture);
+    EXPECT_FALSE(screen.message().has_value());
+    EXPECT_EQ(screen.take_sounds().size(), 1U);
+    screen.handle(press(middle(*screen.equip_checkbox(1, kPicture))), kPicture);
+    EXPECT_TRUE(screen.take_sounds().empty());
+    EXPECT_FALSE(fixture.character_items[0].stacks()[1].equipped);
+    EXPECT_EQ(screen.message(), "Too heavy to equip: at most 2.4 in all");
+    EXPECT_TRUE(has_warning(screen));
+    // It stays while the pointer moves, until the next press or key.
+    screen.handle(PointerEvent{.action = PointerAction::kMove, .position = {0.0f, 0.0f}}, kPicture);
+    EXPECT_TRUE(screen.message().has_value());
+    screen.handle(press({0.0f, 0.0f}), kPicture);
+    EXPECT_FALSE(screen.message().has_value());
+    EXPECT_FALSE(has_warning(screen));
+}
+
+TEST(InventoryScreenTest, WeightsAreShownWithTheirLimitsAlignedToTheRight) {
+    Fixture fixture;
+    fixture.items = make_equippable_items();
+    fixture.limits = {.max_weight = 500000, .max_equipped_weight = 50000};
+    fixture.party = make_inventory({{.item = kGoldBar, .count = 120}});
+    fixture.character_items[0] = make_inventory({{.item = kSword, .count = 6}});
+    fixture.character_items[0].set_equipped(0, true);
+    fixture.character_items[2] = Inventory({kPebble});
+    InventoryScreen screen = fixture.tabbed();
+    EXPECT_EQ(screen.weight_lines(), (std::vector<std::string>{"Weight in party dimensional storage:  120.0 / 500.0",
+                                                               "Total weight in dimensional storage: 132.25 / 500.0"}));
+    screen.select_tab(PartyTabs::character_tab(0));
+    EXPECT_EQ(screen.weight_lines(),
+              (std::vector<std::string>{"Weight of equipped items:                   2.0 /  50.0",
+                                        "Weight in character dimensional storage:   12.0 / 500.0",
+                                        "Total dimensional storage use:           132.25 / 500.0"}));
+    const InventoryScreen chest(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
+    EXPECT_TRUE(chest.weight_lines().empty());
+}
+
+TEST(InventoryScreenTest, ItemsThatAreTooHeavyStayInTheContainer) {
+    Fixture fixture;
+    fixture.party = Inventory({kPebble});
+    fixture.character_items[1] = Inventory({kGoldBar});  // Counts too: 1.25 kg together.
+    fixture.limits.max_weight = 2500;
+    fixture.chest = Inventory({kCrown, kGoldBar});
+    InventoryScreen screen(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
+    screen.handle(press(Fixture::cell_point(screen, 0, 0, fixture.chest)), kPicture);
+    const std::string message = "Too heavy: storage has 1.25 of 2.5";
+    // With each way to move it.
+    screen.handle(NavKey::kConfirm, kPicture);
+    EXPECT_EQ(screen.message(), message);
+    const glm::vec2 empty = Fixture::cell_point(screen, 1, 5, fixture.party);
+    screen.handle(press(empty), kPicture);
+    EXPECT_EQ(screen.message(), message);
+    // The second press of a double click there is ignored, and leaves the message.
+    screen.handle(PointerEvent{.action = PointerAction::kPress, .position = empty, .clicks = 2}, kPicture);
+    EXPECT_EQ(screen.message(), message);
+    EXPECT_TRUE(has_warning(screen));
+    const glm::vec2 crown = Fixture::cell_point(screen, 0, 0, fixture.chest);
+    screen.handle(press(crown), kPicture);
+    EXPECT_FALSE(screen.message().has_value());
+    screen.handle(PointerEvent{.action = PointerAction::kPress, .position = crown, .clicks = 2}, kPicture);
+    EXPECT_EQ(screen.message(), message);
+    EXPECT_EQ(fixture.chest, Inventory({kCrown, kGoldBar}));
+    EXPECT_TRUE(screen.take_sounds().empty());
+    // The gold bar still fits, and items can always be put into the container.
+    screen.handle(NavKey::kRight, kPicture);
+    screen.handle(NavKey::kConfirm, kPicture);
+    EXPECT_EQ(fixture.party, Inventory({kPebble, kGoldBar}));
+    fixture.limits.max_weight = 0;
+    InventoryScreen full(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
+    full.handle(press(Fixture::cell_point(full, 1, 0, fixture.party)), kPicture);
+    full.handle(NavKey::kConfirm, kPicture);
+    EXPECT_EQ(fixture.chest, Inventory({kCrown, kPebble}));
+}
+
+TEST(InventoryScreenTest, TheDialogOffersOnlyAsManyItemsAsFit) {
+    Fixture fixture;
+    fixture.party = Inventory();
+    fixture.limits.max_weight = 3500;
+    fixture.chest = make_inventory({{.item = kGoldBar, .count = 5}});
+    InventoryScreen screen(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
+    screen.handle(NavKey::kDown, kPicture);
+    screen.handle(NavKey::kConfirm, kPicture);
+    ASSERT_NE(screen.split_dialog(), nullptr);
+    EXPECT_EQ(screen.split_dialog()->max_count(), 3);
+    EXPECT_TRUE(screen.split_dialog()->limited());
+    // If the party gets items meanwhile, e.g. by a console command, fewer move, or none.
+    fixture.party.add(kGoldBar);
+    screen.handle(NavKey::kConfirm, kPicture);
+    EXPECT_EQ(fixture.party, make_inventory({{.item = kGoldBar, .count = 3}}));
+    EXPECT_EQ(fixture.chest, make_inventory({{.item = kGoldBar, .count = 3}}));
+    screen.handle(NavKey::kConfirm, kPicture);
+    EXPECT_EQ(screen.split_dialog(), nullptr);
+    EXPECT_TRUE(screen.message().has_value());
+    fixture.party.take(0, 1);
+    screen.handle(NavKey::kConfirm, kPicture);
+    ASSERT_NE(screen.split_dialog(), nullptr);
+    fixture.party.add(kGoldBar);
+    screen.handle(NavKey::kConfirm, kPicture);
+    EXPECT_EQ(screen.split_dialog(), nullptr);
+    EXPECT_EQ(fixture.chest.item_count(), 3);
+    EXPECT_TRUE(screen.message().has_value());
+    // Into the container, all can go.
+    screen.handle(NavKey::kRight, kPicture);
+    screen.handle(NavKey::kConfirm, kPicture);
+    ASSERT_NE(screen.split_dialog(), nullptr);
+    EXPECT_FALSE(screen.split_dialog()->limited());
+}
+
+TEST(InventoryScreenTest, TakeAllLeavesWhatIsTooHeavy) {
+    Fixture fixture;
+    fixture.party = Inventory();
+    fixture.limits.max_weight = 2300;
+    fixture.chest = make_inventory({{.item = kGoldBar, .count = 5}, {.item = kCrown}, {.item = kPebble}});
+    InventoryScreen screen(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
+    screen.handle(press(Fixture::cell_point(screen, 0, 2, fixture.chest)), kPicture);
+    screen.handle(NavKey::kTakeAll, kPicture);
+    EXPECT_FALSE(screen.selection().has_value());  // The pebble, which moved.
+    // Two bars, not the crown, and the pebble after it.
+    EXPECT_EQ(fixture.party, make_inventory({{.item = kGoldBar, .count = 2}, {.item = kPebble}}));
+    EXPECT_EQ(fixture.chest, make_inventory({{.item = kGoldBar, .count = 3}, {.item = kCrown}}));
+    EXPECT_EQ(screen.message(), "The rest is too heavy for the storage");
+    EXPECT_EQ(screen.take_sounds().size(), 1U);
+    screen.handle(NavKey::kTakeAll, kPicture);
+    EXPECT_EQ(screen.message(), "Too heavy: storage has 2.25 of 2.3");
+    EXPECT_TRUE(screen.take_sounds().empty());
+}
+
+TEST(InventoryScreenTest, TakeAllKeepsTheSelectionOfAStackThatStays) {
+    Fixture fixture;
+    fixture.party = Inventory();
+    fixture.limits.max_weight = 300;
+    fixture.chest = Inventory({kPebble, kGoldBar, kCrown});
+    InventoryScreen screen(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
+    screen.handle(press(Fixture::cell_point(screen, 0, 2, fixture.chest)), kPicture);
+    // The pebble moves, so the crown comes one cell before, and stays there when nothing more fits.
+    for (int i = 0; i < 2; ++i) {
+        screen.handle(NavKey::kTakeAll, kPicture);
+        EXPECT_EQ(fixture.chest, Inventory({kGoldBar, kCrown}));
+        EXPECT_EQ(screen.selection(), (ItemSelection{.side = 0, .index = 1}));
+    }
+}
+
+TEST(InventoryScreenTest, MovesBetweenThePartyAndItsCharactersAreNotLimited) {
+    Fixture fixture;
+    fixture.limits.max_weight = 0;
+    fixture.party = Inventory({kGoldBar});
+    InventoryScreen screen = fixture.tabbed(false, PartyTabs::character_tab(0));
+    screen.handle(press(Fixture::cell_point(screen, 1, 0, fixture.party)), kPicture);
+    screen.handle(NavKey::kConfirm, kPicture);
+    EXPECT_EQ(fixture.character_items[0], Inventory({kGoldBar}));
+    screen.handle(press(Fixture::cell_point(screen, 0, 0, fixture.character_items[0])), kPicture);
+    screen.handle(secondary_press(tab_point(screen, PartyTabs::kPartyTab)), kPicture);
+    EXPECT_EQ(fixture.party, Inventory({kGoldBar}));
+    EXPECT_FALSE(screen.message().has_value());
 }
 
 }  // namespace

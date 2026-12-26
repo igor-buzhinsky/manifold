@@ -45,19 +45,21 @@ here doesn't break them, except a test that these files load without problems or
     `max_mana` and `mana_regeneration` per second. A loaded party keeps its own hit points, stamina and mana, and their
     maximums. `starting_items` lists the keys of the items of `items.json` that each character of a new party carries,
     e.g. `"sandals"`; a key that comes twice gives two, and one that `items.json` doesn't have, also because the item is
-    wrong and so left out, is an error. `names` holds the lists that the names of new characters are drawn from
-    (`NameConfig` in `src/party/party.hpp`): given names for men (`male`), for women (`female`) and for either
-    (`other`), and `surnames`, which may be epithets such as "the Forgotten", all of printable ASCII characters, without
-    spaces at their ends or two in a row. A name is a given name of the character's gender or of `other` and a surname,
-    each pair at most `max_length` characters long (with the space) being equally likely; if none is that short, one of
-    the shortest is drawn, after a warning. Names that the player types on the party screen are at most `max_length`
-    characters long too. Characters of a party share no given name or surname while others are left. Each gender needs a
-    given name, in its own list or in `other`, and there must be a surname. `attributes` holds how the attributes of
-    each new character are chosen (`AttributeConfig` in `src/party/attributes.hpp`), three integers from 0 to 1000: each
-    attribute starts at `base`, and then `random_points` points are added one by one to random attributes, none of which
-    they raise above `max_initial` (at least `base`). The six attributes must have room for all points: at most 6 ×
-    (`max_initial` − `base`). Attributes that change later, e.g. with the `attribute` command, may be above
-    `max_initial`, and a loaded party keeps its own.
+    wrong and so left out, is an error. The characters have them equipped, the first item for each slot. `max_weight` is
+    the most that the items of the party and all its characters may weigh together, and `max_equipped_weight` the most
+    that those that a character has equipped may weigh, both in kilograms, above 0 and up to 1000000. `names` holds the
+    lists that the names of new characters are drawn from (`NameConfig` in `src/party/party.hpp`): given names for men
+    (`male`), for women (`female`) and for either (`other`), and `surnames`, which may be epithets such as "the
+    Forgotten", all of printable ASCII characters, without spaces at their ends or two in a row. A name is a given name
+    of the character's gender or of `other` and a surname, each pair at most `max_length` characters long (with the
+    space) being equally likely; if none is that short, one of the shortest is drawn, after a warning. Names that the
+    player types on the party screen are at most `max_length` characters long too. Characters of a party share no given
+    name or surname while others are left. Each gender needs a given name, in its own list or in `other`, and there must
+    be a surname. `attributes` holds how the attributes of each new character are chosen (`AttributeConfig` in
+    `src/party/attributes.hpp`), three integers from 0 to 1000: each attribute starts at `base`, and then
+    `random_points` points are added one by one to random attributes, none of which they raise above `max_initial` (at
+    least `base`). The six attributes must have room for all points: at most 6 × (`max_initial` − `base`). Attributes
+    that change later, e.g. with the `attribute` command, may be above `max_initial`, and a loaded party keeps its own.
   - `fall_damage`: how landing from a fall hurts each character (`FallDamageConfig` in
     `src/party/fall_damage.hpp`): the fastest landing that doesn't hurt (`safe_speed`, in metres per second), the
     landing speed that takes 100 hit points on average (`full_damage_speed`, faster than `safe_speed`), and the
@@ -143,11 +145,11 @@ Unlike `items.json`, `spells.json`, `level_layouts.json` and `constants.json` mu
 must be there, with a value of the right type and range, and an unknown field, such as a misspelt one, is an error too.
 Some fields must fit together, such as the walk, which can't be faster than the run, also across files: the player must
 be lower than a layer of rooms, the party's `max_mana` must pay for every spell, and its `starting_items` must be items
-of `items.json`. Counts, attempts and the size of the debug level have upper limits, so that a typo with too many zeros
-can't take all memory or time. The game also generates a level of each layout at the start, from one seed, since some
-settings only fail together, such as tiles too narrow for the player. If anything is wrong, the game doesn't start, and
-the log lists every problem with its file and field, e.g. `data/spells.json: levitate.duration is -1, not a positive
-number`.
+of `items.json`, light enough for `max_weight` and `max_equipped_weight`. Counts, attempts and the size of the debug
+level have upper limits, so that a typo with too many zeros can't take all memory or time. The game also generates a
+level of each layout at the start, from one seed, since some settings only fail together, such as tiles too narrow for
+the player. If anything is wrong, the game doesn't start, and the log lists every problem with its file and field, e.g.
+`data/spells.json: levitate.duration is -1, not a positive number`.
 
 A save keeps the party's mana and spells but not the level, which is generated again from its seed. So a saved game
 gives another level once `level_layouts.json` or the torch flames, the golden chest chance, the loot of chests or the

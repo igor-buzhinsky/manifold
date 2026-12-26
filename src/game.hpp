@@ -13,6 +13,7 @@
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
+#include "items/equipment.hpp"
 #include "items/inventory.hpp"
 #include "items/item_catalog.hpp"
 #include "level/layout_factory.hpp"
@@ -286,7 +287,7 @@ public:
     /// The level number and the game time start again from 0. Noclip stays as it is. A new party is made with
     /// make_party(), from the portraits of LevelConfig::assets and a seed derived from `seed`, so the
     /// same seed gives the same party. It has full mana and no spells in effect. Each character carries
-    /// PartyConfig::starting_items, and the party's shared inventory is empty.
+    /// PartyConfig::starting_items, equipped as far as they can be, and the party's shared inventory is empty.
     ///
     /// \param seed   Seed for level generation and the party.
     /// \param layout The layout of the first level, or nothing to choose it at random.
@@ -298,8 +299,9 @@ public:
     ///
     /// The level is generated from the saved seed, with the saved layout if one was given, and the level number and
     /// the game time, the party, its magic and its items become the saved ones. Noclip stays as it is. Saved items
-    /// whose keys LevelConfig::items doesn't have are left out, after a warning, also those of chests. Spells in effect
-    /// are cut to their durations, which the data files may have shortened.
+    /// whose keys LevelConfig::items doesn't have are left out, after a warning, also those of chests, and items that
+    /// can't be equipped any more, since the items or weight_limits() changed, are only carried, after a warning too.
+    /// Spells in effect are cut to their durations, which the data files may have shortened.
     ///
     /// With progress, level_start_save() still gives the save's start of the level, and the game time, the party, its
     /// magic and items, the player, the doors, what the chests hold, the piles of items and the monsters become those
@@ -552,16 +554,23 @@ public:
     /// All kinds of items, which the inventories refer to, see LevelConfig::items.
     const ItemCatalog& items() const { return level_config_.items; }
     /// The items that the party carries, which all its characters share, next to those of each character, see
-    /// character_inventories(). It has no limit of weight. It is kept from level to level, and saved.
+    /// character_inventories(). It is kept from level to level, and saved. Nothing here limits its weight, which the
+    /// inventory screen does, see weight_limits().
     const Inventory& inventory() const { return inventory_; }
     Inventory& inventory() { return inventory_; }
-    /// The items that each character of party() carries, in the same order. Without a limit of weight, kept and saved
-    /// as inventory(). A dead character keeps them.
+    /// The items that each character of party() carries, in the same order, and which of them the character has
+    /// equipped, see ItemStack::equipped. Kept and saved as inventory(). A dead character keeps them.
     std::span<const Inventory> character_inventories() const { return character_inventories_; }
     /// The items of character `index` of party(). The reference stays valid until another level or game starts.
     ///
     /// \throws std::out_of_range if there is no such character.
     Inventory& character_inventory(std::size_t index) { return character_inventories_.at(index); }
+    /// The weight of the items of inventory() and all of character_inventories(), in grams: the party's inventory and
+    /// those of its characters are parts of one dimensional storage, which weight_limits() limits as a whole.
+    long long storage_weight() const;
+    /// How much the party can carry and a character can have equipped, see PartyConfig::max_weight. InventoryScreen
+    /// keeps to them, but the inventories can be given more, e.g. by a cheat.
+    WeightLimits weight_limits() const;
     /// What each chest of World::chests() holds, in the same order. At the start of a level, what the chest holds then,
     /// see Chest::items; the party can take items out and put items in. Saved by progress_save(), while a level that
     /// starts again from its start has its chests full again.
@@ -868,8 +877,9 @@ private:
 
     /// A new party for a game whose first level has the seed `seed`, see new_game().
     std::vector<Character> make_new_party(std::uint64_t seed) const;
-    /// What each character of a new party carries, see PartyConfig::starting_items. Keys that LevelConfig::items
-    /// doesn't have are left out, after a warning.
+    /// What each character of a new party carries, see PartyConfig::starting_items: of the items for each slot, the
+    /// first is equipped, unless it is too heavy. Keys that LevelConfig::items doesn't have are left out, after a
+    /// warning.
     Inventory make_starting_items() const;
     /// The piles that the level has at its start, with the player there: none, or in a debug level with
     /// DebugLayoutConfig::start_pile, one of one item of each kind, where a drop would put it, see drop_spot().

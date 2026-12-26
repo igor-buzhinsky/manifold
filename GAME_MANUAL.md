@@ -266,23 +266,39 @@ Mana, the spells in effect and the spells the party knows stay as they are in th
 
 ## Inventory
 
-The party shares one inventory, and each character has one of their own. None has a limit of weight yet, and dead
-characters keep their items, which can still be moved. I opens the inventory over the darkened game, which is paused
-while it is open, as with a menu. On the left are the same tabs as on the party screen: the Party tab, selected when it
-opens, shows a grid of the party's items and their total weight, and the tab of a character shows the character's items,
-with the party's in a narrower grid on the right. Weights are in kilograms, shown without the unit. Items of the same
-kind are stacked: they share a cell, which shows their number in orange at its bottom right if there are more than one
-(above 9999 shortened, e.g. 12k for 12345; the line at the bottom has the exact number).
+The party shares one inventory, and each character has one of their own. All of them are parts of one dimensional
+storage, which holds at most 500 kg. Dead characters keep their items, which can still be moved. I opens the inventory
+over the darkened game, which is paused while it is open, as with a menu. On the left are the same tabs as on the party
+screen: the Party tab, selected when it opens, shows a grid of the party's items, and the tab of a character shows the
+character's items, with the party's in a narrower grid on the right. At the bottom are weights with their limits: on a
+character's tab, those of the items that the character has equipped, of all items of the character, equipped ones
+included, and of the whole storage, and on the Party tab, those of the party's items and of the whole storage. Weights
+are in kilograms, shown without the unit. Items of the same kind are stacked: they share a cell, which shows their
+number in orange at its bottom right if there are more than one (above 9999 shortened, e.g. 12k for 12345; the line at
+the bottom has the exact number).
 
 These are the items so far:
 
 - Gems: small and large diamonds, rubies, emeralds, sapphires and amethysts, which chests hold.
 - Clothes, breeches, sandals and fingerless gloves; leather armor; and steel armor of chain and of plate, each with a
-  piece for the head, chest, hands, legs and feet.
+  piece for the head, chest, arms, legs and feet.
 - Steel weapons: a dagger, a shortsword, a longsword and a greatsword.
 
-Each character of a new party carries clothes, breeches, sandals and a steel dagger. The other clothes, armor and
-weapons aren't found in levels of rooms yet, and nothing can be worn or wielded yet.
+Each character of a new party has clothes, breeches, sandals and a steel dagger, all equipped. The other clothes, armor
+and weapons aren't found in levels of rooms yet.
+
+A character can equip clothes, armor and weapons, one item in each of six slots: weapon, head, chest, arms, legs and
+feet. Gems can't be equipped. On the character's tab, each item that can be equipped has a checkbox in the upper left
+part of its cell, with a green check mark if it is equipped, and a click on it switches it, with the sound of moving an
+item. Equipping an item takes off the one in the same slot. Of a stack, one item is equipped. Equipped items stay in the
+character's inventory; one that is moved away or dropped is no longer equipped. The equipped items of a character can
+weigh at most 50 kg: an item that would make them heavier isn't equipped, and a message at the bottom tells so. What is
+equipped has no effect on the game yet.
+
+Items can't be taken from a chest or a bag if the storage would then hold more than 500 kg: a message at the bottom
+tells so, the dialog that asks how many items of a stack to move offers only as many as fit, and Take all takes what
+fits and leaves the rest. Moving items between the party and its characters is never refused, since it doesn't change
+the weight of the storage.
 
 To give items to a character, move them from the party's grid to the character's on the character's tab, in one of the
 ways below. Or select a stack on any tab and click with the right mouse button on another tab, which moves the stack
@@ -319,19 +335,21 @@ that character. A bag opened in the level shows the party's items instead, so wh
 
 Moving a stack of more than one item to the other grid or to a tab, in any of the ways below, first asks how many of
 them to move, all by default: Left and Right, the - and + buttons or the mouse wheel change the number by one, Up and
-Down by ten, and clicking or dragging the slider chooses it. Enter or Move moves them, Escape, Cancel or a click outside
-the dialog moves nothing. The rest of the stack stays where it was. Stacks can't be split within one grid. Take all
-moves everything without asking.
+Down by ten, and clicking or dragging the slider chooses it. If the storage can't hold all of them, the most that fits
+is the default, and a line tells it. Enter or Move moves them, Escape, Cancel or a click outside the dialog moves
+nothing. The rest of the stack stays where it was. Stacks can't be split within one grid. Take all moves everything that
+fits without asking.
 
 | Key | Action |
 |---|---|
 | Left mouse button | On a stack: select it, which shows its name, number of items and weight at the bottom. On an empty cell: move the selected stack to that grid; in its own grid it goes to the end, and the stacks after its old place move up |
+| Left mouse button on a checkbox | On the tab of a character: equip the item, or take it off |
 | Left mouse button on a tab | Select the tab |
 | Right mouse button on a tab | Move the selected stack to the items of that tab, the party's or a character's |
 | Arrow keys | Move the selection, from one grid to the other at their edges. Without a selection, select the first stack |
 | Double click | With two grids, i.e. on the tab of a character or with a chest open: move the stack to the other grid. On the Party tab, it only selects the stack |
 | Enter or Space | With two grids: move the selected stack to the other grid, and select the stack that comes into its place, or keep the rest selected if only some of its items moved |
-| T, or the Take all button | With a chest open: move all items of the chest (or the bag) to the other grid, in their order |
+| T, or the Take all button | With a chest open: move all items of the chest (or the bag) that fit to the other grid, in their order |
 | Drop items button | On the tabs: show the items of the selected tab, the party's or the character's, next to those of the bag on the floor that they would be dropped into, see above |
 | P | On the tabs: show the party screen instead, with the same tab selected |
 | C | On the tabs: show the spellbook instead |
@@ -426,13 +444,13 @@ Both saves hold the seed of the level, how many levels came before it, the game 
 then (each character's name, portrait, as its key and index in the asset mapping, see
 [DEBUGGING.md](DEBUGGING.md#assets), gender, hit points, stamina and attributes, the party's mana and the spells in
 effect with the time left of each, and the keys of the items that it and each of its characters carried with the number
-of each stack, see [DEBUGGING.md](DEBUGGING.md#items)), and the layout if it was given with `--layout`. `save.json` also
-holds the progress in the level: the game time, the party, its mana, spells and items, and those of its characters, when
-it was saved, where the player was, where they looked and how they moved, how far each door was open and where it moved,
-what each chest held, the bags of items on the floor and the party's breath. Noclip isn't saved. Levels are generated
-again from their seed, so a save of an older version of the game may give another level, or be refused if the save
-format changed; a `save.json` whose level has other numbers of doors or chests than the level generated again can't be
-loaded.
+of each stack and whether a character had it equipped, see [DEBUGGING.md](DEBUGGING.md#items)), and the layout if it was
+given with `--layout`. `save.json` also holds the progress in the level: the game time, the party, its mana, spells and
+items, and those of its characters, when it was saved, where the player was, where they looked and how they moved, how
+far each door was open and where it moved, what each chest held, the bags of items on the floor and the party's breath.
+Noclip isn't saved. Levels are generated again from their seed, so a save of an older version of the game may give
+another level, or be refused if the save format changed; a `save.json` whose level has other numbers of doors or chests
+than the level generated again can't be loaded.
 
 A run with `--exec` or `--screenshot` (see the Console section of [DEBUGGING.md](DEBUGGING.md#console)) never saves,
 not even the levels reached after its commands or when it quits, so that test runs don't replace the player's saves.

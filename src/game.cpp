@@ -18,6 +18,7 @@
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
+#include "items/equipment.hpp"
 #include "items/inventory.hpp"
 #include "items/item_catalog.hpp"
 #include "level/layout_factory.hpp"
@@ -246,7 +247,24 @@ Inventory Game::make_starting_items() const {
             log_warning("The starting item {} is unknown, so new characters don't get it", key);
         }
     }
+    for (std::size_t i = 0; i < inventory.size(); ++i) {
+        // Items without a slot, or for one that is taken, are only carried.
+        static_cast<void>(equip_in_free_slot(inventory, i, level_config_.items, weight_limits().max_equipped_weight));
+    }
     return inventory;
+}
+
+long long Game::storage_weight() const {
+    long long weight = inventory_.weight(level_config_.items);
+    for (const Inventory& inventory : character_inventories_) {
+        weight += inventory.weight(level_config_.items);
+    }
+    return weight;
+}
+
+WeightLimits Game::weight_limits() const {
+    return {.max_weight = to_grams(party_config_.max_weight),
+            .max_equipped_weight = to_grams(party_config_.max_equipped_weight)};
 }
 
 ItemPiles Game::make_start_piles() const {
@@ -355,19 +373,33 @@ std::vector<SavedItemStack> saved_stacks(const ItemCatalog& catalog, const Inven
     std::vector<SavedItemStack> stacks;
     stacks.reserve(inventory.size());
     for (const ItemStack& stack : inventory.stacks()) {
-        stacks.push_back({.key = catalog.at(stack.item).key, .count = stack.count});
+        stacks.push_back({.key = catalog.at(stack.item).key, .count = stack.count, .equipped = stack.equipped});
     }
     return stacks;
 }
 
-/// The inventories of `stacks`, one for each of `characters` characters, see items_of_stacks(). Those that `stacks`
-/// lacks are empty.
+/// Equips the items of `inventory`, a character's, that are equipped in `stacks`, from which it was made. What can't be
+/// equipped, or not together, with at most `max_weight` grams, isn't, after a warning.
+void equip_saved(Inventory& inventory, const ItemCatalog& catalog, const std::vector<SavedItemStack>& stacks,
+                 long long max_weight) {
+    for (const SavedItemStack& stack : stacks) {
+        const std::optional<ItemId> item = stack.equipped ? catalog.find(stack.key) : std::nullopt;
+        const std::optional<std::size_t> place = item ? inventory.find(*item) : std::nullopt;
+        if (place && !equip_in_free_slot(inventory, *place, catalog, max_weight)) {
+            log_warning("The saved item {} can't be equipped any more, so a character only carries it", stack.key);
+        }
+    }
+}
+
+/// The inventories of `stacks`, one for each of `characters` characters, see items_of_stacks() and equip_saved(). Those
+/// that `stacks` lacks are empty.
 std::vector<Inventory> items_of_characters(const ItemCatalog& catalog,
                                            const std::vector<std::vector<SavedItemStack>>& stacks,
-                                           std::size_t characters) {
+                                           long long max_equipped_weight, std::size_t characters) {
     std::vector<Inventory> inventories(characters);
     for (std::size_t i = 0; i < std::min(characters, stacks.size()); ++i) {
         inventories[i] = items_of_stacks(catalog, stacks[i], "a character");
+        equip_saved(inventories[i], catalog, stacks[i], max_equipped_weight);
     }
     return inventories;
 }
@@ -411,17 +443,18 @@ void Game::load(const SavedGame& save) {
     if (!monsters && save.progress && !save.progress->added_monsters.empty()) {
         monsters = std::make_unique<Monsters>(level.world, monster_config_, std::span<const MonsterSpawn>());
     }
+    const long long max_equipped_weight = weight_limits().max_equipped_weight;
     Inventory start_inventory = items_of_stacks(level_config_.items, save.inventory, "the party");
     std::vector<Inventory> start_character_inventories =
-        items_of_characters(level_config_.items, save.character_inventories, save.party.size());
+        items_of_characters(level_config_.items, save.character_inventories, max_equipped_weight, save.party.size());
     Inventory progress_inventory;
     std::vector<Inventory> progress_character_inventories;
     std::vector<Inventory> chest_inventories;
     ItemPiles piles;
     if (save.progress) {
         progress_inventory = items_of_stacks(level_config_.items, save.progress->inventory, "the party");
-        progress_character_inventories =
-            items_of_characters(level_config_.items, save.progress->character_inventories, save.progress->party.size());
+        progress_character_inventories = items_of_characters(level_config_.items, save.progress->character_inventories,
+                                                             max_equipped_weight, save.progress->party.size());
         for (const std::vector<SavedItemStack>& chest : save.progress->chests) {
             chest_inventories.push_back(items_of_stacks(level_config_.items, chest, "a chest"));
         }

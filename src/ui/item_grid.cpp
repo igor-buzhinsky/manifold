@@ -1,6 +1,7 @@
 #include "ui/item_grid.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -12,6 +13,7 @@
 #include <glm/vec4.hpp>
 
 #include "items/inventory.hpp"
+#include "items/item_catalog.hpp"
 #include "ui/overlay_mesh.hpp"
 #include "ui/rect.hpp"
 #include "ui/screen.hpp"
@@ -28,6 +30,11 @@ constexpr glm::vec4 kCellColor = kUiBlackColor;
 constexpr glm::vec4 kSelectedCellColor{0.06f, 0.06f, 0.07f, 1.0f};
 /// Border of the selected cell.
 constexpr glm::vec4 kSelectedBorderColor = kUiTitleColor;
+/// The border of a checkbox, and its check mark. The rest of it is transparent, so the icon shows through.
+constexpr glm::vec4 kCheckboxBorderColor{0.7f, 0.7f, 0.75f, 1.0f};
+constexpr glm::vec4 kCheckMarkColor{0.45f, 1.0f, 0.45f, 1.0f};
+/// The top of each column of the check mark, two interface pixels high, below the top of the inside of the checkbox.
+constexpr std::array<float, 5> kCheckMarkTops{2.0f, 3.0f, 2.0f, 1.0f, 0.0f};
 /// The number of items of a stack, and its shadow.
 constexpr glm::vec4 kCountColor{1.0f, 0.6f, 0.15f, 1.0f};
 constexpr glm::vec4 kCountShadowColor{0.0f, 0.0f, 0.0f, 0.85f};
@@ -114,6 +121,15 @@ std::optional<Rect> ItemGrid::cell_rect(std::size_t cell, std::size_t count, con
     return Rect{.top_left = top_left, .size = glm::vec2(kCellSize * placement.scale)};
 }
 
+std::optional<Rect> ItemGrid::checkbox_rect(std::size_t cell, std::size_t count, const Placement& placement) const {
+    const std::optional<Rect> rect = cell_rect(cell, count, placement);
+    if (!rect) {
+        return std::nullopt;
+    }
+    return Rect{.top_left = rect->top_left + glm::vec2(kCheckboxInset * placement.scale),
+                .size = glm::vec2(kCheckboxSize * placement.scale)};
+}
+
 bool ItemGrid::contains(const glm::vec2& point, const Placement& placement) const {
     return Rect{.top_left = placement.area.top_left, .size = size(placement.scale)}.contains(point);
 }
@@ -151,6 +167,31 @@ void ItemGrid::add_icons(std::vector<IconPlacement>& icons, const Placement& pla
             icons.push_back({.item = stacks[cell].item,
                              .area = {.top_left = rect->top_left + glm::vec2(inset),
                                       .size = rect->size - glm::vec2(2.0f * inset)}});
+        }
+    }
+}
+
+void ItemGrid::add_checkboxes(OverlayMesh& mesh, const Placement& placement, std::span<const ItemStack> stacks,
+                              const ItemCatalog& catalog) const {
+    const float scale = placement.scale;
+    for (std::size_t cell = 0; cell < stacks.size(); ++cell) {
+        const std::optional<Rect> box = checkbox_rect(cell, stacks.size(), placement);
+        if (!box || !catalog.at(stacks[cell].item).slot) {
+            continue;
+        }
+        const glm::vec2 inside = box->top_left + glm::vec2(scale);
+        const glm::vec2 horizontal{box->size.x, scale};
+        const glm::vec2 vertical{scale, box->size.y - (2.0f * scale)};
+        mesh.add_rectangle(box->top_left, horizontal, kCheckboxBorderColor);
+        mesh.add_rectangle(box->top_left + glm::vec2(0.0f, box->size.y - scale), horizontal, kCheckboxBorderColor);
+        mesh.add_rectangle(box->top_left + glm::vec2(0.0f, scale), vertical, kCheckboxBorderColor);
+        mesh.add_rectangle(box->top_left + glm::vec2(box->size.x - scale, scale), vertical, kCheckboxBorderColor);
+        if (!stacks[cell].equipped) {
+            continue;
+        }
+        for (std::size_t i = 0; i < kCheckMarkTops.size(); ++i) {
+            mesh.add_rectangle(inside + (glm::vec2(static_cast<float>(i), kCheckMarkTops.at(i)) * scale),
+                               glm::vec2(1.0f, 2.0f) * scale, kCheckMarkColor);
         }
     }
 }

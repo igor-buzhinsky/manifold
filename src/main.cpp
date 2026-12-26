@@ -1919,6 +1919,8 @@ void open_inventory(const manifold::InventoryRequest& request, Ui& ui, manifold:
     close_old_level_screens(ui, game);
     // Closed before drop_pile(), which may add a pile, so that no screen shows the items of a pile that moves.
     ui.screens.close_level_screens();
+    const manifold::DimensionalStorage storage{.limits = game.weight_limits(),
+                                               .weight = [&game] { return game.storage_weight(); }};
     if (!request.chest && (request.pile || request.drop)) {
         const std::optional<std::size_t> pile = request.pile ? request.pile : game.drop_pile();
         if (!pile) {
@@ -1935,17 +1937,17 @@ void open_inventory(const manifold::InventoryRequest& request, Ui& ui, manifold:
         if (request.drop && !request.pile && request.tab != manifold::PartyTabs::kPartyTab) {
             const std::size_t character = request.tab - 1;
             ui.screens.push(std::make_unique<manifold::InventoryScreen>(
-                game.items(), game.character_inventory(character), game.pile_inventory(*pile), kPileTitle,
+                game.items(), storage, game.character_inventory(character), game.pile_inventory(*pile), kPileTitle,
                 game.party()[character].name));
             return;
         }
-        ui.screens.push(std::make_unique<manifold::InventoryScreen>(game.items(), game.inventory(),
+        ui.screens.push(std::make_unique<manifold::InventoryScreen>(game.items(), storage, game.inventory(),
                                                                     game.pile_inventory(*pile), kPileTitle));
         return;
     }
     if (!request.chest) {
         ui.screens.push(std::make_unique<manifold::InventoryScreen>(
-            game.items(), game.inventory(), [&game] { return game.party(); },
+            game.items(), storage, game.inventory(), [&game] { return game.party(); },
             [&game](std::size_t character) -> manifold::Inventory& { return game.character_inventory(character); },
             game.can_drop(), request.tab));
         return;
@@ -1955,7 +1957,7 @@ void open_inventory(const manifold::InventoryRequest& request, Ui& ui, manifold:
         return;
     }
     const manifold::Chest& chest = game.world().chests()[*request.chest];
-    ui.screens.push(std::make_unique<manifold::InventoryScreen>(game.items(), game.inventory(),
+    ui.screens.push(std::make_unique<manifold::InventoryScreen>(game.items(), storage, game.inventory(),
                                                                 game.chest_inventory(*request.chest),
                                                                 std::string(manifold::chest_title(chest.look))));
 }

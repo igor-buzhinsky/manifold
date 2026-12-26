@@ -104,6 +104,26 @@ TEST(ItemSplitDialogTest, TheNumberStaysInItsRangeForTheLargestStacks) {
     }
 }
 
+TEST(ItemSplitDialogTest, ALimitKeepsTheNumberBelowTheStackAndIsTold) {
+    ItemSplitDialog dialog("Pebble", 20, 12);
+    EXPECT_TRUE(dialog.limited());
+    EXPECT_FALSE(ItemSplitDialog("Pebble", 20).limited());
+    EXPECT_EQ(dialog.amount(), 12);
+    dialog.handle(NavKey::kRight, kPicture);
+    dialog.handle(NavKey::kUp, kPicture);
+    EXPECT_EQ(dialog.amount(), 12);
+    const Rect slider = dialog.slider(kPicture);
+    dialog.handle(press({slider.top_left.x + slider.size.x - 0.01f, middle(slider).y}), kPicture);
+    EXPECT_EQ(dialog.amount(), 12);
+    // One more line than without a limit.
+    EXPECT_FLOAT_EQ(dialog.panel(kPicture).size.y,
+                    ItemSplitDialog("Pebble", 20).panel(kPicture).size.y + (kTextLineHeight * 1.5f));
+    // With a single one, the slider has nothing to choose.
+    ItemSplitDialog one("Pebble", 20, 1);
+    one.handle(press(middle(one.slider(kPicture))), kPicture);
+    EXPECT_EQ(one.amount(), 1);
+}
+
 TEST(ItemSplitDialogTest, PanelIsCenteredAndHoldsItsControls) {
     const ItemSplitDialog dialog("A long name of an item that is wider than the panel would be", 3);
     const Rect panel = dialog.panel(kPicture);

@@ -1,5 +1,6 @@
 #include "items/item_catalog.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -40,6 +41,13 @@ bool is_int_in(const nlohmann::ordered_json& value, std::int64_t min, std::int64
     return number >= min && number <= max;
 }
 
+/// The slot with the name `name`, if there is one.
+std::optional<EquipmentSlot> find_slot(std::string_view name) {
+    const auto* const found =
+        std::ranges::find(kEquipmentSlotNames, name, &std::pair<EquipmentSlot, std::string_view>::second);
+    return found == kEquipmentSlotNames.end() ? std::nullopt : std::optional(found->first);
+}
+
 /// Reads the item `key` of an item file.
 ///
 /// \return The item, or nothing (after logging a warning with `source`) if it isn't an object or lacks a field or has
@@ -67,12 +75,17 @@ std::optional<ItemType> parse_item(const std::string& key, const nlohmann::order
     const nlohmann::ordered_json& value = field("value");
     const nlohmann::ordered_json& weight = field("weight");
     const nlohmann::ordered_json& chance = field("chance");
-    const std::array<std::pair<std::optional<std::string>, const char*>, 4> checks{{
+    // Only items that can be equipped have a slot.
+    const bool has_slot = object.contains("slot");
+    const std::optional<EquipmentSlot> slot =
+        has_slot && field("slot").is_string() ? find_slot(field("slot").get<std::string>()) : std::nullopt;
+    const std::array<std::pair<std::optional<std::string>, const char*>, 5> checks{{
         {wrong("name", name.is_string() && !name.get<std::string>().empty()), "a name that isn't empty"},
         {wrong("value", is_int_in(value, 1, std::numeric_limits<int>::max())), "a positive integer value"},
         {wrong("weight", is_int_in(weight, 0, std::numeric_limits<int>::max())), "a weight of 0 or more grams"},
         {wrong("chance", chance.is_number() && std::isfinite(chance.get<double>()) && chance.get<double>() >= 0.0),
          "a chance of 0 or more"},
+        {wrong("slot", !has_slot || slot.has_value()), "one of weapon, head, chest, arms, legs and feet"},
     }};
     for (const auto& [problem, expected] : checks) {
         if (problem) {
@@ -84,10 +97,15 @@ std::optional<ItemType> parse_item(const std::string& key, const nlohmann::order
                     .name = name.get<std::string>(),
                     .value = value.get<int>(),
                     .weight = weight.get<int>(),
-                    .chance = chance.get<double>()};
+                    .chance = chance.get<double>(),
+                    .slot = slot};
 }
 
 }  // namespace
+
+std::string_view equipment_slot_name(EquipmentSlot slot) {
+    return kEquipmentSlotNames.at(static_cast<std::size_t>(slot)).second;
+}
 
 ItemCatalog::ItemCatalog(std::vector<ItemType> items) : items_(std::move(items)) {
     if (items_.size() > static_cast<std::size_t>(std::numeric_limits<ItemId>::max()) + 1) {
@@ -149,6 +167,11 @@ std::optional<ItemId> ItemCatalog::find(std::string_view key) const {
         }
     }
     return std::nullopt;
+}
+
+long long to_grams(float kilograms) {
+    constexpr double kGramsPerKilogram = 1000.0;
+    return std::llround(static_cast<double>(kilograms) * kGramsPerKilogram);
 }
 
 std::string format_weight(long long grams) {

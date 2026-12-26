@@ -18,7 +18,9 @@
 #include <gtest/gtest.h>
 
 #include "door_level.hpp"
+#include "items/equipment.hpp"
 #include "items/inventory.hpp"
+#include "items/item_catalog.hpp"
 #include "level/layout_factory.hpp"
 #include "level/level.hpp"
 #include "level/texture_kind.hpp"
@@ -2132,6 +2134,63 @@ TEST(GameTest, EachCharacterOfANewPartyCarriesTheStartingItems) {
     EXPECT_EQ(game.character_inventories()[0], Inventory({kPebble}));
     game.new_game(7, LayoutKind::kDebug);
     EXPECT_TRUE(all_have_them());
+}
+
+TEST(GameTest, ANewPartyHasItsItemsEquippedOneInEachSlotAndSavesKeepThem) {
+    GameConfig config = make_config();
+    config.level.items = make_equippable_items();
+    config.party.starting_items = {"pebble", "sword", "sword", "axe", "hat"};
+    Game game(config, 3, LayoutKind::kDebug);
+    const auto equipped = [](const Inventory& inventory) {
+        std::vector<ItemId> items;
+        for (const ItemStack& stack : inventory.stacks()) {
+            if (stack.equipped) {
+                items.push_back(stack.item);
+            }
+        }
+        return items;
+    };
+    for (const Inventory& inventory : game.character_inventories()) {
+        EXPECT_EQ(equipped(inventory), (std::vector<ItemId>{kSword, kHat}));
+    }
+    // Changes are kept in the progress, and undone when the level starts again.
+    equip(game.character_inventory(0), 2, game.items(), game.weight_limits().max_equipped_weight);
+    const std::vector<ItemId> axe_and_hat{kAxe, kHat};
+    game.load(parse_saved_game(save_to_json(game.progress_save())));
+    EXPECT_EQ(equipped(game.character_inventories()[0]), axe_and_hat);
+    game.load(game.level_start_save());
+    EXPECT_EQ(equipped(game.character_inventories()[0]), (std::vector<ItemId>{kSword, kHat}));
+
+    // What can't be equipped any more, or not together, is only carried.
+    SavedGame save = game.level_start_save();
+    save.character_inventories[0] = {{.key = "pebble", .equipped = true},
+                                     {.key = "axe", .equipped = true},
+                                     {.key = "sword", .equipped = true},
+                                     {.key = "hat", .equipped = true}};
+    config.party.max_equipped_weight = 3.4f;
+    Game lighter(config, 3, LayoutKind::kDebug);
+    testing::internal::CaptureStderr();
+    lighter.load(save);
+    const std::string log = testing::internal::GetCapturedStderr();
+    EXPECT_EQ(equipped(lighter.character_inventories()[0]), std::vector<ItemId>{kAxe});
+    EXPECT_EQ(lighter.character_inventories()[0].size(), 4U);
+    EXPECT_NE(log.find("[warning] The saved item hat can't be equipped any more"), std::string::npos) << log;
+}
+
+TEST(GameTest, StorageWeightIsThatOfThePartyAndAllCharacters) {
+    GameConfig config = make_config();
+    config.level.items = make_equippable_items();
+    config.party.starting_items = {"sword"};
+    config.party.max_weight = 12.5f;
+    config.party.max_equipped_weight = 2.0f;
+    Game game(config, 3, LayoutKind::kDebug);
+    EXPECT_EQ(game.weight_limits(), (WeightLimits{.max_weight = 12500, .max_equipped_weight = 2000}));
+    const auto swords = static_cast<long long>(game.party().size()) * 2000;
+    EXPECT_EQ(game.storage_weight(), swords);
+    game.inventory().add(kGoldBar, 3);
+    game.character_inventory(1).add(kPebble);
+    game.chest_inventory(0).add(kCrown);
+    EXPECT_EQ(game.storage_weight(), swords + 3250);
 }
 
 TEST(GameTest, DebugLevelsStartWithAPileOfOneItemOfEachKindIfAsked) {

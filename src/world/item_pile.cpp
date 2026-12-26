@@ -8,6 +8,7 @@
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
+#include "items/item_catalog.hpp"
 #include "world/obstacle.hpp"
 
 namespace manifold {
@@ -50,11 +51,9 @@ std::optional<std::size_t> pile_at_feet(const ItemPiles& piles, const glm::vec3&
 }
 
 std::size_t bag_size_index(long long weight, const ItemPileConfig& config) {
-    constexpr double kGramsPerKilogram = 1000.0;
     std::size_t index = 0;
     for (std::size_t i = 1; i < config.bags.size(); ++i) {
-        // In whole grams, as the weights of items are, so that e.g. 0.1 kg, which a float holds only nearly, is 100 g.
-        if (weight >= std::llround(static_cast<double>(config.bags.at(i).min_weight) * kGramsPerKilogram)) {
+        if (weight >= to_grams(config.bags.at(i).min_weight)) {
             index = i;
         }
     }

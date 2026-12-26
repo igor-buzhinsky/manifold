@@ -1,6 +1,7 @@
 #include "ui/inventory_screen.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <stdexcept>
@@ -12,6 +13,7 @@
 #include <glm/vec2.hpp>
 #include <glm/vec4.hpp>
 
+#include "items/equipment.hpp"
 #include "items/inventory.hpp"
 #include "items/item_catalog.hpp"
 #include "render/viewport.hpp"
@@ -33,14 +35,29 @@ namespace {
 constexpr const char* kInventoryTitle = "Party inventory";
 /// Shown while the pointer is over a tab that the selected stack can be moved to.
 constexpr const char* kMoveToTabHint = "Right click to move here";
-/// Between the line with the weights and the line of the selected stack on the tabs, at scale 1.
-constexpr float kWeightGap = 2.0f;
+
+/// Whether `event` is a key or a press, which something may be refused for, see InventoryScreen::message().
+bool clears_message(const UiEvent& event) {
+    if (const auto* pointer = std::get_if<PointerEvent>(&event)) {
+        return pointer->action == PointerAction::kPress || pointer->action == PointerAction::kSecondaryPress;
+    }
+    return std::holds_alternative<NavKey>(event);
+}
+
+/// Why an item can't be taken from a container: with the weight of the whole storage, since the screen shows only that
+/// of the owner's items.
+std::string too_heavy_message(const DimensionalStorage& storage) {
+    return "Too heavy: storage has " + format_weight(storage.weight()) + " of " +
+           format_weight(storage.limits.max_weight);
+}
 
 }  // namespace
 
-InventoryScreen::InventoryScreen(const ItemCatalog& catalog, Inventory& party, PartyCharacters characters,
-                                 CharacterInventory character_inventory, bool can_drop, std::size_t tab)
+InventoryScreen::InventoryScreen(const ItemCatalog& catalog, DimensionalStorage storage, Inventory& party,
+                                 PartyCharacters characters, CharacterInventory character_inventory, bool can_drop,
+                                 std::size_t tab)
     : catalog_(&catalog),
+      storage_(std::move(storage)),
       tabs_(PartyTabs(std::move(characters), tab)),
       party_(&party),
       character_inventory_(std::move(character_inventory)),
@@ -48,9 +65,9 @@ InventoryScreen::InventoryScreen(const ItemCatalog& catalog, Inventory& party, P
     show_tab(*tabs_);
 }
 
-InventoryScreen::InventoryScreen(const ItemCatalog& catalog, Inventory& owner, Inventory& container,
-                                 std::string container_title, std::string owner_title)
-    : catalog_(&catalog) {
+InventoryScreen::InventoryScreen(const ItemCatalog& catalog, DimensionalStorage storage, Inventory& owner,
+                                 Inventory& container, std::string container_title, std::string owner_title)
+    : catalog_(&catalog), storage_(std::move(storage)) {
     sides_.push_back({.inventory = &container,
                       .title = std::move(container_title),
                       .grid = ItemGrid(kContainerColumns, kContainerRows)});
@@ -172,14 +189,66 @@ std::optional<Rect> InventoryScreen::drop_button(const PixelSize& picture) const
     const Placement grid = grid_placement(0, picture);
     const float scale = grid.scale;
     const float width = text_width(kDropLabel, scale) + (2.0f * kLabelPadding * scale);
-    // On the row of the buttons of the party screen, at the right end of the grid whose items it drops.
-    const Rect frame = panel(picture);
-    const float bottom = frame.top_left.y + frame.size.y - (PartyTabs::kPadding * scale);
+    // Level with the bottom of the tabs, at the right end of the grid whose items it drops.
+    const Rect tabs = PartyTabs::placement(picture).area;
+    const float bottom = tabs.top_left.y + tabs.size.y;
     return Rect{.top_left = {grid.area.top_left.x + grid.area.size.x - width, bottom - (kButtonHeight * scale)},
                 .size = {width, kButtonHeight * scale}};
 }
 
 bool InventoryScreen::can_drop() const { return tabs_ && party_can_drop_ && !sides_[0].inventory->empty(); }
+
+std::vector<std::string> InventoryScreen::weight_lines() const {
+    if (!tabs_) {
+        return {};
+    }
+    const std::string max = format_weight(storage_.limits.max_weight);
+    const std::string all = format_weight(storage_.weight());
+    const Inventory& shown = *sides_[0].inventory;
+    const std::string weight = format_weight(shown.weight(*catalog_));
+    if (!tabs_->selected_character()) {
+        return format_value_rows(std::array<ValueRow, 2>{{
+            {.label = "Weight in party dimensional storage:", .value = weight, .max = max},
+            {.label = "Total weight in dimensional storage:", .value = all, .max = max},
+        }});
+    }
+    return format_value_rows(std::array<ValueRow, 3>{{
+        {.label = "Weight of equipped items:",
+         .value = format_weight(equipped_weight(shown, *catalog_)),
+         .max = format_weight(storage_.limits.max_equipped_weight)},
+        {.label = "Weight in character dimensional storage:", .value = weight, .max = max},
+        {.label = "Total dimensional storage use:", .value = all, .max = max},
+    }});
+}
+
+std::optional<Rect> InventoryScreen::equip_checkbox(std::size_t index, const PixelSize& picture) const {
+    if (!tabs_ || !tabs_->selected_character()) {
+        return std::nullopt;
+    }
+    const Side& side = sides_[0];
+    if (index >= side.inventory->size() || !catalog_->at(side.inventory->stacks()[index].item).slot) {
+        return std::nullopt;
+    }
+    return side.grid.checkbox_rect(index, side.inventory->size(), grid_placement(0, picture));
+}
+
+void InventoryScreen::toggle_equipped(std::size_t index) {
+    Inventory& items = *sides_[0].inventory;
+    if (items.stacks()[index].equipped) {
+        items.set_equipped(index, false);
+    } else if (equip(items, index, *catalog_, storage_.limits.max_equipped_weight) == EquipResult::kTooHeavy) {
+        message_ = "Too heavy to equip: at most " + format_weight(storage_.limits.max_equipped_weight) + " in all";
+        return;
+    }
+    sounds_.push_back(UiSound::kItemMove);
+}
+
+int InventoryScreen::count_that_fits_into(const Inventory& to, const ItemStack& stack) const {
+    if (tabs_ || &to != sides_[1].inventory) {
+        return stack.count;
+    }
+    return count_that_fits(stack, *catalog_, storage_.weight(), storage_.limits.max_weight);
+}
 
 void InventoryScreen::select(ItemSelection selection) {
     selection_ = selection;
@@ -297,7 +366,16 @@ void InventoryScreen::request_move(Inventory& to, bool select_moved) {
     }
     const Inventory& from = *sides_[current->side].inventory;
     const ItemStack stack = from.stacks()[current->index];
-    if (&to == &from || stack.count == 1) {
+    if (&to == &from) {
+        move(*current, to, stack.count, select_moved);
+        return;
+    }
+    const int fitting = count_that_fits_into(to, stack);
+    if (fitting == 0) {
+        message_ = too_heavy_message(storage_);
+        return;
+    }
+    if (stack.count == 1) {
         move(*current, to, stack.count, select_moved);
         return;
     }
@@ -305,7 +383,7 @@ void InventoryScreen::request_move(Inventory& to, bool select_moved) {
                                 .item = stack.item,
                                 .to = &to,
                                 .select_moved = select_moved,
-                                .dialog = ItemSplitDialog(catalog_->at(stack.item).name, stack.count)});
+                                .dialog = ItemSplitDialog(catalog_->at(stack.item).name, stack.count, fitting)});
     last_selecting_press_.reset();
 }
 
@@ -329,22 +407,47 @@ void InventoryScreen::take_all() {
     }
     Inventory& container = *sides_[0].inventory;
     Inventory& owner = *sides_[1].inventory;
+    // Each kind of items has one stack, so the item tells where the selected one is afterwards.
+    const std::optional<ItemSelection> selected = selection();
+    const std::optional<ItemId> selected_item =
+        selected && selected->side == 0 ? std::optional(container.stacks()[selected->index].item) : std::nullopt;
     bool moved = false;
-    while (!container.empty()) {
+    bool left = false;
+    // Stacks that are too heavy stay, or what doesn't fit of them, but lighter ones after them may still fit.
+    std::size_t first = 0;
+    while (first < container.size()) {
+        const ItemStack stack = container.stacks()[first];
+        const int count = count_that_fits_into(owner, stack);
+        if (count < stack.count) {
+            left = true;
+        }
+        if (count == 0) {
+            ++first;
+            continue;
+        }
         try {
-            move_stack(container, 0, owner);
+            move_items(container, first, count, owner);
             moved = true;
         } catch (const std::overflow_error&) {
-            log_warning("The stack of {} can't take {} more items", catalog_->at(container.stacks()[0].item).name,
-                        container.stacks()[0].count);
+            log_warning("The stack of {} can't take {} more items", catalog_->at(stack.item).name, count);
             break;
+        }
+        if (count < stack.count) {
+            ++first;
         }
     }
     if (moved) {
         sounds_.push_back(UiSound::kItemMove);
     }
-    if (selection_ && selection_->side == 0) {
-        selection_.reset();
+    if (left) {
+        message_ = moved ? "The rest is too heavy for the storage" : too_heavy_message(storage_);
+    }
+    if (selected_item) {
+        if (const std::optional<std::size_t> index = container.find(*selected_item)) {
+            select({.side = 0, .index = *index});
+        } else {
+            selection_.reset();
+        }
     }
 }
 
@@ -365,9 +468,13 @@ std::optional<UiCommand> InventoryScreen::handle_split(const UiEvent& event, con
     const PendingSplit split = std::move(*split_);
     split_.reset();
     if (action == SplitAction::kMove) {
-        // At most what the stack has, which a console command may have changed.
-        const int count =
-            std::min(split.dialog.amount(), sides_[split.from.side].inventory->stacks()[split.from.index].count);
+        // At most what the stack has and what fits, which a console command may have changed.
+        const ItemStack stack = sides_[split.from.side].inventory->stacks()[split.from.index];
+        const int count = std::min(split.dialog.amount(), count_that_fits_into(*split.to, stack));
+        if (count == 0) {
+            message_ = too_heavy_message(storage_);
+            return std::nullopt;
+        }
         move(split.from, *split.to, count, split.select_moved);
     }
     return std::nullopt;
@@ -441,25 +548,37 @@ std::optional<UiCommand> InventoryScreen::handle_pointer(const PointerEvent& poi
         return can_drop() ? std::optional(UiCommand::kDropItems) : std::nullopt;
     }
     if (const std::optional<ItemSelection> pressed = cell_at(pointer.position, picture)) {
-        if (pressed->index < sides_[pressed->side].inventory->size()) {
-            // Each second press of quick presses is a double click, if the press before selected this item. SDL also
-            // counts presses on a neighbouring cell, or one that moved an item here, or one that opened the screen.
-            const bool double_click = pointer.clicks % 2 == 0 && last_selecting_press_ == pressed;
-            select(*pressed);
-            last_selecting_press_ = pressed;
-            if (double_click) {
-                move_selected_across();
-                last_selecting_press_.reset();
-            }
-        } else {
-            move_selected_to(pressed->side);
-            last_selecting_press_.reset();
-            last_empty_press_ = pressed;
-        }
+        press_cell(*pressed, pointer, picture);
         return std::nullopt;
     }
     last_selecting_press_.reset();
     return std::nullopt;
+}
+
+void InventoryScreen::press_cell(ItemSelection pressed, const PointerEvent& pointer, const PixelSize& picture) {
+    if (pressed.side == 0) {
+        if (const std::optional<Rect> box = equip_checkbox(pressed.index, picture);
+            box && box->contains(pointer.position)) {
+            last_selecting_press_.reset();
+            toggle_equipped(pressed.index);
+            return;
+        }
+    }
+    if (pressed.index >= sides_[pressed.side].inventory->size()) {
+        move_selected_to(pressed.side);
+        last_selecting_press_.reset();
+        last_empty_press_ = pressed;
+        return;
+    }
+    // Each second press of quick presses is a double click, if the press before selected this item. SDL also counts
+    // presses on a neighbouring cell, or one that moved an item here, or one that opened the screen.
+    const bool double_click = pointer.clicks % 2 == 0 && last_selecting_press_ == pressed;
+    select(pressed);
+    last_selecting_press_ = pressed;
+    if (double_click) {
+        move_selected_across();
+        last_selecting_press_.reset();
+    }
 }
 
 std::optional<ItemSelection> InventoryScreen::cell_at(const glm::vec2& point, const PixelSize& picture) const {
@@ -486,6 +605,10 @@ std::optional<UiCommand> InventoryScreen::handle(const UiEvent& event, const Pix
         if (pointer->clicks % 2 == 0 && empty && cell_at(pointer->position, picture) == empty) {
             return std::nullopt;
         }
+    }
+    // Not by the ignored press above, which would hide why the first press of the double click was refused.
+    if (clears_message(event)) {
+        message_.reset();
     }
     if (split_dialog() != nullptr) {
         return handle_split(event, picture);
@@ -520,21 +643,26 @@ void InventoryScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
     const std::optional<ItemSelection> selected = selection();
     const Placement first = grid_placement(0, picture);
     const float below_grids = first.area.top_left.y + first.area.size.y + (kGap * scale);
-    // With a container, the weight is beside the Take all button, in the middle of its height.
-    const float weight_y =
-        below_grids + (tabs_ ? 0.0f : floor_to_scale(((kButtonHeight - kTextLetterHeight) * scale) / 2.0f, scale));
     for (std::size_t side = 0; side < sides_.size(); ++side) {
         const Side& shown = sides_[side];
         const float title_x = text_left(side, text_width(shown.title, scale), tabs_.has_value(), picture);
         mesh.add_text({title_x, frame.top_left.y + (kPadding * scale)}, shown.title, scale, kUiTitleColor);
         shown.grid.add_to(mesh, grid_placement(side, picture), shown.inventory->size(),
                           selected && selected->side == side ? std::optional(selected->index) : std::nullopt);
-        if (shows_weight(side)) {
-            const std::string weight = (sides_.size() == 1 ? "Total weight: " : "Weight: ") +
-                                       format_weight(shown.inventory->weight(*catalog_));
-            const float weight_x = text_left(side, text_width(weight, scale), false, picture);
-            mesh.add_text({weight_x, weight_y}, weight, scale, kUiTextColor);
+    }
+    if (tabs_) {
+        // Below the tabs and the content, from the left edge of the tabs, since the lines are long.
+        const Rect tabs = PartyTabs::placement(picture).area;
+        glm::vec2 top_left = tabs.top_left + glm::vec2(0.0f, tabs.size.y + (PartyTabs::kFooterGap * scale));
+        for (const std::string& line : weight_lines()) {
+            mesh.add_text(top_left, line, scale, kUiTextColor);
+            top_left.y += kTextLineHeight * scale;
         }
+    } else {
+        // Beside the Take all button, in the middle of its height.
+        const std::string weight = "Weight: " + format_weight(sides_[1].inventory->weight(*catalog_));
+        const float y = below_grids + floor_to_scale(((kButtonHeight - kTextLetterHeight) * scale) / 2.0f, scale);
+        mesh.add_text({text_left(1, text_width(weight, scale), false, picture), y}, weight, scale, kUiTextColor);
     }
 
     if (const std::optional<Rect> button = take_all_button(picture)) {
@@ -544,18 +672,29 @@ void InventoryScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
         add_button(mesh, *button, kDropLabel, scale, active && drop_hovered_, can_drop());
     }
 
-    // The selected stack's name, number of items and weight, or what a right click on the tab under the pointer does.
-    if (selected) {
-        const ItemStack& stack = sides_[selected->side].inventory->stacks()[selected->index];
-        const ItemType& item = catalog_->at(stack.item);
-        const std::string count = stack.count > 1 ? " x" + std::to_string(stack.count) : "";
-        const std::string text =
-            active && hovered_tab_ && can_move_to_tab(*hovered_tab_)
-                ? kMoveToTabHint
-                : item.name + count + ", weight " + format_weight(static_cast<long long>(item.weight) * stack.count);
-        const float text_y = below_grids + ((tabs_ ? kTextLineHeight + kWeightGap : kButtonHeight + kGap) * scale);
-        mesh.add_text({first.area.top_left.x, text_y}, text, scale, kUiTextColor);
+    const float line_y = below_grids + (tabs_ ? 0.0f : (kButtonHeight + kGap) * scale);
+    add_selection_line(mesh, {first.area.top_left.x, line_y}, scale);
+}
+
+void InventoryScreen::add_selection_line(OverlayMesh& mesh, const glm::vec2& top_left, float scale) const {
+    if (message_) {
+        mesh.add_text(top_left, *message_, scale, kUiWarningColor);
+        return;
     }
+    const std::optional<ItemSelection> selected = selection();
+    if (!selected) {
+        return;
+    }
+    // The selected stack's name, number of items and weight, or what a right click on the tab under the pointer does,
+    // which isn't hinted at behind the dialog.
+    const ItemStack& stack = sides_[selected->side].inventory->stacks()[selected->index];
+    const ItemType& item = catalog_->at(stack.item);
+    const std::string count = stack.count > 1 ? " x" + std::to_string(stack.count) : "";
+    const std::string text =
+        split_dialog() == nullptr && hovered_tab_ && can_move_to_tab(*hovered_tab_)
+            ? kMoveToTabHint
+            : item.name + count + ", weight " + format_weight(static_cast<long long>(item.weight) * stack.count);
+    mesh.add_text(top_left, text, scale, kUiTextColor);
 }
 
 void InventoryScreen::add_portraits(std::vector<PortraitPlacement>& portraits, const PixelSize& picture) const {
@@ -573,6 +712,9 @@ void InventoryScreen::add_icons(std::vector<IconPlacement>& icons, const PixelSi
 void InventoryScreen::add_over_icons(OverlayMesh& mesh, const PixelSize& picture) const {
     for (std::size_t side = 0; side < sides_.size(); ++side) {
         sides_[side].grid.add_counts(mesh, grid_placement(side, picture), sides_[side].inventory->stacks());
+    }
+    if (tabs_ && tabs_->selected_character()) {
+        sides_[0].grid.add_checkboxes(mesh, grid_placement(0, picture), sides_[0].inventory->stacks(), *catalog_);
     }
     if (const ItemSplitDialog* dialog = split_dialog()) {
         const glm::vec2 picture_size{static_cast<float>(picture.width), static_cast<float>(picture.height)};
