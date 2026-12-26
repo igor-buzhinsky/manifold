@@ -565,8 +565,9 @@ public:
     ///
     /// \throws std::out_of_range if there is no such character.
     Inventory& character_inventory(std::size_t index) { return character_inventories_.at(index); }
-    /// The weight of the items of inventory() and all of character_inventories(), in grams: the party's inventory and
-    /// those of its characters are parts of one dimensional storage, which weight_limits() limits as a whole.
+    /// The weight of the items of inventory() and all of character_inventories(), in grams, without what is equipped,
+    /// see stored_weight(): the party's inventory and those of its characters are parts of one dimensional storage,
+    /// which weight_limits() limits as a whole.
     long long storage_weight() const;
     /// How much the party can carry and a character can have equipped, see PartyConfig::max_weight. InventoryScreen
     /// keeps to them, but the inventories can be given more, e.g. by a cheat.

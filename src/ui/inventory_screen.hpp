@@ -67,9 +67,13 @@ struct DimensionalStorage {
 ///   character's tab, which shows whether it is equipped, see ItemStack::equipped. A click on the checkbox equips one
 ///   item of the stack, instead of the one in the same slot if there is one, or takes it off, and neither selects the
 ///   stack nor counts for a double click. An item that would make the equipped items too heavy isn't equipped.
+///   Equipped items are out of the dimensional storage, so one isn't taken off, also not by equipping another, if the
+///   storage would become too heavy.
 /// - Items of a container can't be moved to the owner if the dimensional storage would become too heavy, see
 ///   DimensionalStorage: the ItemSplitDialog offers only as many as fit, and Take all leaves the rest. Moves between
-///   the inventories of the party and its characters, which are parts of the same storage, are never refused.
+///   the inventories of the party and its characters, which are parts of the same storage, aren't limited, but for an
+///   equipped item, which would be taken off: it stays if the storage has no room for it, and the rest of its stack can
+///   move.
 /// - When something is refused for its weight, message() tells why in the line of the selected stack.
 /// - Arrow keys move the selection, also from one grid to the other at their edges.
 /// - The Take all button, or T, moves all items of the container that fit to the owner. A selected stack of which
@@ -87,8 +91,8 @@ struct DimensionalStorage {
 /// inventory and what is refused make no sound.
 ///
 /// With tabs, the weights are at the bottom of the panel, each with its limit, see weight_lines(). With a container,
-/// the weight of the owner's items is below their grid, and the Take all button below the container's. Weights are
-/// shown by format_weight(). Values of items are never shown.
+/// the weight of the owner's items that aren't equipped is below their grid, and the Take all button below the
+/// container's. Weights are shown by format_weight(). Values of items are never shown.
 class InventoryScreen : public Screen {
 public:
     /// Sizes at scale 1, in interface pixels, see Placement::scale.
@@ -249,10 +253,10 @@ private:
     void move(ItemSelection from, Inventory& to, int count, bool select_moved);
     /// Passes an event to the open ItemSplitDialog, and moves the items or closes it as it asks.
     std::optional<UiCommand> handle_split(const UiEvent& event, const PixelSize& picture);
-    /// How many items of `stack` can move to `to`: all, unless that is the owner's inventory and they come from a
-    /// container, so that the storage gets heavier.
+    /// How many items of `stack` can move to `to`, another inventory: all, unless the storage would get too heavy, by
+    /// items of a container that move to the owner, or by an equipped item, which isn't equipped there.
     int count_that_fits_into(const Inventory& to, const ItemStack& stack) const;
-    /// Equips the item at `index` of the character of the selected tab, or takes it off.
+    /// Equips the item at `index` of the character of the selected tab, or takes it off, if the weights allow it.
     void toggle_equipped(std::size_t index);
     /// Moves all items of the container that fit to the owner's.
     void take_all();

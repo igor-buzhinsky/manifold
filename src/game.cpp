@@ -255,9 +255,9 @@ Inventory Game::make_starting_items() const {
 }
 
 long long Game::storage_weight() const {
-    long long weight = inventory_.weight(level_config_.items);
+    long long weight = stored_weight(inventory_, level_config_.items);
     for (const Inventory& inventory : character_inventories_) {
-        weight += inventory.weight(level_config_.items);
+        weight += stored_weight(inventory, level_config_.items);
     }
     return weight;
 }

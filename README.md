@@ -31,7 +31,7 @@ Done so far (v0.1 to v0.5):
 - **Items**: chests in levels hold gems, which the party takes into its shared inventory, gives to its characters, who
   each have an inventory of their own, and can drop on the floor. Characters start with clothes and a dagger equipped;
   there are also armor and swords. What is equipped has no effect yet, but its weight is limited, as is that of all
-  items.
+  other items.
 - **Spells**, cast from a spellbook: Candlelight (a light around the party), Levitate, Waterbreathing and Mass Heal,
   and Burning Hands, which hurts monsters.
 - **Saving**: the game saves itself at the start of each level, every 10 seconds and when it quits, and can go back
