@@ -102,6 +102,9 @@ public:
     static constexpr float kButtonHeight = 14.0f;
     static constexpr float kLabelPadding = 6.0f;  ///< Left and right of the label in a button.
 
+    /// With tabs, room for the grids and below them for three lines of text, the weights, see weight_lines().
+    static constexpr TabbedPanelSize kPanelSize{.content_width = 340.0f, .footer_height = 3.0f * kTextLineHeight};
+
     /// Cells of the party's grid on the Party tab, see ItemGrid.
     static constexpr std::size_t kColumns = 16;
     /// Cells of the grids of a character and of the party on the tab of a character.

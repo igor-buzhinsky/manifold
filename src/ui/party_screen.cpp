@@ -140,7 +140,7 @@ std::vector<DetailLine> tab_lines(std::optional<std::size_t> character, std::spa
         // The first line of an item is wrapped as narrow as the others, so that its text is broken where theirs is.
         const std::string_view indent = line.list_item ? kListIndent : "";
         const std::vector<std::string> texts =
-            wrap_text(line.text, PartyTabs::kContentWidth - text_width(indent, 1.0f), 1.0f);
+            wrap_text(line.text, PartyScreen::kPanelSize.content_width - text_width(indent, 1.0f), 1.0f);
         for (std::size_t i = 0; i < texts.size(); ++i) {
             wrapped.push_back({.text = std::string(i == 0 ? "" : indent) + texts[i], .color = line.color});
         }
@@ -174,24 +174,24 @@ std::vector<std::string> PartyScreen::details_lines() const {
 }
 
 Rect PartyScreen::tab_rect(std::size_t tab, const PixelSize& picture) const {
-    return tabs_.tab_rect(tab, PartyTabs::placement(picture));
+    return tabs_.tab_rect(tab, PartyTabs::placement(kPanelSize, picture));
 }
 
 Rect PartyScreen::portrait_rect(std::size_t character, const PixelSize& picture) const {
-    return tabs_.portrait_rect(character, PartyTabs::placement(picture));
+    return tabs_.portrait_rect(character, PartyTabs::placement(kPanelSize, picture));
 }
 
 Rect PartyScreen::details_area(const PixelSize& picture) {
-    const Placement tabs = PartyTabs::placement(picture);
+    const Placement tabs = PartyTabs::placement(kPanelSize, picture);
     return {.top_left = tabs.area.top_left + glm::vec2((PartyTabs::kWidth + PartyTabs::kContentGap) * tabs.scale, 0.0f),
-            .size = glm::vec2(PartyTabs::kContentWidth, PartyTabs::kHeight) * tabs.scale};
+            .size = glm::vec2(kPanelSize.content_width, PartyTabs::kHeight) * tabs.scale};
 }
 
 Rect PartyScreen::exit_button(const PixelSize& picture) {
     const Rect frame = panel(picture);
     const float scale = ui_scale(picture);
     const glm::vec2 bottom_right = frame.top_left + frame.size - glm::vec2(PartyTabs::kPadding * scale);
-    const glm::vec2 size = glm::vec2(kButtonWidth, PartyTabs::kButtonHeight) * scale;
+    const glm::vec2 size = glm::vec2(kButtonWidth, kButtonHeight) * scale;
     return {.top_left = bottom_right - size, .size = size};
 }
 
@@ -199,7 +199,7 @@ Rect PartyScreen::rename_button(const PixelSize& picture) {
     const Rect exit = exit_button(picture);
     const float scale = ui_scale(picture);
     return {.top_left = exit.top_left - glm::vec2((kButtonGap + kRenameButtonWidth) * scale, 0.0f),
-            .size = glm::vec2(kRenameButtonWidth, PartyTabs::kButtonHeight) * scale};
+            .size = glm::vec2(kRenameButtonWidth, kButtonHeight) * scale};
 }
 
 void PartyScreen::open_rename_dialog() {
@@ -258,7 +258,8 @@ std::optional<UiCommand> PartyScreen::handle_pointer(const PointerEvent& pointer
         open_rename_dialog();
         return std::nullopt;
     }
-    if (const std::optional<std::size_t> tab = tabs_.tab_at(pointer.position, PartyTabs::placement(picture))) {
+    if (const std::optional<std::size_t> tab =
+            tabs_.tab_at(pointer.position, PartyTabs::placement(kPanelSize, picture))) {
         tabs_.select(*tab);
     }
     return std::nullopt;
@@ -287,7 +288,7 @@ void PartyScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const {
     mesh.add_rectangle(frame.top_left - glm::vec2(scale), frame.size + glm::vec2(2.0f * scale), kUiBorderColor);
     mesh.add_rectangle(frame.top_left, frame.size, kUiPanelColor);
 
-    tabs_.add_to(mesh, PartyTabs::placement(picture));
+    tabs_.add_to(mesh, PartyTabs::placement(kPanelSize, picture));
 
     // The text of the selected tab, as many lines as fit.
     const Rect area = details_area(picture);
@@ -311,7 +312,7 @@ void PartyScreen::add_over_icons(OverlayMesh& mesh, const PixelSize& picture) co
 }
 
 void PartyScreen::add_portraits(std::vector<PortraitPlacement>& portraits, const PixelSize& picture) const {
-    tabs_.add_portraits(portraits, PartyTabs::placement(picture));
+    tabs_.add_portraits(portraits, PartyTabs::placement(kPanelSize, picture));
 }
 
 }  // namespace manifold

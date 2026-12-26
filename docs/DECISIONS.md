@@ -2476,9 +2476,10 @@ Drawbacks:
 
 ## 2026-12-23: An inventory for each character, with the party's tabs
 
-Status: **ACCEPTED**. Done for v0.6. Since 2026-12-26, the weight of all items that aren't equipped is limited, and the
-grids have 16 columns on the Party tab, and 9 and 6 on the tab of a character, see "Equipped items marked in the
-inventory, and one limit of weight for the whole party".
+Status: **ACCEPTED**. Done for v0.6. Since 2026-12-26, the weight of all items that aren't equipped is limited, the
+panel of the inventory is larger than that of the party screen, and the grids have 16 columns on the Party tab, and 9
+and 6 on the tab of a character, see "Equipped items marked in the inventory, and one limit of weight for the whole
+party".
 
 Decision: each character has an inventory of their own, without a limit of weight, next to the party's shared one. What
 is picked up from chests and bags still goes to the party. The inventory screen (I) has the same column of tabs as the
@@ -2673,7 +2674,8 @@ Rejected alternatives:
 
 Drawbacks:
 
-- The panel of the inventory and the party screen covers more of the game, and the party screen has more empty space.
+- The panel of the inventory covers more of the game. It is larger than that of the party screen, so the tabs move when
+  one screen replaces the other.
 - With the items so far, nobody reaches the limit of equipped items: the heaviest set weighs 25.3 kg.
 - Checkboxes work only with the mouse.
 - With a full storage, an equipped item can't be taken off, until something is dropped or the item itself is.

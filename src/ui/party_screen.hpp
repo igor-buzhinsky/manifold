@@ -41,6 +41,9 @@ using RenameCharacter = std::function<void(std::size_t index, const std::string&
 class PartyScreen : public Screen {
 public:
     /// Sizes at scale 1, in interface pixels, see Placement::scale.
+    static constexpr float kButtonHeight = 14.0f;
+    /// Room for the text of a tab, and for the row of buttons below. The panel is smaller than that of the inventory.
+    static constexpr TabbedPanelSize kPanelSize{.content_width = 256.0f, .footer_height = kButtonHeight};
     static constexpr float kButtonGap = 4.0f;            ///< Between the buttons.
     static constexpr float kButtonWidth = 50.0f;         ///< Of the Exit button.
     static constexpr float kRenameButtonWidth = 124.0f;  ///< Of the Rename character button.
@@ -86,7 +89,7 @@ public:
     std::vector<std::string> details_lines() const;
 
     /// The rectangle of the panel over a picture of `picture` size.
-    static Rect panel(const PixelSize& picture) { return PartyTabs::panel(picture); }
+    static Rect panel(const PixelSize& picture) { return PartyTabs::panel(kPanelSize, picture); }
     /// Tab `tab` over a picture of `picture` size, see selection().
     Rect tab_rect(std::size_t tab, const PixelSize& picture) const;
     /// Where the portrait of character `character` of the party is drawn in its tab over a picture of `picture` size.

@@ -144,7 +144,7 @@ glm::vec2 InventoryScreen::container_content_size(float scale) const {
 
 Rect InventoryScreen::panel(const PixelSize& picture) const {
     if (tabs_) {
-        return PartyTabs::panel(picture);
+        return PartyTabs::panel(kPanelSize, picture);
     }
     const float scale = ui_scale(picture);
     const glm::vec2 size = container_content_size(scale) + glm::vec2(2.0f * kPadding * scale);
@@ -196,7 +196,7 @@ std::optional<Rect> InventoryScreen::drop_button(const PixelSize& picture) const
     const float scale = grid.scale;
     const float width = text_width(kDropLabel, scale) + (2.0f * kLabelPadding * scale);
     // Level with the bottom of the tabs, at the right end of the grid whose items it drops.
-    const Rect tabs = PartyTabs::placement(picture).area;
+    const Rect tabs = PartyTabs::placement(kPanelSize, picture).area;
     const float bottom = tabs.top_left.y + tabs.size.y;
     return Rect{.top_left = {grid.area.top_left.x + grid.area.size.x - width, bottom - (kButtonHeight * scale)},
                 .size = {width, kButtonHeight * scale}};
@@ -542,7 +542,7 @@ void InventoryScreen::update_hovered(const glm::vec2& point, const PixelSize& pi
     take_all_hovered_ = button && button->contains(point);
     const std::optional<Rect> drop = drop_button(picture);
     drop_hovered_ = drop && drop->contains(point);
-    hovered_tab_ = tabs_ ? tabs_->tab_at(point, PartyTabs::placement(picture)) : std::nullopt;
+    hovered_tab_ = tabs_ ? tabs_->tab_at(point, PartyTabs::placement(kPanelSize, picture)) : std::nullopt;
 }
 
 std::optional<UiCommand> InventoryScreen::handle_pointer(const PointerEvent& pointer, const PixelSize& picture) {
@@ -658,7 +658,7 @@ void InventoryScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
     mesh.add_rectangle(frame.top_left, frame.size, kUiPanelColor);
 
     if (tabs_) {
-        tabs_->add_to(mesh, PartyTabs::placement(picture));
+        tabs_->add_to(mesh, PartyTabs::placement(kPanelSize, picture));
     }
 
     // Nothing is lit or hinted at behind the dialog, which gets the clicks.
@@ -675,7 +675,7 @@ void InventoryScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
     }
     if (tabs_) {
         // Below the tabs and the content, from the left edge of the tabs, since the lines are long.
-        const Rect tabs = PartyTabs::placement(picture).area;
+        const Rect tabs = PartyTabs::placement(kPanelSize, picture).area;
         glm::vec2 top_left = tabs.top_left + glm::vec2(0.0f, tabs.size.y + (PartyTabs::kFooterGap * scale));
         for (const std::string& line : weight_lines()) {
             mesh.add_text(top_left, line, scale, kUiTextColor);
@@ -722,7 +722,7 @@ void InventoryScreen::add_selection_line(OverlayMesh& mesh, const glm::vec2& top
 
 void InventoryScreen::add_portraits(std::vector<PortraitPlacement>& portraits, const PixelSize& picture) const {
     if (tabs_) {
-        tabs_->add_portraits(portraits, PartyTabs::placement(picture));
+        tabs_->add_portraits(portraits, PartyTabs::placement(kPanelSize, picture));
     }
 }
 

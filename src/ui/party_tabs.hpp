@@ -19,6 +19,12 @@ namespace manifold {
 /// The characters of the party as they are now, see Game::party().
 using PartyCharacters = std::function<std::span<const Character>()>;
 
+/// What a screen with PartyTabs has room for in its panel besides them, at scale 1, in interface pixels.
+struct TabbedPanelSize {
+    float content_width = 0.0f;  ///< Of the content of the selected tab, on the right of the tabs.
+    float footer_height = 0.0f;  ///< Of the footer, below both.
+};
+
 /// The column of tabs on the left of the party screen and of the inventory: the Party tab, with its label, and below it
 /// one for each character of the party, top to bottom in the order of the party, with its portrait, larger than in the
 /// party's HUD and gray if the character is dead. The tabs of the characters are smaller in a party too large for them
@@ -43,15 +49,10 @@ public:
     /// Height of the column: that of three characters' tabs and the Party tab.
     static constexpr float kHeight = (3.0f * kCharacterTabHeight) + (2.0f * kTabGap) + kPartyTabGap + kPartyTabHeight;
 
-    /// The rest of the panel of a screen with these tabs, the same for each, so that the tabs stay in place when one
-    /// such screen replaces another: the content on the right of the tabs, and a footer below both.
+    /// The rest of the panel of a screen with these tabs, see also TabbedPanelSize.
     static constexpr float kPadding = 10.0f;     ///< Between the edge of the panel and what is in it.
     static constexpr float kContentGap = 12.0f;  ///< Between the tabs and the content of the selected tab.
-    static constexpr float kContentWidth = 340.0f;
-    static constexpr float kFooterGap = 4.0f;  ///< Between the tabs and the footer.
-    /// Height of the footer: three lines of text, for the weights of the inventory, or a row of buttons at its bottom.
-    static constexpr float kFooterHeight = 3.0f * kTextLineHeight;
-    static constexpr float kButtonHeight = 14.0f;
+    static constexpr float kFooterGap = 4.0f;    ///< Between the tabs and the footer.
 
     static constexpr const char* kPartyLabel = "Party";
 
@@ -76,10 +77,10 @@ public:
     /// The index of the character of the selected tab, or nothing if the Party tab is selected.
     std::optional<std::size_t> selected_character() const;
 
-    /// The panel of a screen with these tabs over a picture of `picture` size, centered.
-    static Rect panel(const PixelSize& picture);
+    /// The panel of a screen with these tabs, with room for `size`, over a picture of `picture` size, centered.
+    static Rect panel(const TabbedPanelSize& size, const PixelSize& picture);
     /// Where the column of tabs is in panel().
-    static Placement placement(const PixelSize& picture);
+    static Placement placement(const TabbedPanelSize& size, const PixelSize& picture);
 
     /// The rectangle of tab `tab`, see selection().
     Rect tab_rect(std::size_t tab, const Placement& placement) const;

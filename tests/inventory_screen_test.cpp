@@ -21,7 +21,6 @@
 #include "ui/item_grid.hpp"
 #include "ui/item_split_dialog.hpp"
 #include "ui/overlay_mesh.hpp"
-#include "ui/party_screen.hpp"
 #include "ui/party_tabs.hpp"
 #include "ui/rect.hpp"
 #include "ui/screen.hpp"
@@ -214,7 +213,7 @@ struct Fixture {
 
 /// The middle of tab `tab` of `screen`.
 glm::vec2 tab_point(const InventoryScreen& screen, std::size_t tab) {
-    return middle(screen.tabs()->tab_rect(tab, PartyTabs::placement(kPicture)));
+    return middle(screen.tabs()->tab_rect(tab, PartyTabs::placement(InventoryScreen::kPanelSize, kPicture)));
 }
 
 /// A press of the secondary button at `point`.
@@ -702,13 +701,12 @@ TEST(InventoryScreenTest, TabOfACharacterShowsItsItemsNextToThePartysInTheSamePa
     EXPECT_EQ(screen.tabs()->selected_character(), 1U);
     ASSERT_EQ(screen.side_count(), 2U);
     EXPECT_EQ(screen.panel(kPicture), panel);
-    EXPECT_EQ(PartyScreen::panel(kPicture), panel);
     const Rect left = screen.grid_placement(0, kPicture).area;
     const Rect right = screen.grid_placement(1, kPicture).area;
     EXPECT_GT(left.size.x, right.size.x);
     EXPECT_EQ(left.top_left, wide.top_left);
     EXPECT_FLOAT_EQ(right.top_left.x + right.size.x, wide.top_left.x + wide.size.x);
-    EXPECT_FLOAT_EQ(wide.size.x, PartyTabs::kContentWidth * ui_scale(kPicture));
+    EXPECT_FLOAT_EQ(wide.size.x, InventoryScreen::kPanelSize.content_width * ui_scale(kPicture));
     std::vector<IconPlacement> icons;
     screen.add_icons(icons, kPicture);
     ASSERT_EQ(icons.size(), 3U);
