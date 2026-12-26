@@ -337,7 +337,7 @@ faster rendering, and Windows support. Done:
   grid, with Enter, or, with a chest open, by double clicking them; there is no drag and drop. The console has `items`,
   `inventory`, `give`, `chests` and `open`. (Since Stacking of items below, a cell holds a stack of items of a kind,
   and saves store the number of each stack. Since v0.6, each character has an inventory too, see Inventories of
-  characters below.)
+  characters below, and the weight of all items is limited, see Equipping items and limits of weight below.)
 - **Game settings in data files** (see [DECISIONS.md](DECISIONS.md)): besides the items, `data/` holds `spells.json`
   (the names, costs and durations of the spells, and since Mass Heal below, their effect strengths),
   `level_layouts.json` (the settings of the room and debug layouts, such as the number of layers, and their
@@ -629,7 +629,7 @@ the first attack spell; ambient occlusion; and mouse look on by default. Done:
 TODO:
 - Each character has their own spellbook and casts spells individually (not as a whole party), with casting taking time
   and changing the active character.
-- Basic equippable items such as swords and robes. Characters can equip items.
+- Effects of equipped items, which only have a limit of weight so far.
 - Characters can strike with swords.
 - It is possible to configure a quick action (weapon or spell) for each character.
 - Gameplay effects of the characters' attributes, which are only shown so far.
@@ -671,12 +671,22 @@ Done:
   a tab moves the selected stack there. The Drop items button drops the items of the selected tab. I, P and C switch
   between these two screens and the spellbook, and I and P keep the tab. `inventory`, `give`, `open inventory` and `open
   drop` take the number of a character. Saves keep the items (format version 9), which refuses older saves.
-- **Clothes, armor and weapons as items**, which can't be equipped yet: clothes, leather armor, steel chain and steel
-  plate, 19 pieces in all, and a steel dagger, shortsword, longsword and greatsword, with icons from two packs of
-  OpenGameArt (CC0) cut, padded and made transparent around the items by `scripts/make_equipment_icons.py`. Their chance
-  is 0, so chests don't hold them yet. Each character of a new party carries clothes, breeches, sandals and a steel
-  dagger (`party.starting_items` in `data/constants.json`), and levels of the debug layout start with a pile of one item
-  of each kind in front of the player (`start_pile` in `data/level_layouts.json`).
+- **Clothes, armor and weapons as items**, which can be equipped since the entry below: clothes, leather armor, steel
+  chain and steel plate, 19 pieces in all, and a steel dagger, shortsword, longsword and greatsword, with icons from two
+  packs of OpenGameArt (CC0) cut, padded and made transparent around the items by `scripts/make_equipment_icons.py`.
+  Their chance is 0, so chests don't hold them yet. Each character of a new party carries clothes, breeches, sandals and
+  a steel dagger (`party.starting_items` in `data/constants.json`), and levels of the debug layout start with a pile of
+  one item of each kind in front of the player (`start_pile` in `data/level_layouts.json`).
+- **Equipping items and limits of weight** (see [DECISIONS.md](DECISIONS.md)): items have a `slot` in `data/items.json`
+  (weapon, head, chest, arms, legs or feet, none for gems), and a character can equip one item in each
+  (`ItemStack::equipped`, `src/items/equipment.hpp`), with a checkbox in the upper left part of its cell on the
+  character's tab, which plays the sound of moving an item. A new party starts with its items equipped. The equipped
+  items of a character weigh at most `max_equipped_weight` (50 kg), and all items of the party and its characters
+  together at most `max_weight` (500 kg), both under `party` in `data/constants.json`. The inventory shows the weights
+  with their limits at the bottom, for which the panel that it shares with the party screen got wider and higher, with
+  more columns in the grids. Items that would make the storage too heavy can't be taken from chests and bags: a message
+  tells why, `ItemSplitDialog` offers only as many as fit, and Take all takes what fits. Saves keep what is equipped
+  (format version 13), which refuses older saves.
 - **A lit start** (see [DECISIONS.md](DECISIONS.md)): in the first level of a game, the player starts right beside a
   wall, facing along it, with a torch on that wall, one tile ahead or right beside the player with equal chances, in a
   room without ramps and without holes in its floor (`LevelStart::kBesideTorch`, `choose_start_beside_torch()`). Before,

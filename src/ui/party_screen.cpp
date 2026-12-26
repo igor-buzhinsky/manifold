@@ -69,36 +69,20 @@ std::vector<DetailLine> attribute_lines(const Attributes& attributes) {
     return lines;
 }
 
-/// The lines of the hit points and stamina of `character`, with the values and the maximums each in a column, aligned
-/// to the right as in attribute_lines().
+/// The lines of the hit points and stamina of `character`, see format_value_rows().
 std::vector<DetailLine> condition_lines(const Character& character) {
-    struct Row {
-        std::string_view label;
-        std::string value;
-        std::string max;
-    };
-    const std::array<Row, 2> rows{{
+    const std::array<ValueRow, 2> rows{{
         {.label = "HP:", .value = std::to_string(character.hp), .max = std::to_string(character.max_hp)},
         // Rounded down, as mana is, so that it doesn't show enough to run or jump when it isn't.
         {.label = "Stamina:",
          .value = format_spell_amount(std::floor(character.stamina)),
          .max = format_spell_amount(std::floor(character.max_stamina))},
     }};
-    std::size_t label_width = 0;
-    // Room for three digits at least, so that the columns stay in place for the usual values.
-    std::size_t value_width = 3;
-    std::size_t max_width = 3;
-    for (const Row& row : rows) {
-        label_width = std::max(label_width, row.label.size());
-        value_width = std::max(value_width, row.value.size());
-        max_width = std::max(max_width, row.max.size());
-    }
     std::vector<DetailLine> lines;
     lines.reserve(rows.size());
-    for (const Row& row : rows) {
-        lines.push_back({.text = std::format("{:<{}} {:>{}} / {:>{}}", row.label, label_width, row.value, value_width,
-                                             row.max, max_width),
-                         .color = kUiTextColor});
+    // Room for three digits at least, so that the columns stay in place for the usual values.
+    for (std::string& text : format_value_rows(rows, 3)) {
+        lines.push_back({.text = std::move(text), .color = kUiTextColor});
     }
     return lines;
 }

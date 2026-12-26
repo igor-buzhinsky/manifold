@@ -37,7 +37,8 @@ enum class UiCommand : std::uint8_t {
 
 /// A sound that a screen asks the game to play, e.g. when items move, see Screen::take_sounds().
 enum class UiSound : std::uint8_t {
-    kItemMove,  ///< Items moved between two inventories, see InventoryScreen. See AssetKey::kItemMoveSounds.
+    kItemMove,  ///< Items moved between two inventories, or one was equipped or taken off, see InventoryScreen. See
+                ///< AssetKey::kItemMoveSounds.
 };
 
 /// The icon of an item that a screen shows, see Screen::add_icons(). The main loop draws it over the shapes of the

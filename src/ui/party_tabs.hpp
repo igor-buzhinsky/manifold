@@ -44,11 +44,14 @@ public:
     static constexpr float kHeight = (3.0f * kCharacterTabHeight) + (2.0f * kTabGap) + kPartyTabGap + kPartyTabHeight;
 
     /// The rest of the panel of a screen with these tabs, the same for each, so that the tabs stay in place when one
-    /// such screen replaces another: the content on the right of the tabs, and a row of buttons below.
+    /// such screen replaces another: the content on the right of the tabs, and a footer below both. At 4:3,
+    /// the panel is a little wider than the picture, but only its padding is cut off.
     static constexpr float kPadding = 10.0f;     ///< Between the edge of the panel and what is in it.
     static constexpr float kContentGap = 12.0f;  ///< Between the tabs and the content of the selected tab.
-    static constexpr float kContentWidth = 256.0f;
-    static constexpr float kButtonGap = 4.0f;  ///< Between the tabs and the row of buttons.
+    static constexpr float kContentWidth = 340.0f;
+    static constexpr float kFooterGap = 4.0f;  ///< Between the tabs and the footer.
+    /// Height of the footer: three lines of text, for the weights of the inventory, or a row of buttons at its bottom.
+    static constexpr float kFooterHeight = 3.0f * kTextLineHeight;
     static constexpr float kButtonHeight = 14.0f;
 
     static constexpr const char* kPartyLabel = "Party";

@@ -1,6 +1,9 @@
 #pragma once
 
 #include <cstddef>
+#include <span>
+#include <string>
+#include <vector>
 
 #include <glm/vec4.hpp>
 
@@ -27,6 +30,8 @@ inline constexpr glm::vec4 kUiPressedColor{0.2f, 0.2f, 0.22f, 1.0f};
 inline constexpr glm::vec4 kUiTextColor{0.9f, 0.9f, 0.9f, 1.0f};
 /// Text of controls that can't be used now.
 inline constexpr glm::vec4 kUiDisabledTextColor{0.48f, 0.48f, 0.5f, 1.0f};
+/// Text that tells why something can't be done.
+inline constexpr glm::vec4 kUiWarningColor{1.0f, 0.55f, 0.4f, 1.0f};
 /// Titles of panels.
 inline constexpr glm::vec4 kUiTitleColor{1.0f, 0.85f, 0.55f, 1.0f};
 /// Laid over the game behind a screen that leaves it visible, to set the screen apart from it.
@@ -48,6 +53,20 @@ float floor_to_scale(float pixels, float scale);
 /// if the pointer is over it (`hovered`). If it isn't `enabled`, its label is gray, and it doesn't change under the
 /// pointer.
 void add_button(OverlayMesh& mesh, const Rect& rect, const char* label, float scale, bool hovered, bool enabled = true);
+
+/// A value with its maximum and what it is, see format_value_rows().
+struct ValueRow {
+    std::string label;  ///< With its colon, e.g. "HP:".
+    std::string value;
+    std::string max;
+};
+
+/// The lines `label value / max` of `rows`, with the values and the maximums each in a column, aligned to the right
+/// with spaces, since all characters of the font are equally wide.
+///
+/// \param min_width The least width of each of the two columns in characters, so that they stay in place for shorter
+///                  values.
+std::vector<std::string> format_value_rows(std::span<const ValueRow> rows, std::size_t min_width = 0);
 
 /// Width of a vertical scroll bar, and the space between it and what it scrolls, in interface pixels.
 inline constexpr float kUiScrollWidth = 3.0f;

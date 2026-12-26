@@ -33,7 +33,7 @@ enum class AssetKey : std::uint8_t {
     kChestOpenSounds,      ///< A chest is activated.
     kPileOpenSounds,       ///< A pile of items on the floor is activated, see ItemPile.
     kExitSounds,           ///< The player enters the exit portal of a level.
-    kItemMoveSounds,       ///< Items move from one inventory to another, see InventoryScreen.
+    kItemMoveSounds,       ///< Items move between inventories, or are equipped or taken off, see InventoryScreen.
     kUnderwaterSounds,     ///< Played over and over while the player's eyes are under water. The first is used.
     kSurfacingSounds,      ///< The player's eyes come up out of the water, see Game::take_surfacings().
     kSplashSounds,         ///< Wading or swimming at the surface, see Game::take_splashes().

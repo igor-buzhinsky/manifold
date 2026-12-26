@@ -11,6 +11,7 @@
 #include <functional>
 #include <limits>
 #include <numbers>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -24,6 +25,8 @@
 #include <nlohmann/json_fwd.hpp>
 
 #include "game.hpp"
+#include "items/equipment.hpp"
+#include "items/inventory.hpp"
 #include "items/item_catalog.hpp"
 #include "items/loot.hpp"
 #include "level/debug_layout.hpp"
@@ -78,6 +81,8 @@ constexpr Range kCount{.min = 1.0, .max = kIntMax};
 constexpr Range kLightRange{.min = 0.1, .max = kFloatMax};
 /// Most characters of a party: as many as the HUD has room for, see layout_party_hud().
 constexpr Range kPartySize{.min = 1.0, .max = 6.0};
+/// A limit of weight in kilograms, up to a thousand tons, far more than any party needs.
+constexpr Range kWeight{.min = 0.0, .max = 1e6, .above_min = true};
 /// A slope in degrees, above 0 (flat) and up to 89, so that upright faces are never floors.
 constexpr Range kSlopeDegrees{.min = 0.0, .max = 89.0, .above_min = true};
 /// The height of a body on a navigation mesh, in metres: at least 3 of its voxels of 5 cm, which Recast needs.
@@ -573,6 +578,9 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     party.number("max_mana", game.magic.max_mana, kPositive);
     party.number("mana_regeneration", game.magic.mana_regeneration, kNonNegative);
     party.texts("starting_items", game.party.starting_items);
+    party.number("max_weight", game.party.max_weight, kWeight);
+    party.number("max_equipped_weight", game.party.max_equipped_weight, kWeight);
+    party.order("max_equipped_weight", game.party.max_equipped_weight, "max_weight", game.party.max_weight);
     FieldReader names = party.object("names");
     read_names(names, game.party.names);
     names.finish();
@@ -750,6 +758,38 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     throw_problems(problems);
 }
 
+namespace {
+
+/// Adds a problem of the file `constants` to `problems` if a new party couldn't carry its starting items, or a
+/// character not equip theirs, see PartyConfig::max_weight and PartyConfig::max_equipped_weight.
+void check_starting_weight(const GameConfig& game, const std::string& constants, std::vector<std::string>& problems) {
+    const ItemCatalog& items = game.level.items;
+    Inventory inventory;
+    for (const std::string& key : game.party.starting_items) {
+        if (const std::optional<ItemId> item = items.find(key)) {
+            inventory.add(*item);
+        }
+    }
+    const long long weight = inventory.weight(items) * static_cast<long long>(game.party.size);
+    if (weight > to_grams(game.party.max_weight)) {
+        problems.push_back(
+            std::format("{}: party.starting_items of all characters weigh {}, above party.max_weight {:g}", constants,
+                        format_weight(weight), game.party.max_weight));
+    }
+    for (std::size_t i = 0; i < inventory.size(); ++i) {
+        static_cast<void>(equip_in_free_slot(inventory, i, items, std::numeric_limits<long long>::max()));
+    }
+    const long long equipped = equipped_weight(inventory, items);
+    if (equipped > to_grams(game.party.max_equipped_weight)) {
+        problems.push_back(
+            std::format("{}: party.starting_items weigh {} when equipped, above "
+                        "party.max_equipped_weight {:g}",
+                        constants, format_weight(equipped), game.party.max_equipped_weight));
+    }
+}
+
+}  // namespace
+
 GameData load_game_data(const std::filesystem::path& data_dir) {
     GameData data;
     data.game.level.items = ItemCatalog::load(data_dir);
@@ -786,6 +826,7 @@ GameData load_game_data(const std::filesystem::path& data_dir) {
                                                key, kItemsFileName));
             }
         }
+        check_starting_weight(data.game, constants, problems);
         for (const Spell spell : kAllSpells) {
             const SpellType& type = data.game.magic.spell(spell);
             if (type.cost > data.game.magic.max_mana) {
