@@ -257,10 +257,12 @@ std::vector<Character> parse_party(const nlohmann::json& object) {
 
 /// Reads an array of stacks of items, such as the party's items or those of a chest, see SavedItemStack.
 ///
-/// \param name The name of the field, for the message of an error.
-/// \throws std::runtime_error if `value` isn't an array of stacks, each an object with a string `item` and a positive
-///         integer `count` that an int can hold.
-std::vector<SavedItemStack> parse_item_stacks(const nlohmann::json& value, const char* name) {
+/// \param name         The name of the field, for the message of an error.
+/// \param of_character Whether the items are those of a character, whose stacks have `equipped`.
+/// \throws std::runtime_error if `value` isn't an array of stacks, each an object with a string `item`, a positive
+///         integer `count` that an int can hold and, only if `of_character`, a boolean `equipped`.
+std::vector<SavedItemStack> parse_item_stacks(const nlohmann::json& value, const char* name,
+                                              bool of_character = false) {
     if (!value.is_array()) {
         throw_invalid(name, value, "an array of stacks of items");
     }
@@ -277,16 +279,27 @@ std::vector<SavedItemStack> parse_item_stacks(const nlohmann::json& value, const
         if (!is_int_in(count, 1, std::numeric_limits<int>::max())) {
             throw_invalid("count", count, "a positive integer");
         }
-        stacks.push_back({.key = item.get<std::string>(), .count = count.get<int>()});
+        bool equipped = false;
+        if (of_character) {
+            const nlohmann::json& is_equipped = field(stack, "equipped");
+            if (!is_equipped.is_boolean()) {
+                throw_invalid("equipped", is_equipped, "true or false");
+            }
+            equipped = is_equipped.get<bool>();
+        }
+        stacks.push_back({.key = item.get<std::string>(), .count = count.get<int>(), .equipped = equipped});
     }
     return stacks;
 }
 
-/// The stacks as JSON, see save_to_json().
-nlohmann::ordered_json item_stacks_to_json(const std::vector<SavedItemStack>& stacks) {
+/// The stacks as JSON, see save_to_json(), with `equipped` if they are `of_character`, a character's.
+nlohmann::ordered_json item_stacks_to_json(const std::vector<SavedItemStack>& stacks, bool of_character = false) {
     nlohmann::ordered_json json = nlohmann::ordered_json::array();
     for (const SavedItemStack& stack : stacks) {
         json.push_back({{"item", stack.key}, {"count", stack.count}});
+        if (of_character) {
+            json.back()["equipped"] = stack.equipped;
+        }
     }
     return json;
 }
@@ -437,7 +450,7 @@ std::vector<std::vector<SavedItemStack>> parse_character_inventories(const nlohm
     std::vector<std::vector<SavedItemStack>> inventories;
     inventories.reserve(characters);
     for (const nlohmann::json& inventory : array) {
-        inventories.push_back(parse_item_stacks(inventory, "character_inventories"));
+        inventories.push_back(parse_item_stacks(inventory, "character_inventories", true));
     }
     return inventories;
 }
@@ -543,7 +556,7 @@ void add_party(nlohmann::ordered_json& json, const std::vector<Character>& chara
     json["inventory"] = item_stacks_to_json(inventory);
     nlohmann::ordered_json inventories = nlohmann::ordered_json::array();
     for (const std::vector<SavedItemStack>& stacks : character_inventories) {
-        inventories.push_back(item_stacks_to_json(stacks));
+        inventories.push_back(item_stacks_to_json(stacks, true));
     }
     json["character_inventories"] = std::move(inventories);
 }

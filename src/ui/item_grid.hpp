@@ -28,8 +28,11 @@ class ItemGrid {
 public:
     /// Sizes at scale 1, in interface pixels, see Placement::scale.
     static constexpr float kCellSize = 20.0f;
-    static constexpr float kCellGap = 1.0f;                ///< Between two cells.
-    static constexpr float kIconInset = 1.0f;              ///< Between the edge of a cell and its icon.
+    static constexpr float kCellGap = 1.0f;    ///< Between two cells.
+    static constexpr float kIconInset = 1.0f;  ///< Between the edge of a cell and its icon.
+    /// Width and height of the checkbox of an item, and between it and the top-left corner of the cell.
+    static constexpr float kCheckboxSize = 7.0f;
+    static constexpr float kCheckboxInset = 1.0f;
     static constexpr float kScrollGap = kUiScrollGap;      ///< Between the cells and the scroll bar.
     static constexpr float kScrollWidth = kUiScrollWidth;  ///< Of the scroll bar.
 
@@ -67,6 +70,9 @@ public:
     /// The rectangle of cell `cell` if it is shown with `count` stacks, see cell_at().
     std::optional<Rect> cell_rect(std::size_t cell, std::size_t count, const Placement& placement) const;
 
+    /// The checkbox in the upper left part of cell `cell`, see add_checkboxes(), if it is shown with `count` stacks.
+    std::optional<Rect> checkbox_rect(std::size_t cell, std::size_t count, const Placement& placement) const;
+
     /// Whether `point` is on the grid or its scroll bar, e.g. to scroll it with the wheel.
     bool contains(const glm::vec2& point, const Placement& placement) const;
 
@@ -84,6 +90,11 @@ public:
     /// Adds the numbers of items of the stacks that are shown and have more than one to `mesh`, which is drawn over
     /// the icons: in orange, with a dark shadow, at the bottom right of each cell, see format_stack_count().
     void add_counts(OverlayMesh& mesh, const Placement& placement, std::span<const ItemStack> stacks) const;
+
+    /// Adds a checkbox for each stack that is shown and can be equipped, see ItemType::slot, to `mesh`, which is drawn
+    /// over the icons: with a check mark if the stack is equipped, see ItemStack::equipped.
+    void add_checkboxes(OverlayMesh& mesh, const Placement& placement, std::span<const ItemStack> stacks,
+                        const ItemCatalog& catalog) const;
 
 private:
     std::size_t columns_;

@@ -3,6 +3,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <format>
+#include <span>
+#include <string>
+#include <vector>
 
 #include <glm/vec2.hpp>
 #include <glm/vec4.hpp>
@@ -41,6 +45,24 @@ void add_button(OverlayMesh& mesh, const Rect& rect, const char* label, float sc
                            std::floor((rect.size.y - (kTextLetterHeight * scale)) / 2.0f / scale) * scale};
     mesh.add_text(rect.top_left + offset + glm::vec2(scale, 0.0f), label, scale,
                   enabled ? kUiTextColor : kUiDisabledTextColor);
+}
+
+std::vector<std::string> format_value_rows(std::span<const ValueRow> rows, std::size_t min_width) {
+    std::size_t label_width = 0;
+    std::size_t value_width = min_width;
+    std::size_t max_width = min_width;
+    for (const ValueRow& row : rows) {
+        label_width = std::max(label_width, row.label.size());
+        value_width = std::max(value_width, row.value.size());
+        max_width = std::max(max_width, row.max.size());
+    }
+    std::vector<std::string> lines;
+    lines.reserve(rows.size());
+    for (const ValueRow& row : rows) {
+        lines.push_back(
+            std::format("{:<{}} {:>{}} / {:>{}}", row.label, label_width, row.value, value_width, row.max, max_width));
+    }
+    return lines;
 }
 
 int wheel_rows(const ScrollEvent& scroll) {

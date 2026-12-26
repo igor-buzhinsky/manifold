@@ -852,14 +852,14 @@ void add_view_commands(Console& console, CommandQueue& queue, ConsoleState& stat
 }
 
 /// Describes the stacks of an inventory for the console, one per line, each after a line break: its index, number of
-/// items, key, name, and the weight and value of one item, see ItemType.
+/// items, key, name, the weight and value of one item, see ItemType, and whether one is equipped.
 std::string describe_items(const Inventory& inventory, const ItemCatalog& catalog) {
     std::string list;
     for (std::size_t i = 0; i < inventory.size(); ++i) {
         const ItemStack& stack = inventory.stacks()[i];
         const ItemType& item = catalog.at(stack.item);
-        list += std::format("\n{}: {} x {} ({}), weight {}, value {}", i, stack.count, item.key, item.name,
-                            format_weight(item.weight), item.value);
+        list += std::format("\n{}: {} x {} ({}), weight {}, value {}{}", i, stack.count, item.key, item.name,
+                            format_weight(item.weight), item.value, stack.equipped ? ", equipped" : "");
     }
     return list;
 }
@@ -970,7 +970,8 @@ void add_inventory_commands(Console& console, Game& game) {
     const std::string give_usage = "give ITEM [COUNT [N]]";
     console.add(
         "give", give_usage,
-        "Gives the party, or character N, see party, COUNT items of the key ITEM, see items, by default one (a cheat).",
+        "Gives the party, or character N, see party, COUNT items of the key ITEM, see items, by default one (a cheat, "
+        "without the limits of weight).",
         [&game, give_usage](std::span<const std::string> arguments) {
             if (arguments.empty() || arguments.size() > 3) {
                 throw CommandError("usage: " + give_usage);
@@ -995,13 +996,15 @@ void add_inventory_commands(Console& console, Game& game) {
 
 /// Adds the commands that inspect and change items: items, chests and open.
 void add_item_commands(Console& console, CommandQueue& queue, Game& game, ConsoleState& state) {
-    console.add("items", "items", "Lists all kinds of items: their keys, names, weights, values and chances.",
+    console.add("items", "items",
+                "Lists all kinds of items: their keys, names, weights, values, chances and equipment slots.",
                 [&game](std::span<const std::string> arguments) {
                     expect_count(arguments, 0, "items");
                     std::string list;
                     for (const ItemType& item : game.items().items()) {
-                        list += std::format("\n{} ({}), weight {}, value {}, chance {}", item.key, item.name,
-                                            format_weight(item.weight), item.value, item.chance);
+                        list += std::format("\n{} ({}), weight {}, value {}, chance {}{}", item.key, item.name,
+                                            format_weight(item.weight), item.value, item.chance,
+                                            item.slot ? std::format(", slot {}", equipment_slot_name(*item.slot)) : "");
                     }
                     log_info("{} kinds of items{}", game.items().items().size(), list);
                 });

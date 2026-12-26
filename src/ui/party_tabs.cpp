@@ -45,7 +45,7 @@ std::optional<std::size_t> PartyTabs::selected_character() const {
 
 Rect PartyTabs::panel(const PixelSize& picture) {
     const float scale = ui_scale(picture);
-    const glm::vec2 content{kWidth + kContentGap + kContentWidth, kHeight + kButtonGap + kButtonHeight};
+    const glm::vec2 content{kWidth + kContentGap + kContentWidth, kHeight + kFooterGap + kFooterHeight};
     const glm::vec2 size = (content + glm::vec2(2.0f * kPadding)) * scale;
     // Centered, at whole interface pixels.
     const glm::vec2 top_left{floor_to_scale((static_cast<float>(picture.width) - size.x) / 2.0f, scale),

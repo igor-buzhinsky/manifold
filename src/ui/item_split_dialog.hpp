@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "render/viewport.hpp"
 #include "ui/overlay_mesh.hpp"
@@ -18,9 +19,10 @@ enum class SplitAction : std::uint8_t {
     kCancel,  ///< Move nothing.
 };
 
-/// A small panel in the middle of the picture that asks how many items of a stack to move, from 1 to all of them,
-/// which it starts with. Under the name of the item, a slider between a minus and a plus button chooses the number,
-/// which is shown below it, and the buttons Move and Cancel close it.
+/// A small panel in the middle of the picture that asks how many items of a stack to move, from 1 to all of them, or to
+/// as many as the limit of weight allows, which it starts with; if that is fewer, a line tells so. Under the name of
+/// the item, a slider between a minus and a plus button chooses the number, which is shown below it, and the buttons
+/// Move and Cancel close it.
 ///
 /// - Left and Right, the minus and plus buttons and the mouse wheel over the panel change the number by one, Down and
 ///   Up by ten, within its range. A press on the slider, or dragging it, chooses the number at the pointer.
@@ -44,12 +46,17 @@ public:
     static constexpr const char* kCancelLabel = "Cancel";
 
     /// \param item_name The name of the item, which the panel shows.
-    /// \param max_count How many items the stack has, at least 1, though InventoryScreen only asks for 2 or more.
-    ItemSplitDialog(std::string item_name, int max_count);
+    /// \param count     How many items the stack has, at least 1, though InventoryScreen only asks for 2 or more.
+    /// \param max_count How many of them can be moved, from 1 to `count`.
+    ItemSplitDialog(std::string item_name, int count, int max_count);
+    /// Asks for a stack of `count` items that can all be moved.
+    ItemSplitDialog(std::string item_name, int count) : ItemSplitDialog(std::move(item_name), count, count) {}
 
     /// The number of items to move, from 1 to max_count().
     int amount() const { return amount_; }
     int max_count() const { return max_count_; }
+    /// Whether not all items of the stack can be moved.
+    bool limited() const { return max_count_ < count_; }
 
     /// Handles an event, with the panel laid out over a picture of `picture` size. The I, P, C and T keys
     /// do nothing: InventoryScreen handles I, P and C itself, and leaves T out while the dialog is open.
@@ -84,7 +91,11 @@ private:
     /// The width of the content of the panel, without the padding, at scale 1.
     float content_width() const;
 
+    /// The line that tells the limit, if limited().
+    std::string limit_text() const;
+
     std::string item_name_;
+    int count_;
     int max_count_;
     int amount_;
     std::optional<Control> hovered_;  ///< The control under the pointer.

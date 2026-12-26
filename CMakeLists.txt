@@ -158,6 +158,7 @@ add_library(manifold_core STATIC
     src/console/game_commands.cpp
     src/data/game_data.cpp
     src/game.cpp
+    src/items/equipment.cpp
     src/items/inventory.cpp
     src/items/item_catalog.cpp
     src/items/loot.cpp
@@ -371,6 +372,7 @@ if(MANIFOLD_BUILD_TESTS)
         tests/game_test.cpp
         tests/game_water_test.cpp
         tests/inventory_screen_test.cpp
+        tests/equipment_test.cpp
         tests/item_split_dialog_test.cpp
         tests/inventory_test.cpp
         tests/item_pile_test.cpp

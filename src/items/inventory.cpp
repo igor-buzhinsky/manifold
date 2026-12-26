@@ -64,7 +64,7 @@ ItemStack Inventory::take(std::size_t index, int count) {
         stack.count -= count;
         return {.item = stack.item, .count = count};
     }
-    const ItemStack taken = stack;
+    const ItemStack taken{.item = stack.item, .count = stack.count};
     places_.erase(taken.item);
     stacks_.erase(stacks_.begin() + static_cast<std::ptrdiff_t>(index));
     renumber_from(index);

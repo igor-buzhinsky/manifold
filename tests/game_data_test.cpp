@@ -294,6 +294,8 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["party"]["mana_regeneration"] = 0;
     json["party"]["max_stamina"] = 80.5;
     json["party"]["starting_items"] = {"torch", "torch", "rope"};
+    json["party"]["max_weight"] = 300;
+    json["party"]["max_equipped_weight"] = 20.5;
     json["stamina"] = {{"regeneration", 3}, {"run_cost", 4},        {"swim_cost", 5},
                        {"float_cost", 0},   {"underwater_cost", 7}, {"min_to_start_running", 6},
                        {"jump_cost", 8},    {"min_to_jump", 9}};
@@ -342,6 +344,8 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_FLOAT_EQ(game.magic.mana_regeneration, 0.0f);
     EXPECT_FLOAT_EQ(game.party.max_stamina, 80.5f);
     EXPECT_EQ(game.party.starting_items, (std::vector<std::string>{"torch", "torch", "rope"}));
+    EXPECT_FLOAT_EQ(game.party.max_weight, 300.0f);
+    EXPECT_FLOAT_EQ(game.party.max_equipped_weight, 20.5f);
     EXPECT_FLOAT_EQ(game.stamina.regeneration, 3.0f);
     EXPECT_FLOAT_EQ(game.stamina.run_cost, 4.0f);
     EXPECT_FLOAT_EQ(game.stamina.swim_cost, 5.0f);
@@ -770,6 +774,26 @@ TEST_F(GameDataDirTest, ChecksSettingsOfSeveralFilesTogether) {
     EXPECT_TRUE(contains(problems, "party.max_mana 4 is below levitate.cost 10 of spells.json"));
     EXPECT_TRUE(contains(problems, "party.starting_items has sandal, which is not an item of items.json"));
     EXPECT_FALSE(contains(problems, "has sandals"));
+}
+
+TEST_F(GameDataDirTest, ANewPartyMustBeAbleToCarryAndEquipItsItems) {
+    Json constants = shipped(kConstantsFileName);
+    constants["party"]["size"] = 3;
+    constants["party"]["starting_items"] = {"steel_plate_cuirass", "leather_cuirass", "steel_greatsword"};  // 15.8 kg.
+    constants["party"]["max_weight"] = 47.4;
+    constants["party"]["max_equipped_weight"] = 11.8;  // Without the second cuirass.
+    write(kConstantsFileName, constants);
+    EXPECT_NO_THROW(static_cast<void>(load_game_data(dir())));
+    constants["party"]["max_weight"] = 47.3;
+    constants["party"]["max_equipped_weight"] = 11.7;
+    write(kConstantsFileName, constants);
+    const std::string problems = problems_of([&] { static_cast<void>(load_game_data(dir())); });
+    EXPECT_TRUE(contains(problems, "party.starting_items of all characters weigh 47.4, above party.max_weight 47.3"));
+    EXPECT_TRUE(contains(problems, "party.starting_items weigh 11.8 when equipped, above party.max_equipped_weight"));
+    constants["party"]["max_equipped_weight"] = 48;
+    write(kConstantsFileName, constants);
+    EXPECT_TRUE(contains(problems_of([&] { static_cast<void>(load_game_data(dir())); }),
+                         "party.max_equipped_weight 48 is above party.max_weight 47.3"));
 }
 
 TEST_F(GameDataDirTest, NeedsLayoutsThatCanGenerateALevel) {

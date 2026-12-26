@@ -1,5 +1,8 @@
 #pragma once
 
+#include <utility>
+#include <vector>
+
 #include "items/item_catalog.hpp"
 
 namespace manifold {
@@ -17,5 +20,23 @@ inline ItemCatalog make_test_items() {
 inline constexpr ItemId kPebble = 0;
 inline constexpr ItemId kGoldBar = 1;
 inline constexpr ItemId kCrown = 2;
+
+/// The items of make_test_items() and some that can be equipped: two weapons and a hat.
+inline ItemCatalog make_equippable_items() {
+    const ItemCatalog base = make_test_items();
+    std::vector<ItemType> items(base.items().begin(), base.items().end());
+    items.push_back(
+        {.key = "sword", .name = "Sword", .value = 80, .weight = 2000, .chance = 0.0, .slot = EquipmentSlot::kWeapon});
+    items.push_back(
+        {.key = "axe", .name = "Axe", .value = 90, .weight = 3000, .chance = 0.0, .slot = EquipmentSlot::kWeapon});
+    items.push_back(
+        {.key = "hat", .name = "Hat", .value = 10, .weight = 500, .chance = 0.0, .slot = EquipmentSlot::kHead});
+    return ItemCatalog(std::move(items));
+}
+
+/// The ItemId of each item that make_equippable_items() adds.
+inline constexpr ItemId kSword = 3;
+inline constexpr ItemId kAxe = 4;
+inline constexpr ItemId kHat = 5;
 
 }  // namespace manifold

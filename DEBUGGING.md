@@ -16,7 +16,7 @@ one file can be listed under several keys:
 | `CHEST_OPEN_SOUNDS` | OGG sounds of a chest that is activated |
 | `PILE_OPEN_SOUNDS` | OGG sounds of a bag of items on the floor that is activated; a random one plays each time, another than the one before if there are several |
 | `EXIT_SOUNDS` | OGG sounds of entering the exit of a level |
-| `ITEM_MOVE_SOUNDS` | OGG sounds of items that move between two inventories, those of the party, its characters, a chest or a bag on the floor; a random one plays each time, another than the one before if there are several |
+| `ITEM_MOVE_SOUNDS` | OGG sounds of items that move between two inventories, those of the party, its characters, a chest or a bag on the floor, or that a character equips or takes off; a random one plays each time, another than the one before if there are several |
 | `UNDERWATER_SOUNDS` | OGG sound played over and over, quietly, while the player's eyes are under water; the first is used. Its end should join its start without a seam |
 | `SURFACING_SOUNDS` | OGG sounds of the player's eyes coming up out of the water after at least 0.5 s under it; a random one plays each time, another than the one before if there are several |
 | `SPLASH_SOUNDS` | OGG splashes of wading, in place of footsteps in water above the ankles, and of strokes of swimming with the head above water; a random one plays each time, another than the one before if there are several |
@@ -53,11 +53,13 @@ gives the icon of, with an object of:
   at the end, but with at least one decimal, e.g. 1.25 or 3.0.
 - `chance`: how often the item is chosen for a chest, relative to the others in the chest's range of values (see
   below), a number of 0 or more. The chances needn't add up to 1, and an item with 0 is never chosen.
+- `slot`: where a character can equip the item: `"weapon"`, `"head"`, `"chest"`, `"arms"`, `"legs"` or `"feet"`. Only
+  for items that can be equipped: others, such as gems, don't have the field.
 
-An item that lacks a field or has a wrong one is left out, with a warning in the log. The order of the file is the
-order in which `items` lists them. The items that a chest can hold, those with a chance above 0 and a value in its
-range, decide its random choices, also by their order and number: changing them changes what the chests of seeds hold,
-while other items don't matter.
+An item that lacks any field but `slot`, or has a wrong one, is left out, with a warning in the log. The order of the
+file is the order in which `items` lists them. The items that a chest can hold, those with a chance above 0 and a value
+in its range, decide its random choices, also by their order and number: changing them changes what the chests of seeds
+hold, while other items don't matter.
 
 Level generation fills each chest, with random numbers of its own, so the rest of the level doesn't change. It chooses
 how many items to draw, each number in the chest's range with the same chance, and then draws the items one by one, each
@@ -80,9 +82,9 @@ of that when small, and weigh 4 grams when large and 1 gram when small. All have
 amethysts are worth more than 2000, so they are found only in golden chests.
 
 Clothes, armor and weapons have a chance of 0, so chests never hold them, and their values are only a first guess. Each
-character of a new party gets the `starting_items` of `party` in `data/constants.json`. To see all items in the game,
-start it with `--layout debug`: with `start_pile` in `data/level_layouts.json`, the debug level starts with a bag of one
-item of each kind in front of the player, which E opens, as does the command `open pile 0`.
+character of a new party gets the `starting_items` of `party` in `data/constants.json`, equipped. To see all items in
+the game, start it with `--layout debug`: with `start_pile` in `data/level_layouts.json`, the debug level starts with a
+bag of one item of each kind in front of the player, which E opens, as does the command `open pile 0`.
 
 ## Console
 
@@ -216,9 +218,9 @@ are. Keys that a US keyboard lacks, such as the one left of Z on European keyboa
 | `cast candlelight\|levitate\|waterbreathing\|mass_heal\|burning_hands` | Cast a spell, as the spellbook does (see Spells in [GAME_MANUAL.md](GAME_MANUAL.md#spells)), with its sound and that of the monster it hurts, and show the party's mana, the spells in effect and the hit points of the characters afterwards, e.g. to see what Mass Heal healed, and for Burning Hands, the hit points of the monster it hurt, whether it killed it, or that no monster was within touch. Fails if the party doesn't know the spell (see `learn`) or, unless in god mode (see `god`), has less mana than it costs |
 | `learn candlelight\|levitate\|waterbreathing\|mass_heal\|burning_hands` | Let the party know a spell, so that the spellbook lists it and it can be cast. A cheat, e.g. to teach Burning Hands to the party of a game saved before a new party knew it, or a spell that `data/spells.json` makes unavailable from the start. Saves keep the spells that the party knows, but the save of the level's start, which Restart last level and `load level_start` load, has those it knew when the level started |
 | `mana VALUE` | Set the party's mana to VALUE, from 0 to its maximum. A cheat, e.g. to cast spells again |
-| `items` | List all kinds of items: their keys, names, weights, values and chances, see [Items](#items) |
-| `inventory [N]` | List the stacks of items of the party, or of character N (from 0, see `party`), each with its index, number of items, key, name, and the weight and value of one item, and the numbers of items and stacks and their total weight and value |
-| `give ITEM [COUNT [N]]` | Give the party, or character N (from 0, see `party`), COUNT items (by default one, at most 1000000) of the key ITEM, see `items`, which join the stack of that kind. A cheat, e.g. to see large stacks |
+| `items` | List all kinds of items: their keys, names, weights, values, chances and slots, see [Items](#items) |
+| `inventory [N]` | List the stacks of items of the party, or of character N (from 0, see `party`), each with its index, number of items, key, name, the weight and value of one item, and whether a character has one equipped, and the numbers of items and stacks and their total weight and value |
+| `give ITEM [COUNT [N]]` | Give the party, or character N (from 0, see `party`), COUNT items (by default one, at most 1000000) of the key ITEM, see `items`, which join the stack of that kind, also beyond the limit of weight. A cheat, e.g. to see large stacks |
 | `chests` | List the chests of the level: their numbers, what they are made of, where they stand, and the stacks of items they hold now with their total value |
 | `drop ITEM [COUNT]` | Drop COUNT of the party's items of the key ITEM (by default all of them) into the bag on the floor that the Drop items button would show (see Inventory in [GAME_MANUAL.md](GAME_MANUAL.md#inventory)), without opening it, e.g. to look at bags. Fails if the party can't drop items there: with the feet off the floor (in the air, afloat in water or with noclip), or without a floor of about the same height 0.4 m ahead |
 | `piles` | List the bags of items on the floor (piles): their numbers, the centers of their circles, the stacks of items they hold with their total weight and value, and the size of the bag, one of four by the weight, see `item_piles` in [data/README.md](data/README.md). A pile that the Drop items button made and that got no items is listed until the game goes on |

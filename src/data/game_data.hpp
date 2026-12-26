@@ -66,9 +66,9 @@ void parse_level_layouts(std::string_view json, std::string_view source, LevelCo
 ///   `max_snap_slope`, see GameConfig;
 /// - `party`: `size`, `max_hp` and `max_stamina`, see PartyConfig, `max_mana` and `mana_regeneration` (per second), see
 ///   MagicConfig, `attributes` with `base`, `random_points` and `max_initial` (integers from 0 to 1000), see
-///   AttributeConfig, `starting_items`, an array of keys of items, see PartyConfig, and `names` with `max_length` and
-///   the arrays `male`, `female`, `other` and `surnames`, see NameConfig, whose names are printable ASCII, without
-///   spaces at their ends or two in a row;
+///   AttributeConfig, `starting_items`, an array of keys of items, `max_weight` and `max_equipped_weight` (kilograms,
+///   up to 1000000), see PartyConfig, and `names` with `max_length` and the arrays `male`, `female`, `other` and
+///   `surnames`, see NameConfig, whose names are printable ASCII, without spaces at their ends or two in a row;
 /// - `stamina`: `regeneration`, `run_cost`, `swim_cost`, `float_cost` and `underwater_cost` (per second),
 ///   `jump_cost`, `min_to_start_running` and `min_to_jump`, see StaminaConfig;
 /// - `level_objects`: `torch_flames`, an object with the weights `orange`, `blue` and `green`, and
@@ -83,13 +83,14 @@ void parse_level_layouts(std::string_view json, std::string_view source, LevelCo
 ///   `radius`, `strength`, `bias`, `samples` (1 to 64) and `divisor` (1 to 8), see AmbientOcclusionSettings.
 ///
 /// Besides the type and range of each field, it checks that the walk isn't faster than the run, that rested
-/// characters can start to run and can jump, that the smallest of a range of the loot isn't above its largest, that
-/// each size of bags is larger and for heavier items than the one before, from a weight of 0, that a drop puts its pile
-/// closer to the player than the player's radius and may be as deep as that and the radius together, that not all torch
-/// flames have a weight of 0, that there are surnames and given names for each gender, that the attributes' `base`
-/// isn't above their `max_initial`, and that they have room for all random points. A party has at most 6 characters,
-/// which the HUD has room for, the ranges of lights are at least 0.1 m, and the draws of loot at most 1000. A loot
-/// whose largest total is below its dearest item only gets a warning, see check_container_loot().
+/// characters can start to run and can jump, that the limit of the weight of equipped items isn't above that of all,
+/// that the smallest of a range of the loot isn't above its largest, that each size of bags is larger and for heavier
+/// items than the one before, from a weight of 0, that a drop puts its pile closer to the player than the player's
+/// radius and may be as deep as that and the radius together, that not all torch flames have a weight of 0, that there
+/// are surnames and given names for each gender, that the attributes' `base` isn't above their `max_initial`, and that
+/// they have room for all random points. A party has at most 6 characters, which the HUD has room for, the ranges of
+/// lights are at least 0.1 m, and the draws of loot at most 1000. A loot whose largest total is below its dearest item
+/// only gets a warning, see check_container_loot().
 ///
 /// \throws GameDataError if a field is missing, unknown or wrong. Then `game` and `lights` may be partly changed.
 void parse_constants(std::string_view json, std::string_view source, GameConfig& game, LightSettings& lights);
@@ -104,10 +105,10 @@ struct GameData {
 /// Reads all data files of `data_dir`: the items (see ItemCatalog::load(), which only warns about problems),
 /// kSpellsFileName, kLevelLayoutsFileName and kConstantsFileName. Then it checks the settings of several files that
 /// must fit together: the player must be lower than a layer of rooms, the party's mana must pay for every spell, and
-/// the party's starting items must be among the items that were read. Last, it checks that each layout can generate a
-/// level, with the seed 1 and the player's radius as the clearance, since some settings only fail together, such as
-/// tiles too small for the player. Settings that fail only for some seeds, such as too few `max_plan_attempts`, can
-/// still pass, and stop the game later when such a level is generated.
+/// the party's starting items must be among the items that were read, and light enough to be carried and equipped.
+/// Last, it checks that each layout can generate a level, with the seed 1 and the player's radius as the clearance,
+/// since some settings only fail together, such as tiles too small for the player. Settings that fail only for some
+/// seeds, such as too few `max_plan_attempts`, can still pass, and stop the game later when such a level is generated.
 ///
 /// \throws GameDataError with all problems of all files if one is missing or has a problem, or a layout can't generate
 ///         a level.

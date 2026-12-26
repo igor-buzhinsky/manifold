@@ -30,23 +30,28 @@ constexpr float kTrackHeight = 2.0f;
 float button_width(const char* label) { return text_width(label, 1.0f) + (2.0f * ItemSplitDialog::kLabelPadding); }
 
 /// The text under the slider, e.g. "12 of 20".
-std::string amount_text(int amount, int max_count) {
-    return std::to_string(amount) + " of " + std::to_string(max_count);
-}
+std::string amount_text(int amount, int count) { return std::to_string(amount) + " of " + std::to_string(count); }
 
 }  // namespace
 
-ItemSplitDialog::ItemSplitDialog(std::string item_name, int max_count)
-    : item_name_(std::move(item_name)), max_count_(std::max(max_count, 1)), amount_(max_count_) {}
+ItemSplitDialog::ItemSplitDialog(std::string item_name, int count, int max_count)
+    : item_name_(std::move(item_name)),
+      count_(std::max(count, 1)),
+      max_count_(std::clamp(max_count, 1, count_)),
+      amount_(max_count_) {}
+
+std::string ItemSplitDialog::limit_text() const { return "Weight limit: at most " + std::to_string(max_count_); }
 
 float ItemSplitDialog::content_width() const {
     const float buttons = button_width(kMoveLabel) + kGap + button_width(kCancelLabel);
-    return std::max({kMinContentWidth, text_width(item_name_, 1.0f), buttons});
+    const float limit = limited() ? text_width(limit_text(), 1.0f) : 0.0f;
+    return std::max({kMinContentWidth, text_width(item_name_, 1.0f), buttons, limit});
 }
 
 Rect ItemSplitDialog::panel(const PixelSize& picture) const {
     const float scale = ui_scale(picture);
-    const float height = kTextLineHeight + kGap + kStepButtonSize + kGap + kTextLineHeight + kGap + kButtonHeight;
+    const float amount_height = (limited() ? 2.0f : 1.0f) * kTextLineHeight;
+    const float height = kTextLineHeight + kGap + kStepButtonSize + kGap + amount_height + kGap + kButtonHeight;
     const glm::vec2 size = (glm::vec2(content_width(), height) + glm::vec2(2.0f * kPadding)) * scale;
     // Centered, at whole interface pixels.
     const glm::vec2 top_left{floor_to_scale((static_cast<float>(picture.width) - size.x) / 2.0f, scale),
@@ -242,7 +247,11 @@ void ItemSplitDialog::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
     mesh.add_rectangle({knob_x, track.top_left.y}, {knob_width, track.size.y},
                        hovered_ == Control::kSlider || dragging_ ? kUiTextColor : kKnobColor);
 
-    centered(amount_text(amount_, max_count_), track.top_left.y + track.size.y + (kGap * scale), kUiTextColor);
+    const float amount_y = track.top_left.y + track.size.y + (kGap * scale);
+    centered(amount_text(amount_, count_), amount_y, kUiTextColor);
+    if (limited()) {
+        centered(limit_text(), amount_y + (kTextLineHeight * scale), kUiWarningColor);
+    }
 
     add_button(mesh, move_button(picture), kMoveLabel, scale, hovered_ == Control::kMove);
     add_button(mesh, cancel_button(picture), kCancelLabel, scale, hovered_ == Control::kCancel);

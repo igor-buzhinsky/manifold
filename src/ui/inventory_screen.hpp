@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "items/equipment.hpp"
 #include "items/inventory.hpp"
 #include "items/item_catalog.hpp"
 #include "render/viewport.hpp"
@@ -31,6 +32,13 @@ struct ItemSelection {
 /// Game::character_inventory(). The reference must stay valid while the screen is open.
 using CharacterInventory = std::function<Inventory&(std::size_t character)>;
 
+/// The dimensional storage that the inventories of the party and its characters are parts of, whose limit of weight the
+/// inventory screen keeps to.
+struct DimensionalStorage {
+    WeightLimits limits;                ///< See Game::weight_limits().
+    std::function<long long()> weight;  ///< What is in it now, in grams, see Game::storage_weight().
+};
+
 /// A screen over the dimmed game with items in grids, see ItemGrid. The game is paused while it is open. Items of a
 /// kind are in one stack, see Inventory, which takes one cell and shows its number of items. It comes in two forms:
 ///
@@ -52,11 +60,19 @@ using CharacterInventory = std::function<Inventory&(std::size_t character)>;
 ///   selected, unless it is there already. The selected tab stays. While the pointer is over such a tab, the line of
 ///   the selected stack tells so.
 /// - A move of a stack of more than one item to another inventory, by any of these, first opens an ItemSplitDialog over
-///   the screen, which asks how many of them to move, all by default. Within one inventory, stacks can't be split.
-///   While it is open, it gets all events but I, which closes the screen, P and C. If only some of the items move, by a
-///   double click, Enter or the secondary button, the rest stays selected.
+///   the screen, which asks how many of them to move, by default as many as fit, see below. Within one inventory,
+///   stacks can't be split. While it is open, it gets all events but I, which closes the screen, P and C. If only some
+///   of the items move, by a double click, Enter or the secondary button, the rest stays selected.
+/// - Each item of a character that can be equipped has a checkbox in the upper left part of its cell, only on the
+///   character's tab, which shows whether it is equipped, see ItemStack::equipped. A click on the checkbox equips one
+///   item of the stack, instead of the one in the same slot if there is one, or takes it off, and neither selects the
+///   stack nor counts for a double click. An item that would make the equipped items too heavy isn't equipped.
+/// - Items of a container can't be moved to the owner if the dimensional storage would become too heavy, see
+///   DimensionalStorage: the ItemSplitDialog offers only as many as fit, and Take all leaves the rest. Moves between
+///   the inventories of the party and its characters, which are parts of the same storage, are never refused.
+/// - When something is refused for its weight, message() tells why in the line of the selected stack.
 /// - Arrow keys move the selection, also from one grid to the other at their edges.
-/// - The Take all button, or T, moves all items of the container to the owner.
+/// - The Take all button, or T, moves all items of the container that fit to the owner.
 /// - The mouse wheel scrolls the grid under the pointer.
 /// - The Drop items button, only with tabs, asks for the items of the pile on the floor that items are dropped into
 ///   (UiCommand::kDropItems), next to those of the selected tab, the party's or the character's. It is grayed out
@@ -66,10 +82,12 @@ using CharacterInventory = std::function<Inventory&(std::size_t character)>;
 /// - Escape or I closes the screen (UiCommand::kResume).
 ///
 /// Each move of items to another inventory, by any of these, asks for UiSound::kItemMove, see take_sounds(), and so
-/// does Take all once if it moves anything. Moves within one inventory make no sound.
+/// does Take all once if it moves anything, and each click that equips an item or takes it off. Moves within one
+/// inventory and what is refused make no sound.
 ///
-/// Each grid but the container's shows the total weight of its items below it, see format_weight(); the Take all button
-/// is below the container's. Values of items are never shown.
+/// With tabs, the weights are at the bottom of the panel, each with its limit, see weight_lines(). With a container,
+/// the weight of the owner's items is below their grid, and the Take all button below the container's. Weights are
+/// shown by format_weight(). Values of items are never shown.
 class InventoryScreen : public Screen {
 public:
     /// Sizes at scale 1, in interface pixels, see Placement::scale.
@@ -80,10 +98,10 @@ public:
     static constexpr float kLabelPadding = 6.0f;  ///< Left and right of the label in a button.
 
     /// Cells of the party's grid on the Party tab, see ItemGrid.
-    static constexpr std::size_t kColumns = 12;
+    static constexpr std::size_t kColumns = 16;
     /// Cells of the grids of a character and of the party on the tab of a character.
-    static constexpr std::size_t kCharacterColumns = 7;
-    static constexpr std::size_t kCharacterPartyColumns = 4;
+    static constexpr std::size_t kCharacterColumns = 9;
+    static constexpr std::size_t kCharacterPartyColumns = 6;
     static constexpr std::size_t kRows = 7;  ///< Of the grids on each tab.
     /// Between the two grids on the tab of a character: with it, they are as wide as the grid of the Party tab.
     static constexpr float kCharacterSideGap = 17.0f;
@@ -98,31 +116,34 @@ public:
 
     /// Shows the items of the party and its characters, with tabs.
     ///
-    /// \param catalog    The kinds of items, for their names and weights. It must outlive the screen.
+    /// \param catalog    The kinds of items, for their names, weights and slots. It must outlive the screen.
+    /// \param storage    The storage that all these inventories are parts of.
     /// \param party      The party's items, which the screen changes. It must outlive the screen.
     /// \param characters The characters of the party, whose number doesn't change while the screen is open.
     /// \param character_inventory The items of each of them.
     /// \param can_drop   Whether the party can drop items, see Game::can_drop(), which doesn't change while the screen
     ///                   pauses the game. Without, the Drop items button can't be pressed.
     /// \param tab        The tab selected first, see PartyTabs::selection().
-    InventoryScreen(const ItemCatalog& catalog, Inventory& party, PartyCharacters characters,
-                    CharacterInventory character_inventory, bool can_drop = false,
+    InventoryScreen(const ItemCatalog& catalog, DimensionalStorage storage, Inventory& party,
+                    PartyCharacters characters, CharacterInventory character_inventory, bool can_drop = false,
                     std::size_t tab = PartyTabs::kPartyTab);
 
     /// Shows the items of a container, titled `container_title`, on the left, and the owner's on the right.
     ///
+    /// \param storage     The storage that the owner's items are a part of.
     /// \param owner       The items of the party, or of the character who drops items, which the screen changes.
     ///                    They must outlive the screen.
     /// \param container   What the container holds, which the screen changes. It must outlive the screen.
     /// \param owner_title The title of the owner's items, e.g. the character's name.
-    InventoryScreen(const ItemCatalog& catalog, Inventory& owner, Inventory& container, std::string container_title,
-                    std::string owner_title = PartyTabs::kPartyLabel);
+    InventoryScreen(const ItemCatalog& catalog, DimensionalStorage storage, Inventory& owner, Inventory& container,
+                    std::string container_title, std::string owner_title = PartyTabs::kPartyLabel);
 
     std::optional<UiCommand> handle(const UiEvent& event, const PixelSize& picture) override;
     void add_to(OverlayMesh& mesh, const PixelSize& picture) const override;
     void add_icons(std::vector<IconPlacement>& icons, const PixelSize& picture) const override;
     void add_portraits(std::vector<PortraitPlacement>& portraits, const PixelSize& picture) const override;
-    /// The numbers of items of the stacks, and the ItemSplitDialog if it is open, over a dimmed screen.
+    /// The numbers of items of the stacks, the checkboxes of a character's items, and the ItemSplitDialog if it is
+    /// open, over a dimmed screen.
     void add_over_icons(OverlayMesh& mesh, const PixelSize& picture) const override;
     bool hides_game() const override { return false; }
     std::vector<UiSound> take_sounds() override;
@@ -150,6 +171,20 @@ public:
     /// The dialog that asks how many items of a stack to move, if it is open. One whose stack is no longer where it
     /// was, e.g. after a console command took items, counts as closed, and closes at the next event.
     const ItemSplitDialog* split_dialog() const;
+
+    /// Why the last press or key didn't do what it asked for, if a limit of weight refused it, or nothing. The next
+    /// press or key clears it.
+    const std::optional<std::string>& message() const { return message_; }
+
+    /// The weights at the bottom of the panel with tabs, each with its limit, aligned by format_value_rows(): on the
+    /// tab of a character, of the items that it has equipped, of all its items (equipped ones included) and of the
+    /// whole storage, and on the Party tab, of the party's items and of the whole storage. Empty with a container.
+    std::vector<std::string> weight_lines() const;
+
+    /// The checkbox that equips the item at `index` of the character of the selected tab, over a picture of `picture`
+    /// size, or nothing if there is none: with another tab or a container, or if the item can't be equipped or isn't
+    /// shown.
+    std::optional<Rect> equip_checkbox(std::size_t index, const PixelSize& picture) const;
 
     /// The rectangle of the panel over a picture of `picture` size.
     Rect panel(const PixelSize& picture) const;
@@ -182,6 +217,8 @@ private:
 
     /// Handles a key, see the class description.
     std::optional<UiCommand> handle_key(NavKey key);
+    /// Handles a press of the main button on what is in the grids: a checkbox, a stack or an empty cell.
+    void press_cell(ItemSelection pressed, const PointerEvent& pointer, const PixelSize& picture);
     /// Scrolls the grid under the pointer.
     void handle_scroll(const ScrollEvent& scroll, const PixelSize& picture);
     /// Notes which button or tab is under the pointer at `point`, also behind the ItemSplitDialog.
@@ -211,7 +248,12 @@ private:
     void move(ItemSelection from, Inventory& to, int count, bool select_moved);
     /// Passes an event to the open ItemSplitDialog, and moves the items or closes it as it asks.
     std::optional<UiCommand> handle_split(const UiEvent& event, const PixelSize& picture);
-    /// Moves all items of the container to the owner's.
+    /// How many items of `stack` can move to `to`: all, unless that is the owner's inventory and they come from a
+    /// container, so that the storage gets heavier.
+    int count_that_fits_into(const Inventory& to, const ItemStack& stack) const;
+    /// Equips the item at `index` of the character of the selected tab, or takes it off.
+    void toggle_equipped(std::size_t index);
+    /// Moves all items of the container that fit to the owner's.
     void take_all();
     /// The cell under `point`, of any grid, empty or not.
     std::optional<ItemSelection> cell_at(const glm::vec2& point, const PixelSize& picture) const;
@@ -226,13 +268,15 @@ private:
     Inventory& tab_inventory(std::size_t tab) const;
     /// Whether the selected stack can be moved to tab `tab`: there is one, and it isn't there already.
     bool can_move_to_tab(std::size_t tab) const;
-    /// Whether the total weight of `side` is shown: of each side but the container.
-    bool shows_weight(std::size_t side) const { return tabs_ || side == 1; }
     /// Where text of width `width` over or below the grid of `side` starts: at its left edge, or centered over it if
     /// `centered`, but farther left if it would end beyond the right edge of the last grid, and the panel.
     float text_left(std::size_t side, float width, bool centered, const PixelSize& picture) const;
 
+    /// Adds the message(), or what is known of the selected stack, at `top_left`.
+    void add_selection_line(OverlayMesh& mesh, const glm::vec2& top_left, float scale) const;
+
     const ItemCatalog* catalog_;
+    DimensionalStorage storage_;
     std::vector<Side> sides_;
     std::optional<PartyTabs> tabs_;           ///< See tabs().
     Inventory* party_ = nullptr;              ///< The party's items, only with tabs.
@@ -246,8 +290,9 @@ private:
     std::optional<ItemSelection> last_selecting_press_;
     /// The empty cell of the last press of the main button. The second press of a double click there is ignored.
     std::optional<ItemSelection> last_empty_press_;
-    std::optional<PendingSplit> split_;  ///< See split_dialog().
-    std::vector<UiSound> sounds_;        ///< See take_sounds().
+    std::optional<PendingSplit> split_;   ///< See split_dialog().
+    std::optional<std::string> message_;  ///< See message().
+    std::vector<UiSound> sounds_;         ///< See take_sounds().
 };
 
 }  // namespace manifold
