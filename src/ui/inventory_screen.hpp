@@ -185,8 +185,8 @@ public:
     const std::optional<std::string>& message() const { return message_; }
 
     /// The weights at the bottom of the panel with tabs, each with its limit, aligned by format_value_rows(): on the
-    /// tab of a character, of the items that it has equipped, of all its items (equipped ones included) and of the
-    /// whole storage, and on the Party tab, of the party's items and of the whole storage. Empty with a container.
+    /// tab of a character, of the items that it has equipped, of its other items, see stored_weight(), and of
+    /// the whole storage, and on the Party tab, of the party's items and of the whole storage. Empty with a container.
     std::vector<std::string> weight_lines() const;
 
     /// The checkbox that equips the item at `index` of the character of the selected tab, over a picture of `picture`
