@@ -48,16 +48,9 @@ std::size_t PartyTabs::tab_at_position(std::size_t position) const {
 
 std::size_t PartyTabs::selected_position() const { return selected_character().value_or(party_().size()); }
 
-void PartyTabs::select_above() {
-    if (const std::size_t position = selected_position(); position > 0) {
-        select(tab_at_position(position - 1));
-    }
-}
-
-void PartyTabs::select_below() {
-    if (const std::size_t position = selected_position(); position + 1 < count()) {
-        select(tab_at_position(position + 1));
-    }
+std::size_t PartyTabs::neighbour(Cycle cycle) const {
+    const std::size_t step = cycle == Cycle::kForward ? 1 : count() - 1;
+    return tab_at_position((selected_position() + step) % count());
 }
 
 std::optional<std::size_t> PartyTabs::selected_character() const {

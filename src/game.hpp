@@ -398,9 +398,9 @@ public:
     /// \throws std::out_of_range if there is no such character.
     bool select_character(std::size_t index);
 
-    /// Makes the next character who can act the active one, see next_ready_character(), as Tab does. If no other can,
-    /// the active one stays.
-    void select_next_character();
+    /// Makes the next character who can act the active one, see next_ready_character(), as Tab does, or the previous
+    /// one, as Shift+Tab does. If no other can, the active one stays.
+    void select_next_character(Cycle cycle = Cycle::kForward);
 
     /// Lets a character cast a spell, if the character can act, see Character::ready(), the party knows the spell and
     /// has enough mana, see PartyMagic::cast(), or, in god mode, for free, see god_mode(). The caster is then on

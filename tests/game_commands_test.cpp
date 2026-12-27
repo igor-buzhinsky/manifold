@@ -572,6 +572,8 @@ TEST(GameCommandsTest, SelectMakesACharacterActiveAndCastTakesTheCaster) {
     const LogCapture log;
     fixture.run("select");
     EXPECT_EQ(fixture.game.active_character(), 1U);
+    fixture.run("select previous");
+    EXPECT_EQ(fixture.game.active_character(), 0U);
     fixture.run("select 0; cast candlelight 1");
     EXPECT_TRUE(fixture.game.party()[1].on_cooldown());
     EXPECT_EQ(fixture.game.active_character(), 2U);

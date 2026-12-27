@@ -89,6 +89,8 @@ std::optional<std::size_t> ButtonList::handle(const UiEvent& event, const Placem
             case NavKey::kTakeAll:
             case NavKey::kSpellbook:
             case NavKey::kParty:
+            case NavKey::kNextTab:
+            case NavKey::kPreviousTab:
                 break;
         }
         return std::nullopt;

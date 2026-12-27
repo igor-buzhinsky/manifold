@@ -245,6 +245,11 @@ std::optional<UiCommand> SpellbookScreen::handle_key(NavKey key) {
                 select(*selection_ + 1);
             }
             break;
+        case NavKey::kNextTab:
+        case NavKey::kPreviousTab:
+            last_selecting_press_.reset();
+            tabs_.select(tabs_.neighbour(key == NavKey::kNextTab ? Cycle::kForward : Cycle::kBackward));
+            break;
         case NavKey::kLeft:
         case NavKey::kRight:
         case NavKey::kTakeAll:

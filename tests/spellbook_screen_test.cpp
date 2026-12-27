@@ -328,6 +328,21 @@ TEST(SpellbookScreenTest, CharactersWhoAreDeadOrOnCooldownCanBeSelectedButCantCa
     EXPECT_TRUE(book.screen->can_cast());
 }
 
+TEST(SpellbookScreenTest, TabAndShiftTabGoThroughTheCharactersAndWrapAround) {
+    Spellbook book;
+    book.party[1].hp = 0;
+    for (const std::size_t character : {1u, 2u, 0u}) {
+        EXPECT_EQ(book.screen->handle(NavKey::kNextTab, kPicture), std::nullopt);
+        EXPECT_EQ(book.screen->selected_character(), character);
+    }
+    for (const std::size_t character : {2u, 1u, 0u}) {
+        EXPECT_EQ(book.screen->handle(NavKey::kPreviousTab, kPicture), std::nullopt);
+        EXPECT_EQ(book.screen->selected_character(), character);
+    }
+    // The spell stays selected.
+    EXPECT_EQ(book.screen->selection(), 0u);
+}
+
 TEST(SpellbookScreenTest, TabsHaveNoPartyTabAndAreWhereThePartyScreenHasThem) {
     const Spellbook book;
     std::vector<PortraitPlacement> portraits;

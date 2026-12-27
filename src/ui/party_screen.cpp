@@ -230,12 +230,14 @@ std::optional<UiCommand> PartyScreen::handle_key(NavKey key) {
             return UiCommand::kShowInventory;
         case NavKey::kSpellbook:
             return UiCommand::kShowSpellbook;
+        case NavKey::kNextTab:
+            tabs_.select(tabs_.neighbour(Cycle::kForward));
+            break;
+        case NavKey::kPreviousTab:
+            tabs_.select(tabs_.neighbour(Cycle::kBackward));
+            break;
         case NavKey::kUp:
-            tabs_.select_above();
-            break;
         case NavKey::kDown:
-            tabs_.select_below();
-            break;
         case NavKey::kLeft:
         case NavKey::kRight:
         case NavKey::kConfirm:

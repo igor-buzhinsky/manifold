@@ -90,11 +90,19 @@ void heal_party(std::span<Character> party, int hp);
 /// Shortens the Character::cooldown of each character of `party` by `dt` seconds of game time, down to 0.
 void advance_cooldowns(std::span<Character> party, float dt);
 
+/// Which way to go through the characters of the party or the tabs of a screen, beginning again at the other end.
+enum class Cycle : std::uint8_t {
+    kForward,   ///< To the next one, as Tab does.
+    kBackward,  ///< To the previous one, as Shift+Tab does.
+};
+
 /// The first character of `party` after `index` who can act, see Character::ready(), going on with the first character
-/// after the last one, as Tab does.
+/// after the last one, as Tab does, or with Cycle::kBackward, the first before `index`, going on with the last one, as
+/// Shift+Tab does.
 ///
 /// \return Its index, or nothing if no character but maybe `index` itself can act.
-std::optional<std::size_t> next_ready_character(std::span<const Character> party, std::size_t index);
+std::optional<std::size_t> next_ready_character(std::span<const Character> party, std::size_t index,
+                                                Cycle cycle = Cycle::kForward);
 
 /// The character who becomes the active one once character `index` has acted or died: next_ready_character(), or if
 /// there is none, the living character with the least Character::cooldown, which may be `index` itself. Of several, the

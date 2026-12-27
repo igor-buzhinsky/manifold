@@ -585,14 +585,17 @@ std::string describe_character(std::size_t index, const Character& character, bo
 
 /// Adds the select command, which changes the active character.
 void add_select_command(Console& console, Game& game) {
-    const std::string select_usage = "select [N]";
+    const std::string select_usage = "select [N|previous]";
     console.add(
         "select", select_usage,
         "Makes character N, see party, the active one, as a click on its portrait does, if it is alive and not on "
-        "cooldown, or without N the next such character, as Tab does.",
+        "cooldown, or without N the next such character, as Tab does, or the previous one, as "
+        "Shift+Tab does.",
         [&game, select_usage](std::span<const std::string> arguments) {
             if (arguments.empty()) {
                 game.select_next_character();
+            } else if (arguments.size() == 1 && arguments[0] == "previous") {
+                game.select_next_character(Cycle::kBackward);
             } else {
                 expect_count(arguments, 1, select_usage);
                 const std::size_t character = parse_character_argument(arguments[0], game);

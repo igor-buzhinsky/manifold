@@ -781,6 +781,31 @@ TEST(InventoryScreenTest, SelectedStackOfThePartyStaysSelectedOnOtherTabs) {
     EXPECT_FALSE(screen.selection().has_value());
 }
 
+TEST(InventoryScreenTest, TabAndShiftTabSelectTheNextAndThePreviousTab) {
+    Fixture fixture;
+    InventoryScreen screen = fixture.tabbed(false, PartyTabs::character_tab(2));
+    screen.handle(NavKey::kNextTab, kPicture);
+    EXPECT_EQ(screen.tabs()->selection(), PartyTabs::kPartyTab);
+    EXPECT_EQ(screen.side_count(), 1U);
+    screen.handle(NavKey::kNextTab, kPicture);
+    EXPECT_EQ(screen.tabs()->selection(), PartyTabs::character_tab(0));
+    EXPECT_EQ(screen.side_count(), 2U);
+    screen.handle(NavKey::kPreviousTab, kPicture);
+    EXPECT_EQ(screen.tabs()->selection(), PartyTabs::kPartyTab);
+    // Not while the dialog asks how many items to move.
+    fixture.party = make_inventory({{.item = kPebble, .count = 5}});
+    screen.handle(press(Fixture::cell_point(screen, 0, 0, fixture.party)), kPicture);
+    screen.handle(secondary_press(tab_point(screen, PartyTabs::character_tab(1))), kPicture);
+    ASSERT_NE(screen.split_dialog(), nullptr);
+    screen.handle(NavKey::kNextTab, kPicture);
+    EXPECT_NE(screen.split_dialog(), nullptr);
+    EXPECT_EQ(screen.tabs()->selection(), PartyTabs::kPartyTab);
+    // A container has no tabs.
+    InventoryScreen chest(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
+    EXPECT_EQ(chest.handle(NavKey::kNextTab, kPicture), std::nullopt);
+    EXPECT_EQ(chest.side_count(), 2U);
+}
+
 TEST(InventoryScreenTest, SecondaryPressOnATabMovesTheSelectedStackThere) {
     Fixture fixture;
     InventoryScreen screen = fixture.tabbed();

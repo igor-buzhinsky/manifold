@@ -100,22 +100,30 @@ TEST(PartyScreenTest, PartyTabIsSelectedWithoutCharacters) {
     EXPECT_EQ(fixture.screen.details_lines().front(), PartyTabs::kPartyLabel);
 }
 
-TEST(PartyScreenTest, UpAndDownMoveWithoutWrapping) {
-    Fixture fixture;
-    // From the Party tab, which is at the bottom.
-    fixture.screen.handle(NavKey::kDown, kPicture);
-    EXPECT_EQ(fixture.screen.selection(), PartyTabs::kPartyTab);
-    fixture.screen.handle(NavKey::kUp, kPicture);
-    EXPECT_EQ(fixture.screen.selected_character(), 2u);
-    for (int i = 0; i < 5; ++i) {
-        fixture.screen.handle(NavKey::kUp, kPicture);
+TEST(PartyScreenTest, TabAndShiftTabGoThroughTheTabsAndWrapAround) {
+    Fixture fixture(3, PartyTabs::character_tab(0));
+    fixture.characters[1].hp = 0;
+    fixture.characters[2].cooldown = 1.0f;
+    // Also through characters who can't act, with the Party tab last.
+    const std::vector<std::size_t> tabs{PartyTabs::character_tab(1), PartyTabs::character_tab(2), PartyTabs::kPartyTab,
+                                        PartyTabs::character_tab(0)};
+    for (const std::size_t tab : tabs) {
+        EXPECT_EQ(fixture.screen.handle(NavKey::kNextTab, kPicture), std::nullopt);
+        EXPECT_EQ(fixture.screen.selection(), tab);
     }
-    EXPECT_EQ(fixture.screen.selected_character(), 0u);
-    fixture.screen.handle(NavKey::kDown, kPicture);
+    for (const std::size_t tab : {PartyTabs::kPartyTab, PartyTabs::character_tab(2), PartyTabs::character_tab(1),
+                                  PartyTabs::character_tab(0)}) {
+        EXPECT_EQ(fixture.screen.handle(NavKey::kPreviousTab, kPicture), std::nullopt);
+        EXPECT_EQ(fixture.screen.selection(), tab);
+    }
+}
+
+TEST(PartyScreenTest, UpAndDownDoNothing) {
+    Fixture fixture(3, PartyTabs::character_tab(1));
+    fixture.screen.handle(NavKey::kUp, kPicture);
     EXPECT_EQ(fixture.screen.selected_character(), 1u);
     fixture.screen.handle(NavKey::kDown, kPicture);
-    fixture.screen.handle(NavKey::kDown, kPicture);
-    EXPECT_EQ(fixture.screen.selection(), PartyTabs::kPartyTab);
+    EXPECT_EQ(fixture.screen.selected_character(), 1u);
 }
 
 TEST(PartyScreenTest, ClickSelectsTab) {
@@ -154,7 +162,7 @@ TEST(PartyScreenTest, RenameButtonRenamesTheSelectedCharacter) {
     EXPECT_GT(with_dialog.vertices().size(), dialog.vertices().size());
 
     // The screen's own keys do nothing meanwhile.
-    fixture.screen.handle(NavKey::kDown, kPicture);
+    fixture.screen.handle(NavKey::kNextTab, kPicture);
     EXPECT_EQ(fixture.screen.handle(NavKey::kParty, kPicture), std::nullopt);
     EXPECT_EQ(fixture.screen.selected_character(), 1u);
 

@@ -175,9 +175,9 @@ void advance_cooldowns(std::span<Character> party, float dt) {
     }
 }
 
-std::optional<std::size_t> next_ready_character(std::span<const Character> party, std::size_t index) {
+std::optional<std::size_t> next_ready_character(std::span<const Character> party, std::size_t index, Cycle cycle) {
     for (std::size_t step = 1; step < party.size(); ++step) {
-        const std::size_t other = (index + step) % party.size();
+        const std::size_t other = (index + (cycle == Cycle::kForward ? step : party.size() - step)) % party.size();
         if (party[other].ready()) {
             return other;
         }

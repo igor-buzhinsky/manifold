@@ -1601,6 +1601,10 @@ TEST(GameTest, OnlyCharactersWhoCanActAreSelected) {
     Game game(make_config(), 1, LayoutKind::kDebug);
     game.select_next_character();
     EXPECT_EQ(game.active_character(), 1U);
+    game.select_next_character(Cycle::kBackward);
+    EXPECT_EQ(game.active_character(), 0U);
+    game.select_next_character(Cycle::kBackward);
+    EXPECT_EQ(game.active_character(), 2U);
     EXPECT_TRUE(game.select_character(0));
     EXPECT_EQ(game.active_character(), 0U);
     ASSERT_TRUE(game.cast(Spell::kCandlelight, 1));

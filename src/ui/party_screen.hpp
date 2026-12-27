@@ -32,7 +32,7 @@ using RenameCharacter = std::function<void(std::size_t index, const std::string&
 /// attributes. Below it are the buttons Rename character, which is gray for the Party tab, and Exit.
 ///
 /// - A click on a tab selects it.
-/// - Up and Down select the tab above or below, without wrapping around.
+/// - Tab selects the tab below, and Shift+Tab the one above, wrapping around.
 /// - The Rename character button opens a RenameDialog for the character of the selected tab, which gets all events
 ///   until it closes.
 /// - The inventory key (I) asks for the inventory instead, with the same tab selected (UiCommand::kShowInventory),

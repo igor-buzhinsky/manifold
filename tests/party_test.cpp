@@ -333,6 +333,10 @@ TEST(PartyTest, NextReadyCharacterSkipsTheDeadAndThoseOnCooldown) {
     EXPECT_EQ(next_ready_character(party, 0), 3u);
     EXPECT_EQ(next_ready_character(party, 1), 3u);
     EXPECT_EQ(next_ready_character(party, 3), 0u);
+    // Backward.
+    EXPECT_EQ(next_ready_character(party, 0, Cycle::kBackward), 3u);
+    EXPECT_EQ(next_ready_character(party, 3, Cycle::kBackward), 0u);
+    EXPECT_EQ(next_ready_character(party, 2, Cycle::kBackward), 0u);
     // The character itself doesn't count.
     EXPECT_EQ(next_ready_character(characters_with({{1, 0.0f}, {0, 0.0f}}), 0), std::nullopt);
     EXPECT_EQ(next_ready_character(characters_with({{1, 0.0f}}), 0), std::nullopt);

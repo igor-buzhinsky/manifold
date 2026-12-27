@@ -157,6 +157,8 @@ SplitAction ItemSplitDialog::handle_key(NavKey key) {
         case NavKey::kTakeAll:
         case NavKey::kSpellbook:
         case NavKey::kParty:
+        case NavKey::kNextTab:
+        case NavKey::kPreviousTab:
             break;
     }
     return SplitAction::kNone;

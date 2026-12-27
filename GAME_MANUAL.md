@@ -14,7 +14,7 @@
 | E | Activate what the center of the view points at, up to 2 m away: open a closed door, open or close a door by aiming at one of its dark frames, or open a chest or a bag of items on the floor to see what it holds (see Inventory below). Press again for the next activation |
 | Mouse | With mouse look on: turn left / right and look up / down (at most 45° each way, as with the keys), see Mouse look below |
 | Left mouse button | Activate what the clicked point of the view shows, as E does when aiming at it: from the eyes, up to 2 m away. The point can be anywhere in the view, also beyond the 45° that the view can be turned up or down. Each click activates once. A click on a character of the party, on the portrait or the bars below it, makes that character the active one instead, see [Party](#party). Clicks between the characters, on the spells in effect or between them, and on the bar of mana do nothing, nor do clicks while the console is open or while the debug overlay has the keyboard. While `camera` shows the view from elsewhere, clicks only choose characters. With mouse look on, a click activates what the center of the view points at, as E does |
-| Tab | Make the next character of the party who can act the active one, see [Party](#party). Not while a screen or the console is open |
+| Tab / Shift+Tab | Make the next / previous character of the party who can act the active one, see [Party](#party). On the inventory, the spellbook and the party screen: select the next / previous tab |
 | I | Open or close the inventory of the party and its characters, see Inventory below |
 | M | Turn mouse look on or off, see Mouse look below |
 | C | Open or close the party's spellbook, to cast spells, see Spells below |
@@ -50,9 +50,9 @@ read, e.g. one of an older version of the game, isn't offered: its item is greye
 the menu is the one without a save, and a new game replaces them.
 
 The **Quick help** lists the main keys: walking, running, stepping aside, turning and looking, jumping, swimming or
-levitating up and down, activating, choosing the next character, the inventory, the spellbook, the party screen, mouse
-look and the game menu, and asks to look for the portal of each level, which leads to the next. Its **Back** button and
-Escape go back to the menu it was opened from.
+levitating up and down, activating, choosing the next or previous character, the inventory, the spellbook, the party
+screen, mouse look and the game menu, and asks to look for the portal of each level, which leads to the next. Its
+**Back** button and Escape go back to the menu it was opened from.
 
 Menus are used with the keys or the mouse:
 
@@ -150,12 +150,13 @@ instead.
 
 One character is always the active one, who acts for the party. So far, the only action is casting a spell. A white
 frame around the portrait and its bars shows who it is; at the start of a game, it is the first character. Tab makes the
-next character the active one, from left to right and then from the first again, and with mouse look off, so does a
-click on a character. After an action, a character is on cooldown for 2 seconds of game time: the portrait is dimmed,
-here and on the tabs of the screens below, and the character can't act. Tab passes over characters who are dead or on
-cooldown, and clicks don't choose them. An action makes the next character after the one who acted active, as Tab does,
-or if all others are dead or on cooldown, the one whose cooldown ends first. The same happens when the active character
-dies. The active character and the cooldowns stay as they are in the next level, and are saved.
+next character the active one, from left to right and then from the first again, and Shift+Tab the previous one. With
+mouse look off, a click on a character makes that one active. After an action, a character is on cooldown for 2 seconds
+of game time: the portrait is dimmed, here and on the tabs of the screens below, and the character can't act. Tab and
+Shift+Tab pass over characters who are dead or on cooldown, and clicks don't choose them. An action makes the next
+character after the one who acted active, as Tab does, or if all others are dead or on cooldown, the one whose cooldown
+ends first. The same happens when the active character dies. The active character and the cooldowns stay as they are in
+the next level, and are saved.
 
 A character has 100 hit points, those of an ordinary person, and only falls, drowning (see Water below) and monsters
 take them away so far. The spell Mass Heal gives some back to the living characters, see [Spells](#spells). Landing
@@ -215,7 +216,8 @@ effect on the game yet.
 
 On the party screen:
 
-- A click on a tab, or Up and Down, selects it.
+- A click on a tab selects it. Tab selects the next one below, going on at the top after the Party tab, and Shift+Tab
+  the previous one.
 - The Rename character button, left of the Exit button, opens a dialog to type a new name for the character of the
   selected tab. It is gray for the Party tab.
 - I shows the inventory instead, with the same tab selected, see [Inventory](#inventory), and C the spellbook, see
@@ -254,7 +256,8 @@ the mouse wheel when it has more spells than fit. On the right it tells what the
 duration (none for Mass Heal and Burning Hands), and how long it is still in effect, if it is; text that doesn't fit
 scrolls with the mouse wheel. Below are the party's mana, rounded down to whole points, and the Cast and Exit buttons.
 
-- A click on a tab selects the character who casts. This doesn't change the active character by itself.
+- A click on a tab, or Tab and Shift+Tab, selects the character who casts, also one who can't cast now. This doesn't
+  change the active character by itself.
 - A click on a spell, or Up and Down, selects it.
 - A double click on a spell, Enter or Space, or the Cast button casts the selected spell and closes the spellbook. The
   caster is then on cooldown, and the next character after the caster becomes active, see [Party](#party).
@@ -366,6 +369,7 @@ fits without asking.
 | Left mouse button | On a stack: select it, which shows its name, number of items and weight at the bottom. On an empty cell: move the selected stack to that grid; in its own grid it goes to the end, and the stacks after its old place move up |
 | Left mouse button on a checkbox | On the tab of a character: equip the item, or take it off |
 | Left mouse button on a tab | Select the tab |
+| Tab / Shift+Tab | On the tabs: select the next / previous tab |
 | Right mouse button on a tab | Move the selected stack to the items of that tab, the party's or a character's |
 | Arrow keys | Move the selection, from one grid to the other at their edges. Without a selection, select the first stack |
 | Double click | With two grids, i.e. on the tab of a character or with a chest open: move the stack to the other grid. On the Party tab, it only selects the stack |

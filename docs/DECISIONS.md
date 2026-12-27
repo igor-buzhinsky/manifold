@@ -2482,7 +2482,8 @@ Status: **ACCEPTED**. Done for v0.6. Since 2026-12-26, the weight of all items t
 panel of the inventory is larger than that of the party screen, and the grids have 16 columns on the Party tab, and 9
 and 6 on the tab of a character, see "Equipped items marked in the inventory, and one limit of weight for the whole
 party". Since 2026-12-27, the spellbook has tabs too, so the keys keep the character's tab there as well, and the Party
-tab is at the bottom, see "One active character, who casts the spells, and a cooldown after each action".
+tab is at the bottom, and Tab and Shift+Tab select tabs on all three screens, see "One active character, who casts the
+spells, and a cooldown after each action".
 
 Decision: each character has an inventory of their own, without a limit of weight, next to the party's shared one. What
 is picked up from chests and bags still goes to the party. The inventory screen (I) has the same column of tabs as the
@@ -2694,16 +2695,17 @@ Status: **ACCEPTED**. Done for v0.6.
 Decision: one character of the party is always the active one, shown by a white frame around the portrait and bars. An
 action, so far only casting a spell, is that of one character, who is then on cooldown for 2 seconds of game time
 (`party.action_cooldown` in `data/constants.json`), with a dimmed portrait. Tab makes the next character active who is
-neither dead nor on cooldown, and a click on a portrait, while mouse look is off, the one that is clicked. An action
-does the same as Tab, starting from the character who acted, or if no one else can act, chooses the living character
-whose cooldown ends first. So does the death of the active character.
+neither dead nor on cooldown, Shift+Tab the previous one, and a click on a portrait, while mouse look is off, the one
+that is clicked. An action does the same as Tab, starting from the character who acted, or if no one else can act,
+chooses the living character whose cooldown ends first. So does the death of the active character.
 
 The spellbook has the tabs of the characters, without the Party tab. The character of the selected tab casts, also one
 who isn't active. One who is dead or on cooldown can be selected but can't cast, and a message tells why. The party
 still shares its mana and the spells it knows. The Party tab of the party screen and the inventory is below those of the
 characters. I, P and C open with the tab of the active character, and switching between the screens keeps the character;
-selecting a tab doesn't change the active one. Cooldowns also hold in god mode and for the `cast` command. Saves keep
-them and the active character.
+selecting a tab doesn't change the active one. Tab and Shift+Tab select the next and the previous tab there, also of
+characters who can't act. Cooldowns also hold in god mode and for the `cast` command. Saves keep them and the active
+character.
 
 Gains:
 
@@ -2725,9 +2727,7 @@ Rejected alternatives:
 
 Drawbacks:
 
-- The tabs of the spellbook can be selected only with the mouse, since Up and Down select spells. With the keyboard, Tab
-  chooses the caster before C opens the spellbook.
-- With mouse look on, portraits can't be clicked, only Tab changes the active character.
+- With mouse look on, portraits can't be clicked, only Tab and Shift+Tab change the active character.
 - The game is paused while the spellbook is open, so a cooldown doesn't end there.
-- When everyone is on cooldown, the active character can't act at first, and Tab does nothing.
+- When everyone is on cooldown, the active character can't act at first, and Tab does nothing in the game.
 - Saves have format version 14, which refuses older saves.
