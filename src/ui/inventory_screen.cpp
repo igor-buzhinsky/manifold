@@ -99,7 +99,7 @@ void InventoryScreen::show_tab(const PartyTabs& tabs) {
 }
 
 void InventoryScreen::select_tab(std::size_t tab) {
-    if (!tabs_ || std::min(tab, tabs_->count() - 1) == tabs_->selection()) {
+    if (!tabs_ || tabs_->existing_tab(tab) == tabs_->selection()) {
         return;
     }
     // The party's items are the last side of every tab.

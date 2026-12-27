@@ -26,7 +26,7 @@ using RenameCharacter = std::function<void(std::size_t index, const std::string&
 /// A screen over the dimmed game with what is known of the party, see Character and PartyMagic. The game is paused
 /// while it is open.
 ///
-/// On the left is a column of tabs, the Party tab and one for each character, see PartyTabs, which the inventory has
+/// On the left is a column of tabs, one for each character and the Party tab, see PartyTabs, which the inventory has
 /// too, see InventoryScreen. On the right is the text of the selected tab: for the Party tab, the party's mana and a
 /// list of the spells in effect with the seconds that they still last, and for a character, its hit points, stamina and
 /// attributes. Below it are the buttons Rename character, which is gray for the Party tab, and Exit.
@@ -36,7 +36,7 @@ using RenameCharacter = std::function<void(std::size_t index, const std::string&
 /// - The Rename character button opens a RenameDialog for the character of the selected tab, which gets all events
 ///   until it closes.
 /// - The inventory key (I) asks for the inventory instead, with the same tab selected (UiCommand::kShowInventory),
-///   and the spellbook key (C) for the spellbook (UiCommand::kShowSpellbook).
+///   and the spellbook key (C) for the spellbook with the same character's tab (UiCommand::kShowSpellbook).
 /// - Escape, the party key (P) or the Exit button closes the screen (UiCommand::kResume).
 class PartyScreen : public Screen {
 public:
@@ -71,12 +71,12 @@ public:
     /// Whether the RenameDialog is open.
     bool wants_text() const override { return renaming_.has_value(); }
 
-    /// How many tabs there are: the Party tab and one for each character.
+    /// How many tabs there are: one for each character and the Party tab.
     std::size_t tab_count() const { return tabs_.count(); }
-    /// The index of the selected tab, see PartyTabs::selection().
+    /// The number of the selected tab, see PartyTabs::selection().
     std::size_t selection() const { return tabs_.selection(); }
-    /// Selects tab `tab`, see selection(), e.g. when `open party` asks for it while the screen is open. Beyond the last
-    /// tab, the last one. Closes the RenameDialog without renaming.
+    /// Selects tab `tab`, see selection(), e.g. when `open party` asks for it while the screen is open. Closes the
+    /// RenameDialog without renaming.
     void select(std::size_t tab);
     /// The index of the character of the selected tab, or nothing if the Party tab is selected.
     std::optional<std::size_t> selected_character() const { return tabs_.selected_character(); }

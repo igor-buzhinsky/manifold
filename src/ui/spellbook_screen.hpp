@@ -11,6 +11,7 @@
 #include "party/spells.hpp"
 #include "render/viewport.hpp"
 #include "ui/overlay_mesh.hpp"
+#include "ui/party_tabs.hpp"
 #include "ui/rect.hpp"
 #include "ui/screen.hpp"
 #include "ui/ui_event.hpp"
@@ -18,8 +19,8 @@
 
 namespace manifold {
 
-/// Casts a spell for the party, see Game::cast(), and tells whether it was cast.
-using CastSpell = std::function<bool(Spell)>;
+/// Lets character `caster` of the party cast a spell, see Game::cast(), and tells whether it was cast.
+using CastSpell = std::function<bool(Spell spell, std::size_t caster)>;
 
 /// Whether spells cost no mana now, as in god mode, see Game::god_mode().
 using CastsFree = std::function<bool()>;
@@ -27,29 +28,35 @@ using CastsFree = std::function<bool()>;
 /// A screen over the dimmed game with the party's spells, which all its characters share, see PartyMagic. The game is
 /// paused while it is open.
 ///
-/// On the left is a list of the spells, one short row each, which scrolls when it has more spells than fit: the mouse
-/// wheel scrolls it, and the keys scroll to the selected spell. A spell that costs more mana than the party has is
-/// greyed out, but can still be selected; while spells cost no mana, as in god mode, none is greyed out, though their
-/// cost is still shown. On the right are the selected spell's name, its spell_description(), its cost and duration
-/// (none for a spell that takes effect at once, see SpellFields::duration), and how long it is still in effect, if it
-/// is, as lines of text that are as high as the list. If they need more lines, the mouse wheel scrolls them by a line
-/// per step, with a scroll bar on their right, and they scroll back to the top when another spell is selected. Below
-/// them are the party's mana, and the Cast and Exit buttons.
+/// On the left is a column of tabs, one for each character, as on the party screen but without the Party tab, see
+/// PartyTabs: the character of the selected tab, whose name is in the title, casts the spells. A character who is dead
+/// or on cooldown, see Character::ready(), can be selected too, but can't cast, and message() below the list tells why.
 ///
+/// Right of the tabs is a list of the spells, one short row each, which scrolls when it has more spells than fit: the
+/// mouse wheel scrolls it, and the keys scroll to the selected spell. A spell that costs more mana than the party has
+/// is greyed out, but can still be selected; while spells cost no mana, as in god mode, none is greyed out, though
+/// their cost is still shown. On the right are the selected spell's name, its spell_description(), its cost and
+/// duration (none for a spell that takes effect at once, see SpellFields::duration), and how long it is still in
+/// effect, if it is, as lines of text that are as high as the list. If they need more lines, the mouse wheel scrolls
+/// them by a line per step, with a scroll bar on their right, and they scroll back to the top when another spell is
+/// selected. Below them are the party's mana, and the Cast and Exit buttons.
+///
+/// - A click on a tab selects it. This doesn't change the active character of the game, see Game::active_character().
 /// - A click on a spell selects it, unlike a click on a menu item, which chooses it.
-/// - A double click on a spell, Enter, or the Cast button casts the selected spell and closes the screen. The Cast
-///   button can't be pressed, and Enter and double clicks do nothing, while the party has less mana than the spell
-///   costs, unless spells cost no mana. Only a press on the spell that the press before selected counts as the second
-///   of a double click, as in the inventory, see InventoryScreen.
-/// - Up and Down move the selection, without wrapping around.
+/// - A double click on a spell, Enter, or the Cast button lets the character of the selected tab cast the selected
+/// spell
+///   and closes the screen. The Cast button can't be pressed, and Enter and double clicks do nothing, while the
+///   character is dead or on cooldown, or the party has less mana than the spell costs, unless spells cost no mana.
+///   Only a press on the spell that the press before selected counts as the second of a double click, as in the
+///   inventory, see InventoryScreen.
+/// - Up and Down move the selection of the spell, without wrapping around.
 /// - The inventory key (I) asks for the inventory instead (UiCommand::kShowInventory), and the party key (P) for the
-///   party screen (UiCommand::kShowParty).
+///   party screen (UiCommand::kShowParty), both with the same tab selected.
 /// - Escape, the spellbook key (C) or the Exit button closes the screen (UiCommand::kResume).
 class SpellbookScreen : public Screen {
 public:
     /// Sizes at scale 1, in interface pixels, see Placement::scale.
-    static constexpr float kPadding = 10.0f;               ///< Between the edge of the panel and what is in it.
-    static constexpr float kGap = 4.0f;                    ///< Between the rows of the panel: title, list and buttons.
+    static constexpr float kGap = 4.0f;                    ///< Between the title, the list and the message below it.
     static constexpr float kRowHeight = 14.0f;             ///< Of a spell in the list.
     static constexpr float kRowGap = 1.0f;                 ///< Between two spells in the list.
     static constexpr float kListWidth = 110.0f;            ///< Of the list, with its scroll bar.
@@ -61,6 +68,10 @@ public:
     static constexpr float kButtonHeight = 14.0f;
     static constexpr float kButtonWidth = 50.0f;
     static constexpr float kButtonGap = 6.0f;  ///< Between the Cast and Exit buttons.
+    /// Room for the list and the text of the selected spell, and for the row of buttons below: the panel is as high as
+    /// that of the party screen.
+    static constexpr TabbedPanelSize kPanelSize{.content_width = kListWidth + kDetailsGap + kDetailsWidth,
+                                                .footer_height = kButtonHeight};
     /// How many spells the list shows at a time.
     static constexpr std::size_t kVisibleRows = 10;
 
@@ -68,28 +79,42 @@ public:
     static constexpr const char* kCastLabel = "Cast";
     static constexpr const char* kExitLabel = "Exit";
 
-    /// Shows `spells`, the first one selected.
+    /// Shows `spells`, the first one selected, with the tab of a character selected.
     ///
     /// \param config The names, descriptions, costs, durations and effect strengths of the spells. It must outlive the
     /// screen.
     /// \param magic  The party's mana and the spells in effect, which `cast` changes. It must outlive the screen.
+    /// \param party  The characters, at least one, see PartyTabs::PartyTabs().
+    /// \param character The index in the party of the character whose tab is selected first.
     /// \param cast   Casts the selected spell, when the player asks.
     /// \param spells The spells of the list, top to bottom: all spells by default.
     /// \param free   Whether spells cost no mana now, as in god mode, so that they are cast also without enough mana.
     ///               Asked each time, since it may change while the screen is open. Never by default.
-    SpellbookScreen(const MagicConfig& config, const PartyMagic& magic, CastSpell cast,
-                    std::vector<Spell> spells = {kAllSpells.begin(), kAllSpells.end()}, CastsFree free = {});
+    SpellbookScreen(const MagicConfig& config, const PartyMagic& magic, PartyCharacters party, std::size_t character,
+                    CastSpell cast, std::vector<Spell> spells = {kAllSpells.begin(), kAllSpells.end()},
+                    CastsFree free = {});
 
     std::optional<UiCommand> handle(const UiEvent& event, const PixelSize& picture) override;
     void add_to(OverlayMesh& mesh, const PixelSize& picture) const override;
+    void add_portraits(std::vector<PortraitPlacement>& portraits, const PixelSize& picture) const override;
     bool hides_game() const override { return false; }
+
+    /// The index in the party of the character of the selected tab, who casts the spells.
+    std::size_t selected_character() const { return tabs_.selected_character().value_or(0); }
+    /// Selects the tab of character `character`, e.g. when `open spellbook` asks for it while the screen is open.
+    void select_character(std::size_t character) { tabs_.select(PartyTabs::character_tab(character)); }
+    /// The title: kTitle, and the name of the character of the selected tab.
+    std::string title() const;
+    /// Why the character of the selected tab can't cast now, that it is dead or for how long it is still on cooldown,
+    /// or nothing if it can.
+    std::optional<std::string> message() const;
 
     /// The index of the selected spell in the list, if the list isn't empty.
     std::optional<std::size_t> selection() const { return selection_; }
     /// The selected spell, if the list isn't empty.
     std::optional<Spell> selected_spell() const;
-    /// Whether the party has enough mana for the selected spell, or spells cost no mana, so that the Cast button can be
-    /// pressed.
+    /// Whether the Cast button can be pressed: the character of the selected tab can act, see Character::ready(), and
+    /// the party has enough mana for the selected spell, or spells cost no mana.
     bool can_cast() const;
     /// The party's mana and its maximum as the screen shows them, see manifold::mana_text().
     std::string mana_text() const;
@@ -105,7 +130,9 @@ public:
     std::size_t details_first_line() const;
 
     /// The rectangle of the panel over a picture of `picture` size.
-    static Rect panel(const PixelSize& picture);
+    static Rect panel(const PixelSize& picture) { return PartyTabs::panel(kPanelSize, picture); }
+    /// The tab of character `character` over a picture of `picture` size.
+    Rect tab_rect(std::size_t character, const PixelSize& picture) const;
     /// Where the list is over a picture of `picture` size, with its scroll bar.
     static Placement list_placement(const PixelSize& picture);
     /// The row of spell `index` of the list, if it is shown.
@@ -120,9 +147,9 @@ public:
 private:
     /// Handles a key, see the class description.
     std::optional<UiCommand> handle_key(NavKey key);
-    /// Selects spells or presses the buttons with a click.
+    /// Selects tabs or spells or presses the buttons with a click.
     std::optional<UiCommand> handle_pointer(const PointerEvent& pointer, const PixelSize& picture);
-    /// Casts the selected spell if the party has enough mana for it, or spells cost no mana.
+    /// Casts the selected spell if can_cast().
     ///
     /// \return UiCommand::kResume if it was cast, which closes the screen.
     std::optional<UiCommand> cast_selected();
@@ -132,17 +159,16 @@ private:
     void scroll(int rows);
     /// The index of the spell whose row is under `point`, if any.
     std::optional<std::size_t> row_at(const glm::vec2& point, const PixelSize& picture) const;
-    /// The size of the content of the panel, without the padding, in pixels of the picture.
-    static glm::vec2 content_size(float scale);
     /// The height of the list, in pixels of the picture.
     static float list_height(float scale);
     /// Adds the text about the selected spell, and its scroll bar if it needs one, see the class description.
     void add_details(OverlayMesh& mesh, const PixelSize& picture) const;
-    /// Whether the party can cast a spell of `type` now: it has enough mana, or spells cost no mana.
+    /// Whether the party has enough mana for a spell of `type` now, or spells cost no mana.
     bool affords(const SpellType& type) const;
 
     const MagicConfig* config_;
     const PartyMagic* magic_;
+    PartyTabs tabs_;  ///< Without the Party tab.
     CastSpell cast_;
     CastsFree free_;  ///< See the constructor.
     std::vector<Spell> spells_;

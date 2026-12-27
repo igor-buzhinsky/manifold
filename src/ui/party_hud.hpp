@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -28,6 +29,8 @@ inline constexpr float kHudMargin = 4.0f;
 /// between the two, in interface pixels.
 inline constexpr float kHudBarHeight = 2.0f;
 inline constexpr float kHudBarGap = 1.0f;
+/// Width of the frame around the active character, in interface pixels.
+inline constexpr float kHudFrameWidth = 1.0f;
 
 /// Where the parts of a character are drawn, in pixels of the picture.
 struct CharacterPlacement {
@@ -50,16 +53,27 @@ std::vector<CharacterPlacement> layout_party_hud(const PixelSize& picture, std::
 /// \param point   In pixels from the top-left corner of the picture, y down.
 bool party_hud_contains(const PixelSize& picture, std::size_t count, const glm::vec2& point);
 
+/// The index of the character whose portrait or bars are under `point`, or the gaps between them, or nothing, also in
+/// the gaps between two characters. A click there makes it the active one, see Game::select_character(). For the
+/// parameters, see party_hud_contains().
+std::optional<std::size_t> party_hud_character_at(const PixelSize& picture, std::size_t count, const glm::vec2& point);
+
 /// Adds the shapes of the party to `mesh`: a dark rectangle where each portrait goes, which shows when it has no
 /// image, and each bar of hit points, dark with the part of Character::hp_fraction() from its left red, and of stamina,
 /// dark with the part of Character::stamina_fraction() green. The red and green parts are rounded to whole pixels, and
 /// are at least one pixel wide while the character has hit points or stamina.
+///
+/// Around the portrait and the bars of the active character is a white frame, kHudFrameWidth wide, right outside
+/// them, so that it leaves half of the gaps to its neighbours free.
 ///
 /// The images of the portraits are drawn over the dark rectangles separately.
 ///
 /// \param[out] mesh  Where the shapes are appended.
 /// \param placements Where each character goes, see layout_party_hud().
 /// \param party      The characters, as many as `placements`.
-void add_party_hud(OverlayMesh& mesh, std::span<const CharacterPlacement> placements, std::span<const Character> party);
+/// \param active     The index of the active character, see Game::active_character().
+/// \param scale      Pixels of the picture per interface pixel, see ui_scale().
+void add_party_hud(OverlayMesh& mesh, std::span<const CharacterPlacement> placements, std::span<const Character> party,
+                   std::size_t active, float scale);
 
 }  // namespace manifold

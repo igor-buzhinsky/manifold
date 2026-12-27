@@ -13,7 +13,8 @@
 | Page Down | With noclip or Levitate: fly down. Swimming: swim down, see Water below |
 | E | Activate what the center of the view points at, up to 2 m away: open a closed door, open or close a door by aiming at one of its dark frames, or open a chest or a bag of items on the floor to see what it holds (see Inventory below). Press again for the next activation |
 | Mouse | With mouse look on: turn left / right and look up / down (at most 45° each way, as with the keys), see Mouse look below |
-| Left mouse button | Activate what the clicked point of the view shows, as E does when aiming at it: from the eyes, up to 2 m away. The point can be anywhere in the view, also beyond the 45° that the view can be turned up or down. Each click activates once. Clicks on the portraits of the party, or between them, on the spells in effect or between them, and on the bar of mana do nothing, nor do clicks while the console is open, while the debug overlay has the keyboard, and while `camera` shows the view from elsewhere. With mouse look on, a click activates what the center of the view points at, as E does |
+| Left mouse button | Activate what the clicked point of the view shows, as E does when aiming at it: from the eyes, up to 2 m away. The point can be anywhere in the view, also beyond the 45° that the view can be turned up or down. Each click activates once. A click on a character of the party, on the portrait or the bars below it, makes that character the active one instead, see [Party](#party). Clicks between the characters, on the spells in effect or between them, and on the bar of mana do nothing, nor do clicks while the console is open, while the debug overlay has the keyboard, and while `camera` shows the view from elsewhere. With mouse look on, a click activates what the center of the view points at, as E does |
+| Tab | Make the next character of the party who can act the active one, see [Party](#party). Not while a screen or the console is open |
 | I | Open or close the inventory of the party and its characters, see Inventory below |
 | M | Turn mouse look on or off, see Mouse look below |
 | C | Open or close the party's spellbook, to cast spells, see Spells below |
@@ -49,9 +50,9 @@ read, e.g. one of an older version of the game, isn't offered: its item is greye
 the menu is the one without a save, and a new game replaces them.
 
 The **Quick help** lists the main keys: walking, running, stepping aside, turning and looking, jumping, swimming or
-levitating up and down, activating, the inventory, the spellbook, the party screen, mouse look and the game menu, and
-asks to look for the portal of each level, which leads to the next. Its **Back** button and Escape go back to the menu
-it was opened from.
+levitating up and down, activating, choosing the next character, the inventory, the spellbook, the party screen, mouse
+look and the game menu, and asks to look for the portal of each level, which leads to the next. Its **Back** button and
+Escape go back to the menu it was opened from.
 
 Menus are used with the keys or the mouse:
 
@@ -144,8 +145,17 @@ type or value is skipped as a whole, with an error in the log. The settings are 
 The player leads a party of three characters, who move together. Their portraits are in the bottom-left corner of the
 screen, with a thin red bar below each that shows how many of the character's hit points are left, and a green one below
 that for its stamina. Each new game chooses the portraits at random, all different, and each character's gender goes
-with the portrait. Clicking a portrait, or between them, does nothing yet, and doesn't activate what is behind it. If
-the game has fewer portraits than characters, the last characters have an empty dark place instead.
+with the portrait. If the game has fewer portraits than characters, the last characters have an empty dark place
+instead.
+
+One character is always the active one, who acts for the party. So far, the only action is casting a spell. A white
+frame around the portrait and its bars shows who it is; at the start of a game, it is the first character. Tab makes the
+next character the active one, from left to right and then from the first again, and with mouse look off, so does a
+click on a character. After an action, a character is on cooldown for 2 seconds of game time: the portrait is dimmed,
+here and on the tabs of the screens below, and the character can't act. Tab passes over characters who are dead or on
+cooldown, and clicks don't choose them. An action makes the next character after the one who acted active, as Tab does,
+or if all others are dead or on cooldown, the one whose cooldown ends first. The same happens when the active character
+dies. The active character and the cooldowns stay as they are in the next level, and are saved.
 
 A character has 100 hit points, those of an ordinary person, and only falls, drowning (see Water below) and monsters
 take them away so far. The spell Mass Heal gives some back to the living characters, see [Spells](#spells). Landing
@@ -191,12 +201,13 @@ A character without hit points left is dead: a red message says so, its portrait
 and stays there. Nothing brings it back to life yet. Once all characters are dead, the game is over, see the Game over
 menu above.
 
-P opens the party screen over the darkened game, which is paused while it is open. On the left is a column of tabs: the
-Party tab, and below it one for each character, with its portrait, larger than at the bottom of the screen and gray if
-the character is dead. On the right is what the selected tab tells: the party's mana, rounded down to whole points as in
-the spellbook, and a list of the spells in effect with the seconds that they still last, rounded up, or a character's
-name, hit points, stamina and attributes. Each character gets a random name when the party is made. The Party tab is
-selected when the screen opens.
+P opens the party screen over the darkened game, which is paused while it is open. On the left is a column of tabs: one
+for each character, with its portrait, larger than at the bottom of the screen, gray if the character is dead and dimmed
+if it is on cooldown, and below them the Party tab. On the right is what the selected tab tells: the party's mana,
+rounded down to whole points as in the spellbook, and a list of the spells in effect with the seconds that they still
+last, rounded up, or a character's name, hit points, stamina and attributes. Each character gets a random name when the
+party is made. The tab of the active character is selected when the screen opens. Selecting a tab doesn't change the
+active character.
 
 The attributes are Strength (STR), Dexterity (DEX), Endurance (END), Intelligence (INT), Personality (PER) and Willpower
 (WIL). In a new party, each is from 2 to 6, chosen at random, and they add up to 24 for every character. They have no
@@ -208,7 +219,7 @@ On the party screen:
 - The Rename character button, left of the Exit button, opens a dialog to type a new name for the character of the
   selected tab. It is gray for the Party tab.
 - I shows the inventory instead, with the same tab selected, see [Inventory](#inventory), and C the spellbook, see
-  [Spells](#spells).
+  [Spells](#spells), with the same character selected, or the active one if the Party tab was selected.
 - Escape, P or the Exit button closes the party screen.
 
 The dialog starts with the character's name. A name has at most 24 characters, of those on a US keyboard, since the font
@@ -235,16 +246,22 @@ effect starts that time again; the time that was left is not added. Mass Heal an
 once, and are never in effect. Casting a spell plays its sound. If the party has less mana than a spell costs, nothing
 happens, without a sound.
 
-C opens the spellbook over the darkened game, which is paused while it is open. On the left it lists the spells that the
-party knows, greyed out where the party has less mana than they cost; the list scrolls with the mouse wheel when it has
-more spells than fit. On the right it tells what the selected spell does, its cost and duration (none for Mass Heal and
-Burning Hands), and how long it is still in effect, if it is; text that doesn't fit scrolls with the mouse wheel. Below
-are the party's mana, rounded down to whole points, and the Cast and Exit buttons.
+C opens the spellbook over the darkened game, which is paused while it is open. On the left are the tabs of the
+characters, as on the party screen but without the Party tab, with that of the active character selected. The character
+of the selected tab, whose name is at the top, casts the spells; all characters know the same ones. Next to the tabs it
+lists the spells that the party knows, greyed out where the party has less mana than they cost; the list scrolls with
+the mouse wheel when it has more spells than fit. On the right it tells what the selected spell does, its cost and
+duration (none for Mass Heal and Burning Hands), and how long it is still in effect, if it is; text that doesn't fit
+scrolls with the mouse wheel. Below are the party's mana, rounded down to whole points, and the Cast and Exit buttons.
 
+- A click on a tab selects the character who casts. This doesn't change the active character by itself.
 - A click on a spell, or Up and Down, selects it.
 - A double click on a spell, Enter or Space, or the Cast button casts the selected spell and closes the spellbook. The
-  Cast button is greyed out, and nothing is cast, while the party has less mana than the spell costs.
-- I shows the inventory instead, and P the party screen, both with the Party tab selected.
+  caster is then on cooldown, and the next character after the caster becomes active, see [Party](#party).
+- The Cast button is greyed out, and nothing is cast, while the party has less mana than the spell costs, or the
+  character of the selected tab is dead or on cooldown. In the last two cases, a message below the spells says so, with
+  the time left of the cooldown. That time passes only while the game goes on, with the spellbook closed.
+- I shows the inventory instead, and P the party screen, both with the same character's tab selected.
 - Escape, C or the Exit button closes the spellbook without casting.
 
 | Spell | Cost | Effect |
@@ -269,13 +286,13 @@ Mana, the spells in effect and the spells the party knows stay as they are in th
 The party shares one inventory, and each character has one of their own. All of them are parts of one dimensional
 storage, which holds at most 500 kg; what characters have equipped is out of it. Dead characters keep their items, which
 can still be moved. I opens the inventory over the darkened game, which is paused while it is open, as with a menu. On
-the left are the same tabs as on the party screen: the Party tab, selected when it opens, shows a grid of the party's
-items, and the tab of a character shows the character's items, with the party's in a narrower grid on the right. At the
-bottom are weights with their limits: on a character's tab, those of the items that the character has equipped, of the
-character's other items, and of the whole storage, and on the Party tab, those of the party's items and of the whole
-storage. Weights are in kilograms, shown without the unit. Items of the same kind are stacked: they share a cell, which
-shows their number in orange at its bottom right if there are more than one (above 9999 shortened, e.g. 12k for 12345;
-the line at the bottom has the exact number).
+the left are the same tabs as on the party screen, with that of the active character selected when it opens: the tab of
+a character shows the character's items, with the party's in a narrower grid on the right, and the Party tab shows the
+party's items in one wide grid. At the bottom are weights with their limits: on a character's tab, those of the items
+that the character has equipped, of the character's other items, and of the whole storage, and on the Party tab, those
+of the party's items and of the whole storage. Weights are in kilograms, shown without the unit. Items of the same kind
+are stacked: they share a cell, which shows their number in orange at its bottom right if there are more than one (above
+9999 shortened, e.g. 12k for 12345; the line at the bottom has the exact number).
 
 These are the items so far:
 
@@ -446,15 +463,15 @@ temporary file next to it first, which then replaces it, so a game that stops wh
 
 Both saves hold the seed of the level, how many levels came before it, the game time at its start, the party as it was
 then (each character's name, portrait, as its key and index in the asset mapping, see
-[DEBUGGING.md](DEBUGGING.md#assets), gender, hit points, stamina and attributes, the party's mana and the spells in
-effect with the time left of each, and the keys of the items that it and each of its characters carried with the number
-of each stack and whether a character had it equipped, see [DEBUGGING.md](DEBUGGING.md#items)), and the layout if it was
-given with `--layout`. `save.json` also holds the progress in the level: the game time, the party, its mana, spells and
-items, and those of its characters, when it was saved, where the player was, where they looked and how they moved, how
-far each door was open and where it moved, what each chest held, the bags of items on the floor and the party's breath.
-Noclip isn't saved. Levels are generated again from their seed, so a save of an older version of the game may give
-another level, or be refused if the save format changed; a `save.json` whose level has other numbers of doors or chests
-than the level generated again can't be loaded.
+[DEBUGGING.md](DEBUGGING.md#assets), gender, hit points, stamina, cooldown and attributes, which one was active, the
+party's mana and the spells in effect with the time left of each, and the keys of the items that it and each of its
+characters carried with the number of each stack and whether a character had it equipped, see
+[DEBUGGING.md](DEBUGGING.md#items)), and the layout if it was given with `--layout`. `save.json` also holds the progress
+in the level: the game time, the party, its mana, spells and items, and those of its characters, when it was saved,
+where the player was, where they looked and how they moved, how far each door was open and where it moved, what each
+chest held, the bags of items on the floor and the party's breath. Noclip isn't saved. Levels are generated again from
+their seed, so a save of an older version of the game may give another level, or be refused if the save format changed;
+a `save.json` whose level has other numbers of doors or chests than the level generated again can't be loaded.
 
 A run with `--exec` or `--screenshot` (see the Console section of [DEBUGGING.md](DEBUGGING.md#console)) never saves,
 not even the levels reached after its commands or when it quits, so that test runs don't replace the player's saves.

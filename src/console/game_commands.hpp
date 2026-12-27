@@ -132,12 +132,13 @@ struct ConsoleState {
     /// The inventory to show over the open screens, as the `open` command asks, or nothing. The main loop does it at
     /// the start of the next frame and resets this.
     std::optional<InventoryRequest> inventory;
-    /// Whether to show the party's spellbook over the open screens, as the spellbook key (C) and `open spellbook` ask.
-    /// The main loop does it at the start of the next frame and resets this.
-    bool spellbook = false;
-    /// The party screen to show over the open screens, as the party key (P) and `open party` ask, with the index of the
-    /// tab to select, see PartyScreen::selection(), or nothing. The main loop does it at the start of the next frame
-    /// and resets this.
+    /// The party's spellbook to show over the open screens, as the spellbook key (C) and `open spellbook` ask, with the
+    /// index in the party of the character whose tab to select, or nothing. The main loop does it at the start of the
+    /// next frame and resets this.
+    std::optional<std::size_t> spellbook;
+    /// The party screen to show over the open screens, as the party key (P) and `open party` ask, with the number of
+    /// the tab to select, see PartyScreen::selection(), or nothing. The main loop does it at the start of the next
+    /// frame and resets this.
     std::optional<std::size_t> party_screen;
 };
 

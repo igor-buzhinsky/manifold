@@ -628,8 +628,7 @@ the first attack spell; ambient occlusion; and mouse look on by default. Done:
 ## v0.6 — Character actions and equipped items
 
 TODO:
-- Each character has their own spellbook and casts spells individually (not as a whole party), with casting taking time
-  and changing the active character.
+- Each character has their own spellbook. (They already cast spells individually, but all know the same ones.)
 - Effects of equipped items, which only have a limit of weight so far.
 - Characters can strike with swords.
 - It is possible to configure a quick action (weapon or spell) for each character.
@@ -640,13 +639,22 @@ TODO:
 
 Done:
 
-- **Party screen**: P opens a screen over the paused game (`PartyScreen`), with a column of tabs on the left: the Party
-  tab, selected when it opens, and one for each character, with its portrait, larger than in the HUD and gray if the
-  character is dead. On the right, the Party tab shows the party's mana and a list of the spells in effect with the
-  seconds that they still last, and a character's tab their name, hit points, stamina and attributes. It leaves room for
-  the stats of the TODO above. The tabs of a party of more than three characters get smaller, so that all fit. A screen
-  shows portraits with `Screen::add_portraits()`, which the main loop draws with the images of the HUD's portraits.
-  `open party [N|party]` opens it from the console, with the Party tab or the tab of character N selected.
+- **The active character and cooldowns** (see [DECISIONS.md](DECISIONS.md)): one character is always the active one
+  (`Game::active_character()`), with a white frame around the portrait and bars. Tab makes the next one active, and
+  with mouse look off, a click on a portrait that one. Casting a spell, the only action so far, puts the caster on cooldown for
+  `party.action_cooldown` (2 s, `data/constants.json`), with a dimmed portrait, and makes the next character active who
+  is neither dead nor on cooldown, or else the one whose cooldown ends first. The spellbook has the tabs of the
+  characters, without the Party tab, and the selected one casts; a message tells why one can't. The Party tab is now
+  below those of the characters, I, P and C open with the tab of the active character, and switching between the screens
+  keeps the character. The `select` command chooses the active character, and `cast` and `open spellbook` take the
+  number of one. Saves keep the active character and the cooldowns (format version 14), which refuses older saves.
+- **Party screen**: P opens a screen over the paused game (`PartyScreen`), with a column of tabs on the left: one for
+  each character, with its portrait, larger than in the HUD and gray if the character is dead, and the Party tab. On the
+  right, the Party tab shows the party's mana and a list of the spells in effect with the seconds that they still last,
+  and a character's tab their name, hit points, stamina and attributes. It leaves room for the stats of the TODO above.
+  The tabs of a party of more than three characters get smaller, so that all fit. A screen shows portraits with
+  `Screen::add_portraits()`, which the main loop draws with the images of the HUD's portraits. `open party [N|party]`
+  opens it from the console, with the Party tab or the tab of character N selected.
 - **Names of characters** (see [DECISIONS.md](DECISIONS.md)): each character of a new party gets a random name
   (`name_characters()`), a given name of their gender or of either gender and a surname, some of them epithets such as
   "the Forgotten", from the lists of `party.names` in `data/constants.json` (50 given names for each gender, 10 for
@@ -670,7 +678,7 @@ Done:
   (`Game::character_inventories()`), next to the party's, which gets what is picked up. The inventory (I) has the tabs
   of the party screen (`PartyTabs`), and the tab of a character shows their items next to the party's. A right click on
   a tab moves the selected stack there. The Drop items button drops the items of the selected tab. I, P and C switch
-  between these two screens and the spellbook, and I and P keep the tab. `inventory`, `give`, `open inventory` and `open
+  between these two screens and the spellbook and keep the tab. `inventory`, `give`, `open inventory` and `open
   drop` take the number of a character. Saves keep the items (format version 9), which refuses older saves.
 - **Clothes, armor and weapons as items**, which can be equipped since the entry below: clothes, leather armor, steel
   chain and steel plate, 19 pieces in all, and a steel dagger, shortsword, longsword and greatsword, with icons from two

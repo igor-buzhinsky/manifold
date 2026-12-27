@@ -168,6 +168,11 @@ Character parse_character(const nlohmann::json& object) {
     }
     // Saves made before the dead had none may hold some.
     character.stamina = character.dead() ? 0.0f : stamina.get<float>();
+    const nlohmann::json& cooldown = field(object, "cooldown");
+    if (!is_number_in(cooldown, 0.0, std::numeric_limits<float>::max())) {
+        throw_invalid("cooldown", cooldown, "a number of 0 or more");
+    }
+    character.cooldown = cooldown.get<float>();
     character.attributes = parse_attributes(field(object, "attributes"));
     return character;
 }
@@ -253,6 +258,18 @@ std::vector<Character> parse_party(const nlohmann::json& object) {
         characters.push_back(parse_character(character));
     }
     return characters;
+}
+
+/// Reads the index of the active character of a party of `size` characters from the field `active_character` of
+/// `object`, a save or its progress.
+///
+/// \throws std::runtime_error if it isn't an index of one of them.
+std::size_t parse_active_character(const nlohmann::json& object, std::size_t size) {
+    const nlohmann::json& active = field(object, "active_character");
+    if (!is_int_in(active, 0, static_cast<std::int64_t>(size) - 1)) {
+        throw_invalid("active_character", active, "the index of a character of the party");
+    }
+    return active.get<std::size_t>();
 }
 
 /// Reads an array of stacks of items, such as the party's items or those of a chest, see SavedItemStack.
@@ -470,6 +487,7 @@ LevelProgress parse_progress(const nlohmann::json& object, double level_time) {
     }
     progress.time = time.get<double>();
     progress.party = parse_party(object);
+    progress.active_character = parse_active_character(object, progress.party.size());
     progress.magic = parse_magic(object);
     progress.inventory = parse_item_stacks(field(object, "inventory"), "inventory");
     progress.character_inventories = parse_character_inventories(object, progress.party.size());
@@ -515,8 +533,8 @@ LevelProgress parse_progress(const nlohmann::json& object, double level_time) {
 }
 
 /// Writes a party, its magic and its items into `json`, as save_to_json() does, for a save or its progress.
-void add_party(nlohmann::ordered_json& json, const std::vector<Character>& characters, const PartyMagic& magic,
-               const std::vector<SavedItemStack>& inventory,
+void add_party(nlohmann::ordered_json& json, const std::vector<Character>& characters, std::size_t active_character,
+               const PartyMagic& magic, const std::vector<SavedItemStack>& inventory,
                const std::vector<std::vector<SavedItemStack>>& character_inventories) {
     nlohmann::ordered_json party = nlohmann::ordered_json::array();
     for (const Character& character : characters) {
@@ -537,10 +555,12 @@ void add_party(nlohmann::ordered_json& json, const std::vector<Character>& chara
             {"max_hp", character.max_hp},
             {"stamina", character.stamina},
             {"max_stamina", character.max_stamina},
+            {"cooldown", character.cooldown},
             {"attributes", std::move(attributes)},
         });
     }
     json["party"] = std::move(party);
+    json["active_character"] = active_character;
     json["mana"] = magic.mana;
     json["max_mana"] = magic.max_mana;
     nlohmann::ordered_json known = nlohmann::ordered_json::array();
@@ -564,7 +584,8 @@ void add_party(nlohmann::ordered_json& json, const std::vector<Character>& chara
 /// The progress of a save as JSON, see save_to_json().
 nlohmann::ordered_json progress_to_json(const LevelProgress& progress) {
     nlohmann::ordered_json json = {{"time", progress.time}};
-    add_party(json, progress.party, progress.magic, progress.inventory, progress.character_inventories);
+    add_party(json, progress.party, progress.active_character, progress.magic, progress.inventory,
+              progress.character_inventories);
     const SavedPlayer& player = progress.player;
     json["player"] = {
         {"position", {player.position.x, player.position.y, player.position.z}},
@@ -628,7 +649,7 @@ std::string save_to_json(const SavedGame& save) {
         {"level_number", save.level_number},
         {"time", save.time},
     };
-    add_party(json, save.party, save.magic, save.inventory, save.character_inventories);
+    add_party(json, save.party, save.active_character, save.magic, save.inventory, save.character_inventories);
     if (save.layout) {
         json["layout"] = std::string(layout_name(*save.layout));
     }
@@ -676,6 +697,7 @@ SavedGame parse_saved_game(std::string_view json) {
     save.time = time.get<double>();
 
     save.party = parse_party(object);
+    save.active_character = parse_active_character(object, save.party.size());
     save.magic = parse_magic(object);
 
     save.inventory = parse_item_stacks(field(object, "inventory"), "inventory");

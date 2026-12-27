@@ -26,13 +26,14 @@ enum class UiCommand : std::uint8_t {
     /// InventoryScreen::tabs(), next to those of the pile on the floor that they would be dropped into, see
     /// Game::drop_pile().
     kDropItems,
-    /// Show the party screen instead of the screen on top, with the same tab if that is the inventory, see PartyTabs,
-    /// and otherwise with the Party tab.
+    /// Show the party screen instead of the screen on top, the inventory or the spellbook, with the same tab, see
+    /// PartyTabs.
     kShowParty,
-    /// Show the inventory instead of the screen on top, with the same tab if that is the party screen, and otherwise
-    /// with the Party tab.
+    /// Show the inventory instead of the screen on top, the party screen or the spellbook, with the same tab.
     kShowInventory,
-    kShowSpellbook,  ///< Show the spellbook instead of the screen on top.
+    /// Show the spellbook instead of the screen on top, the inventory or the party screen, with the tab of the same
+    /// character, or of the active one if that has the Party tab selected, see Game::active_character().
+    kShowSpellbook,
 };
 
 /// A sound that a screen asks the game to play, e.g. when items move, see Screen::take_sounds().
@@ -56,6 +57,7 @@ struct PortraitPlacement {
     std::size_t character = 0;  ///< Which character's portrait: its index in the party.
     Rect area;                  ///< Where it is drawn, stretched to fit.
     bool gray = false;          ///< Whether it is drawn in shades of gray, as for a dead character.
+    bool dimmed = false;        ///< Whether it is drawn dimmed, as for a character on cooldown.
 
     bool operator==(const PortraitPlacement&) const = default;
 };

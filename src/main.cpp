@@ -92,6 +92,7 @@
 #include "ui/spellbook_screen.hpp"
 #include "ui/text_field.hpp"
 #include "ui/ui_event.hpp"
+#include "ui/ui_style.hpp"
 #include "util/asset_files.hpp"
 #include "util/asset_index.hpp"
 #include "util/asset_mapping.hpp"
@@ -488,18 +489,20 @@ public:
     }
 
     /// Draws the portraits of `party`, which follow() was called for, and their bars into `viewport`. The portraits of
-    /// dead characters are gray.
-    void draw(std::span<const manifold::Character> party, const manifold::OverlayRenderer& overlay_renderer,
-              const manifold::Viewport& viewport) const {
+    /// dead characters are gray, and those of characters on cooldown dimmed. A frame is around the active character,
+    /// whose index is `active`.
+    void draw(std::span<const manifold::Character> party, std::size_t active,
+              const manifold::OverlayRenderer& overlay_renderer, const manifold::Viewport& viewport) const {
         const std::vector<manifold::CharacterPlacement> placements =
             manifold::layout_party_hud({.width = viewport.width, .height = viewport.height}, party.size());
         manifold::OverlayMesh mesh;
-        manifold::add_party_hud(mesh, placements, party);
+        manifold::add_party_hud(mesh, placements, party, active,
+                                manifold::ui_scale({.width = viewport.width, .height = viewport.height}));
         overlay_renderer.draw(mesh, viewport);
         for (std::size_t i = 0; i < placements.size() && i < images_.size(); ++i) {
             const std::optional<manifold::ImageTexture>& image = images_[i];
             if (image.has_value()) {
-                image_renderer_.draw(*image, placements[i].portrait, viewport, party[i].dead());
+                image_renderer_.draw(*image, placements[i].portrait, viewport, party[i].dead(), party[i].on_cooldown());
             }
         }
     }
@@ -512,7 +515,7 @@ public:
                 continue;
             }
             if (const std::optional<manifold::ImageTexture>& image = images_[placement.character]) {
-                image_renderer_.draw(*image, placement.area, viewport, placement.gray);
+                image_renderer_.draw(*image, placement.area, viewport, placement.gray, placement.dimmed);
             }
         }
     }
@@ -1003,6 +1006,8 @@ constexpr SDL_Keycode kLoadKey = SDLK_F9;
 constexpr SDL_Scancode kSpellbookKey = SDL_SCANCODE_C;
 /// The key that opens and closes the party screen, at the place of P on US keyboards.
 constexpr SDL_Scancode kPartyKey = SDL_SCANCODE_P;
+/// The key that makes the next character of the party the active one, see manifold::Game::select_next_character().
+constexpr SDL_Scancode kNextCharacterKey = SDL_SCANCODE_TAB;
 /// The key that turns mouse look on and off, at the place of M on US keyboards.
 constexpr SDL_Scancode kMouseLookKey = SDL_SCANCODE_M;
 
@@ -1199,10 +1204,10 @@ void handle_screen_key(const SDL_KeyboardEvent& key, Ui& ui) {
 /// for the game menu; the keys of the console window while it is open; those of the screen on top while one is open,
 /// or the text typed into it; and otherwise the load key, which asks `state` to load the game, the inventory key, which
 /// asks `state` to show the inventory, the spellbook key, which asks `state` to show the party's spellbook, the
-/// party key, which asks `state` to show the party screen, and the mouse look key, which turns `ui.mouse_look` on or
-/// off.
+/// party key, which asks `state` to show the party screen, each with the tab of the active character of `game`, the key
+/// that makes the next character the active one, and the mouse look key, which turns `ui.mouse_look` on or off.
 void handle_key_down(const SDL_KeyboardEvent& key, manifold::ConsoleWindow& console_window,
-                     manifold::CommandQueue& commands, manifold::ConsoleState& state, Ui& ui) {
+                     manifold::CommandQueue& commands, manifold::ConsoleState& state, Ui& ui, manifold::Game& game) {
     if (key.scancode == kConsoleKey) {
         if (!key.repeat) {
             set_console_open(console_window, !console_window.is_open());
@@ -1228,14 +1233,20 @@ void handle_key_down(const SDL_KeyboardEvent& key, manifold::ConsoleWindow& cons
         state.load = manifold::SaveKind::kProgress;
         state.load_stops_on_error = false;
     } else if (key.scancode == kInventoryKey) {
-        state.inventory = manifold::InventoryRequest{};
+        state.inventory =
+            manifold::InventoryRequest{.tab = manifold::PartyTabs::character_tab(game.active_character())};
+    } else if (key.scancode == kNextCharacterKey) {
+        // Not Alt+Tab and the like, which switch windows.
+        if ((key.mod & (SDL_KMOD_ALT | SDL_KMOD_CTRL | SDL_KMOD_GUI)) == 0) {
+            game.select_next_character();
+        }
     } else if (key.scancode == kMouseLookKey) {
         ui.mouse_look = !ui.mouse_look;
         manifold::log_info("Mouse look {}", ui.mouse_look ? "on" : "off");
     } else if (key.scancode == kSpellbookKey) {
-        state.spellbook = true;
+        state.spellbook = game.active_character();
     } else if (key.scancode == kPartyKey) {
-        state.party_screen = manifold::PartyTabs::kPartyTab;
+        state.party_screen = manifold::PartyTabs::character_tab(game.active_character());
     }
 }
 
@@ -1278,13 +1289,14 @@ std::optional<manifold::PointerEvent> pointer_event(const SDL_Event& event) {
 
 /// Passes a mouse event to the screen on top as a pointer event, in pixels of the picture, if it is a motion or the
 /// left or right button and a screen is open, or as a scroll event if it is a turn of the wheel. Without a screen, a
-/// press of the left button over the picture is kept in `ui.game_click`, to activate what is there, unless it is on the
-/// portraits of the party, the spells in effect or the bar of mana, see manifold::party_hud_contains() and
-/// manifold::spell_hud_contains(). While mouse look is active, motion is added to `ui.mouse_motion` instead, and a
-/// press is kept in `ui.center_click`.
+/// press of the left button over a character of the party makes it the active one if it can act, see
+/// manifold::party_hud_character_at(), and elsewhere over the picture, it is kept in `ui.game_click`, to activate what
+/// is there, unless it is between the characters, or on the spells in effect or the bar of mana, see
+/// manifold::party_hud_contains() and manifold::spell_hud_contains(). While mouse look is active, motion is added to
+/// `ui.mouse_motion` instead, and a press is kept in `ui.center_click`.
 ///
 /// \param game The game, whose party and magic are shown over it.
-void handle_mouse_event(const SDL_Event& event, const manifold::Window& window, Ui& ui, const manifold::Game& game) {
+void handle_mouse_event(const SDL_Event& event, const manifold::Window& window, Ui& ui, manifold::Game& game) {
     if (ui.screens.empty() && ui.mouse_look_active) {
         if (event.type == SDL_EVENT_MOUSE_MOTION) {
             ui.mouse_motion += glm::vec2(event.motion.xrel, event.motion.yrel);
@@ -1297,9 +1309,12 @@ void handle_mouse_event(const SDL_Event& event, const manifold::Window& window, 
         if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT) {
             const glm::vec2 point = picture_point({event.button.x, event.button.y}, window, ui);
             const glm::vec2 size{static_cast<float>(ui.picture.width), static_cast<float>(ui.picture.height)};
-            if (point.x >= 0.0f && point.y >= 0.0f && point.x < size.x && point.y < size.y &&
-                !manifold::party_hud_contains(ui.picture, game.party().size(), point) &&
-                !manifold::spell_hud_contains(ui.picture, game.magic(), game.magic_config(), point)) {
+            if (const std::optional<std::size_t> character =
+                    manifold::party_hud_character_at(ui.picture, game.party().size(), point)) {
+                game.select_character(*character);
+            } else if (point.x >= 0.0f && point.y >= 0.0f && point.x < size.x && point.y < size.y &&
+                       !manifold::party_hud_contains(ui.picture, game.party().size(), point) &&
+                       !manifold::spell_hud_contains(ui.picture, game.magic(), game.magic_config(), point)) {
                 ui.game_click = point / size;
             }
         }
@@ -1442,11 +1457,12 @@ std::optional<std::string> describe_window_event(const SDL_Event& event) {
 ///                           Escape asks for the game menu.
 /// \param ui                 The screens, which get keys and the mouse while one is open and the console isn't.
 /// \param console_key_held   Whether the console key is held down. Kept between calls.
-/// \param game               The game, whose portraits, spells and mana clicks don't reach the game through.
+/// \param game               The game, whose active character Tab and clicks on portraits change, and whose spells and
+///                           mana clicks don't go through.
 /// \return False when the game should quit.
 bool handle_events(manifold::Window& window, manifold::ConsoleWindow& console_window, manifold::CommandQueue& commands,
                    manifold::DebugOverlay& overlay, manifold::ConsoleState& state, Ui& ui, bool& console_key_held,
-                   const manifold::Game& game) {
+                   manifold::Game& game) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         update_mouse_look(ui, console_window, state, window);
@@ -1474,7 +1490,7 @@ bool handle_events(manifold::Window& window, manifold::ConsoleWindow& console_wi
             continue;
         }
         if (event.type == SDL_EVENT_KEY_DOWN) {
-            handle_key_down(event.key, console_window, commands, state, ui);
+            handle_key_down(event.key, console_window, commands, state, ui, game);
         } else if (!console_window.is_open()) {
             handle_mouse_event(event, window, ui, game);
         }
@@ -1598,7 +1614,7 @@ void draw_game(manifold::Renderer& renderer, const manifold::OverlayRenderer& ov
         manifold::add_damage_flash(flash, {.width = viewport.width, .height = viewport.height}, opacity);
         overlay_renderer.draw(flash, viewport);
     }
-    portraits.draw(game.party(), overlay_renderer, viewport);
+    portraits.draw(game.party(), game.active_character(), overlay_renderer, viewport);
     manifold::OverlayMesh magic;
     manifold::add_spell_hud(magic, {.width = viewport.width, .height = viewport.height}, game.magic(),
                             game.magic_config());
@@ -1976,11 +1992,14 @@ void follow_objects(manifold::Game& game, Ui& ui, ObjectSounds& sounds, manifold
     }
 }
 
-/// The tab that is selected on the screen on top if it is the inventory or the party screen, see manifold::PartyTabs,
-/// or else the Party tab.
+/// The tab that is selected on the screen on top if it is the inventory, the party screen or the spellbook, see
+/// manifold::PartyTabs, or else the Party tab.
 std::size_t selected_tab(const manifold::ScreenStack& screens) {
     if (const auto* party = dynamic_cast<const manifold::PartyScreen*>(screens.top())) {
         return party->selection();
+    }
+    if (const auto* spellbook = dynamic_cast<const manifold::SpellbookScreen*>(screens.top())) {
+        return manifold::PartyTabs::character_tab(spellbook->selected_character());
     }
     const auto* inventory = dynamic_cast<const manifold::InventoryScreen*>(screens.top());
     return inventory != nullptr && inventory->tabs() != nullptr ? inventory->tabs()->selection()
@@ -2032,10 +2051,13 @@ void apply_ui_command(manifold::UiCommand command, manifold::ScreenStack& screen
             state.inventory = manifold::InventoryRequest{.tab = selected_tab(screens)};
             screens.pop();
             break;
-        case manifold::UiCommand::kShowSpellbook:
-            state.spellbook = true;
+        case manifold::UiCommand::kShowSpellbook: {
+            // The spellbook has no Party tab.
+            const std::size_t tab = selected_tab(screens);
+            state.spellbook = tab == manifold::PartyTabs::kPartyTab ? game.active_character() : tab - 1;
             screens.pop();
             break;
+        }
     }
 }
 
@@ -2075,15 +2097,19 @@ void apply_requests(Ui& ui, manifold::ConsoleState& state, LevelSession& level, 
     if (const std::optional<manifold::InventoryRequest> inventory = std::exchange(state.inventory, std::nullopt)) {
         open_inventory(*inventory, ui, game);
     }
-    // So does the spellbook, unless it is already on top. Casting closes it, and the spell takes effect while the game
-    // is paused.
-    if (std::exchange(state.spellbook, false) &&
-        dynamic_cast<const manifold::SpellbookScreen*>(ui.screens.top()) == nullptr) {
-        ui.screens.push(std::make_unique<manifold::SpellbookScreen>(
-            game.magic_config(), game.magic(), [&game](manifold::Spell spell) { return game.cast(spell); },
-            game.magic().known, [&game] { return game.god_mode(); }));
+    // So does the spellbook. If it is already on top, it selects the character that was asked for. Casting closes it,
+    // and the spell takes effect while the game is paused.
+    if (const std::optional<std::size_t> character = std::exchange(state.spellbook, std::nullopt)) {
+        if (auto* open = dynamic_cast<manifold::SpellbookScreen*>(ui.screens.top())) {
+            open->select_character(*character);
+        } else {
+            ui.screens.push(std::make_unique<manifold::SpellbookScreen>(
+                game.magic_config(), game.magic(), [&game] { return game.party(); }, *character,
+                [&game](manifold::Spell spell, std::size_t caster) { return game.cast(spell, caster); },
+                game.magic().known, [&game] { return game.god_mode(); }));
+        }
     }
-    // And so does the party screen. If it is already on top, it selects the tab that was asked for.
+    // And so does the party screen, in the same way.
     if (const std::optional<std::size_t> tab = std::exchange(state.party_screen, std::nullopt)) {
         if (auto* open = dynamic_cast<manifold::PartyScreen*>(ui.screens.top())) {
             open->select(*tab);

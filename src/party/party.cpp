@@ -169,6 +169,37 @@ void heal_party(std::span<Character> party, int hp) {
     }
 }
 
+void advance_cooldowns(std::span<Character> party, float dt) {
+    for (Character& character : party) {
+        character.cooldown = std::max(character.cooldown - dt, 0.0f);
+    }
+}
+
+std::optional<std::size_t> next_ready_character(std::span<const Character> party, std::size_t index) {
+    for (std::size_t step = 1; step < party.size(); ++step) {
+        const std::size_t other = (index + step) % party.size();
+        if (party[other].ready()) {
+            return other;
+        }
+    }
+    return std::nullopt;
+}
+
+std::size_t next_active_character(std::span<const Character> party, std::size_t index) {
+    if (const std::optional<std::size_t> ready = next_ready_character(party, index)) {
+        return *ready;
+    }
+    std::optional<std::size_t> best;
+    // `index` itself comes last.
+    for (std::size_t step = 1; step <= party.size(); ++step) {
+        const std::size_t other = (index + step) % party.size();
+        if (!party[other].dead() && (!best || party[other].cooldown < party[*best].cooldown)) {
+            best = other;
+        }
+    }
+    return best.value_or(index);
+}
+
 bool is_portrait_key(AssetKey key) {
     return key == AssetKey::kMalePortraits || key == AssetKey::kFemalePortraits || key == AssetKey::kAnyPortraits;
 }

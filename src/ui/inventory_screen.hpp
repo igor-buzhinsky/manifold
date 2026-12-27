@@ -83,7 +83,7 @@ struct DimensionalStorage {
 ///   (UiCommand::kDropItems), next to those of the selected tab, the party's or the character's. It is grayed out
 ///   without items there, or while the party can't drop them, see Game::drop_point().
 /// - P, only with tabs, asks for the party screen with the same tab selected (UiCommand::kShowParty), and C for
-///   the spellbook (UiCommand::kShowSpellbook).
+///   the spellbook with the same character's tab (UiCommand::kShowSpellbook).
 /// - Escape or I closes the screen (UiCommand::kResume).
 ///
 /// Each move of items to another inventory, by any of these, asks for UiSound::kItemMove, see take_sounds(), and so

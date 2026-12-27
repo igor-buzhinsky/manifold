@@ -575,6 +575,7 @@ void parse_constants(std::string_view json, std::string_view source, GameConfig&
     game.party.size = static_cast<std::size_t>(size);
     party.number("max_hp", game.party.max_hp, kCount);
     party.number("max_stamina", game.party.max_stamina, kPositive);
+    party.number("action_cooldown", game.party.action_cooldown, kNonNegative);
     party.number("max_mana", game.magic.max_mana, kPositive);
     party.number("mana_regeneration", game.magic.mana_regeneration, kNonNegative);
     party.texts("starting_items", game.party.starting_items);

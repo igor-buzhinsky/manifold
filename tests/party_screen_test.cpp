@@ -58,16 +58,16 @@ bool inside(const Rect& inner, const Rect& outer) {
            inner.top_left.y + inner.size.y <= outer.top_left.y + outer.size.y;
 }
 
-TEST(PartyScreenTest, PartyTabIsFirstAndSelected) {
+TEST(PartyScreenTest, PartyTabIsBelowTheCharactersAndSelectedByDefault) {
     const Fixture fixture;
     EXPECT_EQ(fixture.screen.tab_count(), 4u);
     EXPECT_EQ(fixture.screen.selection(), PartyTabs::kPartyTab);
-    EXPECT_EQ(PartyTabs::kPartyTab, 0u);
     EXPECT_EQ(fixture.screen.selected_character(), std::nullopt);
-    // On top of the characters' tabs.
     const Rect party = fixture.screen.tab_rect(PartyTabs::kPartyTab, kPicture);
-    EXPECT_LT(party.top_left.y + party.size.y,
-              fixture.screen.tab_rect(PartyTabs::character_tab(0), kPicture).top_left.y);
+    const Rect last = fixture.screen.tab_rect(PartyTabs::character_tab(2), kPicture);
+    EXPECT_LT(last.top_left.y + last.size.y, party.top_left.y);
+    const Rect column = PartyTabs::placement(PartyScreen::kPanelSize, kPicture).area;
+    EXPECT_FLOAT_EQ(party.top_left.y + party.size.y, column.top_left.y + column.size.y);
 }
 
 TEST(PartyScreenTest, OpensWithTheTabAskedFor) {
@@ -102,16 +102,20 @@ TEST(PartyScreenTest, PartyTabIsSelectedWithoutCharacters) {
 
 TEST(PartyScreenTest, UpAndDownMoveWithoutWrapping) {
     Fixture fixture;
-    fixture.screen.handle(NavKey::kUp, kPicture);
-    EXPECT_EQ(fixture.screen.selection(), PartyTabs::kPartyTab);
+    // From the Party tab, which is at the bottom.
     fixture.screen.handle(NavKey::kDown, kPicture);
-    EXPECT_EQ(fixture.screen.selected_character(), 0u);
-    for (int i = 0; i < 5; ++i) {
-        fixture.screen.handle(NavKey::kDown, kPicture);
-    }
-    EXPECT_EQ(fixture.screen.selected_character(), 2u);
+    EXPECT_EQ(fixture.screen.selection(), PartyTabs::kPartyTab);
     fixture.screen.handle(NavKey::kUp, kPicture);
+    EXPECT_EQ(fixture.screen.selected_character(), 2u);
+    for (int i = 0; i < 5; ++i) {
+        fixture.screen.handle(NavKey::kUp, kPicture);
+    }
+    EXPECT_EQ(fixture.screen.selected_character(), 0u);
+    fixture.screen.handle(NavKey::kDown, kPicture);
     EXPECT_EQ(fixture.screen.selected_character(), 1u);
+    fixture.screen.handle(NavKey::kDown, kPicture);
+    fixture.screen.handle(NavKey::kDown, kPicture);
+    EXPECT_EQ(fixture.screen.selection(), PartyTabs::kPartyTab);
 }
 
 TEST(PartyScreenTest, ClickSelectsTab) {
@@ -298,8 +302,10 @@ TEST(PartyScreenTest, LongLinesAreWrappedToTheWidthOfTheTextAndIndentedInLists) 
     EXPECT_TRUE(lines.back().ends_with("12 s left")) << lines.back();
 }
 
-TEST(PartyScreenTest, PortraitsAreInTheirTabsAndGrayWhenDead) {
+TEST(PartyScreenTest, PortraitsAreInTheirTabsGrayWhenDeadAndDimmedOnCooldown) {
     Fixture fixture;
+    fixture.characters[1].cooldown = 1.0f;
+    fixture.characters[2].cooldown = 1.0f;
     fixture.characters[2].hp = 0;
     std::vector<PortraitPlacement> portraits;
     fixture.screen.add_portraits(portraits, kPicture);
@@ -308,6 +314,7 @@ TEST(PartyScreenTest, PortraitsAreInTheirTabsAndGrayWhenDead) {
     for (std::size_t i = 0; i < portraits.size(); ++i) {
         EXPECT_EQ(portraits[i].character, i);
         EXPECT_EQ(portraits[i].gray, i == 2);
+        EXPECT_EQ(portraits[i].dimmed, i == 1);
         EXPECT_TRUE(inside(portraits[i].area, fixture.screen.tab_rect(PartyTabs::character_tab(i), kPicture)));
         EXPECT_FLOAT_EQ(portraits[i].area.size.x, PartyTabs::kPortraitWidth * scale);
         EXPECT_FLOAT_EQ(portraits[i].area.size.y, PartyTabs::kPortraitHeight * scale);
@@ -339,13 +346,21 @@ TEST(PartyScreenTest, TabsOfLargePartiesFitWithoutOverlapping) {
         const Fixture fixture(count);
         const Rect panel = PartyScreen::panel(kPicture);
         const Rect exit = PartyScreen::exit_button(kPicture);
-        for (std::size_t i = 0; i < fixture.screen.tab_count(); ++i) {
-            const Rect tab = fixture.screen.tab_rect(i, kPicture);
+        // Top to bottom: the characters, then the Party tab.
+        std::vector<std::size_t> tabs;
+        tabs.reserve(count + 1);
+        for (std::size_t i = 0; i < count; ++i) {
+            tabs.push_back(PartyTabs::character_tab(i));
+        }
+        tabs.push_back(PartyTabs::kPartyTab);
+        ASSERT_EQ(fixture.screen.tab_count(), tabs.size());
+        for (std::size_t i = 0; i < tabs.size(); ++i) {
+            const Rect tab = fixture.screen.tab_rect(tabs[i], kPicture);
             EXPECT_TRUE(inside(tab, panel));
             EXPECT_LT(tab.top_left.y + tab.size.y, exit.top_left.y);
             EXPECT_GT(tab.size.y, 0.0f);
             if (i > 0) {
-                const Rect above = fixture.screen.tab_rect(i - 1, kPicture);
+                const Rect above = fixture.screen.tab_rect(tabs[i - 1], kPicture);
                 EXPECT_LT(above.top_left.y + above.size.y, tab.top_left.y);
             }
         }
