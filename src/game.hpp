@@ -225,8 +225,7 @@ public:
     /// it, see climbing(). Letting go of the keys before falls back into the water. Noclip and Levitate end a climb.
     ///
     /// First of all, the party's magic advances, see PartyMagic::advance(), and so do the cooldowns of the characters,
-    /// see Character::cooldown. Spells are cast with cast(), between
-    /// updates.
+    /// see Character::cooldown. Spells are cast with cast(), between updates.
     ///
     /// Then the doors move. Doors that are not passable, see DoorState::passable(), block the player like obstacles.
     /// When `input.activate` becomes true, the player activates what they look at, and then, if `input.click` is set,

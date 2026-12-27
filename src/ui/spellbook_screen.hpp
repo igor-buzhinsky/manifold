@@ -44,8 +44,7 @@ using CastsFree = std::function<bool()>;
 /// - A click on a tab selects it. This doesn't change the active character of the game, see Game::active_character().
 /// - A click on a spell selects it, unlike a click on a menu item, which chooses it.
 /// - A double click on a spell, Enter, or the Cast button lets the character of the selected tab cast the selected
-/// spell
-///   and closes the screen. The Cast button can't be pressed, and Enter and double clicks do nothing, while the
+///   spell and closes the screen. The Cast button can't be pressed, and Enter and double clicks do nothing, while the
 ///   character is dead or on cooldown, or the party has less mana than the spell costs, unless spells cost no mana.
 ///   Only a press on the spell that the press before selected counts as the second of a double click, as in the
 ///   inventory, see InventoryScreen.

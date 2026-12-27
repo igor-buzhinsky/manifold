@@ -13,7 +13,7 @@
 | Page Down | With noclip or Levitate: fly down. Swimming: swim down, see Water below |
 | E | Activate what the center of the view points at, up to 2 m away: open a closed door, open or close a door by aiming at one of its dark frames, or open a chest or a bag of items on the floor to see what it holds (see Inventory below). Press again for the next activation |
 | Mouse | With mouse look on: turn left / right and look up / down (at most 45° each way, as with the keys), see Mouse look below |
-| Left mouse button | Activate what the clicked point of the view shows, as E does when aiming at it: from the eyes, up to 2 m away. The point can be anywhere in the view, also beyond the 45° that the view can be turned up or down. Each click activates once. A click on a character of the party, on the portrait or the bars below it, makes that character the active one instead, see [Party](#party). Clicks between the characters, on the spells in effect or between them, and on the bar of mana do nothing, nor do clicks while the console is open, while the debug overlay has the keyboard, and while `camera` shows the view from elsewhere. With mouse look on, a click activates what the center of the view points at, as E does |
+| Left mouse button | Activate what the clicked point of the view shows, as E does when aiming at it: from the eyes, up to 2 m away. The point can be anywhere in the view, also beyond the 45° that the view can be turned up or down. Each click activates once. A click on a character of the party, on the portrait or the bars below it, makes that character the active one instead, see [Party](#party). Clicks between the characters, on the spells in effect or between them, and on the bar of mana do nothing, nor do clicks while the console is open or while the debug overlay has the keyboard. While `camera` shows the view from elsewhere, clicks only choose characters. With mouse look on, a click activates what the center of the view points at, as E does |
 | Tab | Make the next character of the party who can act the active one, see [Party](#party). Not while a screen or the console is open |
 | I | Open or close the inventory of the party and its characters, see Inventory below |
 | M | Turn mouse look on or off, see Mouse look below |
@@ -373,7 +373,7 @@ fits without asking.
 | T, or the Take all button | With a chest open: move all items of the chest (or the bag) that fit to the other grid, in their order |
 | Drop items button | On the tabs: show the items of the selected tab, the party's or the character's, next to those of the bag on the floor that they would be dropped into, see above |
 | P | On the tabs: show the party screen instead, with the same tab selected |
-| C | On the tabs: show the spellbook instead |
+| C | On the tabs: show the spellbook instead, with the same character's tab selected, or that of the active character from the Party tab |
 | Mouse wheel | Scroll the grid under the pointer. Each grid has an empty cell after its stacks, so that a stack can always be put there |
 | Escape or I | Close the inventory. While the dialog that asks how many items to move is open, Escape only closes the dialog |
 
