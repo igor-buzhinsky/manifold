@@ -589,8 +589,8 @@ void add_select_command(Console& console, Game& game) {
     console.add(
         "select", select_usage,
         "Makes character N, see party, the active one, as a click on its portrait does, if it is alive and not on "
-        "cooldown, or without N the next such character, as Tab does, or the previous one, as "
-        "Shift+Tab does.",
+        "cooldown, or without N the next such character, as Tab does, or with previous, the previous one, as Shift+Tab "
+        "does.",
         [&game, select_usage](std::span<const std::string> arguments) {
             if (arguments.empty()) {
                 game.select_next_character();

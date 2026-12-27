@@ -150,13 +150,13 @@ instead.
 
 One character is always the active one, who acts for the party. So far, the only action is casting a spell. A white
 frame around the portrait and its bars shows who it is; at the start of a game, it is the first character. Tab makes the
-next character the active one, from left to right and then from the first again, and Shift+Tab the previous one. With
-mouse look off, a click on a character makes that one active. After an action, a character is on cooldown for 2 seconds
-of game time: the portrait is dimmed, here and on the tabs of the screens below, and the character can't act. Tab and
-Shift+Tab pass over characters who are dead or on cooldown, and clicks don't choose them. An action makes the next
-character after the one who acted active, as Tab does, or if all others are dead or on cooldown, the one whose cooldown
-ends first. The same happens when the active character dies. The active character and the cooldowns stay as they are in
-the next level, and are saved.
+next character the active one, from left to right and then from the first again, and Shift+Tab the previous one, so
+while Shift is held to run, Tab chooses the previous one. With mouse look off, a click on a character makes that one
+active. After an action, a character is on cooldown for 2 seconds of game time: the portrait is dimmed, here and on the
+tabs of the screens below, and the character can't act. Tab and Shift+Tab pass over characters who are dead or on
+cooldown, and clicks don't choose them. An action makes the next character after the one who acted active, as Tab does,
+or if all others are dead or on cooldown, the one whose cooldown ends first. The same happens when the active character
+dies. The active character and the cooldowns stay as they are in the next level, and are saved.
 
 A character has 100 hit points, those of an ordinary person, and only falls, drowning (see Water below) and monsters
 take them away so far. The spell Mass Heal gives some back to the living characters, see [Spells](#spells). Landing

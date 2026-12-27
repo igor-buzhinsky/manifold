@@ -2727,6 +2727,7 @@ Rejected alternatives:
 
 Drawbacks:
 
+- Shift is also held to run, so Tab chooses the previous character while the party runs.
 - With mouse look on, portraits can't be clicked, only Tab and Shift+Tab change the active character.
 - The game is paused while the spellbook is open, so a cooldown doesn't end there.
 - When everyone is on cooldown, the active character can't act at first, and Tab does nothing in the game.
