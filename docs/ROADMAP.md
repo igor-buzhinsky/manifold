@@ -640,14 +640,15 @@ TODO:
 Done:
 
 - **The active character and cooldowns** (see [DECISIONS.md](DECISIONS.md)): one character is always the active one
-  (`Game::active_character()`), with a white frame around the portrait and bars. Tab makes the next one active, and
-  with mouse look off, a click on a portrait that one. Casting a spell, the only action so far, puts the caster on cooldown for
-  `party.action_cooldown` (2 s, `data/constants.json`), with a dimmed portrait, and makes the next character active who
-  is neither dead nor on cooldown, or else the one whose cooldown ends first. The spellbook has the tabs of the
-  characters, without the Party tab, and the selected one casts; a message tells why one can't. The Party tab is now
-  below those of the characters, I, P and C open with the tab of the active character, and switching between the screens
-  keeps the character. The `select` command chooses the active character, and `cast` and `open spellbook` take the
-  number of one. Saves keep the active character and the cooldowns (format version 14), which refuses older saves.
+  (`Game::active_character()`), with a white frame around the portrait and bars. Tab makes the next one active, and a
+  click on a portrait, with mouse look off, the one clicked. Casting a spell, the only action so far, puts the caster on
+  cooldown for `party.action_cooldown` (2 s, `data/constants.json`), with a dimmed portrait, and makes the next
+  character active who is neither dead nor on cooldown, or else the one whose cooldown ends first. The spellbook has the
+  tabs of the characters, without the Party tab, and the selected one casts; a message tells why one can't. The Party
+  tab is now below those of the characters, I, P and C open with the tab of the active character, and switching between
+  the screens keeps the character. The `select` command chooses the active character, and `cast` and `open spellbook`
+  take the number of one. Saves keep the active character and the cooldowns (format version 14), which refuses older
+  saves.
 - **Party screen**: P opens a screen over the paused game (`PartyScreen`), with a column of tabs on the left: one for
   each character, with its portrait, larger than in the HUD and gray if the character is dead, and the Party tab. On the
   right, the Party tab shows the party's mana and a list of the spells in effect with the seconds that they still last,

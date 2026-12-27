@@ -490,9 +490,8 @@ void add_spell_commands(Console& console, Game& game) {
     const std::string cast_usage = "cast " + spell_names() + " [N]";
     console.add(
         "cast", cast_usage,
-        "Lets the active character, or character N, see party, cast a spell, as the spellbook does, if the character "
-        "is "
-        "alive and not on cooldown, and the party knows the spell and has enough mana for it (unless in god mode).",
+        "Lets the active character, or character N, see party, cast a spell, as the spellbook does, if they can act "
+        "(alive and not on cooldown), and the party knows the spell and has enough mana for it (unless in god mode).",
         [&game, cast_usage](std::span<const std::string> arguments) {
             if (arguments.size() != 2) {
                 expect_count(arguments, 1, cast_usage);

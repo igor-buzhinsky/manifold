@@ -46,7 +46,8 @@ struct CharacterPlacement {
 std::vector<CharacterPlacement> layout_party_hud(const PixelSize& picture, std::size_t count);
 
 /// Whether `point` is on the party's portraits and bars, or in the gaps between them: in the smallest rectangle around
-/// all of them, see layout_party_hud(). Clicks there don't reach the game behind.
+/// all of them, see layout_party_hud(), and as wide around it as the frame of the active character is. Clicks there
+/// don't reach the game behind.
 ///
 /// \param picture Size of the picture.
 /// \param count   How many characters the party has.

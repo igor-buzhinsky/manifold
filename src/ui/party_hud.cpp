@@ -85,7 +85,10 @@ bool party_hud_contains(const PixelSize& picture, std::size_t count, const glm::
     }
     const glm::vec2 top_left = placements.front().portrait.top_left;
     const Rect& last_bar = placements.back().stamina_bar;
-    const Rect area{.top_left = top_left, .size = last_bar.top_left + last_bar.size - top_left};
+    // The frame of the active character may be at any side.
+    const glm::vec2 frame(kHudFrameWidth * ui_scale(picture));
+    const Rect area{.top_left = top_left - frame,
+                    .size = last_bar.top_left + last_bar.size - top_left + (2.0f * frame)};
     return area.contains(point);
 }
 
