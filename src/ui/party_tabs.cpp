@@ -31,9 +31,34 @@ constexpr glm::vec4 kPortraitColor{0.05f, 0.05f, 0.06f, 1.0f};
 
 }  // namespace
 
-PartyTabs::PartyTabs(PartyCharacters party, std::size_t tab) : party_(std::move(party)), selection_(tab) {}
+PartyTabs::PartyTabs(PartyCharacters party, std::size_t tab, bool has_party_tab)
+    : party_(std::move(party)), selection_(tab), has_party_tab_(has_party_tab) {}
 
-std::size_t PartyTabs::selection() const { return std::min(selection_, count() - 1); }
+std::size_t PartyTabs::existing_tab(std::size_t tab) const {
+    if (tab == kPartyTab && !has_party_tab_) {
+        return character_tab(0);
+    }
+    // The tabs of the characters have the numbers after that of the Party tab.
+    return std::min(tab, party_().size());
+}
+
+std::size_t PartyTabs::tab_at_position(std::size_t position) const {
+    return position < party_().size() ? character_tab(position) : kPartyTab;
+}
+
+std::size_t PartyTabs::selected_position() const { return selected_character().value_or(party_().size()); }
+
+void PartyTabs::select_above() {
+    if (const std::size_t position = selected_position(); position > 0) {
+        select(tab_at_position(position - 1));
+    }
+}
+
+void PartyTabs::select_below() {
+    if (const std::size_t position = selected_position(); position + 1 < count()) {
+        select(tab_at_position(position + 1));
+    }
+}
 
 std::optional<std::size_t> PartyTabs::selected_character() const {
     const std::size_t tab = selection();
@@ -73,11 +98,12 @@ float PartyTabs::character_tab_height() const {
 Rect PartyTabs::tab_rect(std::size_t tab, const Placement& placement) const {
     const float scale = placement.scale;
     if (tab == kPartyTab) {
-        return {.top_left = placement.area.top_left, .size = glm::vec2(kWidth, kPartyTabHeight) * scale};
+        // At the bottom of the column, also if the tabs of a small party leave room above it.
+        return {.top_left = placement.area.top_left + glm::vec2(0.0f, (kHeight - kPartyTabHeight) * scale),
+                .size = glm::vec2(kWidth, kPartyTabHeight) * scale};
     }
-    // The tabs of the characters, below the Party tab.
     const float height = character_tab_height();
-    const float y = kPartyTabHeight + kPartyTabGap + (static_cast<float>(tab - 1) * (height + kTabGap));
+    const float y = static_cast<float>(tab - character_tab(0)) * (height + kTabGap);
     return {.top_left = placement.area.top_left + glm::vec2(0.0f, y * scale),
             .size = glm::vec2(kWidth, height) * scale};
 }
@@ -93,7 +119,8 @@ Rect PartyTabs::portrait_rect(std::size_t character, const Placement& placement)
 }
 
 std::optional<std::size_t> PartyTabs::tab_at(const glm::vec2& point, const Placement& placement) const {
-    for (std::size_t tab = 0; tab < count(); ++tab) {
+    for (std::size_t position = 0; position < count(); ++position) {
+        const std::size_t tab = tab_at_position(position);
         if (tab_rect(tab, placement).contains(point)) {
             return tab;
         }
@@ -103,22 +130,23 @@ std::optional<std::size_t> PartyTabs::tab_at(const glm::vec2& point, const Place
 
 void PartyTabs::add_to(OverlayMesh& mesh, const Placement& placement) const {
     const float scale = placement.scale;
-    for (std::size_t index = 0; index < count(); ++index) {
-        const Rect tab = tab_rect(index, placement);
-        const bool selected = selection() == index;
+    for (std::size_t position = 0; position < count(); ++position) {
+        const std::size_t number = tab_at_position(position);
+        const Rect tab = tab_rect(number, placement);
+        const bool selected = selection() == number;
         if (selected) {
             mesh.add_rectangle(tab.top_left - glm::vec2(scale), tab.size + glm::vec2(2.0f * scale),
                                kSelectedBorderColor);
         }
         mesh.add_rectangle(tab.top_left, tab.size, selected ? kUiFocusColor : kTabColor);
-        if (index == kPartyTab) {
+        if (number == kPartyTab) {
             const float label_x =
                 tab.top_left.x + floor_to_scale((tab.size.x - text_width(kPartyLabel, scale)) / 2.0f, scale);
             const float label_y =
                 tab.top_left.y + floor_to_scale((tab.size.y - (kTextLetterHeight * scale)) / 2.0f, scale);
             mesh.add_text({label_x, label_y}, kPartyLabel, scale, kUiTextColor);
         } else {
-            const Rect portrait = portrait_rect(index - 1, placement);
+            const Rect portrait = portrait_rect(position, placement);
             mesh.add_rectangle(portrait.top_left, portrait.size, kPortraitColor);
         }
     }
@@ -127,8 +155,10 @@ void PartyTabs::add_to(OverlayMesh& mesh, const Placement& placement) const {
 void PartyTabs::add_portraits(std::vector<PortraitPlacement>& portraits, const Placement& placement) const {
     const std::span<const Character> characters = party_();
     for (std::size_t index = 0; index < characters.size(); ++index) {
-        portraits.push_back(
-            {.character = index, .area = portrait_rect(index, placement), .gray = characters[index].dead()});
+        portraits.push_back({.character = index,
+                             .area = portrait_rect(index, placement),
+                             .gray = characters[index].dead(),
+                             .dimmed = characters[index].on_cooldown()});
     }
 }
 

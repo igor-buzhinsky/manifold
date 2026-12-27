@@ -293,6 +293,7 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["party"]["size"] = 4;
     json["party"]["mana_regeneration"] = 0;
     json["party"]["max_stamina"] = 80.5;
+    json["party"]["action_cooldown"] = 0;
     json["party"]["starting_items"] = {"torch", "torch", "rope"};
     json["party"]["max_weight"] = 300;
     json["party"]["max_equipped_weight"] = 20.5;
@@ -346,6 +347,7 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_EQ(game.party.starting_items, (std::vector<std::string>{"torch", "torch", "rope"}));
     EXPECT_FLOAT_EQ(game.party.max_weight, 300.0f);
     EXPECT_FLOAT_EQ(game.party.max_equipped_weight, 20.5f);
+    EXPECT_FLOAT_EQ(game.party.action_cooldown, 0.0f);
     EXPECT_FLOAT_EQ(game.stamina.regeneration, 3.0f);
     EXPECT_FLOAT_EQ(game.stamina.run_cost, 4.0f);
     EXPECT_FLOAT_EQ(game.stamina.swim_cost, 5.0f);

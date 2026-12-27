@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -10,12 +11,16 @@
 #include <glm/vec2.hpp>
 #include <gtest/gtest.h>
 
+#include "party/party.hpp"
 #include "party/spells.hpp"
 #include "render/viewport.hpp"
 #include "ui/overlay_mesh.hpp"
+#include "ui/party_screen.hpp"
+#include "ui/party_tabs.hpp"
 #include "ui/rect.hpp"
 #include "ui/screen.hpp"
 #include "ui/ui_event.hpp"
+#include "ui/ui_style.hpp"
 
 namespace manifold {
 namespace {
@@ -26,18 +31,22 @@ constexpr PixelSize kPicture{.width = 1600, .height = 900};
 struct Spellbook {
     MagicConfig config;
     PartyMagic magic = PartyMagic::fresh(config);
+    std::vector<Character> party =
+        std::vector<Character>(3, Character{.portrait = std::nullopt, .hp = 100, .max_hp = 100});
     std::vector<Spell> cast;
-    bool free = false;  ///< Whether spells cost no mana, as in god mode.
+    std::vector<std::size_t> casters;  ///< Who cast each of `cast`.
+    bool free = false;                 ///< Whether spells cost no mana, as in god mode.
     std::unique_ptr<SpellbookScreen> screen;
 
     explicit Spellbook(std::vector<Spell> spells = {kAllSpells.begin(), kAllSpells.end()}) {
         screen = std::make_unique<SpellbookScreen>(
-            config, magic,
-            [this](Spell spell) {
+            config, magic, [this] { return std::span<const Character>(party); }, 0,
+            [this](Spell spell, std::size_t caster) {
                 if (!magic.cast(spell, config, free)) {
                     return false;
                 }
                 cast.push_back(spell);
+                casters.push_back(caster);
                 return true;
             },
             std::move(spells), [this] { return free; });
@@ -264,13 +273,98 @@ TEST(SpellbookScreenTest, PanelHoldsTheListAndTheButtons) {
 TEST(SpellbookScreenTest, DrawsWithoutSpells) {
     const MagicConfig config;
     const PartyMagic magic = PartyMagic::fresh(config);
-    SpellbookScreen screen(config, magic, [](Spell) { return true; }, {});
+    const std::vector<Character> party(1, Character{.portrait = std::nullopt, .hp = 1, .max_hp = 1});
+    SpellbookScreen screen(
+        config, magic, [&party] { return std::span<const Character>(party); }, 0,
+        [](Spell, std::size_t) { return true; }, {});
     EXPECT_EQ(screen.selection(), std::nullopt);
     EXPECT_FALSE(screen.can_cast());
     EXPECT_EQ(screen.handle(NavKey::kConfirm, kPicture), std::nullopt);
     OverlayMesh mesh;
     screen.add_to(mesh, kPicture);
     EXPECT_FALSE(mesh.vertices().empty());
+}
+
+TEST(SpellbookScreenTest, TheCharacterOfTheSelectedTabCasts) {
+    Spellbook book;
+    book.party[2].name = "Agatha";
+    EXPECT_EQ(book.screen->selected_character(), 0u);
+    EXPECT_EQ(book.screen->title(), "Spellbook");
+    EXPECT_EQ(press(*book.screen, center(book.screen->tab_rect(2, kPicture))), std::nullopt);
+    EXPECT_EQ(book.screen->selected_character(), 2u);
+    EXPECT_EQ(book.screen->title(), "Spellbook: Agatha");
+    EXPECT_EQ(book.screen->handle(NavKey::kConfirm, kPicture), UiCommand::kResume);
+    EXPECT_EQ(book.casters, std::vector<std::size_t>{2});
+    book.screen->select_character(1);
+    EXPECT_EQ(press(*book.screen, center(SpellbookScreen::cast_button(kPicture))), UiCommand::kResume);
+    EXPECT_EQ(book.casters, (std::vector<std::size_t>{2, 1}));
+}
+
+TEST(SpellbookScreenTest, CharactersWhoAreDeadOrOnCooldownCanBeSelectedButCantCast) {
+    Spellbook book;
+    book.party[0].cooldown = 1.21f;
+    book.party[1].hp = 0;
+    book.party[1].cooldown = 1.0f;
+    const auto expect_no_cast = [&book] {
+        EXPECT_FALSE(book.screen->can_cast());
+        EXPECT_EQ(press(*book.screen, center(SpellbookScreen::cast_button(kPicture))), std::nullopt);
+        EXPECT_EQ(book.screen->handle(NavKey::kConfirm, kPicture), std::nullopt);
+        const glm::vec2 row = center(*book.screen->row_rect(0, kPicture));
+        press(*book.screen, row, 1);
+        EXPECT_EQ(press(*book.screen, row, 2), std::nullopt);
+        EXPECT_TRUE(book.cast.empty());
+    };
+    EXPECT_EQ(book.screen->message(), "Can't cast yet: on cooldown for 1.3 s more");
+    expect_no_cast();
+    // Also in god mode.
+    book.free = true;
+    expect_no_cast();
+    press(*book.screen, center(book.screen->tab_rect(1, kPicture)));
+    EXPECT_EQ(book.screen->selected_character(), 1u);
+    EXPECT_EQ(book.screen->message(), "This character is dead and can't cast");
+    expect_no_cast();
+    press(*book.screen, center(book.screen->tab_rect(2, kPicture)));
+    EXPECT_EQ(book.screen->message(), std::nullopt);
+    EXPECT_TRUE(book.screen->can_cast());
+}
+
+TEST(SpellbookScreenTest, TabsHaveNoPartyTabAndAreWhereThePartyScreenHasThem) {
+    const Spellbook book;
+    std::vector<PortraitPlacement> portraits;
+    book.screen->add_portraits(portraits, kPicture);
+    ASSERT_EQ(portraits.size(), 3u);
+    const Rect panel = SpellbookScreen::panel(kPicture);
+    EXPECT_EQ(panel.size.y, PartyScreen::panel(kPicture).size.y);
+    for (std::size_t i = 0; i < 3; ++i) {
+        const Rect tab = book.screen->tab_rect(i, kPicture);
+        EXPECT_TRUE(tab.contains(center(portraits[i].area)));
+        EXPECT_LT(tab.top_left.x + tab.size.x, SpellbookScreen::list_placement(kPicture).area.top_left.x);
+    }
+    // Where the Party tab would be is nothing to select.
+    Spellbook other;
+    const glm::vec2 below = PartyTabs::placement(SpellbookScreen::kPanelSize, kPicture).area.top_left +
+                            (glm::vec2(5.0f, PartyTabs::kHeight - 5.0f) * ui_scale(kPicture));
+    other.screen->select_character(1);
+    press(*other.screen, below);
+    EXPECT_EQ(other.screen->selected_character(), 1u);
+}
+
+TEST(SpellbookScreenTest, TextStaysInsideThePanelAlsoWithALongNameAndTheMessage) {
+    Spellbook book;
+    book.party[0].name = std::string(24, 'W');
+    book.party[0].cooldown = 2.0f;
+    OverlayMesh mesh;
+    book.screen->add_to(mesh, kPicture);
+    const Rect panel = SpellbookScreen::panel(kPicture);
+    const float border = ui_scale(kPicture) + 0.01f;
+    // The first rectangle dims the whole picture.
+    for (std::size_t i = 6; i < mesh.vertices().size(); ++i) {
+        const glm::vec2 point = mesh.vertices()[i].position;
+        ASSERT_GE(point.x, panel.top_left.x - border);
+        ASSERT_GE(point.y, panel.top_left.y - border);
+        ASSERT_LE(point.x, panel.top_left.x + panel.size.x + border);
+        ASSERT_LE(point.y, panel.top_left.y + panel.size.y + border);
+    }
 }
 
 TEST(SpellbookScreenTest, ManaIsRoundedDownToAWholeNumber) {

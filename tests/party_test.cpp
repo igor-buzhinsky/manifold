@@ -300,6 +300,53 @@ TEST(PartyTest, AttributesWithoutRoomForAllPointsGiveOneWarning) {
     }
 }
 
+/// Characters with the hit points and cooldowns of `states`, in order.
+std::vector<Character> characters_with(const std::vector<std::pair<int, float>>& states) {
+    std::vector<Character> party;
+    party.reserve(states.size());
+    for (const auto& [hp, cooldown] : states) {
+        party.push_back({.portrait = std::nullopt, .hp = hp, .max_hp = 10, .cooldown = cooldown});
+    }
+    return party;
+}
+
+TEST(PartyTest, CharactersAreReadyWhenAliveAndNotOnCooldown) {
+    std::vector<Character> party = characters_with({{1, 0.0f}, {1, 0.5f}, {0, 0.5f}, {0, 0.0f}});
+    EXPECT_TRUE(party[0].ready());
+    EXPECT_FALSE(party[0].on_cooldown());
+    EXPECT_FALSE(party[1].ready());
+    EXPECT_TRUE(party[1].on_cooldown());
+    // The dead are dead, not on cooldown.
+    EXPECT_FALSE(party[2].ready());
+    EXPECT_FALSE(party[2].on_cooldown());
+    EXPECT_FALSE(party[3].ready());
+    advance_cooldowns(party, 0.2f);
+    EXPECT_FLOAT_EQ(party[1].cooldown, 0.3f);
+    advance_cooldowns(party, 1.0f);
+    EXPECT_EQ(party[0].cooldown, 0.0f);
+    EXPECT_EQ(party[1].cooldown, 0.0f);
+    EXPECT_TRUE(party[1].ready());
+}
+
+TEST(PartyTest, NextReadyCharacterSkipsTheDeadAndThoseOnCooldown) {
+    const std::vector<Character> party = characters_with({{1, 0.0f}, {1, 0.5f}, {0, 0.0f}, {1, 0.0f}});
+    EXPECT_EQ(next_ready_character(party, 0), 3u);
+    EXPECT_EQ(next_ready_character(party, 1), 3u);
+    EXPECT_EQ(next_ready_character(party, 3), 0u);
+    // The character itself doesn't count.
+    EXPECT_EQ(next_ready_character(characters_with({{1, 0.0f}, {0, 0.0f}}), 0), std::nullopt);
+    EXPECT_EQ(next_ready_character(characters_with({{1, 0.0f}}), 0), std::nullopt);
+}
+
+TEST(PartyTest, NextActiveCharacterIsTheOneWhoCanActSoonest) {
+    EXPECT_EQ(next_active_character(characters_with({{1, 2.0f}, {1, 0.5f}, {1, 0.0f}}), 0), 2u);
+    EXPECT_EQ(next_active_character(characters_with({{1, 2.0f}, {1, 1.5f}, {1, 0.5f}}), 0), 2u);
+    // Not the dead, and the first after the character of several.
+    EXPECT_EQ(next_active_character(characters_with({{1, 0.5f}, {0, 0.0f}, {1, 0.5f}}), 1), 2u);
+    EXPECT_EQ(next_active_character(characters_with({{1, 2.0f}, {0, 0.0f}, {0, 0.0f}}), 0), 0u);
+    EXPECT_EQ(next_active_character(characters_with({{0, 2.0f}, {0, 0.0f}}), 1), 1u);
+}
+
 TEST(PartyTest, PortraitKeysAreThoseOfPortraits) {
     for (const AssetKey key : kAssetKeys) {
         EXPECT_EQ(is_portrait_key(key), asset_key_type(key) == AssetType::kPortrait) << asset_key_name(key);

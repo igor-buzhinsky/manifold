@@ -50,7 +50,13 @@ public:
     /// \param viewport Where the picture is.
     /// \param gray     Whether to draw it in shades of gray, at half the luminance of its colors, e.g. the portrait of
     ///                 a dead character.
-    void draw(const ImageTexture& image, const Rect& area, const Viewport& viewport, bool gray = false) const;
+    /// \param dimmed   Whether to draw it dimmed, at kDimmedBrightness of its brightness, e.g. the portrait of a
+    ///                 character on cooldown.
+    void draw(const ImageTexture& image, const Rect& area, const Viewport& viewport, bool gray = false,
+              bool dimmed = false) const;
+
+    /// The brightness of a dimmed image, as a part of that of its linear colors: it looks about half as bright.
+    static constexpr float kDimmedBrightness = 0.2f;
 
 private:
     GLuint program_ = 0;

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -28,6 +29,9 @@ constexpr glm::vec4 kHpBarColor{0.85f, 0.08f, 0.06f, 1.0f};
 constexpr glm::vec4 kStaminaBarBackColor{0.02f, 0.12f, 0.03f, 1.0f};
 constexpr glm::vec4 kStaminaBarColor{0.15f, 0.7f, 0.15f, 1.0f};
 
+/// The frame around the active character.
+constexpr glm::vec4 kActiveFrameColor{1.0f, 1.0f, 1.0f, 1.0f};
+
 /// Adds a bar of `back` color over `area` to `mesh`, with the part `fraction` from its left in `color`: a whole number
 /// of pixels wide, at least one if `fraction` is above 0.
 void add_bar(OverlayMesh& mesh, const Rect& area, float fraction, const glm::vec4& back, const glm::vec4& color) {
@@ -36,6 +40,22 @@ void add_bar(OverlayMesh& mesh, const Rect& area, float fraction, const glm::vec
     if (filled > 0.0f) {
         mesh.add_rectangle(area.top_left, {filled, area.size.y}, color);
     }
+}
+
+/// Adds a frame `width` pixels wide around `area` to `mesh`, outside it.
+void add_frame(OverlayMesh& mesh, const Rect& area, float width, const glm::vec4& color) {
+    const glm::vec2 top_left = area.top_left - glm::vec2(width);
+    const glm::vec2 size = area.size + glm::vec2(2.0f * width);
+    mesh.add_rectangle(top_left, {size.x, width}, color);
+    mesh.add_rectangle({top_left.x, area.top_left.y + area.size.y}, {size.x, width}, color);
+    mesh.add_rectangle({top_left.x, area.top_left.y}, {width, area.size.y}, color);
+    mesh.add_rectangle({area.top_left.x + area.size.x, area.top_left.y}, {width, area.size.y}, color);
+}
+
+/// The smallest rectangle around the portrait and the bars of a character.
+Rect character_area(const CharacterPlacement& placement) {
+    const glm::vec2 top_left = placement.portrait.top_left;
+    return {.top_left = top_left, .size = placement.stamina_bar.top_left + placement.stamina_bar.size - top_left};
 }
 
 }  // namespace
@@ -69,14 +89,27 @@ bool party_hud_contains(const PixelSize& picture, std::size_t count, const glm::
     return area.contains(point);
 }
 
-void add_party_hud(OverlayMesh& mesh, std::span<const CharacterPlacement> placements,
-                   std::span<const Character> party) {
+std::optional<std::size_t> party_hud_character_at(const PixelSize& picture, std::size_t count, const glm::vec2& point) {
+    const std::vector<CharacterPlacement> placements = layout_party_hud(picture, count);
+    for (std::size_t i = 0; i < placements.size(); ++i) {
+        if (character_area(placements[i]).contains(point)) {
+            return i;
+        }
+    }
+    return std::nullopt;
+}
+
+void add_party_hud(OverlayMesh& mesh, std::span<const CharacterPlacement> placements, std::span<const Character> party,
+                   std::size_t active, float scale) {
     const std::size_t count = std::min(placements.size(), party.size());
     for (std::size_t i = 0; i < count; ++i) {
         const CharacterPlacement& placement = placements[i];
         mesh.add_rectangle(placement.portrait.top_left, placement.portrait.size, kEmptyPortraitColor);
         add_bar(mesh, placement.hp_bar, party[i].hp_fraction(), kHpBarBackColor, kHpBarColor);
         add_bar(mesh, placement.stamina_bar, party[i].stamina_fraction(), kStaminaBarBackColor, kStaminaBarColor);
+    }
+    if (active < count) {
+        add_frame(mesh, character_area(placements[active]), kHudFrameWidth * scale, kActiveFrameColor);
     }
 }
 

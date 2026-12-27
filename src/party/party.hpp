@@ -55,6 +55,9 @@ struct Character {
     /// stamina is alive, but the party can't run or jump. A dead character has none.
     float stamina = 0.0f;
     float max_stamina = 0.0f;  ///< Stamina when rested, positive.
+    /// Seconds of game time until the character can act again, e.g. cast a spell, 0 or more, see
+    /// PartyConfig::action_cooldown.
+    float cooldown = 0.0f;
     /// Strength, dexterity and so on, see random_attributes().
     // Without the initializer, GCC warns about characters that leave it out, such as those of tests.
     Attributes attributes = Attributes();  // NOLINT(readability-redundant-member-init)
@@ -66,6 +69,10 @@ struct Character {
     /// Whether the character is dead: it has no hit points left. Its portrait is then gray, and once all characters of
     /// the party are dead, the game is over, see party_defeated().
     bool dead() const { return hp <= 0; }
+    /// Whether the character is alive, but can't act yet, see `cooldown`. Its portrait is then dimmed.
+    bool on_cooldown() const { return !dead() && cooldown > 0.0f; }
+    /// Whether the character can act, and so can be made the active one: it is alive and not on cooldown.
+    bool ready() const { return !dead() && cooldown <= 0.0f; }
 
     bool operator==(const Character&) const = default;
 };
@@ -79,6 +86,22 @@ bool party_defeated(std::span<const Character> party);
 /// \param party The characters.
 /// \param hp    How many hit points, 0 or more.
 void heal_party(std::span<Character> party, int hp);
+
+/// Shortens the Character::cooldown of each character of `party` by `dt` seconds of game time, down to 0.
+void advance_cooldowns(std::span<Character> party, float dt);
+
+/// The first character of `party` after `index` who can act, see Character::ready(), going on with the first character
+/// after the last one, as Tab does.
+///
+/// \return Its index, or nothing if no character but maybe `index` itself can act.
+std::optional<std::size_t> next_ready_character(std::span<const Character> party, std::size_t index);
+
+/// The character who becomes the active one once character `index` has acted or died: next_ready_character(), or if
+/// there is none, the living character with the least Character::cooldown, which may be `index` itself. Of several, the
+/// first after `index`.
+///
+/// \return Its index, or `index` if all are dead.
+std::size_t next_active_character(std::span<const Character> party, std::size_t index);
 
 /// The lists that the names of characters are drawn from, see name_characters().
 struct NameConfig {
@@ -102,6 +125,9 @@ struct PartyConfig {
     int max_hp = 100;      ///< Hit points of each character, positive.
     /// Stamina of each character, which starts rested, positive. A loaded party keeps the maximum of its save.
     float max_stamina = 100.0f;
+    /// How long a character can't act after an action, so far only casting a spell, in seconds of game time, 0 or more,
+    /// see Character::cooldown.
+    float action_cooldown = 2.0f;
     /// Where the names of the characters come from.
     // Without the initializer, GCC warns about configurations that leave it out, such as those of tests.
     NameConfig names = {};  // NOLINT(readability-redundant-member-init)

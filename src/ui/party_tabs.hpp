@@ -25,10 +25,11 @@ struct TabbedPanelSize {
     float footer_height = 0.0f;  ///< Of the footer, below both.
 };
 
-/// The column of tabs on the left of the party screen and of the inventory: the Party tab, with its label, and below it
-/// one for each character of the party, top to bottom in the order of the party, with its portrait, larger than in the
-/// party's HUD and gray if the character is dead. The tabs of the characters are smaller in a party too large for them
-/// to fit.
+/// The column of tabs on the left of the party screen, the inventory and the spellbook: one for each character of the
+/// party, top to bottom in the order of the party, with its portrait, larger than in the party's HUD, gray if the
+/// character is dead and dimmed if it is on cooldown, and below them the Party tab, with its label, which the spellbook
+/// doesn't have. The tabs of the characters are smaller in a party too large for them to fit. Without the Party tab,
+/// its place stays empty, so that the others are where they are with it.
 ///
 /// It keeps which tab is selected, but no layout: it is placed anew for each event and each drawing, like ItemGrid, at
 /// the top-left corner of a Placement.
@@ -45,7 +46,7 @@ public:
     /// Height of the Party tab, with room above and below its label.
     static constexpr float kPartyTabHeight = 20.0f;
     static constexpr float kTabGap = 2.0f;       ///< Between the tabs of two characters.
-    static constexpr float kPartyTabGap = 6.0f;  ///< Between the Party tab and the tab of the first character.
+    static constexpr float kPartyTabGap = 6.0f;  ///< Between the tab of the last character and the Party tab.
     /// Height of the column: that of three characters' tabs and the Party tab.
     static constexpr float kHeight = (3.0f * kCharacterTabHeight) + (2.0f * kTabGap) + kPartyTabGap + kPartyTabHeight;
 
@@ -56,24 +57,32 @@ public:
 
     static constexpr const char* kPartyLabel = "Party";
 
-    /// The index of the Party tab, see selection(): the first one.
+    /// The number of the Party tab, see selection(). Numbers don't tell where tabs are: this one is at the bottom.
     static constexpr std::size_t kPartyTab = 0;
-    /// The index of the tab of character `character` of the party, see selection().
+    /// The number of the tab of character `character` of the party, see selection().
     static constexpr std::size_t character_tab(std::size_t character) { return character + 1; }
 
     /// \param party The characters, asked each time, since a character may be healed or hurt while the screen is open.
-    ///              If their number changes, the selection is kept below count().
+    ///              If their number changes, the selection stays on a tab, see selection().
     /// \param tab   The tab selected first.
-    explicit PartyTabs(PartyCharacters party, std::size_t tab = kPartyTab);
+    /// \param has_party_tab Whether there is a Party tab. Without it, the party must have a character.
+    explicit PartyTabs(PartyCharacters party, std::size_t tab = kPartyTab, bool has_party_tab = true);
 
     /// The characters of the party as they are now.
     std::span<const Character> party() const { return party_(); }
-    /// How many tabs there are: the Party tab and one for each character.
-    std::size_t count() const { return party_().size() + 1; }
-    /// The index of the selected tab, top to bottom: kPartyTab, or character_tab() of a character.
-    std::size_t selection() const;
-    /// Selects tab `tab`, see selection(). Beyond the last tab, the last one.
+    /// How many tabs there are: one for each character, and the Party tab if there is one.
+    std::size_t count() const { return party_().size() + (has_party_tab_ ? 1 : 0); }
+    /// The number of the selected tab: kPartyTab, or character_tab() of a character. If the tab last selected isn't
+    /// there, the last character's instead of one of a character beyond it, and the first character's instead of the
+    /// Party tab.
+    std::size_t selection() const { return existing_tab(selection_); }
+    /// Selects tab `tab`, see selection().
     void select(std::size_t tab) { selection_ = tab; }
+    /// Selects the tab above the selected one, or the one below it, if there is one.
+    void select_above();
+    void select_below();
+    /// The tab that select() of `tab` selects, see selection().
+    std::size_t existing_tab(std::size_t tab) const;
     /// The index of the character of the selected tab, or nothing if the Party tab is selected.
     std::optional<std::size_t> selected_character() const;
 
@@ -99,8 +108,14 @@ private:
     /// that, so that all tabs fit in kHeight.
     float character_tab_height() const;
 
+    /// The number of the tab at `position`, from 0, top to bottom.
+    std::size_t tab_at_position(std::size_t position) const;
+    /// Where the selected tab is, from 0, top to bottom.
+    std::size_t selected_position() const;
+
     PartyCharacters party_;
-    std::size_t selection_;  ///< See selection(). Kept below count() when it is read.
+    std::size_t selection_;  ///< The tab last selected, see selection().
+    bool has_party_tab_;     ///< See the constructor.
 };
 
 }  // namespace manifold

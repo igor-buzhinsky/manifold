@@ -231,10 +231,10 @@ std::optional<UiCommand> PartyScreen::handle_key(NavKey key) {
         case NavKey::kSpellbook:
             return UiCommand::kShowSpellbook;
         case NavKey::kUp:
-            tabs_.select(selection() > 0 ? selection() - 1 : 0);
+            tabs_.select_above();
             break;
         case NavKey::kDown:
-            tabs_.select(std::min(selection() + 1, tab_count() - 1));
+            tabs_.select_below();
             break;
         case NavKey::kLeft:
         case NavKey::kRight:

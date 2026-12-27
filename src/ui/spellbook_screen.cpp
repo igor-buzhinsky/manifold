@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <optional>
 #include <string>
 #include <utility>
@@ -12,9 +13,11 @@
 #include <glm/vec2.hpp>
 #include <glm/vec4.hpp>
 
+#include "party/party.hpp"
 #include "party/spells.hpp"
 #include "render/viewport.hpp"
 #include "ui/overlay_mesh.hpp"
+#include "ui/party_tabs.hpp"
 #include "ui/rect.hpp"
 #include "ui/screen.hpp"
 #include "ui/ui_event.hpp"
@@ -71,12 +74,35 @@ constexpr float kDetailsTextWidth =
 
 }  // namespace
 
-SpellbookScreen::SpellbookScreen(const MagicConfig& config, const PartyMagic& magic, CastSpell cast,
-                                 std::vector<Spell> spells, CastsFree free)
-    : config_(&config), magic_(&magic), cast_(std::move(cast)), free_(std::move(free)), spells_(std::move(spells)) {
+SpellbookScreen::SpellbookScreen(const MagicConfig& config, const PartyMagic& magic, PartyCharacters party,
+                                 std::size_t character, CastSpell cast, std::vector<Spell> spells, CastsFree free)
+    : config_(&config),
+      magic_(&magic),
+      tabs_(std::move(party), PartyTabs::character_tab(character), false),
+      cast_(std::move(cast)),
+      free_(std::move(free)),
+      spells_(std::move(spells)) {
     if (!spells_.empty()) {
         selection_ = 0;
     }
+}
+
+std::string SpellbookScreen::title() const {
+    const std::string& name = tabs_.party()[selected_character()].name;
+    return name.empty() ? kTitle : std::string(kTitle) + ": " + name;
+}
+
+std::optional<std::string> SpellbookScreen::message() const {
+    const Character& character = tabs_.party()[selected_character()];
+    if (character.dead()) {
+        return "This character is dead and can't cast";
+    }
+    if (character.on_cooldown()) {
+        // Rounded up, so that it never shows 0.0 seconds.
+        return std::format("Can't cast yet: on cooldown for {:.1f} s more",
+                           std::ceil(character.cooldown * 10.0f) / 10.0f);
+    }
+    return std::nullopt;
 }
 
 std::optional<Spell> SpellbookScreen::selected_spell() const {
@@ -88,7 +114,7 @@ std::optional<Spell> SpellbookScreen::selected_spell() const {
 
 bool SpellbookScreen::can_cast() const {
     const std::optional<Spell> spell = selected_spell();
-    return spell && affords(config_->spell(*spell));
+    return spell && tabs_.party()[selected_character()].ready() && affords(config_->spell(*spell));
 }
 
 bool SpellbookScreen::affords(const SpellType& type) const { return (free_ && free_()) || magic_->mana >= type.cost; }
@@ -98,25 +124,15 @@ float SpellbookScreen::list_height(float scale) {
     return ((rows * kRowHeight) + ((rows - 1.0f) * kRowGap)) * scale;
 }
 
-glm::vec2 SpellbookScreen::content_size(float scale) {
-    const float width = (kListWidth + kDetailsGap + kDetailsWidth) * scale;
-    const float height = ((kTextLineHeight + kGap + kGap + kButtonHeight) * scale) + list_height(scale);
-    return {width, height};
-}
-
-Rect SpellbookScreen::panel(const PixelSize& picture) {
-    const float scale = ui_scale(picture);
-    const glm::vec2 size = content_size(scale) + glm::vec2(2.0f * kPadding * scale);
-    // Centered, at whole interface pixels.
-    const glm::vec2 top_left{floor_to_scale((static_cast<float>(picture.width) - size.x) / 2.0f, scale),
-                             floor_to_scale((static_cast<float>(picture.height) - size.y) / 2.0f, scale)};
-    return {.top_left = top_left, .size = size};
+Rect SpellbookScreen::tab_rect(std::size_t character, const PixelSize& picture) const {
+    return tabs_.tab_rect(PartyTabs::character_tab(character), PartyTabs::placement(kPanelSize, picture));
 }
 
 Placement SpellbookScreen::list_placement(const PixelSize& picture) {
-    const float scale = ui_scale(picture);
+    const Placement tabs = PartyTabs::placement(kPanelSize, picture);
+    const float scale = tabs.scale;
     const glm::vec2 top_left =
-        panel(picture).top_left + (glm::vec2(kPadding, kPadding + kTextLineHeight + kGap) * scale);
+        tabs.area.top_left + (glm::vec2(PartyTabs::kWidth + PartyTabs::kContentGap, kTextLineHeight + kGap) * scale);
     return {.area = {.top_left = top_left, .size = {kListWidth * scale, list_height(scale)}}, .scale = scale};
 }
 
@@ -134,7 +150,7 @@ std::optional<Rect> SpellbookScreen::row_rect(std::size_t index, const PixelSize
 Rect SpellbookScreen::exit_button(const PixelSize& picture) {
     const Rect frame = panel(picture);
     const float scale = ui_scale(picture);
-    const glm::vec2 bottom_right = frame.top_left + frame.size - glm::vec2(kPadding * scale);
+    const glm::vec2 bottom_right = frame.top_left + frame.size - glm::vec2(PartyTabs::kPadding * scale);
     const glm::vec2 size = glm::vec2(kButtonWidth, kButtonHeight) * scale;
     return {.top_left = bottom_right - size, .size = size};
 }
@@ -202,7 +218,7 @@ std::optional<std::size_t> SpellbookScreen::row_at(const glm::vec2& point, const
 
 std::optional<UiCommand> SpellbookScreen::cast_selected() {
     const std::optional<Spell> spell = selected_spell();
-    if (!spell || !can_cast() || !cast_(*spell)) {
+    if (!spell || !can_cast() || !cast_(*spell, selected_character())) {
         return std::nullopt;
     }
     return UiCommand::kResume;
@@ -249,6 +265,12 @@ std::optional<UiCommand> SpellbookScreen::handle_pointer(const PointerEvent& poi
     }
     if (exit_hovered_) {
         return UiCommand::kResume;
+    }
+    if (const std::optional<std::size_t> tab =
+            tabs_.tab_at(pointer.position, PartyTabs::placement(kPanelSize, picture))) {
+        last_selecting_press_.reset();
+        tabs_.select(*tab);
+        return std::nullopt;
     }
     const std::optional<std::size_t> pressed = row_at(pointer.position, picture);
     if (!pressed) {
@@ -319,11 +341,17 @@ void SpellbookScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
     // A border of one interface pixel, as a larger rectangle behind the panel.
     mesh.add_rectangle(frame.top_left - glm::vec2(scale), frame.size + glm::vec2(2.0f * scale), kUiBorderColor);
     mesh.add_rectangle(frame.top_left, frame.size, kUiPanelColor);
-    const float title_x = frame.top_left.x + floor_to_scale((frame.size.x - text_width(kTitle, scale)) / 2.0f, scale);
-    mesh.add_text({title_x, frame.top_left.y + (kPadding * scale)}, kTitle, scale, kUiTitleColor);
+    tabs_.add_to(mesh, PartyTabs::placement(kPanelSize, picture));
+
+    // The title above the content, centered.
+    const Placement list = list_placement(picture);
+    const std::string text = title();
+    const float room = (kPanelSize.content_width * scale) - text_width(text, scale);
+    mesh.add_text({list.area.top_left.x + floor_to_scale(std::max(room, 0.0f) / 2.0f, scale),
+                   list.area.top_left.y - ((kTextLineHeight + kGap) * scale)},
+                  text, scale, kUiTitleColor);
 
     // The rows of the spells that are shown, the selected one lighter and with a border.
-    const Placement list = list_placement(picture);
     for (std::size_t index = first_row_; index < std::min(spells_.size(), first_row_ + kVisibleRows); ++index) {
         const std::optional<Rect> shown = row_rect(index, picture);
         if (!shown) {
@@ -351,6 +379,11 @@ void SpellbookScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
 
     add_details(mesh, picture);
 
+    if (const std::optional<std::string> why = message()) {
+        mesh.add_text(list.area.top_left + glm::vec2(0.0f, list.area.size.y + (kGap * scale)), *why, scale,
+                      kUiWarningColor);
+    }
+
     // The party's mana at the left of the buttons' row.
     const Rect cast = cast_button(picture);
     const Rect exit = exit_button(picture);
@@ -360,6 +393,10 @@ void SpellbookScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
 
     add_button(mesh, cast, kCastLabel, scale, cast_hovered_, can_cast());
     add_button(mesh, exit, kExitLabel, scale, exit_hovered_);
+}
+
+void SpellbookScreen::add_portraits(std::vector<PortraitPlacement>& portraits, const PixelSize& picture) const {
+    tabs_.add_portraits(portraits, PartyTabs::placement(kPanelSize, picture));
 }
 
 }  // namespace manifold

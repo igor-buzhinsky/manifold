@@ -341,6 +341,7 @@ void Game::new_game(std::uint64_t seed, std::optional<LayoutKind> layout) {
     std::unique_ptr<Monsters> monsters = make_monsters(level);
     time_ = 0.0;
     party_ = make_new_party(seed);
+    active_character_ = 0;
     magic_ = PartyMagic::fresh(magic_config_);
     inventory_ = Inventory{};
     character_inventories_.assign(party_.size(), make_starting_items());
@@ -424,6 +425,15 @@ PartyMagic cut_spells(PartyMagic magic, const MagicConfig& config) {
     return magic;
 }
 
+/// `party` with the cooldowns of its characters cut to `action_cooldown`, which the data files may have shortened since
+/// a save was made.
+std::vector<Character> cut_cooldowns(std::vector<Character> party, float action_cooldown) {
+    for (Character& character : party) {
+        character.cooldown = std::min(character.cooldown, action_cooldown);
+    }
+    return party;
+}
+
 }  // namespace
 
 void Game::load(const SavedGame& save) {
@@ -466,7 +476,9 @@ void Game::load(const SavedGame& save) {
         }
     }
     time_ = save.time;
-    party_ = save.party;
+    party_ = cut_cooldowns(save.party, party_config_.action_cooldown);
+    active_character_ = save.active_character;
+    replace_dead_active_character();
     magic_ = cut_spells(save.magic, magic_config_);
     inventory_ = std::move(start_inventory);
     character_inventories_ = std::move(start_character_inventories);
@@ -478,7 +490,9 @@ void Game::load(const SavedGame& save) {
     }
     const LevelProgress& progress = *save.progress;
     time_ = progress.time;
-    party_ = progress.party;
+    party_ = cut_cooldowns(progress.party, party_config_.action_cooldown);
+    active_character_ = progress.active_character;
+    replace_dead_active_character();
     magic_ = cut_spells(progress.magic, magic_config_);
     inventory_ = std::move(progress_inventory);
     character_inventories_ = std::move(progress_character_inventories);
@@ -556,6 +570,7 @@ SavedGame Game::level_start_save() const {
             .layout = given_layout_,
             .time = level_start_time_,
             .party = level_start_party_,
+            .active_character = level_start_active_character_,
             .magic = level_start_magic_,
             .inventory = saved_stacks(level_config_.items, level_start_inventory_),
             .character_inventories = saved_inventories(level_config_.items, level_start_character_inventories_)};
@@ -565,6 +580,7 @@ SavedGame Game::progress_save() const {
     SavedGame save = level_start_save();
     LevelProgress progress{.time = time_,
                            .party = party_,
+                           .active_character = active_character_,
                            .magic = magic_,
                            .inventory = saved_stacks(level_config_.items, inventory_),
                            .character_inventories = saved_inventories(level_config_.items, character_inventories_),
@@ -614,6 +630,7 @@ void Game::start_level(Level level, std::unique_ptr<Monsters> monsters, std::uin
     ++level_starts_;
     level_start_time_ = time_;
     level_start_party_ = party_;
+    level_start_active_character_ = active_character_;
     level_start_magic_ = magic_;
     level_start_inventory_ = inventory_;
     level_start_character_inventories_ = character_inventories_;
@@ -641,8 +658,21 @@ void Game::start_level(Level level, std::unique_ptr<Monsters> monsters, std::uin
     climbing_ = false;
 }
 
-bool Game::cast(Spell spell) {
-    if (!magic_.cast(spell, magic_config_, god_mode_)) {
+bool Game::select_character(std::size_t index) {
+    if (!party_.at(index).ready()) {
+        return false;
+    }
+    active_character_ = index;
+    return true;
+}
+
+void Game::select_next_character() {
+    active_character_ = next_ready_character(party_, active_character_).value_or(active_character_);
+}
+
+bool Game::cast(Spell spell, std::optional<std::size_t> caster) {
+    const std::size_t index = caster.value_or(active_character_);
+    if (!party_.at(index).ready() || !magic_.cast(spell, magic_config_, god_mode_)) {
         return false;
     }
     // The effects of spells that take effect at once. Those of spells that last are where they matter.
@@ -662,6 +692,8 @@ bool Game::cast(Spell spell) {
             break;
     }
     casts_.push_back(spell);
+    party_[index].cooldown = party_config_.action_cooldown;
+    active_character_ = next_active_character(party_, index);
     return true;
 }
 
@@ -689,6 +721,7 @@ void Game::update(const PlayerInput& input, float dt) {
     }
     time_ += dt;
     magic_.advance(dt, magic_config_.mana_regeneration);
+    advance_cooldowns(party_, dt);
     messages_.advance(dt);
     for (DoorState& door : doors_) {
         door.advance(dt);
@@ -769,6 +802,13 @@ void Game::handle_deaths(std::span<const std::size_t> living) {
             party_[i].stamina = 0.0f;
             messages_.add({.kind = MessageKind::kCharacterDied, .character = i}, party_[i].name + " died!");
         }
+    }
+    replace_dead_active_character();
+}
+
+void Game::replace_dead_active_character() {
+    if (active_character_ < party_.size() && party_[active_character_].dead()) {
+        active_character_ = next_active_character(party_, active_character_);
     }
 }
 

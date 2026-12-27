@@ -559,12 +559,32 @@ TEST(GameCommandsTest, CastCostsManaAndManaSetsIt) {
     testing::internal::CaptureStderr();
     fixture.run("cast mass_heal");
     const std::string log = testing::internal::GetCapturedStderr();
-    EXPECT_NE(log.find("Cast Mass Heal: mana 30.0/100, spells: Candlelight 60.0 s, Levitate 60.0 s, hit points: "
+    EXPECT_NE(log.find(" cast Mass Heal: mana 30.0/100, spells: Candlelight 60.0 s, Levitate 60.0 s, hit points: "
                        "45/100, 0/100, 100/100"),
               std::string::npos)
         << log;
     fixture.run("mana 0");
     EXPECT_FLOAT_EQ(fixture.game.magic().mana, 0.0f);
+}
+
+TEST(GameCommandsTest, SelectMakesACharacterActiveAndCastTakesTheCaster) {
+    Fixture fixture;
+    const LogCapture log;
+    fixture.run("select");
+    EXPECT_EQ(fixture.game.active_character(), 1U);
+    fixture.run("select 0; cast candlelight 1");
+    EXPECT_TRUE(fixture.game.party()[1].on_cooldown());
+    EXPECT_EQ(fixture.game.active_character(), 2U);
+    fixture.run("party");
+    EXPECT_TRUE(contains(log.last(), ", on cooldown for 2.00 s"));
+    EXPECT_TRUE(contains(log.last(), ", active"));
+    fixture.run("hp 0 0");
+    for (const char* command : {"select 0", "select 1", "select 3", "select 1 2", "cast candlelight 0",
+                                "cast candlelight 1", "cast candlelight 3", "cast candlelight 2 2"}) {
+        SCOPED_TRACE(command);
+        fixture.expect_error(command);
+    }
+    EXPECT_EQ(fixture.game.active_character(), 2U);
 }
 
 TEST(GameCommandsTest, SpawnMonsterAddsAMonsterInFrontOfThePlayer) {
@@ -613,7 +633,7 @@ TEST(GameCommandsTest, LearnLetsThePartyCastASpellThatItDidntKnow) {
     testing::internal::CaptureStderr();
     fixture.run("cast burning_hands");
     log = testing::internal::GetCapturedStderr();
-    EXPECT_NE(log.find("Cast Burning Hands: mana 90.0/100, spells: none, hit points: "), std::string::npos) << log;
+    EXPECT_NE(log.find(" cast Burning Hands: mana 90.0/100, spells: none, hit points: "), std::string::npos) << log;
     EXPECT_NE(log.find(", monster 0: 65/100 HP"), std::string::npos) << log;
     // 35 damage three times kills it.
     fixture.run("cast burning_hands");
@@ -623,6 +643,9 @@ TEST(GameCommandsTest, LearnLetsThePartyCastASpellThatItDidntKnow) {
     EXPECT_NE(log.find("monster 0: killed"), std::string::npos) << log;
     EXPECT_NE(log.find("Monster 0: skeleton, dying"), std::string::npos) << log;
     EXPECT_FALSE(fixture.game.monsters()[0].alive());
+    // All three characters are on cooldown.
+    fixture.expect_error("cast burning_hands");
+    fixture.game.update({}, fixture.game.party_config().action_cooldown);
     testing::internal::CaptureStderr();
     fixture.run("cast burning_hands");
     log = testing::internal::GetCapturedStderr();
@@ -744,8 +767,9 @@ TEST(GameCommandsTest, ItemsInventoryAndChestsAreListed) {
 
 TEST(GameCommandsTest, OpenAsksForAnInventoryInTheNextFrame) {
     Fixture fixture(make_game_with_items());
-    fixture.run("open inventory");
-    EXPECT_EQ(fixture.state.inventory, InventoryRequest{});
+    // With the tab of the active character.
+    fixture.run("select 2; open inventory");
+    EXPECT_EQ(fixture.state.inventory, InventoryRequest{.tab = PartyTabs::character_tab(2)});
     fixture.run("open chest 0");
     EXPECT_EQ(fixture.state.inventory, InventoryRequest{.chest = 0});
     fixture.run("open drop");
@@ -769,21 +793,26 @@ TEST(GameCommandsTest, OpenAsksForAnInventoryInTheNextFrame) {
 
 TEST(GameCommandsTest, OpenSpellbookAsksForTheSpellbookInTheNextFrame) {
     Fixture fixture(make_game_with_items());
-    EXPECT_FALSE(fixture.state.spellbook);
-    fixture.run("open spellbook");
-    EXPECT_TRUE(fixture.state.spellbook);
+    EXPECT_EQ(fixture.state.spellbook, std::nullopt);
+    fixture.run("select 1; open spellbook");
+    EXPECT_EQ(fixture.state.spellbook, 1U);
     EXPECT_EQ(fixture.state.inventory, std::nullopt);
-    fixture.state.spellbook = false;
-    fixture.expect_error("open spellbook 1");
-    EXPECT_FALSE(fixture.state.spellbook);
+    fixture.run("open spellbook 2");
+    EXPECT_EQ(fixture.state.spellbook, 2U);
+    fixture.state.spellbook.reset();
+    // It has no Party tab.
+    for (const char* command : {"open spellbook party", "open spellbook 3", "open spellbook 0 1"}) {
+        fixture.expect_error(command);
+    }
+    EXPECT_EQ(fixture.state.spellbook, std::nullopt);
 }
 
 TEST(GameCommandsTest, OpenPartyAsksForThePartyScreenInTheNextFrame) {
     Fixture fixture(make_game_with_items());
     EXPECT_EQ(fixture.state.party_screen, std::nullopt);
     fixture.run("open party");
-    EXPECT_EQ(fixture.state.party_screen, PartyTabs::kPartyTab);
-    EXPECT_FALSE(fixture.state.spellbook);
+    EXPECT_EQ(fixture.state.party_screen, PartyTabs::character_tab(0));
+    EXPECT_EQ(fixture.state.spellbook, std::nullopt);
     EXPECT_EQ(fixture.state.inventory, std::nullopt);
     // A character's tab, from 0, or the Party tab.
     const std::size_t characters = fixture.game.party().size();

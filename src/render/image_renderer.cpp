@@ -46,6 +46,7 @@ in vec2 v_uv;
 
 uniform sampler2D u_image;
 uniform bool u_gray;  // Whether to draw the image gray, see ImageRenderer::draw().
+uniform float u_brightness;  // The linear colors are multiplied by it.
 
 out vec4 frag_color;
 
@@ -60,7 +61,7 @@ void main() {
     if (u_gray) {
         color.rgb = vec3(dot(color.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.5);
     }
-    frag_color = vec4(to_srgb(color.rgb), color.a);
+    frag_color = vec4(to_srgb(color.rgb * u_brightness), color.a);
 }
 )glsl";
 
@@ -109,7 +110,8 @@ ImageRenderer::~ImageRenderer() {
     glDeleteProgram(program_);
 }
 
-void ImageRenderer::draw(const ImageTexture& image, const Rect& area, const Viewport& viewport, bool gray) const {
+void ImageRenderer::draw(const ImageTexture& image, const Rect& area, const Viewport& viewport, bool gray,
+                         bool dimmed) const {
     const glm::vec2 top_left = area.top_left;
     const glm::vec2 bottom_right = area.top_left + area.size;
     // Two triangles, without culling.
@@ -127,6 +129,7 @@ void ImageRenderer::draw(const ImageTexture& image, const Rect& area, const View
                 static_cast<float>(viewport.height));
     glUniform1i(glGetUniformLocation(program_, "u_image"), 0);
     glUniform1i(glGetUniformLocation(program_, "u_gray"), gray ? 1 : 0);
+    glUniform1f(glGetUniformLocation(program_, "u_brightness"), dimmed ? kDimmedBrightness : 1.0f);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, image.texture());
     glBindVertexArray(vertex_array_);

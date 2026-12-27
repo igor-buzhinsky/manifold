@@ -5,7 +5,9 @@
 #include <optional>
 #include <vector>
 
+#include <glm/common.hpp>
 #include <glm/vec2.hpp>
+#include <glm/vec4.hpp>
 #include <gtest/gtest.h>
 
 #include "party/party.hpp"
@@ -87,10 +89,10 @@ TEST(PartyHudTest, BarsAreFilledAsFarAsTheHpAndStaminaGo) {
                                            .hp = 0,
                                            .max_hp = 100}};
     OverlayMesh mesh;
-    add_party_hud(mesh, placements, party);
-    // A place for each portrait and two bars for each, a red part for those with hit points, and a green one for the
-    // second character, the only one with stamina.
-    ASSERT_EQ(mesh.vertices().size(), (3 + 6 + 2 + 1) * kRectangleVertices);
+    add_party_hud(mesh, placements, party, 1, ui_scale(picture));
+    // A place for each portrait and two bars for each, four sides of the frame of the active one, a red part for those
+    // with hit points, and a green one for the second character, the only one with stamina.
+    ASSERT_EQ(mesh.vertices().size(), (3 + 6 + 4 + 2 + 1) * kRectangleVertices);
     const auto right_of = [&mesh](std::size_t rectangle) {
         float right = 0.0f;
         for (std::size_t i = 0; i < kRectangleVertices; ++i) {
@@ -103,12 +105,54 @@ TEST(PartyHudTest, BarsAreFilledAsFarAsTheHpAndStaminaGo) {
     EXPECT_EQ(right_of(4 + 4), placements[1].stamina_bar.top_left.x + 30.0f);
 }
 
+TEST(PartyHudTest, AWhiteFrameIsRightAroundThePortraitAndTheBarsOfTheActiveCharacter) {
+    const PixelSize picture{.width = 1000, .height = 600};
+    const std::vector<CharacterPlacement> placements = layout_party_hud(picture, 3);
+    const std::vector<Character> party(3, Character{.portrait = std::nullopt, .hp = 1, .max_hp = 1});
+    OverlayMesh mesh;
+    add_party_hud(mesh, placements, party, 1, ui_scale(picture));
+    glm::vec2 low(1000.0f);
+    glm::vec2 high(0.0f);
+    const Rect inside{
+        .top_left = placements[1].portrait.top_left,
+        .size = placements[1].stamina_bar.top_left + placements[1].stamina_bar.size - placements[1].portrait.top_left};
+    std::size_t white = 0;
+    for (const OverlayVertex& vertex : mesh.vertices()) {
+        if (vertex.color == glm::vec4(1.0f)) {
+            ++white;
+            low = glm::min(low, vertex.position);
+            high = glm::max(high, vertex.position);
+        }
+    }
+    EXPECT_EQ(white, 4 * kRectangleVertices);
+    // One interface pixel, 2 pixels, outside.
+    EXPECT_EQ(low, inside.top_left - glm::vec2(2.0f));
+    EXPECT_EQ(high, inside.top_left + inside.size + glm::vec2(2.0f));
+}
+
+TEST(PartyHudTest, CharacterAtAPointIsTheOneWhosePortraitOrBarsAreThere) {
+    const PixelSize picture{.width = 1000, .height = 600};
+    const std::vector<CharacterPlacement> placements = layout_party_hud(picture, 3);
+    for (std::size_t i = 0; i < placements.size(); ++i) {
+        const Rect& portrait = placements[i].portrait;
+        const Rect& bar = placements[i].stamina_bar;
+        EXPECT_EQ(party_hud_character_at(picture, 3, portrait.top_left), i);
+        EXPECT_EQ(party_hud_character_at(picture, 3, bar.top_left + bar.size - glm::vec2(1.0f)), i);
+        // Between the portrait and the bar below it, but not between two characters.
+        EXPECT_EQ(party_hud_character_at(picture, 3, portrait.top_left + glm::vec2(5.0f, portrait.size.y + 1.0f)), i);
+        EXPECT_EQ(party_hud_character_at(picture, 3, portrait.top_left + glm::vec2(portrait.size.x + 1.0f, 5.0f)),
+                  std::nullopt);
+    }
+    EXPECT_EQ(party_hud_character_at(picture, 3, {500.0f, 300.0f}), std::nullopt);
+}
+
 TEST(PartyHudTest, AnyHpLeftShowsAtLeastOnePixel) {
     const std::vector<CharacterPlacement> placements = layout_party_hud({.width = 1000, .height = 600}, 1);
     OverlayMesh mesh;
     add_party_hud(mesh, placements,
-                  std::vector<Character>{{.portrait = std::nullopt, .gender = Gender::kMale, .hp = 1, .max_hp = 1000}});
-    ASSERT_EQ(mesh.vertices().size(), 4 * kRectangleVertices);
+                  std::vector<Character>{{.portrait = std::nullopt, .gender = Gender::kMale, .hp = 1, .max_hp = 1000}},
+                  0, 2.0f);
+    ASSERT_EQ(mesh.vertices().size(), (4 + 4) * kRectangleVertices);
     float right = 0.0f;
     for (std::size_t i = 2 * kRectangleVertices; i < 3 * kRectangleVertices; ++i) {
         right = std::max(right, mesh.vertices()[i].position.x);

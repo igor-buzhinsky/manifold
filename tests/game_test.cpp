@@ -1562,6 +1562,107 @@ TEST(GameTest, InGodModeSpellsCostNoMana) {
     EXPECT_FALSE(game.cast(Spell::kCandlelight));
 }
 
+TEST(GameTest, CastingPutsTheCasterOnCooldownAndMakesTheNextCharacterActive) {
+    GameConfig config = make_config();
+    config.party.action_cooldown = 1.5f;
+    Game game(config, 1, LayoutKind::kDebug);
+    ASSERT_EQ(game.party().size(), 3U);
+    EXPECT_EQ(game.active_character(), 0U);
+    game.set_god_mode(true);  // Which doesn't change cooldowns.
+    ASSERT_TRUE(game.cast(Spell::kCandlelight));
+    EXPECT_FLOAT_EQ(game.party()[0].cooldown, 1.5f);
+    EXPECT_EQ(game.active_character(), 1U);
+    // Another than the active one: the next after the caster becomes active.
+    EXPECT_FALSE(game.cast(Spell::kCandlelight, 0));
+    game.update({}, 0.5f);
+    ASSERT_TRUE(game.cast(Spell::kCandlelight, 2));
+    EXPECT_EQ(game.active_character(), 1U);
+    game.update({}, 0.5f);
+    ASSERT_TRUE(game.cast(Spell::kCandlelight));
+    // All are on cooldown: the one with the least left.
+    EXPECT_EQ(game.active_character(), 0U);
+    EXPECT_TRUE(game.party()[0].on_cooldown());
+    EXPECT_FALSE(game.cast(Spell::kCandlelight));
+    EXPECT_EQ(game.take_casts().size(), 3U);
+    game.update({}, 0.6f);
+    EXPECT_TRUE(game.cast(Spell::kCandlelight));
+    EXPECT_THROW(game.cast(Spell::kCandlelight, 3), std::out_of_range);
+}
+
+TEST(GameTest, AFailedCastLeavesTheActiveCharacterReady) {
+    Game game(make_config(), 1, LayoutKind::kDebug);
+    game.set_mana(0.0f);
+    EXPECT_FALSE(game.cast(Spell::kCandlelight));
+    EXPECT_EQ(game.active_character(), 0U);
+    EXPECT_TRUE(game.party()[0].ready());
+}
+
+TEST(GameTest, OnlyCharactersWhoCanActAreSelected) {
+    Game game(make_config(), 1, LayoutKind::kDebug);
+    game.select_next_character();
+    EXPECT_EQ(game.active_character(), 1U);
+    EXPECT_TRUE(game.select_character(0));
+    EXPECT_EQ(game.active_character(), 0U);
+    ASSERT_TRUE(game.cast(Spell::kCandlelight, 1));
+    EXPECT_EQ(game.active_character(), 2U);
+    EXPECT_FALSE(game.select_character(1));
+    EXPECT_EQ(game.active_character(), 2U);
+    game.set_hp(0, 0);
+    EXPECT_FALSE(game.select_character(0));
+    // No other can act.
+    game.select_next_character();
+    EXPECT_EQ(game.active_character(), 2U);
+    EXPECT_THROW(game.select_character(3), std::out_of_range);
+}
+
+TEST(GameTest, AnotherCharacterBecomesActiveWhenTheActiveOneDies) {
+    Game game(make_config(), 1, LayoutKind::kDebug);
+    ASSERT_TRUE(game.select_character(1));
+    game.set_hp(0, 0);
+    EXPECT_EQ(game.active_character(), 1U);
+    game.set_hp(1, 0);
+    EXPECT_EQ(game.active_character(), 2U);
+    EXPECT_FALSE(game.cast(Spell::kCandlelight, 1));
+    game.set_hp(2, 0);
+    EXPECT_FALSE(game.cast(Spell::kCandlelight));
+    // Once one is alive again, that one.
+    game.set_hp(1, 10);
+    EXPECT_EQ(game.active_character(), 1U);
+    game.new_game(2, LayoutKind::kDebug);
+    EXPECT_EQ(game.active_character(), 0U);
+}
+
+TEST(GameTest, TheActiveCharacterAndCooldownsAreKeptInLevelsAndSaves) {
+    GameConfig config = make_config();
+    config.party.action_cooldown = 3.0f;
+    Game game(config, 3, LayoutKind::kDebug);
+    ASSERT_TRUE(game.cast(Spell::kCandlelight));
+    game.next_level();
+    EXPECT_EQ(game.active_character(), 1U);
+    EXPECT_FLOAT_EQ(game.party()[0].cooldown, 3.0f);
+    game.update({}, 0.5f);
+    ASSERT_TRUE(game.cast(Spell::kLevitate));
+    const SavedGame progress = parse_saved_game(save_to_json(game.progress_save()));
+    const SavedGame start = parse_saved_game(save_to_json(game.level_start_save()));
+
+    config.party.action_cooldown = 2.75f;
+    Game loaded(config, 11, LayoutKind::kDebug);
+    loaded.load(progress);
+    EXPECT_EQ(loaded.active_character(), 2U);
+    EXPECT_FLOAT_EQ(loaded.party()[0].cooldown, 2.5f);
+    // Cut to the cooldown of the data files.
+    EXPECT_FLOAT_EQ(loaded.party()[1].cooldown, 2.75f);
+    loaded.load(start);
+    EXPECT_EQ(loaded.active_character(), 1U);
+    EXPECT_FLOAT_EQ(loaded.party()[0].cooldown, 2.75f);
+    EXPECT_FLOAT_EQ(loaded.party()[1].cooldown, 0.0f);
+    // A dead character isn't active.
+    SavedGame dead = progress;
+    dead.progress->party[2].hp = 0;
+    loaded.load(dead);
+    EXPECT_EQ(loaded.active_character(), 0U);
+}
+
 TEST(GameTest, MassHealHealsTheLivingCharactersAtOnce) {
     Game game(make_config(), 1, LayoutKind::kDebug);
     ASSERT_EQ(game.party().size(), 3U);

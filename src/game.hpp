@@ -224,7 +224,8 @@ public:
     /// floating, at the speed of swimming, until the feet are at its top, and stays there until the keys move them onto
     /// it, see climbing(). Letting go of the keys before falls back into the water. Noclip and Levitate end a climb.
     ///
-    /// First of all, the party's magic advances, see PartyMagic::advance(). Spells are cast with cast(), between
+    /// First of all, the party's magic advances, see PartyMagic::advance(), and so do the cooldowns of the characters,
+    /// see Character::cooldown. Spells are cast with cast(), between
     /// updates.
     ///
     /// Then the doors move. Doors that are not passable, see DoorState::passable(), block the player like obstacles.
@@ -243,7 +244,7 @@ public:
     /// without it adds a message too.
     ///
     /// Each character who dies in the update, whatever the cause, loses all stamina, which then stays 0, and a message
-    /// tells the death.
+    /// tells the death. If it was the active one, another becomes active, see active_character().
     ///
     /// Landing from a fall hurts the characters of the party who are alive, each by its own random damage of the
     /// landing's vertical speed, see apply_fall_damage() and GameConfig::fall_damage. A landing that hurts is kept as
@@ -301,7 +302,8 @@ public:
     /// the game time, the party, its magic and its items become the saved ones. Noclip stays as it is. Saved items
     /// whose keys LevelConfig::items doesn't have are left out, after a warning, also those of chests, and items that
     /// can't be equipped any more, since the items or weight_limits() changed, are only carried, after a warning too.
-    /// Spells in effect are cut to their durations, which the data files may have shortened.
+    /// Spells in effect are cut to their durations, and cooldowns to PartyConfig::action_cooldown, which the data files
+    /// may have shortened. If the saved active character is dead, another becomes active, see active_character().
     ///
     /// With progress, level_start_save() still gives the save's start of the level, and the game time, the party, its
     /// magic and items, the player, the doors, what the chests hold, the piles of items and the monsters become those
@@ -358,8 +360,8 @@ public:
     bool set_door_open(std::size_t index, bool open);
 
     /// Sets the hit points of a character of the party, e.g. as a cheat. They are clamped to [0, Character::max_hp].
-    /// If the character dies, it loses all stamina, and a message tells the death, which goes if the character is alive
-    /// again, see messages().
+    /// If the character dies, it loses all stamina, another becomes the active one if it was, see active_character(),
+    /// and a message tells the death, which goes if the character is alive again, see messages().
     ///
     /// \param index Index of the character in party().
     /// \param hp    The new hit points.
@@ -390,16 +392,32 @@ public:
     /// \throws std::invalid_argument if the name has nothing but spaces.
     void rename_character(std::size_t index, std::string_view name);
 
-    /// Casts a spell for the party, if it knows it and has enough mana, see PartyMagic::cast(), or, in god mode, for
-    /// free, see god_mode(). A spell that is cast is added to take_casts(). A spell that takes effect at once (without
-    /// SpellFields::duration) does it here: Mass Heal heals each living character by its SpellType::effect_strength,
-    /// see heal_party(), and Burning Hands deals as much damage to the monster of touched_monster(), see
-    /// Monsters::hurt(), which disappears if it dies; the monster is added to take_monster_hurts(). Burning Hands is
-    /// cast, and costs its mana, also when no monster is within touch.
+    /// Makes a character the active one, see active_character(), as a click on its portrait does.
     ///
-    /// \return False, with nothing changed, if the party doesn't know the spell or, outside god mode, has less mana
-    ///         than it costs.
-    bool cast(Spell spell);
+    /// \param index Index of the character in party().
+    /// \return False, with nothing changed, if the character is dead or on cooldown, see Character::ready().
+    /// \throws std::out_of_range if there is no such character.
+    bool select_character(std::size_t index);
+
+    /// Makes the next character who can act the active one, see next_ready_character(), as Tab does. If no other can,
+    /// the active one stays.
+    void select_next_character();
+
+    /// Lets a character cast a spell, if the character can act, see Character::ready(), the party knows the spell and
+    /// has enough mana, see PartyMagic::cast(), or, in god mode, for free, see god_mode(). The caster is then on
+    /// cooldown for PartyConfig::action_cooldown, also in god mode, and the active character becomes the next one after
+    /// the caster, see next_active_character(), also if another than the caster was active. A spell that is cast is
+    /// added to take_casts(). A spell that takes effect at once (without SpellFields::duration) does it here: Mass Heal
+    /// heals each living character by its SpellType::effect_strength, see heal_party(), and Burning Hands deals as much
+    /// damage to the monster of touched_monster(), see Monsters::hurt(), which disappears if it dies; the monster is
+    /// added to take_monster_hurts(). Burning Hands is cast, and costs its mana, also when no monster is within touch.
+    ///
+    /// \param spell  The spell.
+    /// \param caster Index of the character in party(), or nothing for the active one.
+    /// \return False, with nothing changed, if the caster is dead or on cooldown, or if the party doesn't know the
+    ///         spell or, outside god mode, has less mana than it costs.
+    /// \throws std::out_of_range if there is no such character.
+    bool cast(Spell spell, std::optional<std::size_t> caster = std::nullopt);
 
     /// Lets the party know a spell, e.g. as a cheat, see PartyMagic::learn().
     ///
@@ -530,6 +548,11 @@ public:
     const Player& player() const { return player_; }
     /// The characters of the party, in the order of their portraits from the left.
     std::span<const Character> party() const { return party_; }
+    /// The index in party() of the active character, who acts when the player asks for an action, such as casting a
+    /// spell. There always is one: the first character in a new party. It is alive unless all are dead: when it dies,
+    /// next_active_character() takes over. It is on cooldown only if it was the best choice, when no one could act.
+    /// Kept from level to level, and saved.
+    std::size_t active_character() const { return active_character_; }
     /// The settings that new parties are made with.
     const PartyConfig& party_config() const { return party_config_; }
     /// Whether all characters of the party are dead, so that the game is over, see party_defeated().
@@ -755,8 +778,11 @@ private:
     /// The indices of the characters of the party who are alive.
     std::vector<std::size_t> living_characters() const;
     /// Takes all stamina from each character of `living`, see living_characters(), who is dead now, and adds a message
-    /// that they died.
+    /// that they died. Then calls replace_dead_active_character(), which also makes a character active who came back to
+    /// life while all were dead.
     void handle_deaths(std::span<const std::size_t> living);
+    /// Makes next_active_character() the active one if the active one is dead and another is alive.
+    void replace_dead_active_character();
 
     /// Forgets that the player runs or was refused to, so that running needs enough stamina to start again, see
     /// decide_run().
@@ -929,11 +955,13 @@ private:
     Level level_;
     Player player_;
     std::vector<Character> party_;
-    std::vector<Character> level_start_party_;  ///< The party when the level started, see level_start_save().
-    PartyMagic magic_;                          ///< See magic().
-    PartyMagic level_start_magic_;              ///< The party's magic when the level started, see level_start_save().
-    Inventory inventory_;                       ///< See inventory().
-    Inventory level_start_inventory_;           ///< The party's items when the level started, see level_start_save().
+    std::vector<Character> level_start_party_;      ///< The party when the level started, see level_start_save().
+    std::size_t active_character_ = 0;              ///< See active_character().
+    std::size_t level_start_active_character_ = 0;  ///< That when the level started, see level_start_save().
+    PartyMagic magic_;                              ///< See magic().
+    PartyMagic level_start_magic_;     ///< The party's magic when the level started, see level_start_save().
+    Inventory inventory_;              ///< See inventory().
+    Inventory level_start_inventory_;  ///< The party's items when the level started, see level_start_save().
     std::vector<Inventory> character_inventories_;  ///< See character_inventories(), as many as `party_`.
     /// The characters' items when the level started, see level_start_save().
     std::vector<Inventory> level_start_character_inventories_;

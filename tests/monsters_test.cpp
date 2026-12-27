@@ -1279,7 +1279,8 @@ TEST(GameBurningHandsTest, ListsEachHurtUntilTheMonsterDies) {
     }
     EXPECT_FALSE(game.monsters()[0].alive());
     EXPECT_EQ(game.take_monster_hurts(), std::vector<std::size_t>(static_cast<std::size_t>(casts), 0));
-    // Burning Hands is still cast, but hurts nothing.
+    // Burning Hands is still cast, once a character can act again, but hurts nothing.
+    game.update({}, game.party_config().action_cooldown);
     ASSERT_TRUE(game.cast(Spell::kBurningHands));
     EXPECT_TRUE(game.take_monster_hurts().empty());
 }

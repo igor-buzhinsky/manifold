@@ -450,6 +450,30 @@ Spell parse_spell_argument(const std::string& key) {
     return *spell;
 }
 
+/// The index in the party of the character that `text`, an argument of a command, names.
+///
+/// \throws CommandError if there is no such character.
+std::size_t parse_character_argument(const std::string& text, const Game& game) {
+    const int index = parse_int_argument(text);
+    if (index < 0 || static_cast<std::size_t>(index) >= game.party().size()) {
+        throw CommandError(std::format("no such character: {}, the party has {}", text, game.party().size()));
+    }
+    return static_cast<std::size_t>(index);
+}
+
+/// Checks that character `index` of the party can act, see Character::ready().
+///
+/// \throws CommandError if it is dead or on cooldown.
+void expect_ready(std::size_t index, const Game& game) {
+    const Character& character = game.party()[index];
+    if (character.dead()) {
+        throw CommandError(std::format("character {} is dead", index));
+    }
+    if (character.on_cooldown()) {
+        throw CommandError(std::format("character {} is on cooldown for {:.2f} s more", index, character.cooldown));
+    }
+}
+
 /// What Burning Hands did to the monster `touched` of `game`, if any, for the log after `cast`, e.g.
 /// `, monster 2: 65/100 HP`.
 std::string describe_burned(const Game& game, std::optional<std::size_t> touched) {
@@ -463,22 +487,29 @@ std::string describe_burned(const Game& game, std::optional<std::size_t> touched
 
 /// Adds the commands that cast spells and teach them to the party: cast and learn.
 void add_spell_commands(Console& console, Game& game) {
-    const std::string cast_usage = "cast " + spell_names();
+    const std::string cast_usage = "cast " + spell_names() + " [N]";
     console.add(
         "cast", cast_usage,
-        "Casts a spell, as the spellbook does, if the party knows it and has enough mana for it (unless in god mode).",
+        "Lets the active character, or character N, see party, cast a spell, as the spellbook does, if the character "
+        "is "
+        "alive and not on cooldown, and the party knows the spell and has enough mana for it (unless in god mode).",
         [&game, cast_usage](std::span<const std::string> arguments) {
-            expect_count(arguments, 1, cast_usage);
+            if (arguments.size() != 2) {
+                expect_count(arguments, 1, cast_usage);
+            }
             const Spell spell = parse_spell_argument(arguments[0]);
             const SpellType& type = game.magic_config().spell(spell);
             if (!game.magic().knows(spell)) {
                 throw CommandError(
                     std::format("the party doesn't know {}: learn it with learn {}", type.name, spell_key(spell)));
             }
+            const std::size_t caster =
+                arguments.size() == 2 ? parse_character_argument(arguments[1], game) : game.active_character();
+            expect_ready(caster, game);
             // Burning Hands hurts the monster in front of the player, see Game::touched_monster().
             const std::optional<std::size_t> touched =
                 spell == Spell::kBurningHands ? game.touched_monster() : std::nullopt;
-            if (!game.cast(spell)) {
+            if (!game.cast(spell, caster)) {
                 throw CommandError(std::format("not enough mana for {}: it costs {:g}, the party has {:.1f}", type.name,
                                                type.cost, game.magic().mana));
             }
@@ -487,8 +518,8 @@ void add_spell_commands(Console& console, Game& game) {
                 hit_points += std::format("{}{}/{}", hit_points.empty() ? "" : ", ", character.hp, character.max_hp);
             }
             const std::string target = spell == Spell::kBurningHands ? describe_burned(game, touched) : "";
-            log_info("Cast {}: {}, hit points: {}{}", type.name, describe_magic(game.magic(), game.magic_config()),
-                     hit_points, target);
+            log_info("{} cast {}: {}, hit points: {}{}", game.party()[caster].name, type.name,
+                     describe_magic(game.magic(), game.magic_config()), hit_points, target);
         });
 
     const std::string learn_usage = "learn " + spell_names();
@@ -503,17 +534,6 @@ void add_spell_commands(Console& console, Game& game) {
                     }
                     log_info("The party learned {}", name);
                 });
-}
-
-/// The index in the party of the character that `text`, an argument of a command, names.
-///
-/// \throws CommandError if there is no such character.
-std::size_t parse_character_argument(const std::string& text, const Game& game) {
-    const int index = parse_int_argument(text);
-    if (index < 0 || static_cast<std::size_t>(index) >= game.party().size()) {
-        throw CommandError(std::format("no such character: {}, the party has {}", text, game.party().size()));
-    }
-    return static_cast<std::size_t>(index);
 }
 
 /// The attributes of a character, for the log, e.g. `STR 4, DEX 3, ...`.
@@ -549,25 +569,53 @@ void add_attribute_command(Console& console, Game& game) {
                 });
 }
 
+/// A character of the party for the log, on a line of its own after a line break, as the `party` command lists it.
+///
+/// \param index  Its index in the party.
+/// \param active Whether it is the active one, see Game::active_character().
+std::string describe_character(std::size_t index, const Character& character, bool active) {
+    const std::optional<Portrait>& portrait = character.portrait;
+    return std::format("\nCharacter {}: {}, {}, {}/{} HP, stamina {:.1f}/{:g}, {}, portrait {}{}{}", index,
+                       character.name, gender_name(character.gender), character.hp, character.max_hp,
+                       std::floor(character.stamina * 10.0f) / 10.0f, character.max_stamina,
+                       describe_attributes(character.attributes),
+                       portrait ? std::format("{} {}", asset_key_name(portrait->key), portrait->index) : "none",
+                       character.on_cooldown() ? std::format(", on cooldown for {:.2f} s", character.cooldown) : "",
+                       active ? ", active" : "");
+}
+
+/// Adds the select command, which changes the active character.
+void add_select_command(Console& console, Game& game) {
+    const std::string select_usage = "select [N]";
+    console.add(
+        "select", select_usage,
+        "Makes character N, see party, the active one, as a click on its portrait does, if it is alive and not on "
+        "cooldown, or without N the next such character, as Tab does.",
+        [&game, select_usage](std::span<const std::string> arguments) {
+            if (arguments.empty()) {
+                game.select_next_character();
+            } else {
+                expect_count(arguments, 1, select_usage);
+                const std::size_t character = parse_character_argument(arguments[0], game);
+                expect_ready(character, game);
+                game.select_character(character);
+            }
+            log_info("Character {} is active: {}", game.active_character(), game.party()[game.active_character()].name);
+        });
+}
+
 /// Adds the commands that inspect and change the party and its magic: party, hp, stamina,
-/// attribute and mana.
+/// attribute, select and mana.
 void add_party_commands(Console& console, Game& game) {
     console.add("party", "party",
                 "Lists the characters of the party: their name, gender, hit points, stamina, attributes and "
-                "portrait, and the party's magic.",
+                "portrait, which one is active and who is on cooldown, and the party's magic.",
                 [&game](std::span<const std::string> arguments) {
                     expect_count(arguments, 0, "party");
                     const std::span<const Character> party = game.party();
                     std::string list;
                     for (std::size_t i = 0; i < party.size(); ++i) {
-                        const Character& character = party[i];
-                        const std::optional<Portrait>& portrait = character.portrait;
-                        list += std::format(
-                            "\nCharacter {}: {}, {}, {}/{} HP, stamina {:.1f}/{:g}, {}, portrait {}", i, character.name,
-                            gender_name(character.gender), character.hp, character.max_hp,
-                            std::floor(character.stamina * 10.0f) / 10.0f, character.max_stamina,
-                            describe_attributes(character.attributes),
-                            portrait ? std::format("{} {}", asset_key_name(portrait->key), portrait->index) : "none");
+                        list += describe_character(i, party[i], i == game.active_character());
                     }
                     std::string known;
                     for (const Spell spell : game.magic().known) {
@@ -609,6 +657,8 @@ void add_party_commands(Console& console, Game& game) {
         });
 
     add_attribute_command(console, game);
+
+    add_select_command(console, game);
 
     const std::string mana_usage = "mana VALUE";
     console.add("mana", mana_usage, "Sets the party's mana, from 0 to its maximum (a cheat).",
@@ -902,14 +952,17 @@ std::size_t parse_party_tab(const std::string& text, const Game& game) {
 /// \throws CommandError if they name nothing, with `usage`, or a chest or pile that the level doesn't have.
 void request_open(std::span<const std::string> arguments, const Game& game, ConsoleState& state,
                   const std::string& usage) {
+    const std::size_t active_tab = PartyTabs::character_tab(game.active_character());
     if (arguments.size() == 1 && arguments[0] == "inventory") {
-        state.inventory = InventoryRequest{};
+        state.inventory = InventoryRequest{.tab = active_tab};
     } else if (arguments.size() == 2 && arguments[0] == "inventory") {
         state.inventory = InventoryRequest{.tab = parse_party_tab(arguments[1], game)};
     } else if (arguments.size() == 1 && arguments[0] == "spellbook") {
-        state.spellbook = true;
+        state.spellbook = game.active_character();
+    } else if (arguments.size() == 2 && arguments[0] == "spellbook") {
+        state.spellbook = parse_character_argument(arguments[1], game);
     } else if (arguments.size() == 1 && arguments[0] == "party") {
-        state.party_screen = PartyTabs::kPartyTab;
+        state.party_screen = active_tab;
     } else if (arguments.size() == 2 && arguments[0] == "party") {
         state.party_screen = parse_party_tab(arguments[1], game);
     } else if (arguments.size() == 1 && arguments[0] == "drop") {
@@ -1027,13 +1080,15 @@ void add_item_commands(Console& console, CommandQueue& queue, Game& game, Consol
                     log_info("{} chests{}", chests.size(), list);
                 });
 
-    const std::string open_usage = "open inventory [N|party]|chest N|pile N|drop [N|party]|spellbook|party [N|party]";
+    const std::string open_usage =
+        "open inventory [N|party]|chest N|pile N|drop [N|party]|spellbook [N]|party [N|party]";
     console.add(
         "open", open_usage,
         "Shows the inventory, as I does, or the items of chest N or pile N next to the party's, as activating it "
         "does, or those of the pile that items are dropped into next to the party's or those of character N, as the "
-        "Drop items button does, or the party's spellbook, as C does, or the party screen, as P does. The inventory "
-        "and the party screen open with the Party tab or the tab of character N (from 0) selected.",
+        "Drop items button does, or the party's spellbook, as C does, or the party screen, as P does. The inventory, "
+        "the spellbook and the party screen open with the tab of the active character or of character N (from 0) "
+        "selected, or with party, the Party tab.",
         [&game, &queue, &state, open_usage](std::span<const std::string> arguments) {
             request_open(arguments, game, state, open_usage);
             // As with `menu`, the main loop opens it at the start of the next frame.
