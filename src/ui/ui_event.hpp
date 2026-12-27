@@ -15,16 +15,18 @@ namespace manifold {
 
 /// A key that moves through a screen or chooses on it.
 enum class NavKey : std::uint8_t {
-    kUp,         ///< Moves the focus to the previous control (Up), or up in a grid.
-    kDown,       ///< Moves the focus to the next control (Down), or down in a grid.
-    kLeft,       ///< Moves left in a grid (Left).
-    kRight,      ///< Moves right in a grid (Right).
-    kConfirm,    ///< Activates the control with the focus (Enter or Space).
-    kCancel,     ///< Leaves the screen, if it can be left (Escape).
-    kInventory,  ///< The key that opens the inventory (I), which also closes it.
-    kTakeAll,    ///< Takes all items of a container (T).
-    kSpellbook,  ///< The key that opens the party's spellbook (C), which also closes it.
-    kParty,      ///< The key that opens the party screen (P), which also closes it.
+    kUp,           ///< Moves the focus to the previous control (Up), or up in a grid.
+    kDown,         ///< Moves the focus to the next control (Down), or down in a grid.
+    kLeft,         ///< Moves left in a grid (Left).
+    kRight,        ///< Moves right in a grid (Right).
+    kConfirm,      ///< Activates the control with the focus (Enter or Space).
+    kCancel,       ///< Leaves the screen, if it can be left (Escape).
+    kInventory,    ///< The key that opens the inventory (I), which also closes it.
+    kTakeAll,      ///< Takes all items of a container (T).
+    kSpellbook,    ///< The key that opens the party's spellbook (C), which also closes it.
+    kParty,        ///< The key that opens the party screen (P), which also closes it.
+    kNextTab,      ///< Selects the next tab, see PartyTabs (Tab).
+    kPreviousTab,  ///< Selects the previous tab (Shift+Tab).
 };
 
 /// What the pointer (the mouse) did.

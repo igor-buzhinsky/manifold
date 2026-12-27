@@ -16,6 +16,7 @@
 #include "items/equipment.hpp"
 #include "items/inventory.hpp"
 #include "items/item_catalog.hpp"
+#include "party/party.hpp"
 #include "render/viewport.hpp"
 #include "ui/item_grid.hpp"
 #include "ui/item_split_dialog.hpp"
@@ -512,6 +513,12 @@ std::optional<UiCommand> InventoryScreen::handle_key(NavKey key) {
             return tabs_ ? std::optional(UiCommand::kShowParty) : std::nullopt;
         case NavKey::kSpellbook:
             return tabs_ ? std::optional(UiCommand::kShowSpellbook) : std::nullopt;
+        case NavKey::kNextTab:
+        case NavKey::kPreviousTab:
+            if (tabs_) {
+                select_tab(tabs_->neighbour(key == NavKey::kNextTab ? Cycle::kForward : Cycle::kBackward));
+            }
+            break;
         case NavKey::kTakeAll:
             take_all();
             break;

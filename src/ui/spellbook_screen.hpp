@@ -41,7 +41,8 @@ using CastsFree = std::function<bool()>;
 /// them by a line per step, with a scroll bar on their right, and they scroll back to the top when another spell is
 /// selected. Below them are the party's mana, and the Cast and Exit buttons.
 ///
-/// - A click on a tab selects it. This doesn't change the active character of the game, see Game::active_character().
+/// - A click on a tab selects it, and Tab the one below the selected one, and Shift+Tab the one above. This doesn't
+/// change the active character of the game, see Game::active_character().
 /// - A click on a spell selects it, unlike a click on a menu item, which chooses it.
 /// - A double click on a spell, Enter, or the Cast button lets the character of the selected tab cast the selected
 ///   spell and closes the screen. The Cast button can't be pressed, and Enter and double clicks do nothing, while the

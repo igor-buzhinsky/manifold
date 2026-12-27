@@ -78,9 +78,10 @@ public:
     std::size_t selection() const { return existing_tab(selection_); }
     /// Selects tab `tab`, see selection().
     void select(std::size_t tab) { selection_ = tab; }
-    /// Selects the tab above the selected one, or the one below it, if there is one.
-    void select_above();
-    void select_below();
+    /// The tab below the selected one, going on with the one at the top after the last one, or with Cycle::kBackward,
+    /// the one above it, going on with the last one. Unlike the active character of the game, it may be that of a
+    /// character who can't act.
+    std::size_t neighbour(Cycle cycle) const;
     /// The tab that select() of `tab` selects, see selection().
     std::size_t existing_tab(std::size_t tab) const;
     /// The index of the character of the selected tab, or nothing if the Party tab is selected.

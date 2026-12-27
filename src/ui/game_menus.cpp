@@ -70,6 +70,7 @@ std::unique_ptr<MenuScreen> make_quick_help_screen() {
                  "Page Down           Swim or levitate down",
                  "E or left click     Open doors, chests and bags",
                  "Tab                 Next character",
+                 "Shift + Tab         Previous character",
                  "I                   Inventory",
                  "C                   Spellbook, to cast spells",
                  "P                   Party: HP, stamina, mana, spells",

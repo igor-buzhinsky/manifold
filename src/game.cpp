@@ -666,8 +666,8 @@ bool Game::select_character(std::size_t index) {
     return true;
 }
 
-void Game::select_next_character() {
-    active_character_ = next_ready_character(party_, active_character_).value_or(active_character_);
+void Game::select_next_character(Cycle cycle) {
+    active_character_ = next_ready_character(party_, active_character_, cycle).value_or(active_character_);
 }
 
 bool Game::cast(Spell spell, std::optional<std::size_t> caster) {

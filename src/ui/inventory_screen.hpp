@@ -55,7 +55,8 @@ struct DimensionalStorage {
 /// - With two grids, a double click on a stack moves it to the other inventory, as Enter does with the selected stack.
 ///   With one, it only selects the stack. Only a press on the stack that the press before selected counts as the second
 ///   of a double click. The second press of a double click on an empty cell does nothing.
-/// - A click on a tab selects it. A stack of the party stays selected, since the party's items are on every tab.
+/// - A click on a tab selects it, and Tab the one below the selected one, and Shift+Tab the one above. A stack of the
+/// party stays selected, since the party's items are on every tab.
 /// - A press of the secondary button on a tab moves the selected stack to the inventory of that tab, whichever tab is
 ///   selected, unless it is there already. The selected tab stays. While the pointer is over such a tab, the line of
 ///   the selected stack tells so.

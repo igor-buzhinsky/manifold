@@ -1006,8 +1006,9 @@ constexpr SDL_Keycode kLoadKey = SDLK_F9;
 constexpr SDL_Scancode kSpellbookKey = SDL_SCANCODE_C;
 /// The key that opens and closes the party screen, at the place of P on US keyboards.
 constexpr SDL_Scancode kPartyKey = SDL_SCANCODE_P;
-/// The key that makes the next character of the party the active one, see manifold::Game::select_next_character().
-constexpr SDL_Scancode kNextCharacterKey = SDL_SCANCODE_TAB;
+/// The key that makes the next character of the party the active one, see manifold::Game::select_next_character(), or
+/// selects the next tab of a screen, see manifold::PartyTabs, and with Shift, the previous one.
+constexpr SDL_Scancode kCycleKey = SDL_SCANCODE_TAB;
 /// The key that turns mouse look on and off, at the place of M on US keyboards.
 constexpr SDL_Scancode kMouseLookKey = SDL_SCANCODE_M;
 
@@ -1016,6 +1017,15 @@ constexpr SDL_Keycode kQuitKey = SDLK_Q;
 
 /// Whether `key` is the shortcut that quits the game: Ctrl+Q.
 bool is_quit_shortcut(const SDL_KeyboardEvent& key) { return key.key == kQuitKey && (key.mod & SDL_KMOD_CTRL) != 0; }
+
+/// Which way kCycleKey goes, if `key` is it: backward with Shift. Nothing with Alt, Ctrl or the system key, since such
+/// shortcuts switch windows.
+std::optional<manifold::Cycle> cycle_of(const SDL_KeyboardEvent& key) {
+    if (key.scancode != kCycleKey || (key.mod & (SDL_KMOD_ALT | SDL_KMOD_CTRL | SDL_KMOD_GUI)) != 0) {
+        return std::nullopt;
+    }
+    return (key.mod & SDL_KMOD_SHIFT) != 0 ? manifold::Cycle::kBackward : manifold::Cycle::kForward;
+}
 
 /// The game's interface: the screens that are open, such as a menu, and what they asked for in this frame.
 struct Ui {
@@ -1070,6 +1080,9 @@ std::optional<manifold::NavKey> nav_key(const SDL_KeyboardEvent& key) {
     }
     if (key.scancode == kPartyKey) {
         return manifold::NavKey::kParty;
+    }
+    if (const std::optional<manifold::Cycle> cycle = cycle_of(key)) {
+        return *cycle == manifold::Cycle::kForward ? manifold::NavKey::kNextTab : manifold::NavKey::kPreviousTab;
     }
     switch (key.key) {
         case SDLK_UP:
@@ -1205,7 +1218,8 @@ void handle_screen_key(const SDL_KeyboardEvent& key, Ui& ui) {
 /// or the text typed into it; and otherwise the load key, which asks `state` to load the game, the inventory key, which
 /// asks `state` to show the inventory, the spellbook key, which asks `state` to show the party's spellbook, the
 /// party key, which asks `state` to show the party screen, each with the tab of the active character of `game`, the key
-/// that makes the next character the active one, and the mouse look key, which turns `ui.mouse_look` on or off.
+/// that makes the next or previous character the active one, and the mouse look key, which turns `ui.mouse_look` on or
+/// off.
 void handle_key_down(const SDL_KeyboardEvent& key, manifold::ConsoleWindow& console_window,
                      manifold::CommandQueue& commands, manifold::ConsoleState& state, Ui& ui, manifold::Game& game) {
     if (key.scancode == kConsoleKey) {
@@ -1235,11 +1249,8 @@ void handle_key_down(const SDL_KeyboardEvent& key, manifold::ConsoleWindow& cons
     } else if (key.scancode == kInventoryKey) {
         state.inventory =
             manifold::InventoryRequest{.tab = manifold::PartyTabs::character_tab(game.active_character())};
-    } else if (key.scancode == kNextCharacterKey) {
-        // Not Alt+Tab and the like, which switch windows.
-        if ((key.mod & (SDL_KMOD_ALT | SDL_KMOD_CTRL | SDL_KMOD_GUI)) == 0) {
-            game.select_next_character();
-        }
+    } else if (const std::optional<manifold::Cycle> cycle = cycle_of(key)) {
+        game.select_next_character(*cycle);
     } else if (key.scancode == kMouseLookKey) {
         ui.mouse_look = !ui.mouse_look;
         manifold::log_info("Mouse look {}", ui.mouse_look ? "on" : "off");
