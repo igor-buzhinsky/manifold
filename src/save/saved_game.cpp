@@ -121,6 +121,36 @@ Attributes parse_attributes(const nlohmann::json& object) {
     return attributes;
 }
 
+/// Reads the key of a spell, see spell_key(), from a save.
+///
+/// \throws std::runtime_error if it is no key of a spell.
+Spell parse_saved_spell(const nlohmann::json& name) {
+    const std::optional<Spell> spell = name.is_string() ? parse_spell_key(name.get<std::string>()) : std::nullopt;
+    if (!spell) {
+        std::string names;
+        for (const Spell known : kAllSpells) {
+            names += std::string(names.empty() ? "" : " or ") + spell_key(known);
+        }
+        throw_invalid("spell", name, names.c_str());
+    }
+    return *spell;
+}
+
+/// Reads the spells that a character of a save knows, `known_spells` of `object`, into `character`.
+///
+/// \throws std::runtime_error if the field is missing or wrong, or names a spell twice.
+void parse_known_spells(const nlohmann::json& object, Character& character) {
+    const nlohmann::json& known = field(object, "known_spells");
+    if (!known.is_array()) {
+        throw_invalid("known_spells", known, "an array");
+    }
+    for (const nlohmann::json& name : known) {
+        if (!character.learn(parse_saved_spell(name))) {
+            throw_invalid("known spell", name, "each spell at most once");
+        }
+    }
+}
+
 /// Reads a character of the party of a save.
 ///
 /// \throws std::runtime_error if it lacks a field or has a wrong one.
@@ -174,39 +204,15 @@ Character parse_character(const nlohmann::json& object) {
     }
     character.cooldown = cooldown.get<float>();
     character.attributes = parse_attributes(field(object, "attributes"));
+    parse_known_spells(object, character);
     return character;
 }
 
-/// Reads the key of a spell, see spell_key(), from a save.
-///
-/// \throws std::runtime_error if it is no key of a spell.
-Spell parse_saved_spell(const nlohmann::json& name) {
-    const std::optional<Spell> spell = name.is_string() ? parse_spell_key(name.get<std::string>()) : std::nullopt;
-    if (!spell) {
-        std::string names;
-        for (const Spell known : kAllSpells) {
-            names += std::string(names.empty() ? "" : " or ") + spell_key(known);
-        }
-        throw_invalid("spell", name, names.c_str());
-    }
-    return *spell;
-}
-
-/// Reads the party's mana, the spells it knows and the spells in effect from a save.
+/// Reads the party's mana and the spells in effect from a save.
 ///
 /// \throws std::runtime_error if a field is missing or wrong.
 PartyMagic parse_magic(const nlohmann::json& object) {
     PartyMagic magic;
-    const nlohmann::json& known = field(object, "known_spells");
-    if (!known.is_array()) {
-        throw_invalid("known_spells", known, "an array");
-    }
-    magic.known.clear();
-    for (const nlohmann::json& name : known) {
-        if (!magic.learn(parse_saved_spell(name))) {
-            throw_invalid("known spell", name, "each spell at most once");
-        }
-    }
     const nlohmann::json& max_mana = field(object, "max_mana");
     if (!is_number_in(max_mana, 0.0, std::numeric_limits<float>::max()) || max_mana.get<double>() <= 0.0) {
         throw_invalid("max_mana", max_mana, "a positive number");
@@ -547,6 +553,10 @@ void add_party(nlohmann::ordered_json& json, const std::vector<Character>& chara
         for (const Attribute attribute : kAllAttributes) {
             attributes[attribute_abbreviation(attribute)] = character.attributes.of(attribute);
         }
+        nlohmann::ordered_json known = nlohmann::ordered_json::array();
+        for (const Spell spell : character.known_spells) {
+            known.push_back(spell_key(spell));
+        }
         party.push_back({
             {"name", character.name},
             {"portrait", std::move(portrait)},
@@ -557,17 +567,13 @@ void add_party(nlohmann::ordered_json& json, const std::vector<Character>& chara
             {"max_stamina", character.max_stamina},
             {"cooldown", character.cooldown},
             {"attributes", std::move(attributes)},
+            {"known_spells", std::move(known)},
         });
     }
     json["party"] = std::move(party);
     json["active_character"] = active_character;
     json["mana"] = magic.mana;
     json["max_mana"] = magic.max_mana;
-    nlohmann::ordered_json known = nlohmann::ordered_json::array();
-    for (const Spell spell : magic.known) {
-        known.push_back(spell_key(spell));
-    }
-    json["known_spells"] = std::move(known);
     nlohmann::ordered_json spells = nlohmann::ordered_json::array();
     for (const ActiveSpell& active : magic.spells) {
         spells.push_back({{"spell", spell_key(active.spell)}, {"remaining", active.remaining}});

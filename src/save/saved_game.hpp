@@ -142,25 +142,25 @@ struct SavedGame {
 /// Increase it when the fields or their meaning change, e.g. when a field is added or level generation from a seed
 /// changes, so older saves are refused instead of being read wrong or giving other levels. Older formats aren't read,
 /// see AGENTS.md.
-inline constexpr int kSaveFormatVersion = 14;
+inline constexpr int kSaveFormatVersion = 15;
 
 /// Writes a save as JSON: an object with `version` (kSaveFormatVersion), `seed`, `level_number`, `time`, `party`,
-/// `active_character` (its index in `party`), `mana`, `max_mana`, `known_spells`, `spells`, `inventory`,
-/// `character_inventories`, only if the layout was given, `layout` with its name, see layout_name(), and only if the
-/// save has SavedGame::progress, `progress`.
+/// `active_character` (its index in `party`), `mana`, `max_mana`, `spells`, `inventory`, `character_inventories`, only
+/// if the layout was given, `layout` with its name, see layout_name(), and only if the save has SavedGame::progress,
+/// `progress`.
 ///
 /// `party` is an array with an object for each character: `name`, `portrait` (null for none, otherwise an object with
 /// the `key` of the portrait, see asset_key_name(), and its `index` among the files of the key), `gender` (see
 /// gender_name()), `hp`, `max_hp`, `stamina` (0 for a dead character; a valid one above 0 is read as 0), `max_stamina`,
-/// `cooldown` (see Character::cooldown) and `attributes` (an object with the value of each attribute by its
-/// attribute_abbreviation(), e.g. `STR`). `known_spells` is an array of the keys of PartyMagic::known, see spell_key().
-/// `spells` is an array with an object for each spell in effect, in the order of PartyMagic::spells: `spell` (see
-/// spell_key()) and `remaining` (seconds). `inventory` is an array of the keys of the party's stacks of items, see
-/// SavedGame::inventory, each an object with the `item` key and the `count` of items. `character_inventories` is an
-/// array with such an array for each character of `party`, whose stacks also have `equipped`, true or false, see
-/// ItemStack::equipped.
+/// `cooldown` (see Character::cooldown), `attributes` (an object with the value of each attribute by its
+/// attribute_abbreviation(), e.g. `STR`) and `known_spells` (an array of the keys of Character::known_spells, see
+/// spell_key()). `spells` is an array with an object for each spell in effect, in the order of PartyMagic::spells:
+/// `spell` (see spell_key()) and `remaining` (seconds). `inventory` is an array of the keys of the party's stacks of
+/// items, see SavedGame::inventory, each an object with the `item` key and the `count` of items.
+/// `character_inventories` is an array with such an array for each character of `party`, whose stacks also have
+/// `equipped`, true or false, see ItemStack::equipped.
 ///
-/// `progress` is an object with `time`, `party`, `active_character`, `mana`, `max_mana`, `known_spells`, `spells`,
+/// `progress` is an object with `time`, `party`, `active_character`, `mana`, `max_mana`, `spells`,
 /// `inventory` and `character_inventories` as above, `player` (an object with `position` [x, y, z], `yaw`, `pitch`,
 /// `vertical_speed`, `horizontal_velocity` [x, y] and `on_ground`), `doors` (an array with an object of `openness` and
 /// `target` for each door), `chests` (an array with an array of stacks of items for each chest, as in `inventory`),
@@ -174,24 +174,23 @@ std::string save_to_json(const SavedGame& save);
 ///
 /// \throws std::runtime_error if `json` is not valid JSON, has another version, or lacks a field or has a wrong one,
 ///         such as a negative level number or an unknown layout. A party must have at least one character, and each a
-///         string `name` that isn't empty, a positive `max_hp`, an `hp` from 0 to it, the same for
-///         `max_stamina` and `stamina`, a `cooldown` of 0 or more, which Game::load() cuts to
-///         PartyConfig::action_cooldown, all `attributes` as integers of 0
-///         or more, and a portrait that is null or of a portrait key with a non-negative index, which may be beyond the
-///         files of the key, see AssetMapping::path(). `active_character` must be an index of one of them. `max_mana`
-///         must be positive and `mana` from 0 to it. `known_spells` must name each spell at most once, by its key. Each
-///         spell in effect must be one of kAllSpells (not necessarily one that the party knows), last (see
-///         SpellFields::duration), appear at most once, and have a positive `remaining` time, which Game::load() cuts
-///         to the spell's duration. `inventory` must be an array of stacks, each with a string `item` and a positive
-///         `count`, and `character_inventories` an array of as many such arrays, whose stacks have a boolean `equipped`
-///         too, as the party has characters. `progress` is optional, but if it is there, it must have all its fields,
-///         with the same checks, a `time` not before the level's, finite numbers for the player, a `pitch` within the
-///         limits of Player::pitch() and a `yaw` within [0, 2 pi), doors with an `openness` from 0 to 1 and a `target`
-///         of 0 or 1, piles with at least one stack, and a `breath` with a non-negative `air` and `drowning_time`,
-///         which Game::load() cuts to DrowningConfig::breath. A monster must have a `type` named by
-///         monster_type_name(), a finite `position`, an `hp` of 0 or more, an `attack_cooldown` of 0 or more, which
-///         Game::load() cuts to MonsterStats::attack_interval of the monster's type, a finite `facing` and a boolean
-///         `awake`. Unknown fields are ignored.
+///         string `name` that isn't empty, a positive `max_hp`, an `hp` from 0 to it, the same for `max_stamina` and
+///         `stamina`, a `cooldown` of 0 or more, which Game::load() cuts to PartyConfig::action_cooldown, all
+///         `attributes` as integers of 0 or more, `known_spells` that name each spell at most once, by its key, and a
+///         portrait that is null or of a portrait key with a non-negative index, which may be beyond the files of the
+///         key, see AssetMapping::path(). `active_character` must be an index of one of them. `max_mana` must be
+///         positive and `mana` from 0 to it. Each spell in effect must be one of kAllSpells (not necessarily one that a
+///         character knows), last (see SpellFields::duration), appear at most once, and have a positive `remaining`
+///         time, which Game::load() cuts to the spell's duration. `inventory` must be an array of stacks, each with a
+///         string `item` and a positive `count`, and `character_inventories` an array of as many such arrays, whose
+///         stacks have a boolean `equipped` too, as the party has characters. `progress` is optional, but if it is
+///         there, it must have all its fields, with the same checks, a `time` not before the level's, finite numbers
+///         for the player, a `pitch` within the limits of Player::pitch() and a `yaw` within [0, 2 pi), doors with an
+///         `openness` from 0 to 1 and a `target` of 0 or 1, piles with at least one stack, and a `breath` with a
+///         non-negative `air` and `drowning_time`, which Game::load() cuts to DrowningConfig::breath. A monster must
+///         have a `type` named by monster_type_name(), a finite `position`, an `hp` of 0 or more, an `attack_cooldown`
+///         of 0 or more, which Game::load() cuts to MonsterStats::attack_interval of the monster's type, a finite
+///         `facing` and a boolean `awake`. Unknown fields are ignored.
 SavedGame parse_saved_game(std::string_view json);
 
 /// Writes a save file, replacing the old one.

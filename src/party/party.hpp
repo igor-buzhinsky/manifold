@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "party/attributes.hpp"
+#include "party/spells.hpp"
 #include "util/asset_index.hpp"
 #include "util/asset_mapping.hpp"
 #include "util/random.hpp"
@@ -61,6 +62,10 @@ struct Character {
     /// Strength, dexterity and so on, see random_attributes().
     // Without the initializer, GCC warns about characters that leave it out, such as those of tests.
     Attributes attributes = Attributes();  // NOLINT(readability-redundant-member-init)
+    /// The spells that the character knows, and so can cast, each once, in the order of kAllSpells, see learn() and
+    /// give_starting_spells().
+    // Without the initializer, GCC warns about characters that leave it out, such as those of tests.
+    std::vector<Spell> known_spells = {};  // NOLINT(readability-redundant-member-init)
 
     /// The part of `max_hp` that is left, from 0 to 1. A character without `max_hp` has none left.
     float hp_fraction() const;
@@ -73,6 +78,12 @@ struct Character {
     bool on_cooldown() const { return !dead() && cooldown > 0.0f; }
     /// Whether the character can act, and so can be made the active one: it is alive and not on cooldown.
     bool ready() const { return !dead() && cooldown <= 0.0f; }
+    /// Whether the character knows `spell`, see `known_spells`.
+    bool knows(Spell spell) const;
+    /// Lets the character know `spell`, keeping `known_spells` in the order of kAllSpells.
+    ///
+    /// \return False, with nothing changed, if the character already knows it.
+    bool learn(Spell spell);
 
     bool operator==(const Character&) const = default;
 };
@@ -181,5 +192,18 @@ void name_characters(std::span<Character> party, const NameConfig& names, Rng& r
 ///                  attributes are chosen.
 /// \param seed      Seed of the random choices.
 std::vector<Character> make_party(const AssetCounts& portraits, const PartyConfig& config, std::uint64_t seed);
+
+/// Lets the characters of `party`, a new one, know the spells that they start with: each spell is given to
+/// SpellType::known_at_start_by different characters chosen at random, or to all if the party has no more.
+///
+/// The spells are spread evenly: if the characters know equally many before, or numbers that differ by 1, no one knows
+/// 2 or more spells more than another afterwards. For that, each spell goes to the characters who know the fewest so
+/// far, chosen at random among equals. The spells are given in a random order, so that no two of them are more likely
+/// than others to go to the same character.
+///
+/// \param party  The characters, who know none of the spells yet.
+/// \param config The spells.
+/// \param random Random numbers for the choices.
+void give_starting_spells(std::span<Character> party, const MagicConfig& config, Rng& random);
 
 }  // namespace manifold

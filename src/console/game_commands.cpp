@@ -485,25 +485,25 @@ std::string describe_burned(const Game& game, std::optional<std::size_t> touched
                            : std::format(", monster {}: killed", *touched);
 }
 
-/// Adds the commands that cast spells and teach them to the party: cast and learn.
+/// Adds the commands that cast spells and teach them to characters: cast and learn.
 void add_spell_commands(Console& console, Game& game) {
     const std::string cast_usage = "cast " + spell_names() + " [N]";
     console.add(
         "cast", cast_usage,
         "Lets the active character, or character N, see party, cast a spell, as the spellbook does, if they can act "
-        "(alive and not on cooldown), and the party knows the spell and has enough mana for it (unless in god mode).",
+        "(alive and not on cooldown) and know the spell, and the party has enough mana for it (unless in god mode).",
         [&game, cast_usage](std::span<const std::string> arguments) {
             if (arguments.size() != 2) {
                 expect_count(arguments, 1, cast_usage);
             }
             const Spell spell = parse_spell_argument(arguments[0]);
             const SpellType& type = game.magic_config().spell(spell);
-            if (!game.magic().knows(spell)) {
-                throw CommandError(
-                    std::format("the party doesn't know {}: learn it with learn {}", type.name, spell_key(spell)));
-            }
             const std::size_t caster =
                 arguments.size() == 2 ? parse_character_argument(arguments[1], game) : game.active_character();
+            if (!game.party()[caster].knows(spell)) {
+                throw CommandError(std::format("character {} doesn't know {}: learn it with learn {} {}", caster,
+                                               type.name, spell_key(spell), caster));
+            }
             expect_ready(caster, game);
             // Burning Hands hurts the monster in front of the player, see Game::touched_monster().
             const std::optional<std::size_t> touched =
@@ -521,17 +521,22 @@ void add_spell_commands(Console& console, Game& game) {
                      describe_magic(game.magic(), game.magic_config()), hit_points, target);
         });
 
-    const std::string learn_usage = "learn " + spell_names();
-    console.add("learn", learn_usage, "Lets the party know a spell, so that it can cast it (a cheat).",
+    const std::string learn_usage = "learn " + spell_names() + " [N]";
+    console.add("learn", learn_usage,
+                "Lets character N, see party, or without N all characters, know a spell, so that they can cast it "
+                "(a cheat).",
                 [&game, learn_usage](std::span<const std::string> arguments) {
-                    expect_count(arguments, 1, learn_usage);
+                    if (arguments.size() != 2) {
+                        expect_count(arguments, 1, learn_usage);
+                    }
                     const Spell spell = parse_spell_argument(arguments[0]);
                     const std::string& name = game.magic_config().spell(spell).name;
-                    if (!game.learn(spell)) {
-                        log_info("The party already knows {}", name);
-                        return;
+                    std::optional<std::size_t> character;
+                    if (arguments.size() == 2) {
+                        character = parse_character_argument(arguments[1], game);
                     }
-                    log_info("The party learned {}", name);
+                    const std::string who = character ? game.party()[*character].name : "The whole party";
+                    log_info("{} {} {}", who, game.learn(spell, character) ? "now knows" : "already knows", name);
                 });
 }
 
@@ -571,16 +576,21 @@ void add_attribute_command(Console& console, Game& game) {
 /// A character of the party for the log, on a line of its own after a line break, as the `party` command lists it.
 ///
 /// \param index  Its index in the party.
+/// \param config The names of the spells.
 /// \param active Whether it is the active one, see Game::active_character().
-std::string describe_character(std::size_t index, const Character& character, bool active) {
+std::string describe_character(std::size_t index, const Character& character, const MagicConfig& config, bool active) {
     const std::optional<Portrait>& portrait = character.portrait;
-    return std::format("\nCharacter {}: {}, {}, {}/{} HP, stamina {:.1f}/{:g}, {}, portrait {}{}{}", index,
-                       character.name, gender_name(character.gender), character.hp, character.max_hp,
+    std::string known;
+    for (const Spell spell : character.known_spells) {
+        known += (known.empty() ? "" : ", ") + config.spell(spell).name;
+    }
+    return std::format("\nCharacter {}: {}, {}, {}/{} HP, stamina {:.1f}/{:g}, {}, portrait {}{}{}, known spells: {}",
+                       index, character.name, gender_name(character.gender), character.hp, character.max_hp,
                        std::floor(character.stamina * 10.0f) / 10.0f, character.max_stamina,
                        describe_attributes(character.attributes),
                        portrait ? std::format("{} {}", asset_key_name(portrait->key), portrait->index) : "none",
                        character.on_cooldown() ? std::format(", on cooldown for {:.2f} s", character.cooldown) : "",
-                       active ? ", active" : "");
+                       active ? ", active" : "", known.empty() ? "none" : known);
 }
 
 /// Adds the select command, which changes the active character.
@@ -610,21 +620,17 @@ void add_select_command(Console& console, Game& game) {
 /// attribute, select and mana.
 void add_party_commands(Console& console, Game& game) {
     console.add("party", "party",
-                "Lists the characters of the party: their name, gender, hit points, stamina, attributes and "
-                "portrait, which one is active and who is on cooldown, and the party's magic.",
+                "Lists the characters of the party: their name, gender, hit points, stamina, attributes, "
+                "portrait and known spells, which one is active and who is on cooldown, and the party's magic.",
                 [&game](std::span<const std::string> arguments) {
                     expect_count(arguments, 0, "party");
                     const std::span<const Character> party = game.party();
                     std::string list;
                     for (std::size_t i = 0; i < party.size(); ++i) {
-                        list += describe_character(i, party[i], i == game.active_character());
+                        list += describe_character(i, party[i], game.magic_config(), i == game.active_character());
                     }
-                    std::string known;
-                    for (const Spell spell : game.magic().known) {
-                        known += (known.empty() ? "" : ", ") + game.magic_config().spell(spell).name;
-                    }
-                    log_info("Party of {}, {}, known spells: {}{}", party.size(),
-                             describe_magic(game.magic(), game.magic_config()), known.empty() ? "none" : known, list);
+                    log_info("Party of {}, {}{}", party.size(), describe_magic(game.magic(), game.magic_config()),
+                             list);
                 });
 
     const std::string hp_usage = "hp N VALUE";

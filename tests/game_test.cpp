@@ -1528,6 +1528,50 @@ TEST(GameTest, PartyStartsWithFullManaAndNoSpells) {
     EXPECT_FALSE(game.levitating());
 }
 
+TEST(GameTest, OnlyCharactersWhoKnowASpellCastIt) {
+    GameConfig config = make_config();
+    config.magic.spell(Spell::kLevitate).known_at_start_by = 1;
+    Game game(config, 1, LayoutKind::kDebug);
+    const auto knows = [](const Character& character) { return character.knows(Spell::kLevitate); };
+    ASSERT_EQ(std::ranges::count_if(game.party(), knows), 1);
+    const auto knower = static_cast<std::size_t>(std::ranges::find_if(game.party(), knows) - game.party().begin());
+    const std::size_t other = (knower + 1) % 3;
+    // Also in god mode.
+    game.set_god_mode(true);
+    EXPECT_FALSE(game.cast(Spell::kLevitate, other));
+    EXPECT_TRUE(game.party()[other].ready());
+    EXPECT_FALSE(game.levitating());
+    EXPECT_TRUE(game.cast(Spell::kLevitate, knower));
+    EXPECT_TRUE(game.levitating());
+
+    EXPECT_TRUE(game.learn(Spell::kLevitate, other));
+    EXPECT_FALSE(game.learn(Spell::kLevitate, other));
+    EXPECT_FALSE(game.party()[(knower + 2) % 3].knows(Spell::kLevitate));
+    EXPECT_TRUE(game.cast(Spell::kLevitate, other));
+    EXPECT_TRUE(game.learn(Spell::kLevitate));
+    EXPECT_FALSE(game.learn(Spell::kLevitate));
+    EXPECT_EQ(std::ranges::count_if(game.party(), knows), 3);
+    EXPECT_THROW(game.learn(Spell::kLevitate, 3), std::out_of_range);
+}
+
+TEST(GameTest, TheSpellsOfThePartyDependOnlyOnTheSeedAndDontChangeTheRestOfIt) {
+    GameConfig config = make_config();
+    const Game all(config, 1, LayoutKind::kDebug);
+    for (const Spell spell : kAllSpells) {
+        config.magic.spell(spell).known_at_start_by = 1;
+    }
+    const Game game(config, 1, LayoutKind::kDebug);
+    Game again(config, 2, LayoutKind::kDebug);
+    again.new_game(1, LayoutKind::kDebug);
+    for (std::size_t i = 0; i < game.party().size(); ++i) {
+        EXPECT_EQ(again.party()[i], game.party()[i]);
+        Character character = game.party()[i];
+        EXPECT_NE(character.known_spells, all.party()[i].known_spells);
+        character.known_spells = all.party()[i].known_spells;
+        EXPECT_EQ(character, all.party()[i]);
+    }
+}
+
 TEST(GameTest, CastSpellsLastAsTheMagicAdvances) {
     Game game(make_config(), 1, LayoutKind::kDebug);
     ASSERT_TRUE(game.cast(Spell::kCandlelight));

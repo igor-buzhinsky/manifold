@@ -125,6 +125,10 @@ std::vector<Inventory> level_chest_inventories(const Level& level) {
 /// used by level generation.
 constexpr std::uint64_t kPartySeedSalt = 0x8bb84b93962eacc9ULL;
 
+/// Mixed into the seed of a game's first level for the spells that its party knows, which keeps the rest of the party
+/// independent of the settings of the spells.
+constexpr std::uint64_t kSpellSeedSalt = 0x1f83d9abfb41bd6bULL;
+
 /// Mixed into the seed of each level for the damage of falls, which keeps it independent of level generation.
 constexpr std::uint64_t kFallSeedSalt = 0x3c6ef372fe94f82bULL;
 
@@ -235,7 +239,10 @@ void Game::set_monster_ai(bool on) {
 }
 
 std::vector<Character> Game::make_new_party(std::uint64_t seed) const {
-    return make_party(level_config_.assets, party_config_, seed ^ kPartySeedSalt);
+    std::vector<Character> party = make_party(level_config_.assets, party_config_, seed ^ kPartySeedSalt);
+    Rng random(seed ^ kSpellSeedSalt);
+    give_starting_spells(party, magic_config_, random);
+    return party;
 }
 
 Inventory Game::make_starting_items() const {
@@ -668,7 +675,8 @@ void Game::select_next_character(Cycle cycle) {
 
 bool Game::cast(Spell spell, std::optional<std::size_t> caster) {
     const std::size_t index = caster.value_or(active_character_);
-    if (!party_.at(index).ready() || !magic_.cast(spell, magic_config_, god_mode_)) {
+    const Character& character = party_.at(index);
+    if (!character.ready() || !character.knows(spell) || !magic_.cast(spell, magic_config_, god_mode_)) {
         return false;
     }
     // The effects of spells that take effect at once. Those of spells that last are where they matter.
@@ -691,6 +699,17 @@ bool Game::cast(Spell spell, std::optional<std::size_t> caster) {
     party_[index].cooldown = party_config_.action_cooldown;
     active_character_ = next_active_character(party_, index);
     return true;
+}
+
+bool Game::learn(Spell spell, std::optional<std::size_t> character) {
+    if (character) {
+        return party_.at(*character).learn(spell);
+    }
+    bool learned = false;
+    for (Character& other : party_) {
+        learned = other.learn(spell) || learned;
+    }
+    return learned;
 }
 
 float Game::animation_time() const { return static_cast<float>(std::fmod(time_, kAnimationPeriod)); }

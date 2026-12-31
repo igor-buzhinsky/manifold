@@ -5,7 +5,6 @@
 #include <optional>
 #include <span>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include <glm/vec2.hpp>
@@ -38,7 +37,11 @@ struct Spellbook {
     bool free = false;                 ///< Whether spells cost no mana, as in god mode.
     std::unique_ptr<SpellbookScreen> screen;
 
-    explicit Spellbook(std::vector<Spell> spells = {kAllSpells.begin(), kAllSpells.end()}) {
+    /// \param spells The spells that each character knows.
+    explicit Spellbook(const std::vector<Spell>& spells = {kAllSpells.begin(), kAllSpells.end()}) {
+        for (Character& character : party) {
+            character.known_spells = spells;
+        }
         screen = std::make_unique<SpellbookScreen>(
             config, magic, [this] { return std::span<const Character>(party); }, 0,
             [this](Spell spell, std::size_t caster) {
@@ -49,7 +52,7 @@ struct Spellbook {
                 casters.push_back(caster);
                 return true;
             },
-            std::move(spells), [this] { return free; });
+            [this] { return free; });
     }
 };
 
@@ -276,9 +279,10 @@ TEST(SpellbookScreenTest, DrawsWithoutSpells) {
     const std::vector<Character> party(1, Character{.portrait = std::nullopt, .hp = 1, .max_hp = 1});
     SpellbookScreen screen(
         config, magic, [&party] { return std::span<const Character>(party); }, 0,
-        [](Spell, std::size_t) { return true; }, {});
+        [](Spell, std::size_t) { return true; });
     EXPECT_EQ(screen.selection(), std::nullopt);
     EXPECT_FALSE(screen.can_cast());
+    EXPECT_EQ(screen.message(), "This character knows no spells");
     EXPECT_EQ(screen.handle(NavKey::kConfirm, kPicture), std::nullopt);
     OverlayMesh mesh;
     screen.add_to(mesh, kPicture);
@@ -298,6 +302,43 @@ TEST(SpellbookScreenTest, TheCharacterOfTheSelectedTabCasts) {
     book.screen->select_character(1);
     EXPECT_EQ(press(*book.screen, center(SpellbookScreen::cast_button(kPicture))), UiCommand::kResume);
     EXPECT_EQ(book.casters, (std::vector<std::size_t>{2, 1}));
+}
+
+TEST(SpellbookScreenTest, EachTabListsTheSpellsOfItsCharacterAndKeepsTheSelectedOneIfItCan) {
+    Spellbook book;
+    book.party[1].known_spells = {Spell::kLevitate, Spell::kBurningHands};
+    book.party[2].known_spells = {Spell::kCandlelight, Spell::kMassHeal};
+    book.screen->handle(NavKey::kDown, kPicture);
+    ASSERT_EQ(book.screen->selected_spell(), Spell::kLevitate);
+    book.screen->handle(NavKey::kNextTab, kPicture);
+    EXPECT_EQ(book.screen->selected_spell(), Spell::kLevitate);
+    EXPECT_EQ(book.screen->selection(), 0u);
+    EXPECT_TRUE(book.screen->row_rect(1, kPicture));
+    EXPECT_FALSE(book.screen->row_rect(2, kPicture));
+    // The third character doesn't know it.
+    press(*book.screen, center(book.screen->tab_rect(2, kPicture)));
+    EXPECT_EQ(book.screen->selected_spell(), Spell::kCandlelight);
+    book.screen->handle(NavKey::kDown, kPicture);
+    EXPECT_EQ(book.screen->handle(NavKey::kConfirm, kPicture), UiCommand::kResume);
+    EXPECT_EQ(book.cast, std::vector<Spell>{Spell::kMassHeal});
+    EXPECT_EQ(book.casters, std::vector<std::size_t>{2});
+    // Nothing is left of the list of a character with more spells.
+    book.party[1].known_spells.clear();
+    book.screen->select_character(1);
+    EXPECT_EQ(book.screen->selection(), std::nullopt);
+    EXPECT_TRUE(book.screen->details_lines().empty());
+    book.screen->select_character(0);
+    EXPECT_EQ(book.screen->selection(), 0u);
+}
+
+TEST(SpellbookScreenTest, AnotherTabScrollsToItsSelectedSpell) {
+    Spellbook book(many_spells(SpellbookScreen::kVisibleRows + 3));
+    book.party[1].known_spells = {Spell::kCandlelight};
+    book.screen->handle(
+        ScrollEvent{.steps = -10.0f, .position = center(SpellbookScreen::list_placement(kPicture).area)}, kPicture);
+    ASSERT_EQ(book.screen->first_row(), 3u);
+    book.screen->select_character(1);
+    EXPECT_EQ(book.screen->first_row(), 0u);
 }
 
 TEST(SpellbookScreenTest, CharactersWhoAreDeadOrOnCooldownCanBeSelectedButCantCast) {

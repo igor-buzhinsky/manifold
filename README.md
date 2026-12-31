@@ -32,8 +32,8 @@ Done so far (v0.1 to v0.5):
   each have an inventory of their own, and can drop on the floor. Characters start with clothes and a dagger equipped;
   there are also armor and swords. What is equipped has no effect yet, but its weight is limited, as is that of all
   other items.
-- **Spells**, which the characters cast one by one from a spellbook: Candlelight (a light around the party), Levitate,
-  Waterbreathing and Mass Heal, and Burning Hands, which hurts monsters.
+- **Spells**, which the characters cast one by one, each from a spellbook of their own: Candlelight (a light around the
+  party), Levitate, Waterbreathing and Mass Heal, and Burning Hands, which hurts monsters.
 - **Saving**: the game saves itself at the start of each level, every 10 seconds and when it quits, and can go back
   to the start of the level.
 - **Sound**: footsteps that depend on the level's texture (grass, wood, metal or stone), doors, chests, portals,
@@ -43,8 +43,8 @@ Done so far (v0.1 to v0.5):
 
 Planned (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 
-- Characters who strike with swords, with their own spellbooks, effects of their attributes and of what they have
-  equipped, basic stats on the party screen, experience, and a ranged attack spell (v0.6).
+- Characters who strike with swords, effects of their attributes and of what they have equipped, basic stats on the
+  party screen, experience, and a ranged attack spell (v0.6).
 - Levels that grow larger and harder as the game goes on, monsters with levels of their own, keys and locked doors,
   switches on walls, exits far from the start, and spells that must be found (v0.7).
 - Better level generation (secrets, several exits), more types of monsters, static 3D props loaded from glTF,

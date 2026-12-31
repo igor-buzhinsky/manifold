@@ -64,8 +64,9 @@ struct SpellType {
     /// How strong its effect is, e.g. the hit points that Mass Heal heals or the damage that Burning Hands deals: a
     /// positive whole number for a spell with SpellFields::effect_strength, and 0 for others.
     int effect_strength = 0;
-    /// Whether a new party knows the spell, see PartyMagic::known. Others must be learned, see PartyMagic::learn().
-    bool available_from_start = true;
+    /// How many characters of a new party know the spell, chosen at random, see give_starting_spells(): 0 or more, and
+    /// all of them if the party has no more. Others must learn it, see Character::learn().
+    int known_at_start_by = 3;
 
     bool operator==(const SpellType&) const = default;
 };
@@ -114,7 +115,7 @@ struct MagicConfig {
          .cost = 10.0f,
          .effect_strength = 35,
          // Unlike in data/spells.json, so that the tests have a spell to learn.
-         .available_from_start = false},
+         .known_at_start_by = 0},
     }};
 
     /// The settings of `spell`.
@@ -124,10 +125,6 @@ struct MagicConfig {
     bool operator==(const MagicConfig&) const = default;
 };
 
-/// The spells that a new party with the spells of `config` knows: those with SpellType::available_from_start, in the
-/// order of kAllSpells.
-std::vector<Spell> starting_spells(const MagicConfig& config);
-
 /// A spell that is in effect, one with SpellFields::duration.
 struct ActiveSpell {
     Spell spell = Spell::kCandlelight;
@@ -136,39 +133,28 @@ struct ActiveSpell {
     bool operator==(const ActiveSpell&) const = default;
 };
 
-/// The party's shared mana, the spells it knows, and the spells in effect.
+/// The party's shared mana, and the spells in effect. Which spells can be cast is up to each character, see
+/// Character::known_spells.
 struct PartyMagic {
     float mana = kStartMana;      ///< From 0 to `max_mana`.
     float max_mana = kStartMana;  ///< Positive.
-    /// The spells that the party knows, and so can cast, each once, in the order of kAllSpells. By default, those that
-    /// are available from the start with the default MagicConfig, see starting_spells().
-    std::vector<Spell> known = starting_spells(MagicConfig{});
     /// The spells in effect, in the order they were first cast, each at most once. A spell without
     /// SpellFields::duration is never among them.
     std::vector<ActiveSpell> spells;
 
-    /// A party of a new game, with all mana of `config`, the spells of starting_spells() and no spells in effect.
+    /// A party of a new game, with all mana of `config` and no spells in effect.
     static PartyMagic fresh(const MagicConfig& config);
 
-    /// Whether the party knows `spell`, see `known`.
-    bool knows(Spell spell) const;
-
-    /// Lets the party know `spell`, e.g. as a cheat, keeping `known` in the order of kAllSpells.
-    ///
-    /// \return False, with nothing changed, if the party already knows it.
-    bool learn(Spell spell);
-
-    /// Casts a spell that the party knows, if there is enough mana: takes its SpellType::cost, and lets it last for its
-    /// SpellType::duration if it has SpellFields::duration. A spell that is already in effect keeps its place in
-    /// `spells`, and lasts for the duration from now: what was left of it is not added. A spell that takes effect at
-    /// once only costs mana here: Game::cast() gives its effect.
+    /// Casts a spell, if there is enough mana: takes its SpellType::cost, and lets it last for its SpellType::duration
+    /// if it has SpellFields::duration. A spell that is already in effect keeps its place in `spells`, and lasts for
+    /// the duration from now: what was left of it is not added. A spell that takes effect at once only costs mana here:
+    /// Game::cast() gives its effect, and checks that the caster knows the spell.
     ///
     /// \param spell  The spell.
     /// \param config Costs and durations of the spells.
     /// \param free   Whether the spell costs nothing, so that it needs no mana and takes none, as in god mode, see
     ///               Game::god_mode().
-    /// \return False, with nothing changed, if the party doesn't know the spell or, unless `free`, has less mana than
-    ///         it costs.
+    /// \return False, with nothing changed, if the party has less mana than the spell costs, unless `free`.
     bool cast(Spell spell, const MagicConfig& config = {}, bool free = false);
 
     /// Advances by `dt` seconds of game time: regains `regeneration` mana per second, up to `max_mana`, and ends the

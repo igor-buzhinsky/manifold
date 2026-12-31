@@ -25,12 +25,13 @@ using CastSpell = std::function<bool(Spell spell, std::size_t caster)>;
 /// Whether spells cost no mana now, as in god mode, see Game::god_mode().
 using CastsFree = std::function<bool()>;
 
-/// A screen over the dimmed game with the party's spells, which all its characters share, see PartyMagic. The game is
-/// paused while it is open.
+/// A screen over the dimmed game with the spells that each character of the party knows, see Character::known_spells.
+/// The game is paused while it is open.
 ///
 /// On the left is a column of tabs, one for each character, as on the party screen but without the Party tab, see
-/// PartyTabs: the character of the selected tab, whose name is in the title, casts the spells. A character who is dead
-/// or on cooldown, see Character::ready(), can be selected too, but can't cast, and message() below the list tells why.
+/// PartyTabs: the character of the selected tab, whose name is in the title, casts the spells, and the list
+/// shows those that this character knows. A character who is dead or on cooldown, see Character::ready(), can be
+/// selected too, but can't cast, and message() below the list tells why, as it does if the character knows no spells.
 ///
 /// Right of the tabs is a list of the spells, one short row each, which scrolls when it has more spells than fit: the
 /// mouse wheel scrolls it, and the keys scroll to the selected spell. A spell that costs more mana than the party has
@@ -42,7 +43,8 @@ using CastsFree = std::function<bool()>;
 /// selected. Below them are the party's mana, and the Cast and Exit buttons.
 ///
 /// - A click on a tab selects it. Tab selects the one below the selected one, and Shift+Tab the one above, wrapping
-///   around. This doesn't change the active character of the game, see Game::active_character().
+///   around. This doesn't change the active character of the game, see Game::active_character(). The selected spell
+///   stays selected if the other character knows it too, and otherwise the first one is.
 /// - A click on a spell selects it, unlike a click on a menu item, which chooses it.
 /// - A double click on a spell, Enter, or the Cast button lets the character of the selected tab cast the selected
 ///   spell and closes the screen. The Cast button can't be pressed, and Enter and double clicks do nothing, while the
@@ -79,7 +81,7 @@ public:
     static constexpr const char* kCastLabel = "Cast";
     static constexpr const char* kExitLabel = "Exit";
 
-    /// Shows `spells`, the first one selected, with the tab of a character selected.
+    /// Shows the tab of a character, with the first of their spells selected.
     ///
     /// \param config The names, descriptions, costs, durations and effect strengths of the spells. It must outlive the
     /// screen.
@@ -87,12 +89,10 @@ public:
     /// \param party  The characters, at least one, see PartyTabs::PartyTabs().
     /// \param character The index in the party of the character whose tab is selected first.
     /// \param cast   Casts the selected spell, when the player asks.
-    /// \param spells The spells of the list, top to bottom: all spells by default.
     /// \param free   Whether spells cost no mana now, as in god mode, so that they are cast also without enough mana.
     ///               Asked each time, since it may change while the screen is open. Never by default.
     SpellbookScreen(const MagicConfig& config, const PartyMagic& magic, PartyCharacters party, std::size_t character,
-                    CastSpell cast, std::vector<Spell> spells = {kAllSpells.begin(), kAllSpells.end()},
-                    CastsFree free = {});
+                    CastSpell cast, CastsFree free = {});
 
     std::optional<UiCommand> handle(const UiEvent& event, const PixelSize& picture) override;
     void add_to(OverlayMesh& mesh, const PixelSize& picture) const override;
@@ -103,11 +103,11 @@ public:
     /// The index in the party of the character of the selected tab, who casts the spells.
     std::size_t selected_character() const { return tabs_.selected_character().value_or(0); }
     /// Selects the tab of character `character`, e.g. when `open spellbook` asks for it while the screen is open.
-    void select_character(std::size_t character) { tabs_.select(PartyTabs::character_tab(character)); }
+    void select_character(std::size_t character) { select_tab(PartyTabs::character_tab(character)); }
     /// The title: kTitle, and the name of the character of the selected tab.
     std::string title() const;
-    /// Why the character of the selected tab can't cast now, that it is dead or for how long it is still on cooldown,
-    /// or nothing if it can.
+    /// Why the character of the selected tab can't cast now, that it is dead, for how long it is still on cooldown,
+    /// or that it knows no spells, or nothing if it can, but for mana.
     std::optional<std::string> message() const;
 
     /// The index of the selected spell in the list, if the list isn't empty.
@@ -154,6 +154,8 @@ private:
     ///
     /// \return UiCommand::kResume if it was cast, which closes the screen.
     std::optional<UiCommand> cast_selected();
+    /// Selects tab `tab`, see PartyTabs::select(), and lists the spells of its character, see the class description.
+    void select_tab(std::size_t tab);
     /// Selects spell `index`, and scrolls the list as little as needed to show it.
     void select(std::size_t index);
     /// Scrolls the list by `rows` rows, down if positive, as far as it has spells.
@@ -172,6 +174,7 @@ private:
     PartyTabs tabs_;  ///< Without the Party tab.
     CastSpell cast_;
     CastsFree free_;  ///< See the constructor.
+    /// The spells of the list, top to bottom: those that the character of the selected tab knew when it was selected.
     std::vector<Spell> spells_;
     std::optional<std::size_t> selection_;
     std::size_t first_row_ = 0;  ///< See first_row().

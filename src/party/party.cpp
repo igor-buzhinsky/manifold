@@ -1,16 +1,20 @@
 #include "party/party.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <numeric>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "party/attributes.hpp"
+#include "party/spells.hpp"
 #include "util/asset_index.hpp"
 #include "util/asset_mapping.hpp"
 #include "util/log.hpp"
@@ -156,6 +160,17 @@ float Character::stamina_fraction() const {
     return std::clamp(stamina / max_stamina, 0.0f, 1.0f);
 }
 
+bool Character::knows(Spell spell) const { return std::ranges::find(known_spells, spell) != known_spells.end(); }
+
+bool Character::learn(Spell spell) {
+    if (knows(spell)) {
+        return false;
+    }
+    // Spells are numbered in the order of kAllSpells.
+    known_spells.insert(std::ranges::upper_bound(known_spells, spell), spell);
+    return true;
+}
+
 bool party_defeated(std::span<const Character> party) {
     return !party.empty() && std::ranges::all_of(party, [](const Character& character) { return character.dead(); });
 }
@@ -270,6 +285,22 @@ std::vector<Character> make_party(const AssetCounts& portraits, const PartyConfi
         character.attributes = random_attributes(attributes, attribute_random);
     }
     return party;
+}
+
+void give_starting_spells(std::span<Character> party, const MagicConfig& config, Rng& random) {
+    std::array<Spell, kAllSpells.size()> spells = kAllSpells;
+    random_shuffle(random, spells);
+    std::vector<std::size_t> order(party.size());
+    std::iota(order.begin(), order.end(), std::size_t{0});
+    for (const Spell spell : spells) {
+        // Those who know the fewest spells first, in a random order among equals.
+        random_shuffle(random, order);
+        std::ranges::stable_sort(order, {}, [party](std::size_t index) { return party[index].known_spells.size(); });
+        const auto count = static_cast<std::size_t>(std::max(config.spell(spell).known_at_start_by, 0));
+        for (const std::size_t index : order | std::views::take(count)) {
+            party[index].learn(spell);
+        }
+    }
 }
 
 }  // namespace manifold

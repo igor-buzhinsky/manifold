@@ -1,11 +1,15 @@
 #include "party/party.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <limits>
 #include <optional>
+#include <ranges>
 #include <set>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -13,6 +17,7 @@
 #include <gtest/gtest.h>
 
 #include "party/attributes.hpp"
+#include "party/spells.hpp"
 #include "util/asset_index.hpp"
 #include "util/asset_mapping.hpp"
 #include "util/random.hpp"
@@ -355,6 +360,101 @@ TEST(PartyTest, PortraitKeysAreThoseOfPortraits) {
     for (const AssetKey key : kAssetKeys) {
         EXPECT_EQ(is_portrait_key(key), asset_key_type(key) == AssetType::kPortrait) << asset_key_name(key);
     }
+}
+
+/// A party of `size` characters who know no spells yet.
+std::vector<Character> party_without_spells(std::size_t size) {
+    return std::vector<Character>(size, Character{.portrait = std::nullopt, .hp = 1, .max_hp = 1});
+}
+
+/// Settings of the magic where as many characters know each spell from the start as `counts` tells, in the order of
+/// kAllSpells.
+MagicConfig known_by(const std::array<int, kAllSpells.size()>& counts) {
+    MagicConfig config;
+    for (std::size_t i = 0; i < counts.size(); ++i) {
+        config.spells.at(i).known_at_start_by = counts.at(i);
+    }
+    return config;
+}
+
+/// How many characters of `party` know `spell`.
+int knowers(std::span<const Character> party, Spell spell) {
+    return static_cast<int>(
+        std::ranges::count_if(party, [spell](const Character& character) { return character.knows(spell); }));
+}
+
+TEST(PartySpellsTest, LearnedSpellsAreKnownInTheOrderOfAllSpells) {
+    Character character;
+    EXPECT_FALSE(character.knows(Spell::kMassHeal));
+    EXPECT_TRUE(character.learn(Spell::kBurningHands));
+    EXPECT_TRUE(character.learn(Spell::kLevitate));
+    EXPECT_TRUE(character.learn(Spell::kMassHeal));
+    EXPECT_FALSE(character.learn(Spell::kLevitate));
+    EXPECT_TRUE(character.knows(Spell::kMassHeal));
+    EXPECT_FALSE(character.knows(Spell::kCandlelight));
+    EXPECT_EQ(character.known_spells, (std::vector<Spell>{Spell::kLevitate, Spell::kMassHeal, Spell::kBurningHands}));
+}
+
+TEST(PartySpellsTest, EachSpellIsKnownByItsNumberOfCharactersAndNoOneKnowsTwoMoreThanAnother) {
+    // All numbers from 0 to 3 for each of the five spells, in parties of 1 to 4 characters.
+    for (int code = 0; code < 1024; ++code) {
+        std::array<int, kAllSpells.size()> counts{};
+        for (int rest = code; int& count : counts) {
+            count = rest % 4;
+            rest /= 4;
+        }
+        const MagicConfig config = known_by(counts);
+        for (const std::size_t size : {1U, 2U, 3U, 4U}) {
+            Rng random(static_cast<std::uint64_t>(code));
+            std::vector<Character> party = party_without_spells(size);
+            give_starting_spells(party, config, random);
+            for (const Spell spell : kAllSpells) {
+                ASSERT_EQ(knowers(party, spell),
+                          std::min(config.spell(spell).known_at_start_by, static_cast<int>(size)))
+                    << code << " " << spell_key(spell);
+            }
+            const auto [fewest, most] = std::ranges::minmax(
+                party | std::views::transform([](const Character& c) { return c.known_spells.size(); }));
+            ASSERT_LE(most, fewest + 1) << code << ", " << size << " characters";
+        }
+    }
+}
+
+TEST(PartySpellsTest, SpellsOfOneCharacterGoToRandomOnes) {
+    const MagicConfig config = known_by({3, 1, 1, 1, 3});
+    std::set<std::vector<Spell>> of_first;
+    for (std::uint64_t seed = 0; seed < 100; ++seed) {
+        Rng random(seed);
+        std::vector<Character> party = party_without_spells(3);
+        give_starting_spells(party, config, random);
+        of_first.insert(party[0].known_spells);
+        Rng same(seed);
+        std::vector<Character> again = party_without_spells(3);
+        give_starting_spells(again, config, same);
+        ASSERT_EQ(again, party);
+    }
+    // Three spells for three characters: each gets one of them, besides the two that all know.
+    EXPECT_EQ(of_first,
+              (std::set<std::vector<Spell>>{{Spell::kCandlelight, Spell::kLevitate, Spell::kBurningHands},
+                                            {Spell::kCandlelight, Spell::kWaterbreathing, Spell::kBurningHands},
+                                            {Spell::kCandlelight, Spell::kMassHeal, Spell::kBurningHands}}));
+}
+
+TEST(PartySpellsTest, WithMoreSpellsThanCharactersAnyTwoCanGoToTheSame) {
+    // Four spells for three characters: one gets two, which can be any pair.
+    const MagicConfig config = known_by({1, 1, 1, 1, 0});
+    std::set<std::vector<Spell>> pairs;
+    for (std::uint64_t seed = 0; seed < 200; ++seed) {
+        Rng random(seed);
+        std::vector<Character> party = party_without_spells(3);
+        give_starting_spells(party, config, random);
+        for (const Character& character : party) {
+            if (character.known_spells.size() == 2) {
+                pairs.insert(character.known_spells);
+            }
+        }
+    }
+    EXPECT_EQ(pairs.size(), 6U);
 }
 
 }  // namespace
