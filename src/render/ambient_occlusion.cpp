@@ -1,12 +1,12 @@
 #include "render/ambient_occlusion.hpp"
 
 #include <algorithm>
-#include <array>
 #include <stdexcept>
 
 #include <glm/gtc/type_ptr.hpp>
 #include <glm/matrix.hpp>
 
+#include "render/gl_handle.hpp"
 #include "render/gl_util.hpp"
 #include "render/lighting.hpp"
 
@@ -147,17 +147,17 @@ void main() {
 }
 )glsl";
 
-/// Makes a texture of `width` x `height` pixels without mipmaps, with nearest filtering and clamped to its edges, in
-/// place of `texture` if that isn't 0.
-void make_texture(GLuint& texture, int width, int height, GLint internal_format, GLenum format, GLenum type) {
-    glDeleteTextures(1, &texture);
-    glGenTextures(1, &texture);
-    glBindTexture(GL_TEXTURE_2D, texture);
+/// Makes a texture of `width` x `height` pixels without mipmaps, with nearest filtering and clamped to its edges.
+/// It stays bound to GL_TEXTURE_2D.
+GlTexture make_texture(int width, int height, GLint internal_format, GLenum format, GLenum type) {
+    GlTexture texture = GlTexture::create();
+    glBindTexture(GL_TEXTURE_2D, texture.id());
     glTexImage2D(GL_TEXTURE_2D, 0, internal_format, width, height, 0, format, type, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    return texture;
 }
 
 /// The textures that a framebuffer draws into.
@@ -184,26 +184,15 @@ AmbientOcclusion::AmbientOcclusion()
     : geometry_program_(link_program(kGeometryVertexShader, kGeometryFragmentShader)),
       occlusion_program_(link_program(kFrameVertexShader, kOcclusionFragmentShader)),
       blur_program_(link_program(kFrameVertexShader, kBlurFragmentShader)) {
-    glGenVertexArrays(1, &empty_vertex_array_);
-    glGenFramebuffers(1, &geometry_framebuffer_);
-    glGenFramebuffers(1, &occlusion_framebuffer_);
-    glGenFramebuffers(1, &blur_framebuffer_);
-    glUseProgram(occlusion_program_);
-    glUniform1i(glGetUniformLocation(occlusion_program_, "u_depth"), 0);
-    glUniform1i(glGetUniformLocation(occlusion_program_, "u_normals"), 1);
-    glUseProgram(blur_program_);
-    glUniform1i(glGetUniformLocation(blur_program_, "u_occlusion"), 0);
-}
-
-AmbientOcclusion::~AmbientOcclusion() {
-    const std::array<GLuint, 4> textures{depth_, normals_, occlusion_, blurred_};
-    glDeleteTextures(static_cast<GLsizei>(textures.size()), textures.data());
-    const std::array<GLuint, 3> framebuffers{geometry_framebuffer_, occlusion_framebuffer_, blur_framebuffer_};
-    glDeleteFramebuffers(static_cast<GLsizei>(framebuffers.size()), framebuffers.data());
-    glDeleteVertexArrays(1, &empty_vertex_array_);
-    glDeleteProgram(blur_program_);
-    glDeleteProgram(occlusion_program_);
-    glDeleteProgram(geometry_program_);
+    empty_vertex_array_ = GlVertexArray::create();
+    geometry_framebuffer_ = GlFramebuffer::create();
+    occlusion_framebuffer_ = GlFramebuffer::create();
+    blur_framebuffer_ = GlFramebuffer::create();
+    glUseProgram(occlusion_program_.id());
+    glUniform1i(glGetUniformLocation(occlusion_program_.id(), "u_depth"), 0);
+    glUniform1i(glGetUniformLocation(occlusion_program_.id(), "u_normals"), 1);
+    glUseProgram(blur_program_.id());
+    glUniform1i(glGetUniformLocation(blur_program_.id(), "u_occlusion"), 0);
 }
 
 void AmbientOcclusion::resize(int width, int height) {
@@ -212,16 +201,16 @@ void AmbientOcclusion::resize(int width, int height) {
     }
     width_ = width;
     height_ = height;
-    make_texture(depth_, width, height, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_FLOAT);
-    make_texture(normals_, width, height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
-    make_texture(occlusion_, width, height, GL_R8, GL_RED, GL_UNSIGNED_BYTE);
-    make_texture(blurred_, width, height, GL_R8, GL_RED, GL_UNSIGNED_BYTE);
+    depth_ = make_texture(width, height, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_FLOAT);
+    normals_ = make_texture(width, height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
+    occlusion_ = make_texture(width, height, GL_R8, GL_RED, GL_UNSIGNED_BYTE);
+    blurred_ = make_texture(width, height, GL_R8, GL_RED, GL_UNSIGNED_BYTE);
     // The blurred occlusion is read at the pixels of the lit pass, which may fall between those of the texture.
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    attach(geometry_framebuffer_, {.color = normals_, .depth = depth_});
-    attach(occlusion_framebuffer_, {.color = occlusion_});
-    attach(blur_framebuffer_, {.color = blurred_});
+    attach(geometry_framebuffer_.id(), {.color = normals_.id(), .depth = depth_.id()});
+    attach(occlusion_framebuffer_.id(), {.color = occlusion_.id()});
+    attach(blur_framebuffer_.id(), {.color = blurred_.id()});
 }
 
 void AmbientOcclusion::begin_geometry(int frame_width, int frame_height, const glm::mat4& view,
@@ -232,40 +221,40 @@ void AmbientOcclusion::begin_geometry(int frame_width, int frame_height, const g
     const int width = std::max(1, frame_width / divisor);
     const int height = std::max(1, frame_height / divisor);
     resize(width, height);
-    glBindFramebuffer(GL_FRAMEBUFFER, geometry_framebuffer_);
+    glBindFramebuffer(GL_FRAMEBUFFER, geometry_framebuffer_.id());
     glViewport(0, 0, width, height);
     glClearColor(0.0f, 0.0f, 1.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    glUseProgram(geometry_program_);
-    glUniformMatrix4fv(glGetUniformLocation(geometry_program_, "u_view"), 1, GL_FALSE, glm::value_ptr(view));
-    glUniformMatrix4fv(glGetUniformLocation(geometry_program_, "u_projection"), 1, GL_FALSE,
+    glUseProgram(geometry_program_.id());
+    glUniformMatrix4fv(glGetUniformLocation(geometry_program_.id(), "u_view"), 1, GL_FALSE, glm::value_ptr(view));
+    glUniformMatrix4fv(glGetUniformLocation(geometry_program_.id(), "u_projection"), 1, GL_FALSE,
                        glm::value_ptr(projection));
 }
 
 void AmbientOcclusion::compute(const glm::mat4& projection, const AmbientOcclusionSettings& settings) const {
     glDisable(GL_DEPTH_TEST);
-    glBindVertexArray(empty_vertex_array_);
+    glBindVertexArray(empty_vertex_array_.id());
 
-    glBindFramebuffer(GL_FRAMEBUFFER, occlusion_framebuffer_);
-    glUseProgram(occlusion_program_);
-    glUniformMatrix4fv(glGetUniformLocation(occlusion_program_, "u_projection"), 1, GL_FALSE,
+    glBindFramebuffer(GL_FRAMEBUFFER, occlusion_framebuffer_.id());
+    glUseProgram(occlusion_program_.id());
+    glUniformMatrix4fv(glGetUniformLocation(occlusion_program_.id(), "u_projection"), 1, GL_FALSE,
                        glm::value_ptr(projection));
     const glm::mat4 inverse = glm::inverse(projection);
-    glUniformMatrix4fv(glGetUniformLocation(occlusion_program_, "u_inverse_projection"), 1, GL_FALSE,
+    glUniformMatrix4fv(glGetUniformLocation(occlusion_program_.id(), "u_inverse_projection"), 1, GL_FALSE,
                        glm::value_ptr(inverse));
-    glUniform1f(glGetUniformLocation(occlusion_program_, "u_radius"), settings.radius);
-    glUniform1f(glGetUniformLocation(occlusion_program_, "u_strength"), settings.strength);
-    glUniform1f(glGetUniformLocation(occlusion_program_, "u_bias"), settings.bias);
-    glUniform1i(glGetUniformLocation(occlusion_program_, "u_samples"), std::clamp(settings.samples, 1, 64));
+    glUniform1f(glGetUniformLocation(occlusion_program_.id(), "u_radius"), settings.radius);
+    glUniform1f(glGetUniformLocation(occlusion_program_.id(), "u_strength"), settings.strength);
+    glUniform1f(glGetUniformLocation(occlusion_program_.id(), "u_bias"), settings.bias);
+    glUniform1i(glGetUniformLocation(occlusion_program_.id(), "u_samples"), std::clamp(settings.samples, 1, 64));
     glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D, normals_);
+    glBindTexture(GL_TEXTURE_2D, normals_.id());
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, depth_);
+    glBindTexture(GL_TEXTURE_2D, depth_.id());
     glDrawArrays(GL_TRIANGLES, 0, 3);
 
-    glBindFramebuffer(GL_FRAMEBUFFER, blur_framebuffer_);
-    glUseProgram(blur_program_);
-    glBindTexture(GL_TEXTURE_2D, occlusion_);
+    glBindFramebuffer(GL_FRAMEBUFFER, blur_framebuffer_.id());
+    glUseProgram(blur_program_.id());
+    glBindTexture(GL_TEXTURE_2D, occlusion_.id());
     glDrawArrays(GL_TRIANGLES, 0, 3);
 
     glEnable(GL_DEPTH_TEST);

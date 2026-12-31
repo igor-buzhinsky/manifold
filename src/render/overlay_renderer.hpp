@@ -2,6 +2,7 @@
 
 #include <glad/gl.h>
 
+#include "render/gl_handle.hpp"
 #include "render/viewport.hpp"
 #include "ui/overlay_mesh.hpp"
 
@@ -16,11 +17,6 @@ public:
     ///
     /// \throws std::runtime_error if a shader fails to compile or link.
     OverlayRenderer();
-    ~OverlayRenderer();
-    OverlayRenderer(const OverlayRenderer&) = delete;
-    OverlayRenderer& operator=(const OverlayRenderer&) = delete;
-    OverlayRenderer(OverlayRenderer&&) = delete;
-    OverlayRenderer& operator=(OverlayRenderer&&) = delete;
 
     /// Draws the mesh into the viewport of the bound framebuffer, over what is there, blended by opacity.
     ///
@@ -29,9 +25,9 @@ public:
     void draw(const OverlayMesh& mesh, const Viewport& viewport) const;
 
 private:
-    GLuint program_ = 0;
-    GLuint vertex_array_ = 0;
-    GLuint vertex_buffer_ = 0;  ///< The mesh, filled on every draw.
+    GlProgram program_;
+    GlVertexArray vertex_array_;
+    GlBuffer vertex_buffer_;  ///< The mesh, filled on every draw.
 };
 
 }  // namespace manifold

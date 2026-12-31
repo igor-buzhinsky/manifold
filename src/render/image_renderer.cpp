@@ -2,11 +2,11 @@
 
 #include <array>
 #include <cstddef>
-#include <utility>
 
 #include <glad/gl.h>
 #include <glm/vec2.hpp>
 
+#include "render/gl_handle.hpp"
 #include "render/gl_util.hpp"
 #include "render/texture_image.hpp"
 #include "render/viewport.hpp"
@@ -68,8 +68,8 @@ void main() {
 }  // namespace
 
 ImageTexture::ImageTexture(const Image& image) {
-    glGenTextures(1, &texture_);
-    glBindTexture(GL_TEXTURE_2D, texture_);
+    texture_ = GlTexture::create();
+    glBindTexture(GL_TEXTURE_2D, texture_.id());
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     // The rows go from the top down, so v = 0 is the top row, as ImageVertex::uv has it.
     glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8, image.width, image.height, 0, GL_RGBA, GL_UNSIGNED_BYTE,
@@ -82,32 +82,14 @@ ImageTexture::ImageTexture(const Image& image) {
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
-ImageTexture::~ImageTexture() { glDeleteTextures(1, &texture_); }
-
-ImageTexture::ImageTexture(ImageTexture&& other) noexcept : texture_(std::exchange(other.texture_, 0)) {}
-
-ImageTexture& ImageTexture::operator=(ImageTexture&& other) noexcept {
-    if (this != &other) {
-        glDeleteTextures(1, &texture_);
-        texture_ = std::exchange(other.texture_, 0);
-    }
-    return *this;
-}
-
 ImageRenderer::ImageRenderer() : program_(link_program(kVertexShader, kFragmentShader)) {
-    glGenVertexArrays(1, &vertex_array_);
-    glBindVertexArray(vertex_array_);
-    glGenBuffers(1, &vertex_buffer_);
-    glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer_);
+    vertex_array_ = GlVertexArray::create();
+    glBindVertexArray(vertex_array_.id());
+    vertex_buffer_ = GlBuffer::create();
+    glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer_.id());
     set_vertex_attribute(0, 2, sizeof(ImageVertex), offsetof(ImageVertex, position));
     set_vertex_attribute(1, 2, sizeof(ImageVertex), offsetof(ImageVertex, uv));
     glBindVertexArray(0);
-}
-
-ImageRenderer::~ImageRenderer() {
-    glDeleteBuffers(1, &vertex_buffer_);
-    glDeleteVertexArrays(1, &vertex_array_);
-    glDeleteProgram(program_);
 }
 
 void ImageRenderer::draw(const ImageTexture& image, const Rect& area, const Viewport& viewport, bool gray,
@@ -124,16 +106,16 @@ void ImageRenderer::draw(const ImageTexture& image, const Rect& area, const View
         {.position = {top_left.x, bottom_right.y}, .uv = {0.0f, 1.0f}},
     }};
     glViewport(viewport.x, viewport.y, viewport.width, viewport.height);
-    glUseProgram(program_);
-    glUniform2f(glGetUniformLocation(program_, "u_size"), static_cast<float>(viewport.width),
+    glUseProgram(program_.id());
+    glUniform2f(glGetUniformLocation(program_.id(), "u_size"), static_cast<float>(viewport.width),
                 static_cast<float>(viewport.height));
-    glUniform1i(glGetUniformLocation(program_, "u_image"), 0);
-    glUniform1i(glGetUniformLocation(program_, "u_gray"), gray ? 1 : 0);
-    glUniform1f(glGetUniformLocation(program_, "u_brightness"), dimmed ? kDimmedBrightness : 1.0f);
+    glUniform1i(glGetUniformLocation(program_.id(), "u_image"), 0);
+    glUniform1i(glGetUniformLocation(program_.id(), "u_gray"), gray ? 1 : 0);
+    glUniform1f(glGetUniformLocation(program_.id(), "u_brightness"), dimmed ? kDimmedBrightness : 1.0f);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, image.texture());
-    glBindVertexArray(vertex_array_);
-    glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer_);
+    glBindVertexArray(vertex_array_.id());
+    glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer_.id());
     glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices.data(), GL_STREAM_DRAW);
 
     glDisable(GL_DEPTH_TEST);

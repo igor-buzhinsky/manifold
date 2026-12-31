@@ -4,6 +4,8 @@
 
 #include <glad/gl.h>
 
+#include "render/gl_handle.hpp"
+
 namespace manifold {
 
 /// Compiles one shader stage.
@@ -11,12 +13,12 @@ namespace manifold {
 /// \param type   GL_VERTEX_SHADER or GL_FRAGMENT_SHADER.
 /// \param source GLSL source code.
 /// \throws std::runtime_error with the compiler log if compilation fails.
-GLuint compile_shader(GLenum type, const char* source);
+GlShader compile_shader(GLenum type, const char* source);
 
 /// Compiles and links a shader program.
 ///
 /// \throws std::runtime_error with the compiler or linker log if anything fails.
-GLuint link_program(const char* vertex_source, const char* fragment_source);
+GlProgram link_program(const char* vertex_source, const char* fragment_source);
 
 /// Clears the whole bound framebuffer to black, e.g. when a screen of the interface hides the game.
 void clear_to_black();
