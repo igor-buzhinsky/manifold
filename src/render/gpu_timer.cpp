@@ -5,18 +5,22 @@
 
 #include <glad/gl.h>
 
+#include "render/gl_handle.hpp"
+
 namespace manifold {
 
-GpuTimer::GpuTimer() { glGenQueries(static_cast<GLsizei>(kQueries), queries_.data()); }
-
-GpuTimer::~GpuTimer() { glDeleteQueries(static_cast<GLsizei>(kQueries), queries_.data()); }
+GpuTimer::GpuTimer() {
+    for (GlQuery& query : queries_) {
+        query = GlQuery::create();
+    }
+}
 
 void GpuTimer::begin() {
     // A query whose result hasn't come in yet can't be started again: this frame isn't measured.
     if (pending_[next_]) {
         return;
     }
-    glBeginQuery(GL_TIME_ELAPSED, queries_[next_]);
+    glBeginQuery(GL_TIME_ELAPSED, queries_[next_].id());
     measuring_ = true;
 }
 
@@ -39,12 +43,12 @@ std::vector<float> GpuTimer::collect() {
             continue;
         }
         GLint available = GL_FALSE;
-        glGetQueryObjectiv(queries_[i], GL_QUERY_RESULT_AVAILABLE, &available);
+        glGetQueryObjectiv(queries_[i].id(), GL_QUERY_RESULT_AVAILABLE, &available);
         if (available == GL_FALSE) {
             break;  // Later queries finish later.
         }
         GLuint64 nanoseconds = 0;
-        glGetQueryObjectui64v(queries_[i], GL_QUERY_RESULT, &nanoseconds);
+        glGetQueryObjectui64v(queries_[i].id(), GL_QUERY_RESULT, &nanoseconds);
         pending_[i] = false;
         seconds.push_back(static_cast<float>(nanoseconds) * 1e-9f);
     }
@@ -55,7 +59,7 @@ void GpuTimer::reset() {
     for (std::size_t i = 0; i < kQueries; ++i) {
         if (pending_[i]) {
             GLuint64 nanoseconds = 0;
-            glGetQueryObjectui64v(queries_[i], GL_QUERY_RESULT, &nanoseconds);  // Waits for the GPU.
+            glGetQueryObjectui64v(queries_[i].id(), GL_QUERY_RESULT, &nanoseconds);  // Waits for the GPU.
             pending_[i] = false;
         }
     }

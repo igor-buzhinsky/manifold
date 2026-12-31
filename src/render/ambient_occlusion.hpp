@@ -22,6 +22,12 @@ namespace manifold {
 class AmbientOcclusion {
 public:
     AmbientOcclusion();
+    ~AmbientOcclusion() = default;
+    // Not movable, since what is left would still have the size of the textures that it lost.
+    AmbientOcclusion(const AmbientOcclusion&) = delete;
+    AmbientOcclusion& operator=(const AmbientOcclusion&) = delete;
+    AmbientOcclusion(AmbientOcclusion&&) = delete;
+    AmbientOcclusion& operator=(AmbientOcclusion&&) = delete;
 
     /// Prepares the drawing of the depth and the normals of a frame of `frame_width` x `frame_height` pixels, at a
     /// lower resolution, see set_divisor(): binds its framebuffer, sets the viewport to it, binds its program, and
