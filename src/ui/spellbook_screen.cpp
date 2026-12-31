@@ -99,7 +99,7 @@ std::optional<std::string> SpellbookScreen::message() const {
         return std::format("Can't cast yet: on cooldown for {:.1f} s more",
                            std::ceil(character.cooldown * 10.0f) / 10.0f);
     }
-    if (spells_.empty()) {
+    if (character.known_spells.empty()) {
         return "This character knows no spells";
     }
     return std::nullopt;
