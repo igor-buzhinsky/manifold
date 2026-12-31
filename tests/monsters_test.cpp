@@ -1242,14 +1242,14 @@ Game game_with_monster_in_front() {
 TEST(GameBurningHandsTest, ANewPartyDoesntKnowBurningHands) {
     Game game(GameConfig{}, open_level({1.5f, 0.0f, 0.0f}));
     look(game, -0.3f);
-    EXPECT_FALSE(game.magic().knows(Spell::kBurningHands));
+    EXPECT_FALSE(game.party()[0].knows(Spell::kBurningHands));
     EXPECT_FALSE(game.cast(Spell::kBurningHands));
     EXPECT_EQ(game.magic().mana, game.magic().max_mana);
     EXPECT_EQ(game.monsters()[0].hp, MonsterConfig{}.stats(MonsterType::kSkeleton).max_hp);
     EXPECT_TRUE(game.take_casts().empty());
     EXPECT_TRUE(game.learn(Spell::kBurningHands));
     EXPECT_FALSE(game.learn(Spell::kBurningHands));
-    EXPECT_TRUE(game.magic().knows(Spell::kBurningHands));
+    EXPECT_TRUE(game.party()[0].knows(Spell::kBurningHands));
 }
 
 TEST(GameBurningHandsTest, HurtsTheMonsterInFrontWithinTouch) {
@@ -1399,7 +1399,7 @@ TEST(GameBurningHandsTest, AKilledMonsterIsGoneAndStaysGoneInASave) {
 
     const SavedGame save = game.progress_save();
     EXPECT_EQ(save.progress->monsters[0].hp, 0);
-    EXPECT_TRUE(save.progress->magic.knows(Spell::kBurningHands));
+    EXPECT_TRUE(save.progress->party[0].knows(Spell::kBurningHands));
 }
 
 TEST(GameBurningHandsTest, ALoadedGameKeepsDeadMonstersDeadAndTheLearnedSpells) {
@@ -1409,11 +1409,11 @@ TEST(GameBurningHandsTest, ALoadedGameKeepsDeadMonstersDeadAndTheLearnedSpells) 
     SavedGame save = game.progress_save();
     save.progress->monsters[0].hp = 0;
     Game loaded(config_with_monsters(2), 1, LayoutKind::kDebug);
-    ASSERT_FALSE(loaded.magic().knows(Spell::kBurningHands));
+    ASSERT_FALSE(loaded.party()[0].knows(Spell::kBurningHands));
     loaded.load(parse_saved_game(save_to_json(save)));
     EXPECT_FALSE(loaded.monsters()[0].alive());
     EXPECT_TRUE(loaded.monsters()[1].alive());
-    EXPECT_TRUE(loaded.magic().knows(Spell::kBurningHands));
+    EXPECT_TRUE(loaded.party()[0].knows(Spell::kBurningHands));
     const glm::vec3 where = loaded.monsters()[0].position;
     for (int frame = 0; frame < 50; ++frame) {
         loaded.update({}, kFrame);

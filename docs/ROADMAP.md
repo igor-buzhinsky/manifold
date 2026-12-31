@@ -572,7 +572,8 @@ the first attack spell; ambient occlusion; and mouse look on by default. Done:
 - **Burning Hands and learned spells**: spells have `available_from_start` in `data/spells.json`, and the party knows
   only those of a new game (`PartyMagic::known`, `starting_spells()`); the spellbook lists, and `Game::cast()` casts,
   only spells that it knows. The `learn` console command teaches it others, and saves keep them in `known_spells` (saves
-  without it know the four spells there were before). Burning Hands (available from the start since 2026-12-11, when
+  without it know the four spells there were before). In v0.6, `known_at_start_by` replaced `available_from_start`, and
+  each character knows spells of their own. Burning Hands (available from the start since 2026-12-11, when
   room levels got monsters) costs 10 mana and
   deals its `effect_strength` (35) of damage at once to the nearest living monster within the reach of activation (2
   m) that the center of the view meets before a wall, a closed door or a chest, or whose body is within 15° of the
@@ -628,7 +629,6 @@ the first attack spell; ambient occlusion; and mouse look on by default. Done:
 ## v0.6 — Character actions and equipped items
 
 TODO:
-- Each character has their own spellbook. (They already cast spells individually, but all know the same ones.)
 - Effects of equipped items, which only have a limit of weight so far.
 - Characters can strike with swords.
 - It is possible to configure a quick action (weapon or spell) for each character.
@@ -639,6 +639,12 @@ TODO:
 
 Done:
 
+- **Spells of each character** (see [DECISIONS.md](DECISIONS.md)): each character knows spells of their own
+  (`Character::known_spells`), and only those are in their spellbook and can be cast by them. `known_at_start_by` of a
+  spell in `data/spells.json` tells how many characters of a new party know it, from 0 to all: 3 for Candlelight and
+  Burning Hands, and 1 for Levitate, Waterbreathing and Mass Heal. `give_starting_spells()` chooses them at random, so
+  that no one knows 2 or more spells more than another. The `learn` command teaches a spell to one character or to all,
+  and `party` lists the spells of each. Saves keep them (format version 15), which refuses older saves.
 - **The active character and cooldowns** (see [DECISIONS.md](DECISIONS.md)): one character is always the active one
   (`Game::active_character()`), with a white frame around the portrait and bars. Tab makes the next one active,
   Shift+Tab the previous one, and a click on a portrait, with mouse look off, the one clicked. Casting a spell, the only

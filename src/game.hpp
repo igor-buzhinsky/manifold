@@ -286,7 +286,8 @@ public:
     ///
     /// The level number and the game time start again from 0. Noclip stays as it is. A new party is made with
     /// make_party(), from the portraits of LevelConfig::assets and a seed derived from `seed`, so the
-    /// same seed gives the same party. It has full mana and no spells in effect. Each character carries
+    /// same seed gives the same party. Its characters know the spells of give_starting_spells(), chosen with a seed
+    /// derived in the same way. It has full mana and no spells in effect. Each character carries
     /// PartyConfig::starting_items, equipped as far as they can be, and the party's shared inventory is empty.
     ///
     /// \param seed   Seed for level generation and the party.
@@ -402,26 +403,30 @@ public:
     /// one, as Shift+Tab does. If no other can, the active one stays.
     void select_next_character(Cycle cycle = Cycle::kForward);
 
-    /// Lets a character cast a spell, if the character can act, see Character::ready(), the party knows the spell and
-    /// has enough mana, see PartyMagic::cast(), or, in god mode, for free, see god_mode(). The caster is then on
-    /// cooldown for PartyConfig::action_cooldown, also in god mode, and the active character becomes the next one after
-    /// the caster, see next_active_character(), also if another than the caster was active. A spell that is cast is
-    /// added to take_casts(). A spell that takes effect at once (without SpellFields::duration) does it here: Mass Heal
-    /// heals each living character by its SpellType::effect_strength, see heal_party(), and Burning Hands deals as much
-    /// damage to the monster of touched_monster(), see Monsters::hurt(), which disappears if it dies; the monster is
-    /// added to take_monster_hurts(). Burning Hands is cast, and costs its mana, also when no monster is within touch.
+    /// Lets a character cast a spell, if the character can act, see Character::ready(), and knows the spell, see
+    /// Character::knows(), and the party has enough mana, see PartyMagic::cast(), or, in god mode, for free, see
+    /// god_mode(). The caster is then on cooldown for PartyConfig::action_cooldown, also in god mode, and the active
+    /// character becomes the next one after the caster, see next_active_character(), also if another than the caster
+    /// was active. A spell that is cast is added to take_casts(). A spell that takes effect at once (without
+    /// SpellFields::duration) does it here: Mass Heal heals each living character by its SpellType::effect_strength,
+    /// see heal_party(), and Burning Hands deals as much damage to the monster of touched_monster(), see
+    /// Monsters::hurt(), which disappears if it dies; the monster is added to take_monster_hurts(). Burning Hands is
+    /// cast, and costs its mana, also when no monster is within touch.
     ///
     /// \param spell  The spell.
     /// \param caster Index of the character in party(), or nothing for the active one.
-    /// \return False, with nothing changed, if the caster is dead or on cooldown, or if the party doesn't know the
-    ///         spell or, outside god mode, has less mana than it costs.
+    /// \return False, with nothing changed, if the caster is dead or on cooldown or doesn't know the spell, or if
+    ///         the party, outside god mode, has less mana than it costs.
     /// \throws std::out_of_range if there is no such character.
     bool cast(Spell spell, std::optional<std::size_t> caster = std::nullopt);
 
-    /// Lets the party know a spell, e.g. as a cheat, see PartyMagic::learn().
+    /// Lets a character know a spell, also a dead one, e.g. as a cheat, see Character::learn().
     ///
-    /// \return False if it knows it already.
-    bool learn(Spell spell) { return magic_.learn(spell); }
+    /// \param spell     The spell.
+    /// \param character Index of the character in party(), or nothing for all characters.
+    /// \return False if all who should learn it know it already.
+    /// \throws std::out_of_range if there is no such character.
+    bool learn(Spell spell, std::optional<std::size_t> character = std::nullopt);
 
     /// The living monster in front of the player that Burning Hands hurts, if any: the nearest of those whose bodies
     /// are within kActivationReach of the eyes, as for activate(), and within kTouchAimAngle of the center of the view,

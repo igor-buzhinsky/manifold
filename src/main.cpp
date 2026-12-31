@@ -2121,7 +2121,7 @@ void apply_requests(Ui& ui, manifold::ConsoleState& state, LevelSession& level, 
             ui.screens.push(std::make_unique<manifold::SpellbookScreen>(
                 game.magic_config(), game.magic(), [&game] { return game.party(); }, *character,
                 [&game](manifold::Spell spell, std::size_t caster) { return game.cast(spell, caster); },
-                game.magic().known, [&game] { return game.god_mode(); }));
+                [&game] { return game.god_mode(); }));
         }
     }
     // And so does the party screen, in the same way.

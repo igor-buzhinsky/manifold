@@ -10,17 +10,19 @@ here doesn't break them, except a test that these files load without problems or
   [DEBUGGING.md](../DEBUGGING.md#items). Their icons are listed under `ITEM_ICONS` of `assets/asset_mapping.json`. An
   item with a wrong field is left out, with a warning.
 - `spells.json`: each spell by its key (`candlelight`, `levitate`, `waterbreathing`, `mass_heal`, `burning_hands`),
-  which saves, the `cast` and `learn` commands and `SPELL_SOUNDS` of `assets/asset_mapping.json` use, with its `name`
-  as the screen shows it, its `description` as the spellbook shows it, its `cost` in mana and `available_from_start`,
-  whether a new party knows it (`true`) or must learn it first (`false`, so far only with the `learn` command). A save
-  keeps the spells that its party knows, so a spell that becomes available from the start later isn't known in older
-  saves. A spell that lasts has its `duration` in seconds of game time, and a spell with a strength, such as the hit
-  points that `mass_heal` heals or the damage that `burning_hands` deals, has its `effect_strength`, a positive whole
-  number. Which of the two a spell has is in code (`spell_fields()` in `src/party/spells.hpp`), and a spell without
-  one must leave its field out: Mass Heal takes effect at once, so it has no `duration`. The spellbook shows the
-  duration, but not the strength: the description tells it with the placeholder `{effect_strength}`, e.g. `"Instantly
-  heals {effect_strength} HP for all living party members."`, which a spell with a strength must have and other spells
-  can't. What a spell does is in code, so a spell can't be added here.
+  which saves, the `cast` and `learn` commands and `SPELL_SOUNDS` of `assets/asset_mapping.json` use, with its `name` as
+  the screen shows it, its `description` as the spellbook shows it, its `cost` in mana and `known_at_start_by`, how many
+  characters of a new party know it: an integer from 0, so that it must be learned first (so far only with the `learn`
+  command), to the `party.size` of `constants.json`, so that all know it. Who knows a spell is chosen at random, but so
+  that no character of a new party knows 2 or more spells more than another. A save keeps the spells that each character
+  knows, so a change of `known_at_start_by` affects only new games. A spell that lasts has its `duration` in seconds of
+  game time, and a spell with a strength, such as the hit points that `mass_heal` heals or the damage that
+  `burning_hands` deals, has its `effect_strength`, a positive whole number. Which of the two a spell has is in code
+  (`spell_fields()` in `src/party/spells.hpp`), and a spell without one must leave its field out: Mass Heal takes effect
+  at once, so it has no `duration`. The spellbook shows the duration, but not the strength: the description tells it
+  with the placeholder `{effect_strength}`, e.g. `"Instantly heals {effect_strength} HP for all living party members."`,
+  which a spell with a strength must have and other spells can't. What a spell does is in code, so a spell can't be
+  added here.
 - `level_layouts.json`: the settings of the two layouts of levels, `rooms` and `debug`. Each has a `probability`, how
   often it is chosen for a level relative to the other (0 for the debug layout, which is for testing and is only used
   when `--layout debug` asks for it, see [README.md](../README.md)), and the fields of `RoomLayoutConfig` and
@@ -146,12 +148,13 @@ here doesn't break them, except a test that these files load without problems or
 Unlike `items.json`, `spells.json`, `level_layouts.json` and `constants.json` must be complete and right: each field
 must be there, with a value of the right type and range, and an unknown field, such as a misspelt one, is an error too.
 Some fields must fit together, such as the walk, which can't be faster than the run, also across files: the player must
-be lower than a layer of rooms, the party's `max_mana` must pay for every spell, and its `starting_items` must be items
-of `items.json`, light enough for `max_weight` and `max_equipped_weight`. Counts, attempts and the size of the debug
-level have upper limits, so that a typo with too many zeros can't take all memory or time. The game also generates a
-level of each layout at the start, from one seed, since some settings only fail together, such as tiles too narrow for
-the player. If anything is wrong, the game doesn't start, and the log lists every problem with its file and field, e.g.
-`data/spells.json: levitate.duration is -1, not a positive number`.
+be lower than a layer of rooms, the party's `max_mana` must pay for every spell, its `size` must not be below the
+`known_at_start_by` of a spell, and its `starting_items` must be items of `items.json`, light enough for `max_weight`
+and `max_equipped_weight`. Counts, attempts and the size of the debug level have upper limits, so that a typo with too
+many zeros can't take all memory or time. The game also generates a level of each layout at the start, from one seed,
+since some settings only fail together, such as tiles too narrow for the player. If anything is wrong, the game doesn't
+start, and the log lists every problem with its file and field, e.g. `data/spells.json: levitate.duration is -1, not a
+positive number`.
 
 A save keeps the party's mana and spells but not the level, which is generated again from its seed. So a saved game
 gives another level once `level_layouts.json` or the torch flames, the golden chest chance, the loot of chests or the

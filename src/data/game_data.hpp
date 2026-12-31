@@ -35,12 +35,12 @@ public:
 
 /// Reads the spells from the text of kSpellsFileName into `magic`: an object with a field for each spell, named by
 /// spell_key(), whose value is an object with `name` and `description` (strings that aren't empty), `cost` (mana, 0 or
-/// more), `available_from_start` (true or false, see SpellType::available_from_start), and the numbers of
+/// more), `known_at_start_by` (an integer from 0 to 6, see SpellType::known_at_start_by), and the numbers of
 /// spell_fields(): `duration` (seconds, positive) for a spell that lasts, and `effect_strength` (a positive integer)
 /// for one with an effect strength, e.g. `{"candlelight": {"name": "Candlelight", "description": "...", "cost": 5,
-/// "available_from_start": true, "duration": 60}, ...}`. A spell has
-/// neither field if spell_fields() doesn't name it. The description of a spell with an effect strength must tell it
-/// with kEffectStrengthPlaceholder, and descriptions have no other braces.
+/// "known_at_start_by": 3, "duration": 60}, ...}`. A spell has neither of the two if spell_fields() doesn't name it.
+/// The description of a spell with an effect strength must tell it with kEffectStrengthPlaceholder, and descriptions
+/// have no other braces.
 ///
 /// \param source Where the text comes from, e.g. the file's path, for the messages.
 /// \throws GameDataError if a spell or a field is missing, unknown or wrong. Then `magic` may be partly changed.
@@ -103,8 +103,9 @@ struct GameData {
 
 /// Reads all data files of `data_dir`: the items (see ItemCatalog::load(), which only warns about problems),
 /// kSpellsFileName, kLevelLayoutsFileName and kConstantsFileName. Then it checks the settings of several files that
-/// must fit together: the player must be lower than a layer of rooms, the party's mana must pay for every spell, and
-/// the party's starting items must be among the items that were read, and light enough to be carried and equipped.
+/// must fit together: the player must be lower than a layer of rooms, the party's mana must pay for every spell, a
+/// party must have at least as many characters as should know each spell (SpellType::known_at_start_by), and the
+/// party's starting items must be among the items that were read, and light enough to be carried and equipped.
 /// Last, it checks that each layout can generate a level, with the seed 1 and the player's radius as the clearance,
 /// since some settings only fail together, such as tiles too small for the player. Settings that fail only for some
 /// seeds, such as too few `max_plan_attempts`, can still pass, and stop the game later when such a level is generated.

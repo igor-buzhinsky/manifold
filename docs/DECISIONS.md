@@ -1301,7 +1301,8 @@ Drawbacks:
 
 Status: **ACCEPTED**. Since Burning Hands, the spellbook lists only the spells that the party knows. Since 2026-12-27,
 it has a tab for each character, who casts the spells and is then on cooldown, see "One active character, who casts the
-spells, and a cooldown after each action".
+spells, and a cooldown after each action". Since 2026-12-31, each tab lists only the spells that its character knows,
+see "Each character knows spells of their own".
 
 Decision: C opens a spellbook, a screen over the paused game, and the keys of the spells (C for Candlelight and L for
 Levitate) are gone. It lists all spells in short rows on the left, which scroll when there are more than fit, and shows
@@ -1678,7 +1679,9 @@ Drawbacks:
 Status: **ACCEPTED**. Since 2026-12-11, Burning Hands is available from the start, as room levels have monsters too.
 Since 2026-12-12, the player is 1.7 m tall, so the view straight ahead meets a monster that stands close, rather than
 passing just over its head. Since 2026-12-21, saves older than format version 7 are refused, so `known_spells` must be
-in a save, and saves without it no longer know the four spells of older ones.
+in a save, and saves without it no longer know the four spells of older ones. Since 2026-12-31, characters rather than
+the party know spells, and `known_at_start_by` replaces `available_from_start`, see "Each character knows spells of
+their own".
 
 Decision: a fifth spell, **Burning Hands** (cost 10), deals its `effect_strength` (35) of damage at once to the closest
 living monster within the reach of activation (2 m from the eyes), as for doors and chests, either one that the center of
@@ -2690,7 +2693,8 @@ Drawbacks:
 
 ## 2026-12-27: One active character, who casts the spells, and a cooldown after each action
 
-Status: **ACCEPTED**. Done for v0.6.
+Status: **ACCEPTED**. Done for v0.6. Since 2026-12-31, the characters no longer share the spells they know, see "Each
+character knows spells of their own".
 
 Decision: one character of the party is always the active one, shown by a white frame around the portrait and bars. An
 action, so far only casting a spell, is that of one character, who is then on cooldown for 2 seconds of game time
@@ -2732,3 +2736,44 @@ Drawbacks:
 - The game is paused while the spellbook is open, so a cooldown doesn't end there.
 - When everyone is on cooldown, the active character can't act at first, and Tab does nothing in the game.
 - Saves have format version 14, which refuses older saves.
+
+## 2026-12-31: Each character knows spells of their own
+
+Status: **ACCEPTED**. Done for v0.6.
+
+Decision: each character knows spells of their own, which only they can cast and which their tab of the spellbook lists.
+The mana stays shared, and a spell in effect still works for the whole party. Each spell of `data/spells.json` has
+`known_at_start_by`, how many characters of a new party know it, from 0 (it must be learned) to the size of the party
+(all know it), instead of `available_from_start`. It is 3 for Candlelight and Burning Hands, and 1 for Levitate,
+Waterbreathing and Mass Heal.
+
+Who knows a spell is chosen at random, with a seed derived from that of the game, but evenly: no character starts with 2
+or more spells more than another. The spells are given one by one in a random order, each to the characters who know the
+fewest so far, chosen at random among equals. This always keeps the numbers within 1 of each other, whatever the numbers
+of the file are. With those above, each of three characters gets one of the three spells.
+
+Gains:
+
+- Characters differ in what they can do, so it matters who is alive, who is on cooldown and who acts next.
+- Light and a way of hurting monsters don't depend on one character.
+- One number covers all cases: no one, some or all, and new spells need no new rule.
+- The rest of the party (names, portraits, attributes) stays the same for a seed when the spells change.
+
+Rejected alternatives:
+
+- **Drawing the characters of each spell independently**: one character could get all three spells, and another none.
+- **Drawing again until the numbers are even**: the same result, but without a limit to how long it takes.
+- **A list of spells for each character in the file**: every party would be alike.
+- **`true` and `false` besides a number**: two ways to say the same.
+- **Cutting a `known_at_start_by` above the size of the party to it**: a typo would go unnoticed. It is an error
+  instead.
+
+Drawbacks:
+
+- When the only character who knows a spell dies, the party can't cast it any more, e.g. Waterbreathing in a flooded
+  level.
+- Casting a certain spell again must wait for the cooldown of the one who knows it.
+- The player must remember who knows what, or look through the tabs of the spellbook.
+- A change of `party.size` may need a change of `known_at_start_by` too: a larger party has characters without
+  Candlelight, and a smaller one is an error, until it is changed.
+- Saves have format version 15, which refuses older saves.

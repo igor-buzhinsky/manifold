@@ -70,13 +70,12 @@ TEST(GameDataTest, TheGameLoadsItsDataFilesWithoutWarnings) {
 TEST(GameDataTest, ReadsTheSpells) {
     Json json = shipped(kSpellsFileName);
     json["levitate"] = {
-        {"name", "Float"}, {"description", "Up."}, {"cost", 2.5}, {"available_from_start", false}, {"duration", 30}};
+        {"name", "Float"}, {"description", "Up."}, {"cost", 2.5}, {"known_at_start_by", 2}, {"duration", 30}};
     MagicConfig magic;
     parse_spells(json.dump(), "spells.json", magic);
     EXPECT_EQ(
         magic.spell(Spell::kLevitate),
-        (SpellType{
-            .name = "Float", .description = "Up.", .cost = 2.5f, .duration = 30.0f, .available_from_start = false}));
+        (SpellType{.name = "Float", .description = "Up.", .cost = 2.5f, .duration = 30.0f, .known_at_start_by = 2}));
 }
 
 TEST(GameDataTest, ReadsTheEffectStrengthOfASpellThatTakesEffectAtOnce) {
@@ -84,7 +83,7 @@ TEST(GameDataTest, ReadsTheEffectStrengthOfASpellThatTakesEffectAtOnce) {
     json["mass_heal"] = {{"name", "Heal"},
                          {"description", "Heals {effect_strength}."},
                          {"cost", 3},
-                         {"available_from_start", true},
+                         {"known_at_start_by", 3},
                          {"effect_strength", 7}};
     MagicConfig magic;
     parse_spells(json.dump(), "spells.json", magic);
@@ -120,26 +119,30 @@ TEST(GameDataTest, SpellsHaveOnlyTheirFieldsAndTellTheirStrength) {
                          "spells.json: levitate description has a placeholder, but the spell has no effect strength"));
 }
 
-TEST(GameDataTest, AllSpellsAreAvailableFromTheStart) {
+TEST(GameDataTest, AllCharactersKnowTwoSpellsFromTheStartAndOneOfThemEachOther) {
     const GameData data = load_game_data(MANIFOLD_DATA_DIR);
     for (const Spell spell : kAllSpells) {
-        EXPECT_TRUE(data.game.magic.spell(spell).available_from_start) << spell_key(spell);
+        const bool by_all = spell == Spell::kCandlelight || spell == Spell::kBurningHands;
+        EXPECT_EQ(data.game.magic.spell(spell).known_at_start_by, by_all ? 3 : 1) << spell_key(spell);
     }
     EXPECT_EQ(data.game.magic.spell(Spell::kBurningHands).effect_strength, 35);
     EXPECT_EQ(data.game.magic.spell(Spell::kBurningHands).cost, 10.0f);
 }
 
-TEST(GameDataTest, ASpellMustTellWhetherItIsAvailableFromTheStart) {
+TEST(GameDataTest, ASpellMustTellHowManyCharactersKnowItFromTheStart) {
     const auto problems = [](const std::function<void(Json&)>& change) {
         Json json = shipped(kSpellsFileName);
         change(json);
         MagicConfig magic;
         return problems_of([&] { parse_spells(json.dump(), "spells.json", magic); });
     };
-    EXPECT_TRUE(contains(problems([](Json& json) { json["levitate"].erase("available_from_start"); }),
-                         "spells.json: levitate.available_from_start is missing"));
-    EXPECT_TRUE(contains(problems([](Json& json) { json["levitate"]["available_from_start"] = 1; }),
-                         "spells.json: levitate.available_from_start is 1, not true or false"));
+    EXPECT_TRUE(contains(problems([](Json& json) { json["levitate"].erase("known_at_start_by"); }),
+                         "spells.json: levitate.known_at_start_by is missing"));
+    for (const Json& wrong : {Json(true), Json(-1), Json(1.5), Json(7)}) {
+        EXPECT_TRUE(
+            contains(problems([&wrong](Json& json) { json["levitate"]["known_at_start_by"] = wrong; }),
+                     "spells.json: levitate.known_at_start_by is " + wrong.dump() + ", not an integer from 0 to 6"));
+    }
 }
 
 TEST(GameDataTest, ListsEveryProblemOfTheSpells) {
@@ -763,6 +766,7 @@ TEST_F(GameDataDirTest, ChecksSettingsOfSeveralFilesTogether) {
     Json constants = shipped(kConstantsFileName);
     constants["player"]["height"] = 3.5;
     constants["party"]["max_mana"] = 4;
+    constants["party"]["size"] = 2;
     constants["party"]["starting_items"] = {"sandals", "sandal"};
     write(kConstantsFileName, constants);
     Json layouts = shipped(kLevelLayoutsFileName);
@@ -770,10 +774,14 @@ TEST_F(GameDataDirTest, ChecksSettingsOfSeveralFilesTogether) {
     write(kLevelLayoutsFileName, layouts);
     Json spells = shipped(kSpellsFileName);
     spells["levitate"]["cost"] = 10;
+    spells["levitate"]["known_at_start_by"] = 2;
+    spells["candlelight"]["known_at_start_by"] = 3;
     write(kSpellsFileName, spells);
     const std::string problems = problems_of([&] { static_cast<void>(load_game_data(dir())); });
     EXPECT_TRUE(contains(problems, "player.height 3.5 is not below rooms.height 3 of level_layouts.json"));
     EXPECT_TRUE(contains(problems, "party.max_mana 4 is below levitate.cost 10 of spells.json"));
+    EXPECT_TRUE(contains(problems, "party.size 2 is below candlelight.known_at_start_by 3 of spells.json"));
+    EXPECT_FALSE(contains(problems, "levitate.known_at_start_by"));
     EXPECT_TRUE(contains(problems, "party.starting_items has sandal, which is not an item of items.json"));
     EXPECT_FALSE(contains(problems, "has sandals"));
 }

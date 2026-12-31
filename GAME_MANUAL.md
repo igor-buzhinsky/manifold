@@ -17,7 +17,7 @@
 | Tab / Shift+Tab | Make the next / previous character of the party who can act the active one, see [Party](#party). On the inventory, the spellbook and the party screen: select the next / previous tab |
 | I | Open or close the inventory of the party and its characters, see Inventory below |
 | M | Turn mouse look on or off, see Mouse look below |
-| C | Open or close the party's spellbook, to cast spells, see Spells below |
+| C | Open or close the spellbook, to cast spells, see Spells below |
 | P | Open or close the party screen, with the characters' names, which can be changed there, hit points, stamina and attributes, the party's mana and the spells in effect, see Party below |
 | F9 | Load the saved game as it was at the last autosave or exit (`save.json`), see Saving below |
 | `/~ (left of 1) | Open or close the console, see [DEBUGGING.md](DEBUGGING.md#console) |
@@ -237,9 +237,10 @@ Rename button is gray then.
 The numbers of this section and of the chests below are those of the game's data files, which can change them, see
 [data/README.md](data/README.md).
 
-A new party knows all spells of the table below. Only the spells that the party knows are in the spellbook, and only
-they can be cast. A party of a game saved before Burning Hands was known from the start learns it only with the `learn`
-command of the console.
+Each character has a spellbook of their own: only the spells that a character knows are in it, and only they can cast
+them. In a new party, every character knows Candlelight and Burning Hands. Each of the other spells of the table below,
+Levitate, Waterbreathing and Mass Heal, is known by one character, chosen at random, so that each of the three knows one
+of them. So far, characters learn others only with the `learn` command of the console.
 
 The party shares its mana: 100 at the start of a game, which is also the most it can have. It regains 1 mana per second,
 also while spells are in effect, but not while the game is paused. Each spell costs mana when it is cast. Most spells
@@ -250,14 +251,14 @@ happens, without a sound.
 
 C opens the spellbook over the darkened game, which is paused while it is open. On the left are the tabs of the
 characters, as on the party screen but without the Party tab, with that of the active character selected. The character
-of the selected tab, whose name is at the top, casts the spells; all characters know the same ones. Next to the tabs it
-lists the spells that the party knows, greyed out where the party has less mana than they cost; the list scrolls with
-the mouse wheel when it has more spells than fit. On the right it tells what the selected spell does, its cost and
-duration (none for Mass Heal and Burning Hands), and how long it is still in effect, if it is; text that doesn't fit
-scrolls with the mouse wheel. Below are the party's mana, rounded down to whole points, and the Cast and Exit buttons.
+of the selected tab, whose name is at the top, casts the spells. Next to the tabs it lists the spells that this
+character knows, greyed out where the party has less mana than they cost; the list scrolls with the mouse wheel when it
+has more spells than fit. On the right it tells what the selected spell does, its cost and duration (none for Mass Heal
+and Burning Hands), and how long it is still in effect, if it is; text that doesn't fit scrolls with the mouse wheel.
+Below are the party's mana, rounded down to whole points, and the Cast and Exit buttons.
 
 - A click on a tab, or Tab and Shift+Tab, selects the character who casts, also one who can't cast now. This doesn't
-  change the active character by itself.
+  change the active character by itself. The selected spell stays selected if that character knows it too.
 - A click on a spell, or Up and Down, selects it.
 - A double click on a spell, Enter or Space, or the Cast button casts the selected spell and closes the spellbook. The
   caster is then on cooldown, and the next character after the caster becomes active, see [Party](#party).
@@ -280,9 +281,9 @@ wall, facing along it, with a torch on that wall, either a step ahead or directl
 it starts has no ramps and no holes in its floor. The debug layout (`--layout debug`) has no rooms, so the party starts
 there as in any other level.
 
-Mana, the spells in effect and the spells the party knows stay as they are in the next level. The `cast`, `learn` and
-`mana` commands of the console cast spells, teach them to the party and set the mana, see the Console section of
-[DEBUGGING.md](DEBUGGING.md#console).
+Mana, the spells in effect and the spells that each character knows stay as they are in the next level. The `cast`,
+`learn` and `mana` commands of the console cast spells, teach them to characters and set the mana, see the Console
+section of [DEBUGGING.md](DEBUGGING.md#console).
 
 ## Inventory
 

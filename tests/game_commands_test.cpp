@@ -614,24 +614,31 @@ TEST(GameCommandsTest, SpawnMonsterAddsAMonsterInFrontOfThePlayer) {
     EXPECT_EQ(fixture.game.monsters().size(), 2U);
 }
 
-TEST(GameCommandsTest, LearnLetsThePartyCastASpellThatItDidntKnow) {
+TEST(GameCommandsTest, LearnLetsCharactersCastASpellThatTheyDidntKnow) {
     // A monster a little in front of the player, who looks down at it.
     Level level = make_door_level();
     level.monsters = {{.position = {0.0f, -0.9f, 0.0f}}};
     Fixture fixture(Game(make_config(), std::move(level)));
     fixture.game.update({.mouse_rotation = {0.0f, -0.3f}}, 0.0f);
-    ASSERT_FALSE(fixture.game.magic().knows(Spell::kBurningHands));
+    ASSERT_FALSE(fixture.game.party()[0].knows(Spell::kBurningHands));
     fixture.expect_error("cast burning_hands");
     EXPECT_FLOAT_EQ(fixture.game.magic().mana, kStartMana);
     testing::internal::CaptureStderr();
+    fixture.run("learn burning_hands 1; learn burning_hands 1");
+    EXPECT_TRUE(fixture.game.party()[1].knows(Spell::kBurningHands));
+    EXPECT_FALSE(fixture.game.party()[0].knows(Spell::kBurningHands));
+    fixture.expect_error("cast burning_hands 0");
     fixture.run("learn burning_hands; learn burning_hands; party");
     std::string log = testing::internal::GetCapturedStderr();
-    EXPECT_NE(log.find("The party learned Burning Hands"), std::string::npos) << log;
-    EXPECT_NE(log.find("The party already knows Burning Hands"), std::string::npos) << log;
+    EXPECT_NE(log.find("The whole party now knows Burning Hands"), std::string::npos) << log;
+    EXPECT_NE(log.find("The whole party already knows Burning Hands"), std::string::npos) << log;
+    const std::string& name = fixture.game.party()[1].name;
+    EXPECT_NE(log.find(name + " now knows Burning Hands"), std::string::npos) << log;
+    EXPECT_NE(log.find(name + " already knows Burning Hands"), std::string::npos) << log;
     EXPECT_NE(log.find("known spells: Candlelight, Levitate, Waterbreathing, Mass Heal, Burning Hands"),
               std::string::npos)
         << log;
-    EXPECT_TRUE(fixture.game.magic().knows(Spell::kBurningHands));
+    EXPECT_TRUE(fixture.game.party()[0].knows(Spell::kBurningHands));
     testing::internal::CaptureStderr();
     fixture.run("cast burning_hands");
     log = testing::internal::GetCapturedStderr();
@@ -652,7 +659,8 @@ TEST(GameCommandsTest, LearnLetsThePartyCastASpellThatItDidntKnow) {
     fixture.run("cast burning_hands");
     log = testing::internal::GetCapturedStderr();
     EXPECT_NE(log.find("no monster within touch"), std::string::npos) << log;
-    for (const char* command : {"learn", "learn fireball", "learn levitate now"}) {
+    for (const char* command :
+         {"learn", "learn fireball", "learn levitate now", "learn levitate 3", "learn levitate 1 2"}) {
         fixture.expect_error(command);
     }
 }

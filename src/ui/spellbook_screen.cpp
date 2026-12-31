@@ -75,16 +75,13 @@ constexpr float kDetailsTextWidth =
 }  // namespace
 
 SpellbookScreen::SpellbookScreen(const MagicConfig& config, const PartyMagic& magic, PartyCharacters party,
-                                 std::size_t character, CastSpell cast, std::vector<Spell> spells, CastsFree free)
+                                 std::size_t character, CastSpell cast, CastsFree free)
     : config_(&config),
       magic_(&magic),
       tabs_(std::move(party), PartyTabs::character_tab(character), false),
       cast_(std::move(cast)),
-      free_(std::move(free)),
-      spells_(std::move(spells)) {
-    if (!spells_.empty()) {
-        selection_ = 0;
-    }
+      free_(std::move(free)) {
+    select_tab(tabs_.selection());
 }
 
 std::string SpellbookScreen::title() const {
@@ -101,6 +98,9 @@ std::optional<std::string> SpellbookScreen::message() const {
         // Rounded up, so that it never shows 0.0 seconds.
         return std::format("Can't cast yet: on cooldown for {:.1f} s more",
                            std::ceil(character.cooldown * 10.0f) / 10.0f);
+    }
+    if (spells_.empty()) {
+        return "This character knows no spells";
     }
     return std::nullopt;
 }
@@ -191,6 +191,26 @@ Rect SpellbookScreen::details_area(const PixelSize& picture) {
             .size = {kDetailsWidth * scale, list.area.size.y}};
 }
 
+void SpellbookScreen::select_tab(std::size_t tab) {
+    const std::optional<Spell> selected = selected_spell();
+    tabs_.select(tab);
+    last_selecting_press_.reset();
+    spells_ = tabs_.party()[selected_character()].known_spells;
+    first_row_ = 0;
+    if (spells_.empty()) {
+        selection_.reset();
+        details_first_line_ = 0;
+        return;
+    }
+    const auto found = selected ? std::ranges::find(spells_, *selected) : spells_.end();
+    if (found == spells_.end()) {
+        details_first_line_ = 0;
+        select(0);
+    } else {
+        select(static_cast<std::size_t>(found - spells_.begin()));
+    }
+}
+
 void SpellbookScreen::select(std::size_t index) {
     if (selection_ != index) {
         details_first_line_ = 0;
@@ -247,8 +267,7 @@ std::optional<UiCommand> SpellbookScreen::handle_key(NavKey key) {
             break;
         case NavKey::kNextTab:
         case NavKey::kPreviousTab:
-            last_selecting_press_.reset();
-            tabs_.select(tabs_.neighbour(key == NavKey::kNextTab ? Cycle::kForward : Cycle::kBackward));
+            select_tab(tabs_.neighbour(key == NavKey::kNextTab ? Cycle::kForward : Cycle::kBackward));
             break;
         case NavKey::kLeft:
         case NavKey::kRight:
@@ -273,8 +292,7 @@ std::optional<UiCommand> SpellbookScreen::handle_pointer(const PointerEvent& poi
     }
     if (const std::optional<std::size_t> tab =
             tabs_.tab_at(pointer.position, PartyTabs::placement(kPanelSize, picture))) {
-        last_selecting_press_.reset();
-        tabs_.select(*tab);
+        select_tab(*tab);
         return std::nullopt;
     }
     const std::optional<std::size_t> pressed = row_at(pointer.position, picture);

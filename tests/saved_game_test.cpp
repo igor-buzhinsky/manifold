@@ -51,7 +51,8 @@ std::vector<Character> make_party() {
              .max_hp = 100,
              .stamina = 12.5f,
              .max_stamina = 100.0f,
-             .attributes = make_attributes()},
+             .attributes = make_attributes(),
+             .known_spells = {Spell::kLevitate, Spell::kBurningHands}},
             {.name = "Lazarus the Late",
              .portrait = std::nullopt,
              .gender = Gender::kMale,
@@ -61,11 +62,10 @@ std::vector<Character> make_party() {
              .max_stamina = 100.0f}};
 }
 
-/// Magic with some mana spent, two spells known, one of them learned, and two spells in effect, Levitate cast first.
+/// Magic with some mana spent and two spells in effect, Levitate cast first.
 PartyMagic make_magic() {
     return {.mana = 42.5f,
             .max_mana = 120.0f,
-            .known = {Spell::kLevitate, Spell::kBurningHands},
             .spells = {{.spell = Spell::kLevitate, .remaining = 3.25f},
                        {.spell = Spell::kCandlelight, .remaining = 60.0f}}};
 }
@@ -131,7 +131,7 @@ TEST(SavedGameTest, JsonHasTheLayoutOnlyIfItWasGiven) {
                                            .party = make_party(),
                                            .magic = {},
                                            .character_inventories = {{}, {}}});
-    EXPECT_NE(json.find("\"version\": 14"), std::string::npos) << json;
+    EXPECT_NE(json.find("\"version\": 15"), std::string::npos) << json;
     EXPECT_NE(json.find("\"seed\": 5"), std::string::npos) << json;
     EXPECT_NE(json.find(R"("portrait": {
         "key": "PORTRAITS_FEMALE",
@@ -164,13 +164,13 @@ TEST(SavedGameTest, JsonHasTheLayoutOnlyIfItWasGiven) {
 std::string characters_json() {
     return std::string(
                R"("party": [{"name": "Ada", "portrait": null, "gender": "male", "hp": 1, "max_hp": 2, "stamina": 1.5, "max_stamina": 2, "cooldown": 0.5, )") +
-           R"("attributes": )" + kAttributesJson + R"(}], "active_character": 0)";
+           R"("attributes": )" + kAttributesJson + R"(, "known_spells": []}], "active_character": 0)";
 }
 
 /// The party, its magic and its items of a valid save, as JSON, to add to the fields of saves in tests.
 std::string party_json() {
     return characters_json() +
-           R"(, "mana": 100, "max_mana": 100, "spells": [], "known_spells": [], "inventory": [], "character_inventories": [[]])";
+           R"(, "mana": 100, "max_mana": 100, "spells": [], "inventory": [], "character_inventories": [[]])";
 }
 
 /// A save as JSON with `fields` and party_json().
@@ -178,7 +178,7 @@ std::string with_party(const std::string& fields) { return "{" + fields + ", " +
 
 TEST(SavedGameTest, ParsingIgnoresUnknownFields) {
     const SavedGame save =
-        parse_saved_game(with_party(R"("version": 14, "seed": 9, "level_number": 2, "time": 1, "note": "hello")"));
+        parse_saved_game(with_party(R"("version": 15, "seed": 9, "level_number": 2, "time": 1, "note": "hello")"));
     EXPECT_EQ(save, (SavedGame{.seed = 9,
                                .level_number = 2,
                                .layout = std::nullopt,
@@ -192,13 +192,13 @@ TEST(SavedGameTest, ParsingIgnoresUnknownFields) {
                                           .max_stamina = 2.0f,
                                           .cooldown = 0.5f,
                                           .attributes = make_attributes()}},
-                               .magic = {.mana = 100.0f, .max_mana = 100.0f, .known = {}, .spells = {}},
+                               .magic = {.mana = 100.0f, .max_mana = 100.0f, .spells = {}},
                                .character_inventories = std::vector<std::vector<SavedItemStack>>(1)}));
 }
 
 TEST(SavedGameTest, ParsingChecksTheActiveCharacterAndCooldowns) {
     const nlohmann::json valid =
-        nlohmann::json::parse(with_party(R"("version": 14, "seed": 9, "level_number": 2, "time": 1)"));
+        nlohmann::json::parse(with_party(R"("version": 15, "seed": 9, "level_number": 2, "time": 1)"));
     EXPECT_NO_THROW(parse_saved_game(valid.dump()));
     for (const char* value : {"1", "-1", "0.5", "null", R"("0")"}) {
         nlohmann::json object = valid;
@@ -220,7 +220,7 @@ TEST(SavedGameTest, ParsingChecksTheActiveCharacterAndCooldowns) {
 
 TEST(SavedGameTest, ParsingLeavesTheDeadNoStamina) {
     nlohmann::json object =
-        nlohmann::json::parse(with_party(R"("version": 14, "seed": 9, "level_number": 2, "time": 1)"));
+        nlohmann::json::parse(with_party(R"("version": 15, "seed": 9, "level_number": 2, "time": 1)"));
     object["party"][0]["hp"] = 0;
     const SavedGame save = parse_saved_game(object.dump());
     EXPECT_TRUE(save.party[0].dead());
@@ -229,7 +229,7 @@ TEST(SavedGameTest, ParsingLeavesTheDeadNoStamina) {
 
 TEST(SavedGameTest, ParsingReadsStacksOfItems) {
     nlohmann::json object =
-        nlohmann::json::parse(with_party(R"("version": 14, "seed": 9, "level_number": 2, "time": 1)"));
+        nlohmann::json::parse(with_party(R"("version": 15, "seed": 9, "level_number": 2, "time": 1)"));
     object["inventory"] = nlohmann::json::parse(R"([{"item": "A", "count": 1}, {"item": "B", "count": 3}])");
     EXPECT_EQ(parse_saved_game(object.dump()).inventory,
               (std::vector<SavedItemStack>{{.key = "A", .count = 1}, {.key = "B", .count = 3}}));
@@ -261,20 +261,21 @@ TEST(SavedGameTest, ParsingRejectsInvalidSaves) {
         R"("version": 10, "seed": 1, "level_number": 0, "time": 0)",
         R"("version": 11, "seed": 1, "level_number": 0, "time": 0)",
         R"("version": 13, "seed": 1, "level_number": 0, "time": 0)",
-        R"("version": 15, "seed": 1, "level_number": 0, "time": 0)",
-        R"("version": 14.5, "seed": 1, "level_number": 0, "time": 0)",
-        R"("version": 14, "level_number": 0, "time": 0)",
-        R"("version": 14, "seed": -1, "level_number": 0, "time": 0)",
-        R"("version": 14, "seed": 1.5, "level_number": 0, "time": 0)",
-        R"("version": 14, "seed": "1", "level_number": 0, "time": 0)",
-        R"("version": 14, "seed": 1, "level_number": -1, "time": 0)",
-        R"("version": 14, "seed": 1, "level_number": 3000000000, "time": 0)",
-        R"("version": 14, "seed": 1, "time": 0)",
-        R"("version": 14, "seed": 1, "level_number": 0)",
-        R"("version": 14, "seed": 1, "level_number": 0, "time": -1)",
-        R"("version": 14, "seed": 1, "level_number": 0, "time": "0")",
-        R"("version": 14, "seed": 1, "level_number": 0, "time": 0, "layout": "maze")",
-        R"("version": 14, "seed": 1, "level_number": 0, "time": 0, "layout": 1)",
+        R"("version": 14, "seed": 1, "level_number": 0, "time": 0)",
+        R"("version": 16, "seed": 1, "level_number": 0, "time": 0)",
+        R"("version": 15.5, "seed": 1, "level_number": 0, "time": 0)",
+        R"("version": 15, "level_number": 0, "time": 0)",
+        R"("version": 15, "seed": -1, "level_number": 0, "time": 0)",
+        R"("version": 15, "seed": 1.5, "level_number": 0, "time": 0)",
+        R"("version": 15, "seed": "1", "level_number": 0, "time": 0)",
+        R"("version": 15, "seed": 1, "level_number": -1, "time": 0)",
+        R"("version": 15, "seed": 1, "level_number": 3000000000, "time": 0)",
+        R"("version": 15, "seed": 1, "time": 0)",
+        R"("version": 15, "seed": 1, "level_number": 0)",
+        R"("version": 15, "seed": 1, "level_number": 0, "time": -1)",
+        R"("version": 15, "seed": 1, "level_number": 0, "time": "0")",
+        R"("version": 15, "seed": 1, "level_number": 0, "time": 0, "layout": "maze")",
+        R"("version": 15, "seed": 1, "level_number": 0, "time": 0, "layout": 1)",
     };
     for (const char* fields : invalid_fields) {
         EXPECT_THROW(parse_saved_game(with_party(fields)), std::runtime_error) << fields;
@@ -282,7 +283,7 @@ TEST(SavedGameTest, ParsingRejectsInvalidSaves) {
 }
 
 TEST(SavedGameTest, ParsingRejectsInvalidStamina) {
-    const std::string valid = with_party(R"("version": 14, "seed": 1, "level_number": 0, "time": 0)");
+    const std::string valid = with_party(R"("version": 15, "seed": 1, "level_number": 0, "time": 0)");
     EXPECT_NO_THROW(parse_saved_game(valid));
     const std::string stamina = R"("stamina": 1.5, "max_stamina": 2, )";
     const std::size_t start = valid.find(stamina);
@@ -298,8 +299,8 @@ TEST(SavedGameTest, ParsingRejectsInvalidStamina) {
 
 TEST(SavedGameTest, ParsingRejectsInvalidParties) {
     const std::string fields =
-        R"({"version": 14, "seed": 1, "level_number": 0, "time": 0, "mana": 1, "max_mana": 1, "spells": [], )"
-        R"("known_spells": [], "inventory": [], "character_inventories": [[]])";
+        R"({"version": 15, "seed": 1, "level_number": 0, "time": 0, "mana": 1, "max_mana": 1, "spells": [], )"
+        R"("inventory": [], "character_inventories": [[]])";
     EXPECT_THROW(parse_saved_game(fields + "}"), std::runtime_error);
     const std::array invalid_parties = {
         R"([])",
@@ -331,11 +332,12 @@ TEST(SavedGameTest, ParsingRejectsInvalidParties) {
         R"([{"name": "Ada", "portrait": null, "gender": "male", "hp": 0, "max_hp": 18446744073709551615, "stamina": 1, "max_stamina": 1}])",
     };
     for (const char* text : invalid_parties) {
-        // With valid attributes, so that each fails for its other fields.
+        // With valid attributes and spells, so that each fails for its other fields.
         nlohmann::json party = nlohmann::json::parse(text);
         for (nlohmann::json& character : party) {
             if (character.is_object()) {
                 character["attributes"] = nlohmann::json::parse(kAttributesJson);
+                character["known_spells"] = nlohmann::json::array();
             }
         }
         EXPECT_THROW(parse_saved_game(fields + R"(, "party": )" + party.dump() + "}"), std::runtime_error) << text;
@@ -391,50 +393,61 @@ TEST(SavedGameTest, JsonHasTheKnownSpellsByName) {
                                            .party = make_party(),
                                            .magic = make_magic()});
     EXPECT_NE(json.find(R"("known_spells": [
-    "levitate",
-    "burning_hands"
-  ])"),
+        "levitate",
+        "burning_hands"
+      ])"),
               std::string::npos)
         << json;
 }
 
+TEST(SavedGameTest, ParsingChecksTheKnownSpellsOfEachCharacter) {
+    nlohmann::json json = nlohmann::json::parse(save_to_json({.seed = 7,
+                                                              .level_number = 0,
+                                                              .layout = std::nullopt,
+                                                              .time = 0.0,
+                                                              .party = make_party(),
+                                                              .magic = {},
+                                                              .character_inventories = {{}, {}}}));
+    // They are read in the order of kAllSpells, whatever the order of the save.
+    json["party"][1]["known_spells"] = {"levitate", "candlelight"};
+    const SavedGame save = parse_saved_game(json.dump());
+    EXPECT_EQ(save.party[0].known_spells, make_party()[0].known_spells);
+    EXPECT_EQ(save.party[1].known_spells, (std::vector<Spell>{Spell::kCandlelight, Spell::kLevitate}));
+    for (const char* invalid : {"{}", "null", R"(["fireball"])", "[1]", R"(["levitate", "levitate"])"}) {
+        json["party"][1]["known_spells"] = nlohmann::json::parse(invalid);
+        EXPECT_THROW(parse_saved_game(json.dump()), std::runtime_error) << invalid;
+    }
+}
+
 TEST(SavedGameTest, ParsingRejectsInvalidMagic) {
-    const std::string fields = R"({"version": 14, "seed": 1, "level_number": 0, "time": 0, )" + characters_json() +
+    const std::string fields = R"({"version": 15, "seed": 1, "level_number": 0, "time": 0, )" + characters_json() +
                                R"(, "inventory": [], "character_inventories": [[]])";
-    // The known spells are read in the order of kAllSpells, whatever the order of the save.
     const SavedGame valid = parse_saved_game(fields + R"(, "mana": 0, "max_mana": 10, )"
-                                                      R"("known_spells": ["levitate", "candlelight"], )"
                                                       R"("spells": [{"spell": "candlelight", "remaining": 60}]})");
-    EXPECT_EQ(valid.magic, (PartyMagic{.mana = 0.0f,
-                                       .max_mana = 10.0f,
-                                       .known = {Spell::kCandlelight, Spell::kLevitate},
-                                       .spells = {{.spell = Spell::kCandlelight, .remaining = 60.0f}}}));
+    EXPECT_EQ(
+        valid.magic,
+        (PartyMagic{.mana = 0.0f, .max_mana = 10.0f, .spells = {{.spell = Spell::kCandlelight, .remaining = 60.0f}}}));
     const std::array invalid_magic = {
-        R"("mana": 0, "max_mana": 10, "spells": [])",
         R"("max_mana": 10, "spells": [])",
-        R"("known_spells": [], "mana": 1, "spells": [])",
-        R"("known_spells": [], "mana": 1, "max_mana": 10)",
-        R"("known_spells": [], "mana": 11, "max_mana": 10, "spells": [])",
-        R"("known_spells": [], "mana": -1, "max_mana": 10, "spells": [])",
-        R"("known_spells": [], "mana": "1", "max_mana": 10, "spells": [])",
-        R"("known_spells": [], "mana": 0, "max_mana": 0, "spells": [])",
-        R"("known_spells": [], "mana": 0, "max_mana": 1e300, "spells": [])",
-        R"("known_spells": [], "mana": 1, "max_mana": 10, "spells": {})",
-        R"("known_spells": [], "mana": 1, "max_mana": 10, "spells": [1])",
-        R"("known_spells": [], "mana": 1, "max_mana": 10, "spells": [{"remaining": 1}])",
-        R"("known_spells": [], "mana": 1, "max_mana": 10, "spells": [{"spell": "fireball", "remaining": 1}])",
-        R"("known_spells": [], "mana": 1, "max_mana": 10, "spells": [{"spell": "levitate"}])",
-        R"("known_spells": [], "mana": 1, "max_mana": 10, "spells": [{"spell": "levitate", "remaining": 0}])",
-        R"("known_spells": [], "mana": 1, "max_mana": 10, "spells": [{"spell": "levitate", "remaining": -1}])",
-        R"("known_spells": [], "mana": 1, "max_mana": 10, "spells": [{"spell": "levitate", "remaining": "1"}])",
-        R"("known_spells": [], "mana": 1, "max_mana": 10, "spells": [{"spell": "levitate", "remaining": 1}, )"
+        R"("mana": 1, "spells": [])",
+        R"("mana": 1, "max_mana": 10)",
+        R"("mana": 11, "max_mana": 10, "spells": [])",
+        R"("mana": -1, "max_mana": 10, "spells": [])",
+        R"("mana": "1", "max_mana": 10, "spells": [])",
+        R"("mana": 0, "max_mana": 0, "spells": [])",
+        R"("mana": 0, "max_mana": 1e300, "spells": [])",
+        R"("mana": 1, "max_mana": 10, "spells": {})",
+        R"("mana": 1, "max_mana": 10, "spells": [1])",
+        R"("mana": 1, "max_mana": 10, "spells": [{"remaining": 1}])",
+        R"("mana": 1, "max_mana": 10, "spells": [{"spell": "fireball", "remaining": 1}])",
+        R"("mana": 1, "max_mana": 10, "spells": [{"spell": "levitate"}])",
+        R"("mana": 1, "max_mana": 10, "spells": [{"spell": "levitate", "remaining": 0}])",
+        R"("mana": 1, "max_mana": 10, "spells": [{"spell": "levitate", "remaining": -1}])",
+        R"("mana": 1, "max_mana": 10, "spells": [{"spell": "levitate", "remaining": "1"}])",
+        R"("mana": 1, "max_mana": 10, "spells": [{"spell": "levitate", "remaining": 1}, )"
         R"({"spell": "levitate", "remaining": 2}])",
         // Mass Heal takes effect at once, so it is never in effect.
-        R"("known_spells": [], "mana": 1, "max_mana": 10, "spells": [{"spell": "mass_heal", "remaining": 1}])",
-        R"("mana": 1, "max_mana": 10, "spells": [], "known_spells": {})",
-        R"("mana": 1, "max_mana": 10, "spells": [], "known_spells": ["fireball"])",
-        R"("mana": 1, "max_mana": 10, "spells": [], "known_spells": [1])",
-        R"("mana": 1, "max_mana": 10, "spells": [], "known_spells": ["levitate", "levitate"])",
+        R"("mana": 1, "max_mana": 10, "spells": [{"spell": "mass_heal", "remaining": 1}])",
     };
     for (const char* magic : invalid_magic) {
         EXPECT_THROW(parse_saved_game(fields + ", " + magic + "}"), std::runtime_error) << magic;
@@ -544,10 +557,10 @@ TEST(SavedGameTest, ParsingRejectsSavesWithoutAField) {
     const nlohmann::json valid = nlohmann::json::parse(save_to_json(save));
     ASSERT_EQ(parse_saved_game(valid.dump()), save);
     const std::array<std::pair<nlohmann::json::json_pointer, const char*>, 12> fields = {{
-        {nlohmann::json::json_pointer(""), "known_spells"},
+        {nlohmann::json::json_pointer("/party/1"), "known_spells"},
         {nlohmann::json::json_pointer(""), "inventory"},
         {nlohmann::json::json_pointer(""), "character_inventories"},
-        {nlohmann::json::json_pointer("/progress"), "known_spells"},
+        {nlohmann::json::json_pointer("/progress/party/0"), "known_spells"},
         {nlohmann::json::json_pointer("/progress"), "character_inventories"},
         {nlohmann::json::json_pointer("/progress"), "piles"},
         {nlohmann::json::json_pointer("/progress"), "monsters"},
@@ -671,7 +684,7 @@ TEST(SavedGameTest, ParsingRejectsInvalidProgress) {
         EXPECT_THROW(parse_saved_game(json), std::runtime_error) << field;
     }
     for (const char* progress : {R"("progress": 1)", R"("progress": [])", R"("progress": {})"}) {
-        EXPECT_THROW(parse_saved_game(with_party(std::string(R"("version": 14, "seed": 9, "level_number": 2, )"
+        EXPECT_THROW(parse_saved_game(with_party(std::string(R"("version": 15, "seed": 9, "level_number": 2, )"
                                                              R"("time": 1, )") +
                                                  progress)),
                      std::runtime_error)
@@ -724,7 +737,7 @@ TEST_F(SaveFileTest, WritingReplacesTheSaveWithoutLeavingATemporaryFile) {
 TEST_F(SaveFileTest, ReadingFailsForMissingOrBrokenFiles) {
     EXPECT_THROW(read_save_file(dir() / "missing.json"), std::runtime_error);
     const std::filesystem::path broken = dir() / "broken.json";
-    std::ofstream(broken) << R"({"version": 14, "seed": 1)";
+    std::ofstream(broken) << R"({"version": 15, "seed": 1)";
     EXPECT_THROW(read_save_file(broken), std::runtime_error);
 }
 
