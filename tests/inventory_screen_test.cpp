@@ -323,6 +323,7 @@ TEST(InventoryScreenTest, ClicksMoveItemsBetweenTheChestAndTheParty) {
     InventoryScreen screen(fixture.items, fixture.storage(), fixture.party, fixture.chest, "Wooden chest");
     ASSERT_EQ(screen.side_count(), 2U);
     EXPECT_EQ(screen.tabs(), nullptr);
+    EXPECT_EQ(screen.selected_tab(), std::nullopt);
     // The chest is on the left.
     EXPECT_LT(screen.grid_placement(0, kPicture).area.top_left.x, screen.grid_placement(1, kPicture).area.top_left.x);
     screen.handle(press(Fixture::cell_point(screen, 0, 1, fixture.chest)), kPicture);
@@ -699,6 +700,7 @@ TEST(InventoryScreenTest, TabOfACharacterShowsItsItemsNextToThePartysInTheSamePa
     const Rect wide = screen.grid_placement(0, kPicture).area;
     screen.handle(press(tab_point(screen, PartyTabs::character_tab(1))), kPicture);
     EXPECT_EQ(screen.tabs()->selected_character(), 1U);
+    EXPECT_EQ(screen.selected_tab(), PartyTabs::character_tab(1));
     ASSERT_EQ(screen.side_count(), 2U);
     EXPECT_EQ(screen.panel(kPicture), panel);
     const Rect left = screen.grid_placement(0, kPicture).area;

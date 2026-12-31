@@ -12,10 +12,10 @@
 namespace manifold {
 
 /// Plays sounds on the default audio output device, up to kVoices at a time, mixed together, and besides them one sound
-/// over and over, see set_loop().
+/// over and over, see play_loop().
 ///
 /// Initializes the SDL audio subsystem on creation and shuts it down on destruction. If there is no audio output,
-/// a warning is logged and play() and set_loop() do nothing, so the game runs without sound.
+/// a warning is logged and play() and play_loop() do nothing, so the game runs without sound.
 class AudioOutput {
 public:
     /// How many sounds can play at the same time.
@@ -36,15 +36,20 @@ public:
     /// \param gain How loud to play it: 1 as it is, 0.5 at half the amplitude.
     void play(const Sound& sound, float gain = 1.0f);
 
-    /// Plays `sound` over and over without a gap, at `gain`, besides the sounds of play(), or pauses it.
+    /// Sets the sound that play_loop() plays, from its start. An empty one plays nothing.
     ///
-    /// It is meant to be called in every frame. The samples are copied when `sound` is another object than at the
-    /// last call that played one, and the loop then starts from its start; otherwise only the gain changes. With a
-    /// null `sound` or a gain of 0 or less, the loop pauses where it is, and goes on from there when it plays again.
-    void set_loop(const Sound* sound, float gain);
+    /// Its samples are copied, so `sound` may be destroyed.
+    void set_loop(const Sound& sound);
+
+    /// Plays the sound of set_loop() over and over without a gap, at `gain`, besides the sounds of play(), or pauses
+    /// it.
+    ///
+    /// It is meant to be called in every frame. With a gain of 0 or less, the loop pauses where it is, and goes on from
+    /// there when it plays again.
+    void play_loop(float gain);
 
 private:
-    /// Logs a warning about a problem of the loop, with SDL's error, but only the first one, since set_loop() is
+    /// Logs a warning about a problem of the loop, with SDL's error, but only the first one, since play_loop() is
     /// called in every frame.
     void warn_loop(std::string_view what);
     /// Called by SDL when the loop's stream needs more data: puts all of the loop's samples once more.
@@ -55,12 +60,10 @@ private:
     /// One stream for each sound that can play at once, bound to the device, which mixes them. Each converts the
     /// format of its sound to the device's. All null without audio output.
     std::array<SDL_AudioStream*, kVoices> voices_{};
-    /// The stream of set_loop(), bound to the device only while the loop plays. Null without audio output.
+    /// The stream of play_loop(), bound to the device only while the loop plays. Null without audio output.
     SDL_AudioStream* loop_ = nullptr;
     bool loop_bound_ = false;
     bool loop_warned_ = false;  ///< See warn_loop().
-    /// The sound of the loop, to see whether it changes. It may no longer exist, so it is only compared.
-    const Sound* loop_sound_ = nullptr;
     /// The samples of the loop, which feed_loop() reads on SDL's audio thread while the stream is locked.
     std::vector<std::int16_t> loop_samples_;
 };

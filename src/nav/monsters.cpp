@@ -143,9 +143,9 @@ Monsters::Monsters(const World& world, const MonsterConfig& config, std::span<co
     }
 }
 
-std::size_t Monsters::add(const MonsterPlacement& placement) {
+std::optional<std::size_t> Monsters::add(const MonsterPlacement& placement) {
     if (placement.hp > 0 && living().size() >= spawn_count_ + kMaxAddedMonsters) {
-        throw std::length_error("the crowd of monsters is full");
+        return std::nullopt;
     }
     add_monster(placement);
     return monsters_.size() - 1;

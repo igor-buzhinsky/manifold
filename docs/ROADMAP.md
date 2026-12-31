@@ -486,7 +486,7 @@ faster rendering, and Windows support. Done:
   water for minutes, and fades in and out in 0.3 s (`fade_level()`, `WaterSounds` in `main.cpp`). It also plays
   while a screen pauses the game, but not once the party is defeated (e.g. drowned), and pauses where it is when the
   eyes come out, to go on from there.
-  `AudioOutput::set_loop()` plays it on an audio stream of its own besides the 4 voices, which SDL asks for more data
+  `AudioOutput::play_loop()` plays it on an audio stream of its own besides the 4 voices, which SDL asks for more data
   when it runs short, so the loop has no gap. The sound is "Underwater [Loop] AMB" (CC0 1.0) from
   `assets/sounds/underwater/`, 15 s of it with the first second crossfaded so that the end joins the start.
 - **Sound of surfacing**: when the player's eyes come up out of the water by their own move, after at least 0.5 s

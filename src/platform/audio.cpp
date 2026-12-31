@@ -2,8 +2,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 #include <SDL3/SDL_audio.h>
 #include <SDL3/SDL_error.h>
@@ -31,6 +33,12 @@ std::optional<double> seconds_left(SDL_AudioStream* stream) {
 SDL_AudioSpec sound_spec(const Sound& sound) {
     return SDL_AudioSpec{.format = SDL_AUDIO_S16, .channels = sound.channels, .freq = sound.sample_rate};
 }
+
+/// Unlocks a stream that was locked with SDL_LockAudioStream(), as the deleter of a std::unique_ptr that holds the
+/// lock.
+struct StreamUnlocker {
+    void operator()(SDL_AudioStream* stream) const { SDL_UnlockAudioStream(stream); }
+};
 
 }  // namespace
 
@@ -105,36 +113,39 @@ void AudioOutput::play(const Sound& sound, float gain) {
     }
 }
 
-void AudioOutput::set_loop(const Sound* sound, float gain) {
+void AudioOutput::set_loop(const Sound& sound) {
     if (loop_ == nullptr) {
         return;
     }
-    if (sound == nullptr || sound->samples.empty() || gain <= 0.0f) {
+    const SDL_AudioSpec spec = sound_spec(sound);
+    // Copied before locking, so that the audio thread waits only for the swap.
+    std::vector<std::int16_t> samples = sound.samples;
+    bool changed = false;
+    // Locked so that feed_loop() doesn't read the samples while they change.
+    if (SDL_LockAudioStream(loop_)) {
+        const std::unique_ptr<SDL_AudioStream, StreamUnlocker> lock(loop_);
+        changed = SDL_ClearAudioStream(loop_) && (samples.empty() || SDL_SetAudioStreamFormat(loop_, &spec, nullptr));
+        if (!changed) {
+            samples.clear();  // Nothing is played in a format that may be wrong.
+        }
+        loop_samples_.swap(samples);
+    }
+    if (!changed) {
+        warn_loop("Can't change the loop");
+    }
+}
+
+void AudioOutput::play_loop(float gain) {
+    if (loop_ == nullptr) {
+        return;
+    }
+    // Only set_loop() changes the samples, on this thread, so they can be read here without locking the stream.
+    if (loop_samples_.empty() || gain <= 0.0f) {
         if (loop_bound_) {
             SDL_UnbindAudioStream(loop_);
             loop_bound_ = false;
         }
         return;
-    }
-    if (sound != loop_sound_) {
-        const SDL_AudioSpec spec = sound_spec(*sound);
-        // Locked so that feed_loop() doesn't read the samples while they change.
-        if (!SDL_LockAudioStream(loop_)) {
-            warn_loop("Can't change the loop");
-            return;
-        }
-        loop_samples_ = sound->samples;
-        const bool changed = SDL_ClearAudioStream(loop_) && SDL_SetAudioStreamFormat(loop_, &spec, nullptr);
-        if (!changed) {
-            // Nothing is played in a format that may be wrong, and the next call tries again.
-            loop_samples_.clear();
-        }
-        SDL_UnlockAudioStream(loop_);
-        if (!changed) {
-            warn_loop("Can't change the loop");
-            return;
-        }
-        loop_sound_ = sound;
     }
     if (!SDL_SetAudioStreamGain(loop_, gain)) {
         warn_loop("Can't set the gain of the loop");

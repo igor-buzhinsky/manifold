@@ -33,6 +33,9 @@ void log_message(LogLevel level, std::string_view message);
 
 /// Sets the one listener that receives every log message after it is written to stderr, or removes it.
 ///
+/// Must not be called while another thread may log, since log_message() reads the listener without a lock: set it
+/// before the threads that log start, and remove it after they were joined.
+///
 /// \param listener The listener, or an empty function to remove it. It must not log itself.
 void set_log_listener(LogListener listener);
 
@@ -40,6 +43,8 @@ void set_log_listener(LogListener listener);
 ///
 /// The game writes its log to a file because on Windows it has no console window, so stderr is lost. The file is
 /// written through after every message, so it holds everything up to a crash.
+///
+/// Like set_log_listener(), must not be called while another thread may log.
 ///
 /// \param path     The file, which is emptied first, or an empty path to close the file that is set.
 /// \param previous Where the log of the previous run, which `path` holds, is kept, replacing the one before, so that

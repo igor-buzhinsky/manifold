@@ -5,7 +5,9 @@
 #include <cstdlib>
 #include <filesystem>
 #include <limits>
+#include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 
@@ -18,6 +20,17 @@
 #include "util/utf8_path.hpp"
 
 namespace manifold {
+
+namespace {
+
+/// Frees memory that a C library allocated with malloc().
+struct FreeDeleter {
+    void operator()(void* data) const {
+        std::free(data);  // NOLINT(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory)
+    }
+};
+
+}  // namespace
 
 float Sound::duration() const {
     if (channels <= 0 || sample_rate <= 0) {
@@ -38,22 +51,22 @@ std::optional<Sound> load_sound(const std::filesystem::path& path) {
     }
     int channels = 0;
     int sample_rate = 0;
-    short* data = nullptr;
+    short* decoded = nullptr;
     // The number of samples per channel, or a negative number if the file can't be decoded.
     const int frames = stb_vorbis_decode_memory(
         reinterpret_cast<const unsigned char*>(bytes.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
         static_cast<int>(std::min<std::size_t>(bytes.size(), std::numeric_limits<int>::max())), &channels, &sample_rate,
-        &data);
+        &decoded);
+    // stb_vorbis allocates the samples with malloc().
+    const std::unique_ptr<short, FreeDeleter> data(decoded);
     if (frames <= 0 || channels <= 0 || sample_rate <= 0 || data == nullptr) {
         log_warning("Can't load {}: not an OGG Vorbis file with sound in it", path_to_utf8(path));
-        // stb_vorbis allocates the samples with malloc().
-        std::free(data);  // NOLINT(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory)
         return std::nullopt;
     }
     Sound sound{.channels = channels, .sample_rate = sample_rate, .samples = {}};
     const auto size = static_cast<std::size_t>(frames) * static_cast<std::size_t>(channels);
-    sound.samples.assign(data, data + size);  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-    std::free(data);                          // NOLINT(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory)
+    const std::span<const short> samples(data.get(), size);
+    sound.samples.assign(samples.begin(), samples.end());
     return sound;
 }
 

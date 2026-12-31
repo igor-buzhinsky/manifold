@@ -46,7 +46,7 @@ public:
     std::optional<std::size_t> find(ItemId item) const;
 
     /// Puts `count` items of the kind `item` into the stack of that kind, or into a new stack at the end if there is
-    /// none.
+    /// none. If it throws, the inventory stays as it was.
     ///
     /// \return The place of the stack.
     /// \throws std::invalid_argument if `count` is less than 1.
@@ -103,11 +103,13 @@ private:
 /// Moves `count` items of the stack at `index` of `from` to `to`, see Inventory::add(), so they join the stack of
 /// their kind there, or start one at its end. `from` and `to` may be the same only if the whole stack is moved, which
 /// moves it to the end. Items that move to another inventory aren't equipped there, unless the stack that they join is.
+/// If it throws, both inventories stay as they were.
 ///
 /// \return The place of their stack in `to`.
 /// \throws std::out_of_range if `from` has no such stack.
 /// \throws std::invalid_argument if `count` is less than 1 or more than the stack has, or if `from` is `to` and
 ///         `count` is less than the whole stack.
+/// \throws std::overflow_error if the stack in `to` would get more items than an int can count.
 std::size_t move_items(Inventory& from, std::size_t index, int count, Inventory& to);
 
 /// Moves the whole stack at `index` of `from` to `to`, see move_items().

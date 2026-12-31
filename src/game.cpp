@@ -539,11 +539,7 @@ std::optional<std::size_t> Game::add_monster(const MonsterPlacement& placement) 
     if (!monsters_) {
         monsters_ = std::make_unique<Monsters>(level_.world, monster_config_, std::span<const MonsterSpawn>());
     }
-    try {
-        return monsters_->add(placement);
-    } catch (const std::length_error&) {
-        return std::nullopt;
-    }
+    return monsters_->add(placement);
 }
 
 std::optional<std::size_t> Game::spawn_monster(MonsterType type, const glm::vec3& position, bool awake) {
