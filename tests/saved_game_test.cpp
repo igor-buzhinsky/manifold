@@ -332,12 +332,13 @@ TEST(SavedGameTest, ParsingRejectsInvalidParties) {
         R"([{"name": "Ada", "portrait": null, "gender": "male", "hp": 0, "max_hp": 18446744073709551615, "stamina": 1, "max_stamina": 1}])",
     };
     for (const char* text : invalid_parties) {
-        // With valid attributes and spells, so that each fails for its other fields.
+        // With a valid cooldown, attributes and spells, so that each fails for its other fields.
         nlohmann::json party = nlohmann::json::parse(text);
         for (nlohmann::json& character : party) {
             if (character.is_object()) {
                 character["attributes"] = nlohmann::json::parse(kAttributesJson);
                 character["known_spells"] = nlohmann::json::array();
+                character["cooldown"] = 0;
             }
         }
         EXPECT_THROW(parse_saved_game(fields + R"(, "party": )" + party.dump() + "}"), std::runtime_error) << text;
