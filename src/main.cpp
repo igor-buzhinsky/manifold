@@ -388,6 +388,8 @@ public:
     /// Starts, goes on with, fades or pauses the sound of being under water for a frame of `dt` seconds, and plays the
     /// sounds of surfacing and the splashes since the last call. Two surfacings or splashes in a row sound different,
     /// if there is more than one sound.
+    ///
+    /// `audio` must be the output that the constructor got, which has the loop.
     void play(manifold::Game& game, float dt, manifold::AudioOutput& audio) {
         const int surfacings = game.take_surfacings();
         for (int i = 0; i < surfacings; ++i) {
@@ -599,20 +601,23 @@ constexpr std::string_view kPreviousLogFileName = "manifold.old.log";
 /// The minidump of a crash on Windows, next to kLogFileName, see manifold::install_crash_handlers().
 constexpr std::string_view kCrashDumpFileName = "manifold.dmp";
 
+/// Frees memory that SDL allocated.
+struct SdlDeleter {
+    void operator()(void* data) const { SDL_free(data); }
+};
+
 /// The game's directory for user data, of the saves, the player's settings and the log, which SDL_GetPrefPath() gives
 /// and creates: on Linux `$XDG_DATA_HOME/manifold/`, by default `~/.local/share/manifold/`, and on Windows
 /// `%APPDATA%\manifold\`.
 ///
 /// \return The directory, or nothing (after logging a warning) if there is no such directory.
 std::optional<std::filesystem::path> user_data_dir() {
-    char* dir = SDL_GetPrefPath("", "manifold");
+    const std::unique_ptr<char, SdlDeleter> dir(SDL_GetPrefPath("", "manifold"));
     if (dir == nullptr) {
         manifold::log_warning("The game's directory for user data isn't known: {}", SDL_GetError());
         return std::nullopt;
     }
-    std::filesystem::path path = manifold::utf8_to_path(dir);
-    SDL_free(dir);
-    return path;
+    return manifold::utf8_to_path(dir.get());
 }
 
 /// Logs which game this is and when it started: its version, commit and build type, on Windows with the id of the

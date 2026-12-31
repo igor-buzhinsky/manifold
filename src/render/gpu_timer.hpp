@@ -18,6 +18,12 @@ namespace manifold {
 class GpuTimer {
 public:
     GpuTimer();
+    ~GpuTimer() = default;
+    // Not movable, since what is left would still count on the queries that it lost.
+    GpuTimer(const GpuTimer&) = delete;
+    GpuTimer& operator=(const GpuTimer&) = delete;
+    GpuTimer(GpuTimer&&) = delete;
+    GpuTimer& operator=(GpuTimer&&) = delete;
 
     /// Starts measuring. Must be followed by end() before the next begin().
     void begin();
