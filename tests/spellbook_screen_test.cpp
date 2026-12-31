@@ -331,7 +331,20 @@ TEST(SpellbookScreenTest, EachTabListsTheSpellsOfItsCharacterAndKeepsTheSelected
     EXPECT_EQ(book.screen->selection(), 0u);
 }
 
-TEST(SpellbookScreenTest, AnotherTabScrollsToItsSelectedSpell) {
+TEST(SpellbookScreenTest, AnotherSpellAtTheSamePlaceOfAnotherTabShowsItsTextFromTheTop) {
+    Spellbook book;
+    book.party[1].known_spells = {Spell::kMassHeal};
+    book.config.spell(Spell::kCandlelight).description = std::string(2000, 'x');
+    book.config.spell(Spell::kMassHeal).description = std::string(2000, 'x');
+    book.screen->handle(ScrollEvent{.steps = -2.0f, .position = center(SpellbookScreen::details_area(kPicture))},
+                        kPicture);
+    ASSERT_EQ(book.screen->details_first_line(), 2u);
+    book.screen->select_character(1);
+    EXPECT_EQ(book.screen->selection(), 0u);
+    EXPECT_EQ(book.screen->details_first_line(), 0u);
+}
+
+TEST(SpellbookScreenTest, AnotherTabScrollsBackToTheTop) {
     Spellbook book(many_spells(SpellbookScreen::kVisibleRows + 3));
     book.party[1].known_spells = {Spell::kCandlelight};
     book.screen->handle(

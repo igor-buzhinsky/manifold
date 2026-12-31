@@ -1012,7 +1012,7 @@ constexpr SDL_Scancode kInventoryKey = SDL_SCANCODE_I;
 constexpr SDL_Scancode kTakeAllKey = SDL_SCANCODE_T;
 /// The key that loads the saved game as it was at the last autosave or exit, see manifold::SaveKind::kProgress.
 constexpr SDL_Keycode kLoadKey = SDLK_F9;
-/// The key that opens and closes the party's spellbook. Like the movement keys, it is the key at the place of C on US
+/// The key that opens and closes the spellbook. Like the movement keys, it is the key at the place of C on US
 /// keyboards.
 constexpr SDL_Scancode kSpellbookKey = SDL_SCANCODE_C;
 /// The key that opens and closes the party screen, at the place of P on US keyboards.
@@ -1227,7 +1227,7 @@ void handle_screen_key(const SDL_KeyboardEvent& key, Ui& ui) {
 /// Handles a key press: the console key; Escape, which closes the console, leaves the screen on top, or asks `state`
 /// for the game menu; the keys of the console window while it is open; those of the screen on top while one is open,
 /// or the text typed into it; and otherwise the load key, which asks `state` to load the game, the inventory key, which
-/// asks `state` to show the inventory, the spellbook key, which asks `state` to show the party's spellbook, the
+/// asks `state` to show the inventory, the spellbook key, which asks `state` to show the spellbook, the
 /// party key, which asks `state` to show the party screen, each with the tab of the active character of `game`, the key
 /// that makes the next or previous character the active one, and the mouse look key, which turns `ui.mouse_look` on or
 /// off.

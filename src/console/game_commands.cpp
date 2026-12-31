@@ -1094,7 +1094,7 @@ void add_item_commands(Console& console, CommandQueue& queue, Game& game, Consol
         "open", open_usage,
         "Shows the inventory, as I does, or the items of chest N or pile N next to the party's, as activating it "
         "does, or those of the pile that items are dropped into next to the party's or those of character N, as the "
-        "Drop items button does, or the party's spellbook, as C does, or the party screen, as P does. The inventory, "
+        "Drop items button does, or the spellbook, as C does, or the party screen, as P does. The inventory, "
         "the spellbook and the party screen open with the tab of the active character or of character N (from 0) "
         "selected, or with party, the Party tab.",
         [&game, &queue, &state, open_usage](std::span<const std::string> arguments) {

@@ -263,8 +263,9 @@ Below are the party's mana, rounded down to whole points, and the Cast and Exit 
 - A double click on a spell, Enter or Space, or the Cast button casts the selected spell and closes the spellbook. The
   caster is then on cooldown, and the next character after the caster becomes active, see [Party](#party).
 - The Cast button is greyed out, and nothing is cast, while the party has less mana than the spell costs, or the
-  character of the selected tab is dead or on cooldown. In the last two cases, a message below the spells says so, with
-  the time left of the cooldown. That time passes only while the game goes on, with the spellbook closed.
+  character of the selected tab is dead, on cooldown or knows no spells. In the last three cases, a message below the
+  spells says so, with the time left of the cooldown. That time passes only while the game goes on, with the spellbook
+  closed.
 - I shows the inventory instead, and P the party screen, both with the same character's tab selected.
 - Escape, C or the Exit button closes the spellbook without casting.
 

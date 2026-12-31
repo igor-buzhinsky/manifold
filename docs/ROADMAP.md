@@ -573,12 +573,12 @@ the first attack spell; ambient occlusion; and mouse look on by default. Done:
   only those of a new game (`PartyMagic::known`, `starting_spells()`); the spellbook lists, and `Game::cast()` casts,
   only spells that it knows. The `learn` console command teaches it others, and saves keep them in `known_spells` (saves
   without it know the four spells there were before). In v0.6, `known_at_start_by` replaced `available_from_start`, and
-  each character knows spells of their own. Burning Hands (available from the start since 2026-12-11, when
-  room levels got monsters) costs 10 mana and
-  deals its `effect_strength` (35) of damage at once to the nearest living monster within the reach of activation (2
-  m) that the center of the view meets before a wall, a closed door or a chest, or whose body is within 15° of the
-  center of the view (`Game::kTouchAimAngle`) with nothing of those in the way to its axis (`Game::touched_monster()`,
-  `cast_ray()` of a `VerticalCylinder`), so that it needn't be aimed exactly; it costs its mana also without one. A hurt monster is drawn all white for 0.2 s of game time (`Monster::hit_flash`,
+  each character knows spells of their own. Burning Hands (available from the start since 2026-12-11, when room levels
+  got monsters) costs 10 mana and deals its `effect_strength` (35) of damage at once to the nearest living monster
+  within the reach of activation (2 m) that the center of the view meets before a wall, a closed door or a chest, or
+  whose body is within 15° of the center of the view (`Game::kTouchAimAngle`) with nothing of those in the way to its
+  axis (`Game::touched_monster()`, `cast_ray()` of a `VerticalCylinder`), so that it needn't be aimed exactly; it costs
+  its mana also without one. A hurt monster is drawn all white for 0.2 s of game time (`Monster::hit_flash`,
   `kMonsterHitFlash`). A monster without hit points is dead (`Monster::alive()`): it leaves the crowd at once and is no
   longer collided with, moved or attacking, and it is drawn only while it flashes white after the hurt that killed it
   (`Monster::shown()`), but it keeps its place in `Game::monsters()`, so that saves keep it dead with its 0 hit points.
