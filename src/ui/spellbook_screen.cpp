@@ -196,6 +196,7 @@ void SpellbookScreen::select_tab(std::size_t tab) {
     tabs_.select(tab);
     last_selecting_press_.reset();
     spells_ = tabs_.party()[selected_character()].known_spells;
+    sort_spells(spells_, *config_);
     first_row_ = 0;
     if (spells_.empty()) {
         selection_.reset();

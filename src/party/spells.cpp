@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace manifold {
@@ -70,6 +71,13 @@ std::optional<Spell> parse_spell_key(std::string_view key) {
         }
     }
     return std::nullopt;
+}
+
+void sort_spells(std::vector<Spell>& spells, const MagicConfig& config) {
+    std::ranges::stable_sort(spells, {}, [&config](Spell spell) {
+        const SpellType& type = config.spell(spell);
+        return std::pair(type.level, std::string_view(type.name));
+    });
 }
 
 PartyMagic PartyMagic::fresh(const MagicConfig& config) {

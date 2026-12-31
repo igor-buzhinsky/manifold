@@ -79,6 +79,20 @@ TEST(SpellsTest, CastingAndRegainingFollowTheConfig) {
     EXPECT_FALSE(magic.active(Spell::kLevitate));
 }
 
+TEST(SpellsTest, SpellsAreSortedByLevelAndThenByName) {
+    MagicConfig config;
+    std::vector<Spell> spells(kAllSpells.begin(), kAllSpells.end());
+    sort_spells(spells, config);
+    EXPECT_EQ(spells, (std::vector<Spell>{Spell::kBurningHands, Spell::kCandlelight, Spell::kLevitate, Spell::kMassHeal,
+                                          Spell::kWaterbreathing}));
+    // By the names and levels of the settings, not by the keys, and with levels as numbers.
+    config.spell(Spell::kLevitate).name = "Zero Gravity";
+    config.spell(Spell::kBurningHands).level = 10;
+    sort_spells(spells, config);
+    EXPECT_EQ(spells, (std::vector<Spell>{Spell::kCandlelight, Spell::kMassHeal, Spell::kWaterbreathing,
+                                          Spell::kLevitate, Spell::kBurningHands}));
+}
+
 TEST(SpellsTest, OnlySpellsThatLastAreInEffect) {
     EXPECT_TRUE(spell_fields(Spell::kLevitate).duration);
     EXPECT_FALSE(spell_fields(Spell::kLevitate).effect_strength);
