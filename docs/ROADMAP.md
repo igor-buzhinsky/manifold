@@ -645,6 +645,9 @@ Done:
   Burning Hands, and 1 for Levitate, Waterbreathing and Mass Heal. `give_starting_spells()` chooses them at random, so
   that no one knows 2 or more spells more than another. The `learn` command teaches a spell to one character or to all,
   and `party` lists the spells of each. Saves keep them (format version 15), which refuses older saves.
+- **Levels of spells**: each spell has a `level` in `data/spells.json`, 1 for Candlelight and Burning Hands and 2 for
+  the others. It has no effect on the game yet and isn't shown, but the spellbook lists the spells by level and then by
+  name (`sort_spells()`).
 - **The active character and cooldowns** (see [DECISIONS.md](DECISIONS.md)): one character is always the active one
   (`Game::active_character()`), with a white frame around the portrait and bars. Tab makes the next one active,
   Shift+Tab the previous one, and a click on a portrait, with mouse look off, the one clicked. Casting a spell, the only

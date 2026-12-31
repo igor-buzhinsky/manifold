@@ -252,10 +252,11 @@ happens, without a sound.
 C opens the spellbook over the darkened game, which is paused while it is open. On the left are the tabs of the
 characters, as on the party screen but without the Party tab, with that of the active character selected. The character
 of the selected tab, whose name is at the top, casts the spells. Next to the tabs it lists the spells that this
-character knows, greyed out where the party has less mana than they cost; the list scrolls with the mouse wheel when it
-has more spells than fit. On the right it tells what the selected spell does, its cost and duration (none for Mass Heal
-and Burning Hands), and how long it is still in effect, if it is; text that doesn't fit scrolls with the mouse wheel.
-Below are the party's mana, rounded down to whole points, and the Cast and Exit buttons.
+character knows, the simpler ones first (Burning Hands and Candlelight, then the others) and otherwise by name, greyed
+out where the party has less mana than they cost; the list scrolls with the mouse wheel when it has more spells than
+fit. On the right it tells what the selected spell does, its cost and duration (none for Mass Heal and Burning Hands),
+and how long it is still in effect, if it is; text that doesn't fit scrolls with the mouse wheel. Below are the party's
+mana, rounded down to whole points, and the Cast and Exit buttons.
 
 - A click on a tab, or Tab and Shift+Tab, selects the character who casts, also one who can't cast now. This doesn't
   change the active character by itself. The selected spell stays selected if that character knows it too.

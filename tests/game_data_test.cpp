@@ -69,19 +69,23 @@ TEST(GameDataTest, TheGameLoadsItsDataFilesWithoutWarnings) {
 
 TEST(GameDataTest, ReadsTheSpells) {
     Json json = shipped(kSpellsFileName);
-    json["levitate"] = {
-        {"name", "Float"}, {"description", "Up."}, {"cost", 2.5}, {"known_at_start_by", 2}, {"duration", 30}};
+    json["levitate"] = {{"name", "Float"}, {"description", "Up."},   {"level", 4},
+                        {"cost", 2.5},     {"known_at_start_by", 2}, {"duration", 30}};
     MagicConfig magic;
     parse_spells(json.dump(), "spells.json", magic);
-    EXPECT_EQ(
-        magic.spell(Spell::kLevitate),
-        (SpellType{.name = "Float", .description = "Up.", .cost = 2.5f, .duration = 30.0f, .known_at_start_by = 2}));
+    EXPECT_EQ(magic.spell(Spell::kLevitate), (SpellType{.name = "Float",
+                                                        .description = "Up.",
+                                                        .level = 4,
+                                                        .cost = 2.5f,
+                                                        .duration = 30.0f,
+                                                        .known_at_start_by = 2}));
 }
 
 TEST(GameDataTest, ReadsTheEffectStrengthOfASpellThatTakesEffectAtOnce) {
     Json json = shipped(kSpellsFileName);
     json["mass_heal"] = {{"name", "Heal"},
                          {"description", "Heals {effect_strength}."},
+                         {"level", 1},
                          {"cost", 3},
                          {"known_at_start_by", 3},
                          {"effect_strength", 7}};
@@ -124,6 +128,7 @@ TEST(GameDataTest, AllCharactersKnowTwoSpellsFromTheStartAndOneOfThemEachOther) 
     for (const Spell spell : kAllSpells) {
         const bool by_all = spell == Spell::kCandlelight || spell == Spell::kBurningHands;
         EXPECT_EQ(data.game.magic.spell(spell).known_at_start_by, by_all ? 3 : 1) << spell_key(spell);
+        EXPECT_EQ(data.game.magic.spell(spell).level, by_all ? 1 : 2) << spell_key(spell);
     }
     EXPECT_EQ(data.game.magic.spell(Spell::kBurningHands).effect_strength, 35);
     EXPECT_EQ(data.game.magic.spell(Spell::kBurningHands).cost, 10.0f);
@@ -143,6 +148,18 @@ TEST(GameDataTest, ASpellMustTellHowManyCharactersKnowItFromTheStart) {
             contains(problems([&wrong](Json& json) { json["levitate"]["known_at_start_by"] = wrong; }),
                      "spells.json: levitate.known_at_start_by is " + wrong.dump() + ", not an integer from 0 to 6"));
     }
+}
+
+TEST(GameDataTest, ASpellMustHaveAPositiveLevel) {
+    Json json = shipped(kSpellsFileName);
+    json["levitate"].erase("level");
+    json["candlelight"]["level"] = 0;
+    json["mass_heal"]["level"] = 1.5;
+    MagicConfig magic;
+    const std::string problems = problems_of([&] { parse_spells(json.dump(), "spells.json", magic); });
+    EXPECT_TRUE(contains(problems, "spells.json: levitate.level is missing"));
+    EXPECT_TRUE(contains(problems, "spells.json: candlelight.level is 0, not an integer of 1 or more"));
+    EXPECT_TRUE(contains(problems, "spells.json: mass_heal.level is 1.5, not an integer of 1 or more"));
 }
 
 TEST(GameDataTest, ListsEveryProblemOfTheSpells) {

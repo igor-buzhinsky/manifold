@@ -33,14 +33,15 @@ using CastsFree = std::function<bool()>;
 /// shows those that this character knows. A character who is dead or on cooldown, see Character::ready(), can be
 /// selected too, but can't cast, and message() below the list tells why, as it does if the character knows no spells.
 ///
-/// Right of the tabs is a list of the spells, one short row each, which scrolls when it has more spells than fit: the
-/// mouse wheel scrolls it, and the keys scroll to the selected spell. A spell that costs more mana than the party has
-/// is greyed out, but can still be selected; while spells cost no mana, as in god mode, none is greyed out, though
-/// their cost is still shown. On the right are the selected spell's name, its spell_description(), its cost and
-/// duration (none for a spell that takes effect at once, see SpellFields::duration), and how long it is still in
-/// effect, if it is, as lines of text that are as high as the list. If they need more lines, the mouse wheel scrolls
-/// them by a line per step, with a scroll bar on their right, and they scroll back to the top when another spell is
-/// selected. Below them are the party's mana, and the Cast and Exit buttons.
+/// Right of the tabs is a list of the spells, one short row each, ordered by level and then by name, see
+/// sort_spells(), which scrolls when it has more spells than fit: the mouse wheel scrolls it, and the keys scroll to
+/// the selected spell. A spell that costs more mana than the party has is greyed out, but can still be selected; while
+/// spells cost no mana, as in god mode, none is greyed out, though their cost is still shown. On the right are the
+/// selected spell's name, its spell_description(), its cost and duration (none for a spell that takes effect at once,
+/// see SpellFields::duration), and how long it is still in effect, if it is, as lines of text that are as high as the
+/// list. If they need more lines, the mouse wheel scrolls them by a line per step, with a scroll bar on their right,
+/// and they scroll back to the top when another spell is selected. Below them are the party's mana, and the Cast and
+/// Exit buttons.
 ///
 /// - A click on a tab selects it. Tab selects the one below the selected one, and Shift+Tab the one above, wrapping
 ///   around. This doesn't change the active character of the game, see Game::active_character(). The selected spell
@@ -174,7 +175,8 @@ private:
     PartyTabs tabs_;  ///< Without the Party tab.
     CastSpell cast_;
     CastsFree free_;  ///< See the constructor.
-    /// The spells of the list, top to bottom: those that the character of the selected tab knew when it was selected.
+    /// The spells of the list, top to bottom: those that the character of the selected tab knew when it was selected,
+    /// see sort_spells().
     std::vector<Spell> spells_;
     std::optional<std::size_t> selection_;
     std::size_t first_row_ = 0;  ///< See first_row().

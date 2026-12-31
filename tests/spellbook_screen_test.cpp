@@ -62,11 +62,16 @@ std::optional<UiCommand> press(SpellbookScreen& screen, const glm::vec2& point, 
     return screen.handle(PointerEvent{.action = PointerAction::kPress, .position = point, .clicks = clicks}, kPicture);
 }
 
-TEST(SpellbookScreenTest, FirstSpellIsSelected) {
-    const Spellbook book;
+TEST(SpellbookScreenTest, SpellsAreSortedAndTheFirstIsSelected) {
+    Spellbook book;
     EXPECT_EQ(book.screen->selection(), 0u);
-    EXPECT_EQ(book.screen->selected_spell(), Spell::kCandlelight);
+    EXPECT_EQ(book.screen->selected_spell(), Spell::kBurningHands);
     EXPECT_TRUE(book.screen->can_cast());
+    // By level and then by name.
+    for (const Spell spell : {Spell::kCandlelight, Spell::kLevitate, Spell::kMassHeal, Spell::kWaterbreathing}) {
+        book.screen->handle(NavKey::kDown, kPicture);
+        EXPECT_EQ(book.screen->selected_spell(), spell);
+    }
 }
 
 TEST(SpellbookScreenTest, ClickSelectsWithoutCasting) {
@@ -74,7 +79,7 @@ TEST(SpellbookScreenTest, ClickSelectsWithoutCasting) {
     const glm::vec2 row = center(*book.screen->row_rect(1, kPicture));
     EXPECT_EQ(press(*book.screen, row), std::nullopt);
     book.screen->handle(PointerEvent{.action = PointerAction::kRelease, .position = row}, kPicture);
-    EXPECT_EQ(book.screen->selected_spell(), Spell::kLevitate);
+    EXPECT_EQ(book.screen->selected_spell(), Spell::kCandlelight);
     EXPECT_TRUE(book.cast.empty());
 }
 
@@ -83,7 +88,7 @@ TEST(SpellbookScreenTest, DoubleClickCastsAndCloses) {
     const glm::vec2 row = center(*book.screen->row_rect(1, kPicture));
     press(*book.screen, row, 1);
     EXPECT_EQ(press(*book.screen, row, 2), UiCommand::kResume);
-    EXPECT_EQ(book.cast, std::vector<Spell>{Spell::kLevitate});
+    EXPECT_EQ(book.cast, std::vector<Spell>{Spell::kCandlelight});
 }
 
 TEST(SpellbookScreenTest, DoubleClickNeedsThePressBeforeOnTheSameSpell) {
@@ -91,7 +96,7 @@ TEST(SpellbookScreenTest, DoubleClickNeedsThePressBeforeOnTheSameSpell) {
     press(*book.screen, center(*book.screen->row_rect(0, kPicture)), 1);
     EXPECT_EQ(press(*book.screen, center(*book.screen->row_rect(1, kPicture)), 2), std::nullopt);
     EXPECT_TRUE(book.cast.empty());
-    EXPECT_EQ(book.screen->selected_spell(), Spell::kLevitate);
+    EXPECT_EQ(book.screen->selected_spell(), Spell::kCandlelight);
 }
 
 TEST(SpellbookScreenTest, CastButtonAndEnterCastTheSelectedSpell) {
@@ -99,11 +104,11 @@ TEST(SpellbookScreenTest, CastButtonAndEnterCastTheSelectedSpell) {
     EXPECT_EQ(press(*book.screen, center(SpellbookScreen::cast_button(kPicture))), UiCommand::kResume);
     book.screen->handle(NavKey::kDown, kPicture);
     EXPECT_EQ(book.screen->handle(NavKey::kConfirm, kPicture), UiCommand::kResume);
-    EXPECT_EQ(book.cast, (std::vector<Spell>{Spell::kCandlelight, Spell::kLevitate}));
+    EXPECT_EQ(book.cast, (std::vector<Spell>{Spell::kBurningHands, Spell::kCandlelight}));
 }
 
 TEST(SpellbookScreenTest, NothingIsCastWithoutEnoughMana) {
-    Spellbook book;
+    Spellbook book({Spell::kCandlelight});
     book.magic.set_mana(4.0f);  // Candlelight costs 5.
     EXPECT_FALSE(book.screen->can_cast());
     EXPECT_EQ(press(*book.screen, center(SpellbookScreen::cast_button(kPicture))), std::nullopt);
@@ -116,7 +121,7 @@ TEST(SpellbookScreenTest, NothingIsCastWithoutEnoughMana) {
 }
 
 TEST(SpellbookScreenTest, FreeSpellsAreCastWithoutEnoughManaAndStillShowTheirCost) {
-    Spellbook book;
+    Spellbook book({Spell::kCandlelight});
     book.magic.set_mana(4.0f);  // Candlelight costs 5.
     ASSERT_FALSE(book.screen->can_cast());
     // As when god mode is turned on while the spellbook is open.
@@ -202,6 +207,7 @@ TEST(SpellbookScreenTest, ShortListDoesNotScroll) {
 
 TEST(SpellbookScreenTest, DetailsShowNameDescriptionCostAndDuration) {
     Spellbook book;
+    book.screen->handle(NavKey::kDown, kPicture);
     book.magic.cast(Spell::kCandlelight, book.config);
     book.magic.advance(0.5f, 0.0f);
     const std::vector<std::string> lines = book.screen->details_lines();
@@ -235,7 +241,7 @@ TEST(SpellbookScreenTest, DetailsOfASpellThatTakesEffectAtOnceTellTheStrengthAnd
 
 TEST(SpellbookScreenTest, WheelScrollsLongDetails) {
     Spellbook book;
-    book.config.spell(Spell::kCandlelight).description = std::string(2000, 'x');
+    book.config.spell(Spell::kBurningHands).description = std::string(2000, 'x');
     const std::size_t count = book.screen->details_lines().size();
     const std::size_t visible = SpellbookScreen::visible_details_lines();
     ASSERT_GT(count, visible);
@@ -309,10 +315,11 @@ TEST(SpellbookScreenTest, EachTabListsTheSpellsOfItsCharacterAndKeepsTheSelected
     book.party[1].known_spells = {Spell::kLevitate, Spell::kBurningHands};
     book.party[2].known_spells = {Spell::kCandlelight, Spell::kMassHeal};
     book.screen->handle(NavKey::kDown, kPicture);
+    book.screen->handle(NavKey::kDown, kPicture);
     ASSERT_EQ(book.screen->selected_spell(), Spell::kLevitate);
     book.screen->handle(NavKey::kNextTab, kPicture);
     EXPECT_EQ(book.screen->selected_spell(), Spell::kLevitate);
-    EXPECT_EQ(book.screen->selection(), 0u);
+    EXPECT_EQ(book.screen->selection(), 1u);
     EXPECT_TRUE(book.screen->row_rect(1, kPicture));
     EXPECT_FALSE(book.screen->row_rect(2, kPicture));
     // The third character doesn't know it.
@@ -334,7 +341,7 @@ TEST(SpellbookScreenTest, EachTabListsTheSpellsOfItsCharacterAndKeepsTheSelected
 TEST(SpellbookScreenTest, AnotherSpellAtTheSamePlaceOfAnotherTabShowsItsTextFromTheTop) {
     Spellbook book;
     book.party[1].known_spells = {Spell::kMassHeal};
-    book.config.spell(Spell::kCandlelight).description = std::string(2000, 'x');
+    book.config.spell(Spell::kBurningHands).description = std::string(2000, 'x');
     book.config.spell(Spell::kMassHeal).description = std::string(2000, 'x');
     book.screen->handle(ScrollEvent{.steps = -2.0f, .position = center(SpellbookScreen::details_area(kPicture))},
                         kPicture);

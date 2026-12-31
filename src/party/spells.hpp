@@ -57,6 +57,8 @@ struct SpellType {
     /// effect strength tells it with kEffectStrengthPlaceholder, e.g. "Heals {effect_strength} HP.", since the
     /// spellbook doesn't show it otherwise.
     std::string description;
+    /// Its level, 1 or more. It only orders the spells of the spellbook so far, see sort_spells().
+    int level = 1;
     float cost = 0.0f;  ///< How much mana casting it costs, 0 or more.
     /// How long it lasts after it is cast, in seconds of game time: positive for a spell with SpellFields::duration,
     /// and 0 for one that takes effect at once.
@@ -97,15 +99,18 @@ struct MagicConfig {
         {.name = "Levitate",
          .description = "The party floats free of gravity and can fly up and down. When the spell ends in the air, the "
                         "party falls.",
+         .level = 2,
          .cost = 10.0f,
          .duration = 60.0f},
         {.name = "Waterbreathing",
          .description = "The party breathes under water. It holds no breath there, so when the spell ends under water, "
                         "drowning starts at once.",
+         .level = 2,
          .cost = 10.0f,
          .duration = 120.0f},
         {.name = "Mass Heal",
          .description = "Instantly heals {effect_strength} HP for all living party members.",
+         .level = 2,
          .cost = 20.0f,
          .effect_strength = 5},
         {.name = "Burning Hands",
@@ -124,6 +129,10 @@ struct MagicConfig {
 
     bool operator==(const MagicConfig&) const = default;
 };
+
+/// Puts `spells` into the order in which the spellbook lists them: by SpellType::level, then by SpellType::name, each
+/// from `config`. Spells that are equal in both stay in their order.
+void sort_spells(std::vector<Spell>& spells, const MagicConfig& config);
 
 /// A spell that is in effect, one with SpellFields::duration.
 struct ActiveSpell {

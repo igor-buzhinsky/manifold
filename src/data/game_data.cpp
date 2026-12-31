@@ -502,6 +502,7 @@ void parse_spells(std::string_view json, std::string_view source, MagicConfig& m
         FieldReader reader = file.object(spell_key(spell));
         reader.text("name", type.name);
         reader.text("description", type.description);
+        reader.number("level", type.level, kCount);
         reader.number("cost", type.cost, kNonNegative);
         reader.number("known_at_start_by", type.known_at_start_by, kKnownAtStartBy);
         const SpellFields fields = spell_fields(spell);
