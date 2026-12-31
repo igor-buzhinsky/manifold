@@ -18,7 +18,7 @@ namespace manifold {
 // movement simulation use the files.
 
 /// Name of the file of the spells: their names, descriptions, levels, costs, durations and effect strengths,
-/// see parse_spells().
+/// and how many characters of a new party know them, see parse_spells().
 inline constexpr std::string_view kSpellsFileName = "spells.json";
 /// Name of the file of the settings of the level layouts, see parse_level_layouts().
 inline constexpr std::string_view kLevelLayoutsFileName = "level_layouts.json";

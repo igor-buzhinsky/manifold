@@ -127,7 +127,7 @@ constexpr std::uint64_t kPartySeedSalt = 0x8bb84b93962eacc9ULL;
 
 /// Mixed into the seed of a game's first level for the spells that its party knows, which keeps the rest of the party
 /// independent of the settings of the spells.
-constexpr std::uint64_t kSpellSeedSalt = 0x1f83d9abfb41bd6bULL;
+constexpr std::uint64_t kSpellSeedSalt = 0xcbbb9d5dc1059ed8ULL;
 
 /// Mixed into the seed of each level for the damage of falls, which keeps it independent of level generation.
 constexpr std::uint64_t kFallSeedSalt = 0x3c6ef372fe94f82bULL;

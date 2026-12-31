@@ -237,10 +237,10 @@ Rename button is gray then.
 The numbers of this section and of the chests below are those of the game's data files, which can change them, see
 [data/README.md](data/README.md).
 
-Each character has a spellbook of their own: only the spells that a character knows are in it, and only they can cast
-them. In a new party, every character knows Candlelight and Burning Hands. Each of the other spells of the table below,
-Levitate, Waterbreathing and Mass Heal, is known by one character, chosen at random, so that each of the three knows one
-of them. So far, characters learn others only with the `learn` command of the console.
+Each character has a spellbook of their own, with the spells that this character knows and can cast. In a new party,
+every character knows Candlelight and Burning Hands. Each of the other spells of the table below, Levitate,
+Waterbreathing and Mass Heal, is known by one character, chosen at random, so that each of the three knows one of them.
+So far, characters learn others only with the `learn` command of the console.
 
 The party shares its mana: 100 at the start of a game, which is also the most it can have. It regains 1 mana per second,
 also while spells are in effect, but not while the game is paused. Each spell costs mana when it is cast. Most spells

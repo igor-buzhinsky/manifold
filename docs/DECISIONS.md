@@ -2741,7 +2741,7 @@ Drawbacks:
 
 Status: **ACCEPTED**. Done for v0.6.
 
-Decision: each character knows spells of their own, which only they can cast and which their tab of the spellbook lists.
+Decision: each character knows spells of their own, and can cast only those, which their tab of the spellbook lists.
 The mana stays shared, and a spell in effect still works for the whole party. Each spell of `data/spells.json` has
 `known_at_start_by`, how many characters of a new party know it, from 0 (it must be learned) to the size of the party
 (all know it), instead of `available_from_start`. It is 3 for Candlelight and Burning Hands, and 1 for Levitate,
