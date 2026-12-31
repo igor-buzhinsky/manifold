@@ -216,11 +216,19 @@ TEST(SpellbookScreenTest, DetailsShowNameDescriptionCostAndDuration) {
     EXPECT_EQ(lines[lines.size() - 3], "Cost: 5 mana");
     EXPECT_EQ(lines[lines.size() - 2], "Duration: 60 s");
     EXPECT_EQ(lines.back(), "In effect: 60 s left");
-    // The shipped descriptions fit without scrolling.
+    // The shipped descriptions fit without scrolling, also with the time left of the spells that last.
     for (const Spell spell : kAllSpells) {
-        book.magic.cast(spell, book.config);
-        book.screen->handle(spell == kAllSpells.front() ? NavKey::kUp : NavKey::kDown, kPicture);
-        EXPECT_LE(book.screen->details_lines().size(), SpellbookScreen::visible_details_lines()) << spell_key(spell);
+        book.magic.set_mana(book.magic.max_mana);
+        ASSERT_TRUE(book.magic.cast(spell, book.config));
+    }
+    book.screen->handle(NavKey::kUp, kPicture);
+    ASSERT_EQ(book.screen->selection(), 0u);
+    for (std::size_t i = 0; i < kAllSpells.size(); ++i) {
+        const Spell spell = *book.screen->selected_spell();
+        const std::vector<std::string> shown = book.screen->details_lines();
+        EXPECT_LE(shown.size(), SpellbookScreen::visible_details_lines()) << spell_key(spell);
+        EXPECT_EQ(shown.back().starts_with("In effect"), spell_fields(spell).duration) << spell_key(spell);
+        book.screen->handle(NavKey::kDown, kPicture);
     }
 }
 

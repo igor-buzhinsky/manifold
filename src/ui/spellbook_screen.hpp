@@ -84,8 +84,8 @@ public:
 
     /// Shows the tab of a character, with the first of their spells selected.
     ///
-    /// \param config The names, descriptions, costs, durations and effect strengths of the spells. It must outlive the
-    /// screen.
+    /// \param config The names, descriptions, levels, costs, durations and effect strengths of the spells. It must
+    ///               outlive the screen.
     /// \param magic  The party's mana and the spells in effect, which `cast` changes. It must outlive the screen.
     /// \param party  The characters, at least one, see PartyTabs::PartyTabs().
     /// \param character The index in the party of the character whose tab is selected first.
