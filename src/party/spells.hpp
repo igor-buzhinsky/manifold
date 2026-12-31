@@ -49,7 +49,7 @@ inline constexpr std::string_view kEffectStrengthPlaceholder = "{effect_strength
 /// The spell with the key spell_key(), or nothing if `key` is none.
 std::optional<Spell> parse_spell_key(std::string_view key);
 
-/// What a spell costs, how long it lasts and how strong it is, and its name, read from the spell file, see
+/// What a spell costs, how long it lasts and how strong it is, its name and its level, read from the spell file, see
 /// load_game_data().
 struct SpellType {
     std::string name;  ///< What the screen shows, e.g. "Candlelight".
