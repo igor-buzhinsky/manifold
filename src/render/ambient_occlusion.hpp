@@ -3,6 +3,7 @@
 #include <glad/gl.h>
 #include <glm/mat4x4.hpp>
 
+#include "render/gl_handle.hpp"
 #include "render/lighting.hpp"
 
 namespace manifold {
@@ -21,11 +22,6 @@ namespace manifold {
 class AmbientOcclusion {
 public:
     AmbientOcclusion();
-    ~AmbientOcclusion();
-    AmbientOcclusion(const AmbientOcclusion&) = delete;
-    AmbientOcclusion& operator=(const AmbientOcclusion&) = delete;
-    AmbientOcclusion(AmbientOcclusion&&) = delete;
-    AmbientOcclusion& operator=(AmbientOcclusion&&) = delete;
 
     /// Prepares the drawing of the depth and the normals of a frame of `frame_width` x `frame_height` pixels, at a
     /// lower resolution, see set_divisor(): binds its framebuffer, sets the viewport to it, binds its program, and
@@ -44,24 +40,24 @@ public:
 
     /// The blurred occlusion of the last compute(): in the red channel, 1 where all ambient light arrives and 0 where
     /// none does.
-    GLuint result() const { return blurred_; }
+    GLuint result() const { return blurred_.id(); }
 
 private:
     /// Makes the textures of a frame of `width` x `height` pixels, if they have another size.
     void resize(int width, int height);
 
-    GLuint geometry_program_ = 0;
-    GLuint occlusion_program_ = 0;
-    GLuint blur_program_ = 0;
-    GLuint empty_vertex_array_ = 0;  ///< For the passes over the whole frame, which need no attributes.
-    GLuint geometry_framebuffer_ = 0;
-    GLuint occlusion_framebuffer_ = 0;
-    GLuint blur_framebuffer_ = 0;
-    GLuint depth_ = 0;      ///< The depth of the frame.
-    GLuint normals_ = 0;    ///< The view-space normals of the frame.
-    GLuint occlusion_ = 0;  ///< The occlusion before the blur.
-    GLuint blurred_ = 0;    ///< The occlusion after the blur.
-    int divisor_ = 4;       ///< See set_divisor().
+    GlProgram geometry_program_;
+    GlProgram occlusion_program_;
+    GlProgram blur_program_;
+    GlVertexArray empty_vertex_array_;  ///< For the passes over the whole frame, which need no attributes.
+    GlFramebuffer geometry_framebuffer_;
+    GlFramebuffer occlusion_framebuffer_;
+    GlFramebuffer blur_framebuffer_;
+    GlTexture depth_;      ///< The depth of the frame.
+    GlTexture normals_;    ///< The view-space normals of the frame.
+    GlTexture occlusion_;  ///< The occlusion before the blur.
+    GlTexture blurred_;    ///< The occlusion after the blur.
+    int divisor_ = 4;      ///< See set_divisor().
     int width_ = 0;
     int height_ = 0;
     GLint previous_framebuffer_ = 0;

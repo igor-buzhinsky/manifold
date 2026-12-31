@@ -2,19 +2,58 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <fstream>
 #include <ios>
+#include <span>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <glad/gl.h>
 #include <stb_image_write.h>
 
+#include "render/gl_handle.hpp"
 #include "render/viewport.hpp"
 #include "util/utf8_path.hpp"
 
 namespace manifold {
+
+namespace {
+
+/// The bytes that stb_image_write made, see encode_png().
+struct EncodedImage {
+    std::string bytes;
+    std::exception_ptr error;  ///< What went wrong while `bytes` were stored, if anything.
+};
+
+/// Encodes an image as a PNG file in memory. The game writes the file, not stb_image_write, whose fopen() can't open
+/// paths with characters outside the system's code page on Windows.
+///
+/// \param pixels   The rows of the image, without gaps.
+/// \param channels Bytes per pixel.
+/// \return The bytes of the file, or none if the image can't be encoded.
+std::string encode_png(std::span<const std::uint8_t> pixels, int width, int height, int channels) {
+    // An exception must not leave the callback: stb_image_write would not free its memory. It is thrown again once
+    // stb_image_write has returned.
+    const auto store = [](void* context, void* data, int size) {
+        auto& image = *static_cast<EncodedImage*>(context);
+        try {
+            image.bytes.append(static_cast<const char*>(data), static_cast<std::size_t>(size));
+        } catch (...) {
+            image.error = std::current_exception();
+        }
+    };
+    EncodedImage image;
+    const int encoded = stbi_write_png_to_func(store, &image, width, height, channels, pixels.data(), width * channels);
+    if (image.error) {
+        std::rethrow_exception(image.error);
+    }
+    return encoded != 0 ? std::move(image.bytes) : std::string();
+}
+
+}  // namespace
 
 void save_screenshot(const std::string& path, int width, int height) {
     constexpr int kChannels = 3;
@@ -25,14 +64,8 @@ void save_screenshot(const std::string& path, int width, int height) {
 
     // OpenGL rows go bottom to top, PNG rows top to bottom.
     stbi_flip_vertically_on_write(1);
-    // The PNG is made in memory and written by the game, not by stb_image_write, whose fopen() can't open paths with
-    // characters outside the system's code page on Windows.
-    std::string png;
-    const auto append = [](void* context, void* data, int size) {
-        static_cast<std::string*>(context)->append(static_cast<const char*>(data), static_cast<std::size_t>(size));
-    };
-    if (stbi_write_png_to_func(append, &png, width, height, kChannels, pixels.data(), static_cast<int>(row_size)) ==
-        0) {
+    const std::string png = encode_png(pixels, width, height, kChannels);
+    if (png.empty()) {
         throw std::runtime_error("failed to encode screenshot: " + path);
     }
     std::ofstream file(utf8_to_path(path), std::ios::binary | std::ios::trunc);
@@ -50,31 +83,20 @@ OffscreenFramebuffer::OffscreenFramebuffer(const PixelSize& size) {
         throw std::runtime_error("off-screen framebuffer size must be from 1 to " + std::to_string(max_size) +
                                  ", not " + std::to_string(size.width) + " x " + std::to_string(size.height));
     }
-    glGenRenderbuffers(1, &color_);
-    glBindRenderbuffer(GL_RENDERBUFFER, color_);
+    color_ = GlRenderbuffer::create();
+    glBindRenderbuffer(GL_RENDERBUFFER, color_.id());
     glRenderbufferStorage(GL_RENDERBUFFER, GL_RGB8, size.width, size.height);
-    glGenRenderbuffers(1, &depth_);
-    glBindRenderbuffer(GL_RENDERBUFFER, depth_);
+    depth_ = GlRenderbuffer::create();
+    glBindRenderbuffer(GL_RENDERBUFFER, depth_.id());
     glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, size.width, size.height);
-    glGenFramebuffers(1, &framebuffer_);
-    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color_);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth_);
+    framebuffer_ = GlFramebuffer::create();
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_.id());
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color_.id());
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth_.id());
     const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
     if (status != GL_FRAMEBUFFER_COMPLETE) {
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        glDeleteFramebuffers(1, &framebuffer_);
-        glDeleteRenderbuffers(1, &depth_);
-        glDeleteRenderbuffers(1, &color_);
         throw std::runtime_error("off-screen framebuffer is incomplete: status " + std::to_string(status));
     }
-}
-
-OffscreenFramebuffer::~OffscreenFramebuffer() {
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glDeleteFramebuffers(1, &framebuffer_);
-    glDeleteRenderbuffers(1, &depth_);
-    glDeleteRenderbuffers(1, &color_);
 }
 
 }  // namespace manifold

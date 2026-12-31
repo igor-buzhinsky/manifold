@@ -12,6 +12,7 @@
 
 #include "render/ambient_occlusion.hpp"
 #include "render/camera.hpp"
+#include "render/gl_handle.hpp"
 #include "render/lighting.hpp"
 #include "render/monster_art.hpp"
 #include "render/shadow_map.hpp"
@@ -54,7 +55,7 @@ struct RenderStats {
 
 /// The pictures of one type of monsters, as the renderer draws them, see Renderer.
 struct MonsterTexture {
-    GLuint texture = 0;      ///< The pictures, as the layers of an array texture.
+    GlTexture texture;       ///< The pictures, as the layers of an array texture.
     MonsterSprites sprites;  ///< Which picture of `texture` is shown when.
     std::size_t layers = 0;  ///< How many pictures `texture` holds.
     int width = 1;           ///< The width of the pictures, in pixels.
@@ -103,11 +104,6 @@ public:
     /// \throws std::runtime_error if a shader fails to compile or link.
     Renderer(const World& world, const Image& texture, std::span<const Image> bags,
              std::span<const MonsterArt> monsters);
-    ~Renderer();
-    Renderer(const Renderer&) = delete;
-    Renderer& operator=(const Renderer&) = delete;
-    Renderer(Renderer&&) = delete;
-    Renderer& operator=(Renderer&&) = delete;
 
     /// Draws the shadow maps that are missing, then clears the bound framebuffer to black and draws the world,
     /// the doors, the bags, the monsters, the flames, the water surface, the exit and the marker.
@@ -215,33 +211,33 @@ private:
     /// the world with the chests, the faces from build_shadow_faces() and the door halves.
     void draw_shadow_casters();
 
-    GLuint program_ = 0;
+    GlProgram program_;
     AmbientOcclusion ambient_occlusion_;  ///< Darkens the ambient light of the world, see DrawOptions.
-    GLuint vertex_array_ = 0;
-    GLuint vertex_buffer_ = 0;
+    GlVertexArray vertex_array_;
+    GlBuffer vertex_buffer_;
     /// Vertices of the world and the chests, which come first in the vertex buffer.
     GLsizei world_vertex_count_ = 0;
     GLsizei vertex_count_ = 0;  ///< Vertices of the world, the chests and the torch handles.
     /// Vertices of build_shadow_faces(), which come after the torch handles.
     GLsizei shadow_face_vertex_count_ = 0;
-    GLuint texture_ = 0;
-    GLuint light_buffer_ = 0;  ///< Uniform buffer with the lights, filled on every draw.
-    GLuint flame_program_ = 0;
-    GLuint flame_vertex_array_ = 0;
-    GLuint flame_buffer_ = 0;               ///< One FlameInstance per torch that burns.
+    GlTexture texture_;
+    GlBuffer light_buffer_;  ///< Uniform buffer with the lights, filled on every draw.
+    GlProgram flame_program_;
+    GlVertexArray flame_vertex_array_;
+    GlBuffer flame_buffer_;                 ///< One FlameInstance per torch that burns.
     GLsizei flame_count_ = 0;               ///< How many flames flame_buffer_ holds.
     std::vector<FlameInstance> flames_;     ///< The flame of each torch of the world, in its order.
     std::vector<std::size_t> torches_out_;  ///< The torches whose flames flame_buffer_ leaves out.
-    GLuint depth_program_ = 0;              ///< Draws only depth, for the pre-pass of draw().
-    GLuint shadow_program_ = 0;
-    GLuint shadow_maps_ = 0;  ///< Cube map array with the shadow map of each slot of `shadow_cache_`.
-    GLuint shadow_framebuffer_ = 0;
+    GlProgram depth_program_;               ///< Draws only depth, for the pre-pass of draw().
+    GlProgram shadow_program_;
+    GlTexture shadow_maps_;  ///< Cube map array with the shadow map of each slot of `shadow_cache_`.
+    GlFramebuffer shadow_framebuffer_;
     /// Depth texture array of two layers, as large as a face of a shadow map: the distances to the nearest front faces
     /// and back faces of one face, whose midpoints the resolve program writes into `shadow_maps_`.
-    GLuint shadow_scratch_ = 0;
-    GLuint shadow_scratch_framebuffer_ = 0;   ///< Draws into one layer of `shadow_scratch_` at a time.
-    GLuint shadow_resolve_program_ = 0;       ///< Writes the midpoints of `shadow_scratch_` as the depth.
-    GLuint shadow_resolve_vertex_array_ = 0;  ///< Empty: the resolve program needs no vertex attributes.
+    GlTexture shadow_scratch_;
+    GlFramebuffer shadow_scratch_framebuffer_;   ///< Draws into one layer of `shadow_scratch_` at a time.
+    GlProgram shadow_resolve_program_;           ///< Writes the midpoints of `shadow_scratch_` as the depth.
+    GlVertexArray shadow_resolve_vertex_array_;  ///< Empty: the resolve program needs no vertex attributes.
     /// Whether the shadow maps in the slots hold midpoints, see ShadowSettings::midpoint.
     bool shadow_midpoint_ = true;
     ShadowCache shadow_cache_;
@@ -251,29 +247,29 @@ private:
     /// The position of the light whose shadow map is in each slot, when the map was drawn.
     std::vector<glm::vec3> shadow_positions_;
     std::optional<glm::vec3> exit_center_;  ///< Center of the exit's cube, or none if the level has no exit.
-    GLuint exit_program_ = 0;
-    GLuint exit_vertex_array_ = 0;
-    GLuint exit_buffer_ = 0;  ///< The cube of build_exit_mesh().
+    GlProgram exit_program_;
+    GlVertexArray exit_vertex_array_;
+    GlBuffer exit_buffer_;  ///< The cube of build_exit_mesh().
     GLsizei exit_vertex_count_ = 0;
     std::vector<Door> doors_;           ///< The doors of the world.
     std::vector<float> door_openness_;  ///< How far each door was open when the door buffer was filled.
-    GLuint door_vertex_array_ = 0;
-    GLuint door_buffer_ = 0;  ///< The halves of all doors, see build_door_mesh().
-    GLuint door_texture_ = 0;
-    GLuint marker_program_ = 0;
-    GLuint marker_vertex_array_ = 0;
-    GLuint marker_buffer_ = 0;  ///< The marker's triangles, filled on every draw that has a marker.
-    GLuint sprite_program_ = 0;
-    GLuint sprite_vertex_array_ = 0;
-    GLuint sprite_buffer_ = 0;          ///< One SpriteInstance per bag or monster, filled on every draw that has them.
-    std::vector<GLuint> bag_textures_;  ///< The picture of each size of bags, an array texture of one layer.
-    std::vector<float> bag_aspects_;    ///< Width of each picture of bag_textures_ divided by its height.
+    GlVertexArray door_vertex_array_;
+    GlBuffer door_buffer_;  ///< The halves of all doors, see build_door_mesh().
+    GlTexture door_texture_;
+    GlProgram marker_program_;
+    GlVertexArray marker_vertex_array_;
+    GlBuffer marker_buffer_;  ///< The marker's triangles, filled on every draw that has a marker.
+    GlProgram sprite_program_;
+    GlVertexArray sprite_vertex_array_;
+    GlBuffer sprite_buffer_;  ///< One SpriteInstance per bag or monster, filled on every draw that has them.
+    std::vector<GlTexture> bag_textures_;  ///< The picture of each size of bags, an array texture of one layer.
+    std::vector<float> bag_aspects_;       ///< Width of each picture of bag_textures_ divided by its height.
     /// The pictures of each type of monsters, in the order of MonsterType.
     std::vector<MonsterTexture> monster_textures_;
-    GLuint water_program_ = 0;
-    GLuint water_vertex_array_ = 0;  ///< Without attributes, see kWaterVertexShader.
-    WorldBounds bounds_;             ///< The bounds of the world, which the water surface covers.
-    WaterUniforms water_uniforms_;   ///< The water of the current draw(), for use_with_water().
+    GlProgram water_program_;
+    GlVertexArray water_vertex_array_;  ///< Without attributes, see kWaterVertexShader.
+    WorldBounds bounds_;                ///< The bounds of the world, which the water surface covers.
+    WaterUniforms water_uniforms_;      ///< The water of the current draw(), for use_with_water().
     RenderStats stats_;
 };
 

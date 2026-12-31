@@ -422,6 +422,7 @@ if(MANIFOLD_BUILD_TESTS)
         tests/sound_test.cpp
         tests/spatial_grid_test.cpp
         tests/text_file_test.cpp
+        tests/unique_handle_test.cpp
         tests/utf8_path_test.cpp
         tests/texture_image_test.cpp
         tests/torch_test.cpp

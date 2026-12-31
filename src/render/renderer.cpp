@@ -20,6 +20,7 @@
 #include <glm/vec4.hpp>
 
 #include "render/camera.hpp"
+#include "render/gl_handle.hpp"
 #include "render/gl_util.hpp"
 #include "render/lighting.hpp"
 #include "render/monster_art.hpp"
@@ -807,11 +808,10 @@ std::vector<SpriteInstance> monster_sprites(std::span<const MonsterView> views, 
 
 /// Uploads an image as a repeating texture with nearest-neighbour filtering and mipmaps.
 ///
-/// \return The texture name. The texture stays bound to GL_TEXTURE_2D.
-GLuint upload_texture(const Image& image) {
-    GLuint texture = 0;
-    glGenTextures(1, &texture);
-    glBindTexture(GL_TEXTURE_2D, texture);
+/// \return The texture, which stays bound to GL_TEXTURE_2D.
+GlTexture upload_texture(const Image& image) {
+    GlTexture texture = GlTexture::create();
+    glBindTexture(GL_TEXTURE_2D, texture.id());
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     // Image rows go from the top down, while OpenGL expects the bottom row first. This is undone by
     // texture_coordinates() in world_mesh.cpp, where v grows downwards.
@@ -830,11 +830,10 @@ GLuint upload_texture(const Image& image) {
 /// nearest-neighbour filtering and mipmaps, whose edges don't repeat, so that they don't take the texels of the
 /// opposite edges. Pictures of another size are left transparent.
 ///
-/// \return The texture name. The texture stays bound to GL_TEXTURE_2D_ARRAY.
-GLuint upload_sprite_textures(std::span<const Image> images) {
-    GLuint texture = 0;
-    glGenTextures(1, &texture);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
+/// \return The texture, which stays bound to GL_TEXTURE_2D_ARRAY.
+GlTexture upload_sprite_textures(std::span<const Image> images) {
+    GlTexture texture = GlTexture::create();
+    glBindTexture(GL_TEXTURE_2D_ARRAY, texture.id());
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     const int width = images.empty() ? 1 : std::max(images.front().width, 1);
     const int height = images.empty() ? 1 : std::max(images.front().height, 1);
@@ -861,11 +860,10 @@ GLuint upload_sprite_textures(std::span<const Image> images) {
 /// Creates the depth cube map array that holds kShadowSlots shadow maps, with depth comparison for
 /// samplerCubeArrayShadow.
 ///
-/// \return The texture name. The texture stays bound to GL_TEXTURE_CUBE_MAP_ARRAY.
-GLuint create_shadow_maps() {
-    GLuint texture = 0;
-    glGenTextures(1, &texture);
-    glBindTexture(GL_TEXTURE_CUBE_MAP_ARRAY, texture);
+/// \return The texture, which stays bound to GL_TEXTURE_CUBE_MAP_ARRAY.
+GlTexture create_shadow_maps() {
+    GlTexture texture = GlTexture::create();
+    glBindTexture(GL_TEXTURE_CUBE_MAP_ARRAY, texture.id());
     // 16 bits store distances up to the range in steps of range / 65536, about 0.1 mm for a torch.
     glTexImage3D(GL_TEXTURE_CUBE_MAP_ARRAY, 0, GL_DEPTH_COMPONENT16, kShadowMapSize, kShadowMapSize,
                  static_cast<GLsizei>(kShadowSlots) * kCubeFaces, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_SHORT, nullptr);
@@ -882,11 +880,10 @@ GLuint create_shadow_maps() {
 /// Creates the depth texture array of two layers, each as large as a face of a shadow map, in which the nearest front
 /// faces and back faces are drawn before their midpoints go into a shadow map, see Renderer::update_shadow_maps().
 ///
-/// \return The texture name. The texture stays bound to GL_TEXTURE_2D_ARRAY.
-GLuint create_shadow_scratch() {
-    GLuint texture = 0;
-    glGenTextures(1, &texture);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
+/// \return The texture, which stays bound to GL_TEXTURE_2D_ARRAY.
+GlTexture create_shadow_scratch() {
+    GlTexture texture = GlTexture::create();
+    glBindTexture(GL_TEXTURE_2D_ARRAY, texture.id());
     // 32 bits, so that the midpoints don't lose precision before they are stored in 16 bits.
     glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_DEPTH_COMPONENT32F, kShadowMapSize, kShadowMapSize, 2, 0,
                  GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
@@ -900,17 +897,15 @@ GLuint create_shadow_scratch() {
 /// layer of a texture array.
 ///
 /// \throws std::runtime_error if the framebuffer is incomplete.
-GLuint create_shadow_framebuffer(GLuint depth) {
-    GLuint framebuffer = 0;
-    glGenFramebuffers(1, &framebuffer);
-    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+GlFramebuffer create_shadow_framebuffer(GLuint depth) {
+    GlFramebuffer framebuffer = GlFramebuffer::create();
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer.id());
     glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, depth, 0, 0);
     glDrawBuffer(GL_NONE);
     glReadBuffer(GL_NONE);
     const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     if (status != GL_FRAMEBUFFER_COMPLETE) {
-        glDeleteFramebuffers(1, &framebuffer);
         throw std::runtime_error("shadow map framebuffer is incomplete: status " + std::to_string(status));
     }
     return framebuffer;
@@ -928,9 +923,9 @@ Renderer::Renderer(const World& world, const Image& texture, std::span<const Ima
       depth_program_(link_program(kDepthVertexShader, kDepthFragmentShader)),
       shadow_program_(link_program(kShadowVertexShader, kShadowFragmentShader)),
       shadow_maps_(create_shadow_maps()),
-      shadow_framebuffer_(create_shadow_framebuffer(shadow_maps_)),
+      shadow_framebuffer_(create_shadow_framebuffer(shadow_maps_.id())),
       shadow_scratch_(create_shadow_scratch()),
-      shadow_scratch_framebuffer_(create_shadow_framebuffer(shadow_scratch_)),
+      shadow_scratch_framebuffer_(create_shadow_framebuffer(shadow_scratch_.id())),
       shadow_resolve_program_(link_program(kShadowResolveVertexShader, kShadowResolveFragmentShader)),
       shadow_cache_(kShadowSlots),
       shadow_ranges_(kShadowSlots, 0.0f),
@@ -955,10 +950,10 @@ Renderer::Renderer(const World& world, const Image& texture, std::span<const Ima
         bag_textures_.push_back(upload_sprite_textures(std::span(&bag, 1)));
         bag_aspects_.push_back(bag.height > 0 ? static_cast<float>(bag.width) / static_cast<float>(bag.height) : 1.0f);
     }
-    glGenVertexArrays(1, &vertex_array_);
-    glBindVertexArray(vertex_array_);
-    glGenBuffers(1, &vertex_buffer_);
-    glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer_);
+    vertex_array_ = GlVertexArray::create();
+    glBindVertexArray(vertex_array_.id());
+    vertex_buffer_ = GlBuffer::create();
+    glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer_.id());
     // One buffer holds the world and the chests, then the torch handles, then the faces only shadow maps need. The
     // main pass draws the first two, the shadow pass the first and the last.
     std::vector<Vertex> vertices = build_world_mesh(world);
@@ -980,10 +975,10 @@ Renderer::Renderer(const World& world, const Image& texture, std::span<const Ima
     set_vertex_attribute(4, 1, sizeof(Vertex), offsetof(Vertex, texture_weight));
 
     // Each flame is one instance: its attributes advance once per instance, not per vertex.
-    glGenVertexArrays(1, &flame_vertex_array_);
-    glBindVertexArray(flame_vertex_array_);
-    glGenBuffers(1, &flame_buffer_);
-    glBindBuffer(GL_ARRAY_BUFFER, flame_buffer_);
+    flame_vertex_array_ = GlVertexArray::create();
+    glBindVertexArray(flame_vertex_array_.id());
+    flame_buffer_ = GlBuffer::create();
+    glBindBuffer(GL_ARRAY_BUFFER, flame_buffer_.id());
     glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(std::span(flames_).size_bytes()), flames_.data(),
                  GL_DYNAMIC_DRAW);
     set_vertex_attribute(0, 3, sizeof(FlameInstance), offsetof(FlameInstance, bottom));
@@ -997,10 +992,10 @@ Renderer::Renderer(const World& world, const Image& texture, std::span<const Ima
     glBindVertexArray(0);
 
     // The doors' buffer is filled in draw(), which knows how far they are open.
-    glGenVertexArrays(1, &door_vertex_array_);
-    glBindVertexArray(door_vertex_array_);
-    glGenBuffers(1, &door_buffer_);
-    glBindBuffer(GL_ARRAY_BUFFER, door_buffer_);
+    door_vertex_array_ = GlVertexArray::create();
+    glBindVertexArray(door_vertex_array_.id());
+    door_buffer_ = GlBuffer::create();
+    glBindBuffer(GL_ARRAY_BUFFER, door_buffer_.id());
     glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(doors_.size() * kDoorVertexCount * sizeof(Vertex)), nullptr,
                  GL_DYNAMIC_DRAW);
     set_vertex_attribute(0, 3, sizeof(Vertex), offsetof(Vertex, position));
@@ -1014,10 +1009,10 @@ Renderer::Renderer(const World& world, const Image& texture, std::span<const Ima
         exit_center_ = exit->center();
         const std::vector<Vertex> exit_mesh = build_exit_mesh();
         exit_vertex_count_ = static_cast<GLsizei>(exit_mesh.size());
-        glGenVertexArrays(1, &exit_vertex_array_);
-        glBindVertexArray(exit_vertex_array_);
-        glGenBuffers(1, &exit_buffer_);
-        glBindBuffer(GL_ARRAY_BUFFER, exit_buffer_);
+        exit_vertex_array_ = GlVertexArray::create();
+        glBindVertexArray(exit_vertex_array_.id());
+        exit_buffer_ = GlBuffer::create();
+        glBindBuffer(GL_ARRAY_BUFFER, exit_buffer_.id());
         glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(std::span(exit_mesh).size_bytes()), exit_mesh.data(),
                      GL_STATIC_DRAW);
         set_vertex_attribute(0, 3, sizeof(Vertex), offsetof(Vertex, position));
@@ -1027,10 +1022,10 @@ Renderer::Renderer(const World& world, const Image& texture, std::span<const Ima
     }
 
     // The sprites' buffer is filled in draw(), which knows where they are.
-    glGenVertexArrays(1, &sprite_vertex_array_);
-    glBindVertexArray(sprite_vertex_array_);
-    glGenBuffers(1, &sprite_buffer_);
-    glBindBuffer(GL_ARRAY_BUFFER, sprite_buffer_);
+    sprite_vertex_array_ = GlVertexArray::create();
+    glBindVertexArray(sprite_vertex_array_.id());
+    sprite_buffer_ = GlBuffer::create();
+    glBindBuffer(GL_ARRAY_BUFFER, sprite_buffer_.id());
     set_vertex_attribute(0, 3, sizeof(SpriteInstance), offsetof(SpriteInstance, bottom));
     set_vertex_attribute(1, 1, sizeof(SpriteInstance), offsetof(SpriteInstance, size));
     set_vertex_attribute(2, 1, sizeof(SpriteInstance), offsetof(SpriteInstance, aspect));
@@ -1041,74 +1036,36 @@ Renderer::Renderer(const World& world, const Image& texture, std::span<const Ima
     }
     glBindVertexArray(0);
 
-    glGenVertexArrays(1, &marker_vertex_array_);
-    glBindVertexArray(marker_vertex_array_);
-    glGenBuffers(1, &marker_buffer_);
-    glBindBuffer(GL_ARRAY_BUFFER, marker_buffer_);
+    marker_vertex_array_ = GlVertexArray::create();
+    glBindVertexArray(marker_vertex_array_.id());
+    marker_buffer_ = GlBuffer::create();
+    glBindBuffer(GL_ARRAY_BUFFER, marker_buffer_.id());
     set_vertex_attribute(0, 3, sizeof(glm::vec3), 0);
     glBindVertexArray(0);
 
-    glGenBuffers(1, &light_buffer_);
-    glBindBuffer(GL_UNIFORM_BUFFER, light_buffer_);
+    light_buffer_ = GlBuffer::create();
+    glBindBuffer(GL_UNIFORM_BUFFER, light_buffer_.id());
     glBufferData(GL_UNIFORM_BUFFER, sizeof(GpuLights), nullptr, GL_DYNAMIC_DRAW);
-    for (const GLuint lit : {program_, sprite_program_, water_program_}) {
+    for (const GLuint lit : {program_.id(), sprite_program_.id(), water_program_.id()}) {
         glUniformBlockBinding(lit, glGetUniformBlockIndex(lit, "Lights"), kLightsBinding);
         glUseProgram(lit);
         glUniform1i(glGetUniformLocation(lit, "u_texture"), 0);
         glUniform1i(glGetUniformLocation(lit, "u_shadow_maps"), 1);
     }
-    glUseProgram(program_);
-    glUniform1i(glGetUniformLocation(program_, "u_occlusion"), 2);
+    glUseProgram(program_.id());
+    glUniform1i(glGetUniformLocation(program_.id(), "u_occlusion"), 2);
     // The water surface has no vertex attributes, but drawing needs a vertex array.
-    glGenVertexArrays(1, &water_vertex_array_);
-    glUseProgram(flame_program_);
-    glUniform2f(glGetUniformLocation(flame_program_, "u_size"), kFlameWidth, kFlameHeight);
-    glUseProgram(shadow_resolve_program_);
-    glUniform1i(glGetUniformLocation(shadow_resolve_program_, "u_depths"), 0);
-    glGenVertexArrays(1, &shadow_resolve_vertex_array_);
+    water_vertex_array_ = GlVertexArray::create();
+    glUseProgram(flame_program_.id());
+    glUniform2f(glGetUniformLocation(flame_program_.id(), "u_size"), kFlameWidth, kFlameHeight);
+    glUseProgram(shadow_resolve_program_.id());
+    glUniform1i(glGetUniformLocation(shadow_resolve_program_.id(), "u_depths"), 0);
+    shadow_resolve_vertex_array_ = GlVertexArray::create();
 
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
     // Linear filtering across the edges of cube faces, so shadows don't show the seams.
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
-}
-
-Renderer::~Renderer() {
-    glDeleteTextures(static_cast<GLsizei>(bag_textures_.size()), bag_textures_.data());
-    for (const MonsterTexture& monster : monster_textures_) {
-        glDeleteTextures(1, &monster.texture);
-    }
-    glDeleteBuffers(1, &sprite_buffer_);
-    glDeleteVertexArrays(1, &sprite_vertex_array_);
-    glDeleteProgram(sprite_program_);
-    glDeleteVertexArrays(1, &water_vertex_array_);
-    glDeleteProgram(water_program_);
-    glDeleteBuffers(1, &marker_buffer_);
-    glDeleteVertexArrays(1, &marker_vertex_array_);
-    glDeleteProgram(marker_program_);
-    glDeleteTextures(1, &door_texture_);
-    glDeleteBuffers(1, &door_buffer_);
-    glDeleteVertexArrays(1, &door_vertex_array_);
-    // Deleting the names 0 does nothing, so this is safe also when the level has no exit.
-    glDeleteBuffers(1, &exit_buffer_);
-    glDeleteVertexArrays(1, &exit_vertex_array_);
-    glDeleteProgram(exit_program_);
-    glDeleteVertexArrays(1, &shadow_resolve_vertex_array_);
-    glDeleteProgram(shadow_resolve_program_);
-    glDeleteFramebuffers(1, &shadow_scratch_framebuffer_);
-    glDeleteTextures(1, &shadow_scratch_);
-    glDeleteFramebuffers(1, &shadow_framebuffer_);
-    glDeleteTextures(1, &shadow_maps_);
-    glDeleteProgram(shadow_program_);
-    glDeleteProgram(depth_program_);
-    glDeleteBuffers(1, &flame_buffer_);
-    glDeleteVertexArrays(1, &flame_vertex_array_);
-    glDeleteProgram(flame_program_);
-    glDeleteBuffers(1, &light_buffer_);
-    glDeleteTextures(1, &texture_);
-    glDeleteBuffers(1, &vertex_buffer_);
-    glDeleteVertexArrays(1, &vertex_array_);
-    glDeleteProgram(program_);
 }
 
 std::vector<std::optional<std::size_t>> Renderer::update_shadow_maps(std::span<const PointLight> lights,
@@ -1169,11 +1126,11 @@ std::vector<std::optional<std::size_t>> Renderer::update_shadow_maps(std::span<c
 }
 
 void Renderer::draw_shadow_face(const PointLight& light, GLint layer, int face, bool midpoint) {
-    glUseProgram(shadow_program_);
-    glUniform3fv(glGetUniformLocation(shadow_program_, "u_light_position"), 1, glm::value_ptr(light.position));
-    glUniform1f(glGetUniformLocation(shadow_program_, "u_range"), light.range);
+    glUseProgram(shadow_program_.id());
+    glUniform3fv(glGetUniformLocation(shadow_program_.id(), "u_light_position"), 1, glm::value_ptr(light.position));
+    glUniform1f(glGetUniformLocation(shadow_program_.id(), "u_range"), light.range);
     const glm::mat4 view_projection = cube_face_view_projection(light.position, light.range, face);
-    glUniformMatrix4fv(glGetUniformLocation(shadow_program_, "u_view_projection"), 1, GL_FALSE,
+    glUniformMatrix4fv(glGetUniformLocation(shadow_program_.id(), "u_view_projection"), 1, GL_FALSE,
                        glm::value_ptr(view_projection));
     // Only back faces, as seen from the light, go into a shadow map, or, with midpoints, the midpoint between the
     // nearest front face and the nearest back face. A lit surface is then never compared with itself, which would
@@ -1185,30 +1142,30 @@ void Renderer::draw_shadow_face(const PointLight& light, GLint layer, int face, 
     // a light below the floor slab under it reaches: there, a texel next to the surface's own one finds the back face
     // farther away than the surface. Midpoints are half the occluder's thickness nearer to the light.
     if (!midpoint) {
-        glBindFramebuffer(GL_FRAMEBUFFER, shadow_framebuffer_);
-        glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, shadow_maps_, 0, layer);
+        glBindFramebuffer(GL_FRAMEBUFFER, shadow_framebuffer_.id());
+        glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, shadow_maps_.id(), 0, layer);
         glClear(GL_DEPTH_BUFFER_BIT);
         glCullFace(GL_FRONT);
         draw_shadow_casters();
         return;
     }
     // The front faces into layer 0 of the scratch texture, the back faces into layer 1.
-    glBindFramebuffer(GL_FRAMEBUFFER, shadow_scratch_framebuffer_);
+    glBindFramebuffer(GL_FRAMEBUFFER, shadow_scratch_framebuffer_.id());
     for (const GLint scratch_layer : {0, 1}) {
-        glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, shadow_scratch_, 0, scratch_layer);
+        glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, shadow_scratch_.id(), 0, scratch_layer);
         glClear(GL_DEPTH_BUFFER_BIT);
         glCullFace(scratch_layer == 0 ? GL_BACK : GL_FRONT);
         draw_shadow_casters();
     }
     // Then their midpoints into the shadow map, replacing what it held.
-    glBindFramebuffer(GL_FRAMEBUFFER, shadow_framebuffer_);
-    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, shadow_maps_, 0, layer);
-    glUseProgram(shadow_resolve_program_);
+    glBindFramebuffer(GL_FRAMEBUFFER, shadow_framebuffer_.id());
+    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, shadow_maps_.id(), 0, layer);
+    glUseProgram(shadow_resolve_program_.id());
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, shadow_scratch_);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, shadow_scratch_.id());
     glDepthFunc(GL_ALWAYS);
     glCullFace(GL_BACK);  // The triangle faces the viewer.
-    glBindVertexArray(shadow_resolve_vertex_array_);
+    glBindVertexArray(shadow_resolve_vertex_array_.id());
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glDepthFunc(GL_LESS);
 }
@@ -1216,11 +1173,11 @@ void Renderer::draw_shadow_face(const PointLight& light, GLint layer, int face, 
 void Renderer::draw_shadow_casters() {
     // Torch handles cast no shadows: a real flame is much larger than our point light, so the handle under
     // it would cast a long, hard shadow down the wall that a real torch doesn't.
-    glBindVertexArray(vertex_array_);
+    glBindVertexArray(vertex_array_.id());
     glDrawArrays(GL_TRIANGLES, 0, world_vertex_count_);
     glDrawArrays(GL_TRIANGLES, vertex_count_, shadow_face_vertex_count_);
     if (!doors_.empty()) {
-        glBindVertexArray(door_vertex_array_);
+        glBindVertexArray(door_vertex_array_.id());
         glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(doors_.size() * kDoorVertexCount));
     }
 }
@@ -1230,16 +1187,16 @@ void Renderer::draw_exit(const Camera& camera, const glm::mat4& view_projection,
     if (!exit_center_) {
         return;
     }
-    use_with_water(exit_program_);
-    glUniformMatrix4fv(glGetUniformLocation(exit_program_, "u_view_projection"), 1, GL_FALSE,
+    use_with_water(exit_program_.id());
+    glUniformMatrix4fv(glGetUniformLocation(exit_program_.id(), "u_view_projection"), 1, GL_FALSE,
                        glm::value_ptr(view_projection));
-    glUniform3fv(glGetUniformLocation(exit_program_, "u_center"), 1, glm::value_ptr(*exit_center_));
-    glUniform1f(glGetUniformLocation(exit_program_, "u_angle"), exit_spin_angle(time));
-    glUniform1f(glGetUniformLocation(exit_program_, "u_cut_height"), options.cut_height.value_or(0.0f));
-    glUniform3fv(glGetUniformLocation(exit_program_, "u_camera"), 1, glm::value_ptr(camera.position));
-    glUniform1f(glGetUniformLocation(exit_program_, "u_time"), time);
-    glUniform1f(glGetUniformLocation(exit_program_, "u_pulse"), exit_pulse(time));
-    glBindVertexArray(exit_vertex_array_);
+    glUniform3fv(glGetUniformLocation(exit_program_.id(), "u_center"), 1, glm::value_ptr(*exit_center_));
+    glUniform1f(glGetUniformLocation(exit_program_.id(), "u_angle"), exit_spin_angle(time));
+    glUniform1f(glGetUniformLocation(exit_program_.id(), "u_cut_height"), options.cut_height.value_or(0.0f));
+    glUniform3fv(glGetUniformLocation(exit_program_.id(), "u_camera"), 1, glm::value_ptr(camera.position));
+    glUniform1f(glGetUniformLocation(exit_program_.id(), "u_time"), time);
+    glUniform1f(glGetUniformLocation(exit_program_.id(), "u_pulse"), exit_pulse(time));
+    glBindVertexArray(exit_vertex_array_.id());
     // The cube is see-through, so it is drawn after everything opaque, without writing depth: the far faces
     // first, then the near faces over them.
     glEnable(GL_BLEND);
@@ -1277,7 +1234,7 @@ void Renderer::update_doors(std::span<const DoorState> doors) {
         return;
     }
     const std::vector<Vertex> vertices = build_door_mesh(doors_, doors);
-    glBindBuffer(GL_ARRAY_BUFFER, door_buffer_);
+    glBindBuffer(GL_ARRAY_BUFFER, door_buffer_.id());
     glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(std::span(vertices).size_bytes()), vertices.data());
 }
 
@@ -1289,17 +1246,17 @@ void Renderer::draw_sprites(const Camera& camera, const glm::mat4& view_projecti
     }
     // For a sprite right below the camera, see kSpriteVertexShader.
     const glm::vec3 right{std::sin(camera.yaw), -std::cos(camera.yaw), 0.0f};
-    use_with_water(sprite_program_);
-    glUniformMatrix4fv(glGetUniformLocation(sprite_program_, "u_view_projection"), 1, GL_FALSE,
+    use_with_water(sprite_program_.id());
+    glUniformMatrix4fv(glGetUniformLocation(sprite_program_.id(), "u_view_projection"), 1, GL_FALSE,
                        glm::value_ptr(view_projection));
-    glUniform3fv(glGetUniformLocation(sprite_program_, "u_right"), 1, glm::value_ptr(right));
-    glUniform3fv(glGetUniformLocation(sprite_program_, "u_camera"), 1, glm::value_ptr(camera.position));
-    glUniform3fv(glGetUniformLocation(sprite_program_, "u_ambient"), 1, glm::value_ptr(lighting.ambient));
-    glUniform1i(glGetUniformLocation(sprite_program_, "u_lighting"), options.lighting ? 1 : 0);
-    glUniform1f(glGetUniformLocation(sprite_program_, "u_shadow_bias"), options.shadow_bias);
-    glUniform1f(glGetUniformLocation(sprite_program_, "u_cut_height"), options.cut_height.value_or(0.0f));
-    glBindVertexArray(sprite_vertex_array_);
-    glBindBuffer(GL_ARRAY_BUFFER, sprite_buffer_);
+    glUniform3fv(glGetUniformLocation(sprite_program_.id(), "u_right"), 1, glm::value_ptr(right));
+    glUniform3fv(glGetUniformLocation(sprite_program_.id(), "u_camera"), 1, glm::value_ptr(camera.position));
+    glUniform3fv(glGetUniformLocation(sprite_program_.id(), "u_ambient"), 1, glm::value_ptr(lighting.ambient));
+    glUniform1i(glGetUniformLocation(sprite_program_.id(), "u_lighting"), options.lighting ? 1 : 0);
+    glUniform1f(glGetUniformLocation(sprite_program_.id(), "u_shadow_bias"), options.shadow_bias);
+    glUniform1f(glGetUniformLocation(sprite_program_.id(), "u_cut_height"), options.cut_height.value_or(0.0f));
+    glBindVertexArray(sprite_vertex_array_.id());
+    glBindBuffer(GL_ARRAY_BUFFER, sprite_buffer_.id());
     glDisable(GL_CULL_FACE);
     const auto draw = [](GLuint texture, std::span<const SpriteInstance> instances) {
         glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
@@ -1308,7 +1265,7 @@ void Renderer::draw_sprites(const Camera& camera, const glm::mat4& view_projecti
         glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, static_cast<GLsizei>(instances.size()));
     };
     // Bags lean back to face the camera.
-    glUniform1i(glGetUniformLocation(sprite_program_, "u_lean"), 1);
+    glUniform1i(glGetUniformLocation(sprite_program_.id(), "u_lean"), 1);
     // The bags of each size have a picture of their own, made for their size, so they are drawn by size.
     for (std::size_t size = 0; size < bag_textures_.size(); ++size) {
         std::vector<SpriteInstance> instances;
@@ -1322,12 +1279,12 @@ void Renderer::draw_sprites(const Camera& camera, const glm::mat4& view_projecti
             }
         }
         if (!instances.empty()) {
-            draw(bag_textures_[size], instances);
+            draw(bag_textures_[size].id(), instances);
         }
     }
     // Monsters stand upright, so they turn to the camera around the vertical only.
     if (!monsters.empty()) {
-        glUniform1i(glGetUniformLocation(sprite_program_, "u_lean"), 0);
+        glUniform1i(glGetUniformLocation(sprite_program_.id(), "u_lean"), 0);
         // Each type of monsters has its own pictures, so they are drawn by type.
         std::vector<Monster> of_type;
         for (std::size_t type = 0; type < monster_textures_.size(); ++type) {
@@ -1342,7 +1299,7 @@ void Renderer::draw_sprites(const Camera& camera, const glm::mat4& view_projecti
                 monster_sprites(monster_views(of_type, pictures.sprites, camera.position), pictures.width,
                                 pictures.height, pictures.layers);
             if (!instances.empty()) {
-                draw(pictures.texture, instances);
+                draw(pictures.texture.id(), instances);
             }
         }
     }
@@ -1361,7 +1318,7 @@ void Renderer::update_flames(std::span<const std::size_t> torches_out) {
         }
     }
     flame_count_ = static_cast<GLsizei>(burning.size());
-    glBindBuffer(GL_ARRAY_BUFFER, flame_buffer_);
+    glBindBuffer(GL_ARRAY_BUFFER, flame_buffer_.id());
     glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(std::span(burning).size_bytes()), burning.data());
 }
 
@@ -1374,17 +1331,17 @@ void Renderer::use_with_water(GLuint program) const {
 
 void Renderer::draw_water(const glm::mat4& view_projection, const Lighting& lighting, float time,
                           const DrawOptions& options) const {
-    use_with_water(water_program_);
-    glUniformMatrix4fv(glGetUniformLocation(water_program_, "u_view_projection"), 1, GL_FALSE,
+    use_with_water(water_program_.id());
+    glUniformMatrix4fv(glGetUniformLocation(water_program_.id(), "u_view_projection"), 1, GL_FALSE,
                        glm::value_ptr(view_projection));
-    glUniform4f(glGetUniformLocation(water_program_, "u_bounds"), bounds_.x_min, bounds_.y_min, bounds_.x_max,
+    glUniform4f(glGetUniformLocation(water_program_.id(), "u_bounds"), bounds_.x_min, bounds_.y_min, bounds_.x_max,
                 bounds_.y_max);
-    glUniform1f(glGetUniformLocation(water_program_, "u_cut_height"), options.cut_height.value_or(0.0f));
-    glUniform1i(glGetUniformLocation(water_program_, "u_lighting"), options.lighting ? 1 : 0);
-    glUniform3fv(glGetUniformLocation(water_program_, "u_ambient"), 1, glm::value_ptr(lighting.ambient));
-    glUniform1f(glGetUniformLocation(water_program_, "u_shadow_bias"), options.shadow_bias);
-    glUniform1f(glGetUniformLocation(water_program_, "u_time"), time);
-    glBindVertexArray(water_vertex_array_);
+    glUniform1f(glGetUniformLocation(water_program_.id(), "u_cut_height"), options.cut_height.value_or(0.0f));
+    glUniform1i(glGetUniformLocation(water_program_.id(), "u_lighting"), options.lighting ? 1 : 0);
+    glUniform3fv(glGetUniformLocation(water_program_.id(), "u_ambient"), 1, glm::value_ptr(lighting.ambient));
+    glUniform1f(glGetUniformLocation(water_program_.id(), "u_shadow_bias"), options.shadow_bias);
+    glUniform1f(glGetUniformLocation(water_program_.id(), "u_time"), time);
+    glBindVertexArray(water_vertex_array_.id());
     // See-through, so drawn after everything opaque, without writing depth, and seen from both sides.
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -1420,10 +1377,10 @@ void Renderer::draw(const Camera& camera, const Lighting& lighting, const Viewpo
     if (occlusion) {
         ambient_occlusion_.set_divisor(options.ambient_occlusion.divisor);
         ambient_occlusion_.begin_geometry(viewport.width, viewport.height, camera.view(), camera.projection());
-        glBindVertexArray(vertex_array_);
+        glBindVertexArray(vertex_array_.id());
         glDrawArrays(GL_TRIANGLES, 0, vertex_count_);
         if (!doors_.empty()) {
-            glBindVertexArray(door_vertex_array_);
+            glBindVertexArray(door_vertex_array_.id());
             glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(doors_.size() * kDoorVertexCount));
         }
         ambient_occlusion_.compute(camera.projection(), options.ambient_occlusion);
@@ -1435,29 +1392,29 @@ void Renderer::draw(const Camera& camera, const Lighting& lighting, const Viewpo
     const glm::mat4 view_projection = camera.projection() * camera.view();
 
     const GpuLights lights = to_gpu_lights(used_lights, shadow_slots);
-    glBindBuffer(GL_UNIFORM_BUFFER, light_buffer_);
+    glBindBuffer(GL_UNIFORM_BUFFER, light_buffer_.id());
     glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(GpuLights), &lights);
-    glBindBufferBase(GL_UNIFORM_BUFFER, kLightsBinding, light_buffer_);
+    glBindBufferBase(GL_UNIFORM_BUFFER, kLightsBinding, light_buffer_.id());
 
-    use_with_water(program_);
-    glUniformMatrix4fv(glGetUniformLocation(program_, "u_view_projection"), 1, GL_FALSE,
+    use_with_water(program_.id());
+    glUniformMatrix4fv(glGetUniformLocation(program_.id(), "u_view_projection"), 1, GL_FALSE,
                        glm::value_ptr(view_projection));
-    glUniform3fv(glGetUniformLocation(program_, "u_ambient"), 1, glm::value_ptr(lighting.ambient));
-    glUniform1i(glGetUniformLocation(program_, "u_lighting"), options.lighting ? 1 : 0);
-    glUniform1i(glGetUniformLocation(program_, "u_cutaway"), options.cut_height ? 1 : 0);
-    glUniform1f(glGetUniformLocation(program_, "u_shadow_bias"), options.shadow_bias);
-    glUniform1f(glGetUniformLocation(program_, "u_cut_height"), options.cut_height.value_or(0.0f));
-    glUniform1i(glGetUniformLocation(program_, "u_occlusion_on"), occlusion ? 1 : 0);
-    glUniform1i(glGetUniformLocation(program_, "u_occlusion_show"), options.ambient_occlusion_only ? 1 : 0);
-    glUniform4f(glGetUniformLocation(program_, "u_occlusion_viewport"), static_cast<float>(viewport.x),
+    glUniform3fv(glGetUniformLocation(program_.id(), "u_ambient"), 1, glm::value_ptr(lighting.ambient));
+    glUniform1i(glGetUniformLocation(program_.id(), "u_lighting"), options.lighting ? 1 : 0);
+    glUniform1i(glGetUniformLocation(program_.id(), "u_cutaway"), options.cut_height ? 1 : 0);
+    glUniform1f(glGetUniformLocation(program_.id(), "u_shadow_bias"), options.shadow_bias);
+    glUniform1f(glGetUniformLocation(program_.id(), "u_cut_height"), options.cut_height.value_or(0.0f));
+    glUniform1i(glGetUniformLocation(program_.id(), "u_occlusion_on"), occlusion ? 1 : 0);
+    glUniform1i(glGetUniformLocation(program_.id(), "u_occlusion_show"), options.ambient_occlusion_only ? 1 : 0);
+    glUniform4f(glGetUniformLocation(program_.id(), "u_occlusion_viewport"), static_cast<float>(viewport.x),
                 static_cast<float>(viewport.y), static_cast<float>(viewport.width),
                 static_cast<float>(viewport.height));
     glActiveTexture(GL_TEXTURE2);
     glBindTexture(GL_TEXTURE_2D, ambient_occlusion_.result());
     glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_CUBE_MAP_ARRAY, shadow_maps_);
+    glBindTexture(GL_TEXTURE_CUBE_MAP_ARRAY, shadow_maps_.id());
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, texture_);
+    glBindTexture(GL_TEXTURE_2D, texture_.id());
     // The world with the level texture, then the door halves with theirs, both with the same lighting.
     const auto draw_solids = [&options](GLuint vertex_array, GLsizei vertex_count) {
         glBindVertexArray(vertex_array);
@@ -1479,30 +1436,30 @@ void Renderer::draw(const Camera& camera, const Lighting& lighting, const Viewpo
     // which draw the insides of solids first.
     const bool pre_pass = !options.cut_height;
     if (pre_pass) {
-        glUseProgram(depth_program_);
-        glUniformMatrix4fv(glGetUniformLocation(depth_program_, "u_view_projection"), 1, GL_FALSE,
+        glUseProgram(depth_program_.id());
+        glUniformMatrix4fv(glGetUniformLocation(depth_program_.id(), "u_view_projection"), 1, GL_FALSE,
                            glm::value_ptr(view_projection));
         glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-        glBindVertexArray(vertex_array_);
+        glBindVertexArray(vertex_array_.id());
         glDrawArrays(GL_TRIANGLES, 0, vertex_count_);
         if (!doors_.empty()) {
-            glBindVertexArray(door_vertex_array_);
+            glBindVertexArray(door_vertex_array_.id());
             glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(doors_.size() * kDoorVertexCount));
         }
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         glDepthFunc(GL_LEQUAL);
         glDepthMask(GL_FALSE);
-        glUseProgram(program_);
+        glUseProgram(program_.id());
     }
     if (options.cut_height) {
         glEnable(GL_CLIP_DISTANCE0);
     }
-    draw_solids(vertex_array_, vertex_count_);
+    draw_solids(vertex_array_.id(), vertex_count_);
     stats_.triangles = (static_cast<std::size_t>(vertex_count_) + (doors_.size() * kDoorVertexCount)) / 3;
     if (!doors_.empty()) {
-        glBindTexture(GL_TEXTURE_2D, door_texture_);
-        draw_solids(door_vertex_array_, static_cast<GLsizei>(doors_.size() * kDoorVertexCount));
-        glBindTexture(GL_TEXTURE_2D, texture_);
+        glBindTexture(GL_TEXTURE_2D, door_texture_.id());
+        draw_solids(door_vertex_array_.id(), static_cast<GLsizei>(doors_.size() * kDoorVertexCount));
+        glBindTexture(GL_TEXTURE_2D, texture_.id());
     }
     if (pre_pass) {
         glDepthMask(GL_TRUE);
@@ -1513,14 +1470,14 @@ void Renderer::draw(const Camera& camera, const Lighting& lighting, const Viewpo
     if (flame_count_ > 0) {
         // Flames turn to the camera's position only around the vertical, so they stay upright when looking up or down.
         const glm::vec3 right{std::sin(camera.yaw), -std::cos(camera.yaw), 0.0f};
-        use_with_water(flame_program_);
-        glUniformMatrix4fv(glGetUniformLocation(flame_program_, "u_view_projection"), 1, GL_FALSE,
+        use_with_water(flame_program_.id());
+        glUniformMatrix4fv(glGetUniformLocation(flame_program_.id(), "u_view_projection"), 1, GL_FALSE,
                            glm::value_ptr(view_projection));
-        glUniform3fv(glGetUniformLocation(flame_program_, "u_right"), 1, glm::value_ptr(right));
-        glUniform3fv(glGetUniformLocation(flame_program_, "u_camera"), 1, glm::value_ptr(camera.position));
-        glUniform1f(glGetUniformLocation(flame_program_, "u_time"), time);
-        glUniform1f(glGetUniformLocation(flame_program_, "u_cut_height"), options.cut_height.value_or(0.0f));
-        glBindVertexArray(flame_vertex_array_);
+        glUniform3fv(glGetUniformLocation(flame_program_.id(), "u_right"), 1, glm::value_ptr(right));
+        glUniform3fv(glGetUniformLocation(flame_program_.id(), "u_camera"), 1, glm::value_ptr(camera.position));
+        glUniform1f(glGetUniformLocation(flame_program_.id(), "u_time"), time);
+        glUniform1f(glGetUniformLocation(flame_program_.id(), "u_cut_height"), options.cut_height.value_or(0.0f));
+        glBindVertexArray(flame_vertex_array_.id());
         glDisable(GL_CULL_FACE);
         glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, flame_count_);
         glEnable(GL_CULL_FACE);
@@ -1541,11 +1498,11 @@ void Renderer::draw(const Camera& camera, const Lighting& lighting, const Viewpo
 
     if (!options.marker.empty()) {
         // On top of everything, and from both sides, so it can be seen through floors and walls.
-        glUseProgram(marker_program_);
-        glUniformMatrix4fv(glGetUniformLocation(marker_program_, "u_view_projection"), 1, GL_FALSE,
+        glUseProgram(marker_program_.id());
+        glUniformMatrix4fv(glGetUniformLocation(marker_program_.id(), "u_view_projection"), 1, GL_FALSE,
                            glm::value_ptr(view_projection));
-        glBindVertexArray(marker_vertex_array_);
-        glBindBuffer(GL_ARRAY_BUFFER, marker_buffer_);
+        glBindVertexArray(marker_vertex_array_.id());
+        glBindBuffer(GL_ARRAY_BUFFER, marker_buffer_.id());
         glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(options.marker.size_bytes()), options.marker.data(),
                      GL_STREAM_DRAW);
         glDisable(GL_DEPTH_TEST);

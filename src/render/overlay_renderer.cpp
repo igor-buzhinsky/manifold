@@ -5,6 +5,7 @@
 
 #include <glad/gl.h>
 
+#include "render/gl_handle.hpp"
 #include "render/gl_util.hpp"
 #include "render/viewport.hpp"
 #include "ui/overlay_mesh.hpp"
@@ -44,19 +45,13 @@ void main() {
 }  // namespace
 
 OverlayRenderer::OverlayRenderer() : program_(link_program(kVertexShader, kFragmentShader)) {
-    glGenVertexArrays(1, &vertex_array_);
-    glBindVertexArray(vertex_array_);
-    glGenBuffers(1, &vertex_buffer_);
-    glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer_);
+    vertex_array_ = GlVertexArray::create();
+    glBindVertexArray(vertex_array_.id());
+    vertex_buffer_ = GlBuffer::create();
+    glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer_.id());
     set_vertex_attribute(0, 2, sizeof(OverlayVertex), offsetof(OverlayVertex, position));
     set_vertex_attribute(1, 4, sizeof(OverlayVertex), offsetof(OverlayVertex, color));
     glBindVertexArray(0);
-}
-
-OverlayRenderer::~OverlayRenderer() {
-    glDeleteBuffers(1, &vertex_buffer_);
-    glDeleteVertexArrays(1, &vertex_array_);
-    glDeleteProgram(program_);
 }
 
 void OverlayRenderer::draw(const OverlayMesh& mesh, const Viewport& viewport) const {
@@ -64,11 +59,11 @@ void OverlayRenderer::draw(const OverlayMesh& mesh, const Viewport& viewport) co
         return;
     }
     glViewport(viewport.x, viewport.y, viewport.width, viewport.height);
-    glUseProgram(program_);
-    glUniform2f(glGetUniformLocation(program_, "u_size"), static_cast<float>(viewport.width),
+    glUseProgram(program_.id());
+    glUniform2f(glGetUniformLocation(program_.id(), "u_size"), static_cast<float>(viewport.width),
                 static_cast<float>(viewport.height));
-    glBindVertexArray(vertex_array_);
-    glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer_);
+    glBindVertexArray(vertex_array_.id());
+    glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer_.id());
     const std::span<const OverlayVertex> vertices(mesh.vertices());
     glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(vertices.size_bytes()), vertices.data(), GL_STREAM_DRAW);
 

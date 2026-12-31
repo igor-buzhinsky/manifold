@@ -4,6 +4,7 @@
 
 #include <glad/gl.h>
 
+#include "render/gl_handle.hpp"
 #include "render/viewport.hpp"
 
 namespace manifold {
@@ -26,16 +27,11 @@ public:
     ///
     /// \throws std::runtime_error if the framebuffer can't be created, e.g. because it is too large.
     explicit OffscreenFramebuffer(const PixelSize& size);
-    ~OffscreenFramebuffer();
-    OffscreenFramebuffer(const OffscreenFramebuffer&) = delete;
-    OffscreenFramebuffer& operator=(const OffscreenFramebuffer&) = delete;
-    OffscreenFramebuffer(OffscreenFramebuffer&&) = delete;
-    OffscreenFramebuffer& operator=(OffscreenFramebuffer&&) = delete;
 
 private:
-    GLuint framebuffer_ = 0;
-    GLuint color_ = 0;  ///< Renderbuffer.
-    GLuint depth_ = 0;  ///< Renderbuffer.
+    GlFramebuffer framebuffer_;  ///< Deleting it while it is bound binds the default framebuffer again.
+    GlRenderbuffer color_;
+    GlRenderbuffer depth_;
 };
 
 }  // namespace manifold
