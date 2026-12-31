@@ -373,11 +373,17 @@ constexpr float kSplashGain = 0.5f;
 /// manifold::Game::take_splashes().
 class WaterSounds {
 public:
-    explicit WaterSounds(const manifold::AssetMapping& assets)
-        : underwater_(assets, manifold::AssetKey::kUnderwaterSounds),
-          surfacing_(assets, manifold::AssetKey::kSurfacingSounds),
+    /// Loads the sounds, and makes the first sound of being under water the loop of `audio`, see
+    /// manifold::AudioOutput::set_loop().
+    WaterSounds(const manifold::AssetMapping& assets, manifold::AudioOutput& audio)
+        : surfacing_(assets, manifold::AssetKey::kSurfacingSounds),
           splashes_(assets, manifold::AssetKey::kSplashSounds),
-          random_(random_seed()) {}
+          random_(random_seed()) {
+        const manifold::SoundSet underwater(assets, manifold::AssetKey::kUnderwaterSounds);
+        if (const manifold::Sound* sound = underwater.get(0)) {
+            audio.set_loop(*sound);
+        }
+    }
 
     /// Starts, goes on with, fades or pauses the sound of being under water for a frame of `dt` seconds, and plays the
     /// sounds of surfacing and the splashes since the last call. Two surfacings or splashes in a row sound different,
@@ -399,12 +405,11 @@ public:
         }
         const bool on = game.eyes_under_water() && !game.defeated();
         level_ = manifold::fade_level(level_, on, dt, kUnderwaterFadeTime);
-        audio.set_loop(underwater_.get(0), level_ * kUnderwaterGain);
+        audio.play_loop(level_ * kUnderwaterGain);
     }
 
 private:
-    manifold::SoundSet underwater_;  ///< The first is played.
-    float level_ = 0.0f;             ///< How far it faded in, see manifold::fade_level().
+    float level_ = 0.0f;  ///< How far the sound of being under water faded in, see manifold::fade_level().
     manifold::SoundSet surfacing_;
     manifold::AssetIndex previous_surfacing_ = 0;  ///< The index of the sound of surfacing played last.
     manifold::SoundSet splashes_;
@@ -462,6 +467,7 @@ class PartyPortraits {
 public:
     /// \param assets Where the files of the portraits are. It must outlive the object.
     explicit PartyPortraits(const manifold::AssetMapping& assets) : assets_(&assets) {}
+    explicit PartyPortraits(const manifold::AssetMapping&& assets) = delete;
 
     /// Loads the images of the portraits of `party` if they are not those loaded last. A portrait that can't be loaded
     /// is logged as a warning and shows as an empty place, as does a character without one.
@@ -2003,18 +2009,11 @@ void follow_objects(manifold::Game& game, Ui& ui, ObjectSounds& sounds, manifold
     }
 }
 
-/// The tab that is selected on the screen on top if it is the inventory, the party screen or the spellbook, see
-/// manifold::PartyTabs, or else the Party tab.
+/// The tab that is selected on the screen on top, see manifold::Screen::selected_tab(), or the Party tab if it has
+/// none.
 std::size_t selected_tab(const manifold::ScreenStack& screens) {
-    if (const auto* party = dynamic_cast<const manifold::PartyScreen*>(screens.top())) {
-        return party->selection();
-    }
-    if (const auto* spellbook = dynamic_cast<const manifold::SpellbookScreen*>(screens.top())) {
-        return manifold::PartyTabs::character_tab(spellbook->selected_character());
-    }
-    const auto* inventory = dynamic_cast<const manifold::InventoryScreen*>(screens.top());
-    return inventory != nullptr && inventory->tabs() != nullptr ? inventory->tabs()->selection()
-                                                                : manifold::PartyTabs::kPartyTab;
+    const manifold::Screen* top = screens.top();
+    return (top != nullptr ? top->selected_tab() : std::nullopt).value_or(manifold::PartyTabs::kPartyTab);
 }
 
 /// Does what a screen of the interface asked for. Loading or starting a new game closes all screens, unless it fails,
@@ -2202,7 +2201,7 @@ void run(const Options& options) {
     MonsterSoundPlayer monster_sounds(assets);
     FootstepSounds footsteps(assets);
     UiSounds ui_sounds(assets);
-    WaterSounds water_sounds(assets);
+    WaterSounds water_sounds(assets, audio);
     const manifold::OverlayRenderer overlay_renderer;
     PartyPortraits portraits(assets);
     const ItemIcons icons(assets, game.items());

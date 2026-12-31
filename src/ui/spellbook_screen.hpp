@@ -99,6 +99,7 @@ public:
     void add_portraits(std::vector<PortraitPlacement>& portraits, const PixelSize& picture) const override;
     bool hides_game() const override { return false; }
 
+    std::optional<std::size_t> selected_tab() const override { return tabs_.selection(); }
     /// The index in the party of the character of the selected tab, who casts the spells.
     std::size_t selected_character() const { return tabs_.selected_character().value_or(0); }
     /// Selects the tab of character `character`, e.g. when `open spellbook` asks for it while the screen is open.

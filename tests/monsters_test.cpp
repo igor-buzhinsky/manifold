@@ -852,7 +852,8 @@ TEST(MonstersTest, MonstersCanBeAddedWhileTheCrowdHasRoom) {
     EXPECT_TRUE(added.awake);
     EXPECT_FALSE(monsters.monsters()[2].awake);
     EXPECT_EQ(added.hp, MonsterConfig{}.stats(MonsterType::kSkeleton).max_hp);
-    EXPECT_THROW(monsters.add({.position = {0.0f, -20.0f, 0.0f}, .hp = 100}), std::length_error);
+    EXPECT_EQ(monsters.add({.position = {0.0f, -20.0f, 0.0f}, .hp = 100}), std::nullopt);
+    EXPECT_EQ(monsters.monsters().size(), kMaxAddedMonsters + 1);
     // A dead one needs no room.
     EXPECT_EQ(monsters.add({.position = {0.0f, -25.0f, 0.0f}, .hp = 0}), kMaxAddedMonsters + 1);
     EXPECT_FALSE(monsters.monsters().back().alive());

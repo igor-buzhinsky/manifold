@@ -391,5 +391,12 @@ TEST(SpellbookScreenTest, ManaIsRoundedDownToAWholeNumber) {
     EXPECT_EQ(book.screen->mana_text(), "Mana: 4 / 100");
 }
 
+TEST(SpellbookScreenTest, TellsItsSelectedTab) {
+    const Spellbook book;
+    EXPECT_EQ(book.screen->selected_tab(), PartyTabs::character_tab(0));
+    book.screen->select_character(2);
+    EXPECT_EQ(book.screen->selected_tab(), PartyTabs::character_tab(2));
+}
+
 }  // namespace
 }  // namespace manifold

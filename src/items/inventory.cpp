@@ -50,9 +50,15 @@ std::size_t Inventory::add(ItemId item, int count) {
         stack.count += count;
         return *place;
     }
-    places_.emplace(item, stacks_.size());
+    const std::size_t place = stacks_.size();
     stacks_.push_back({.item = item, .count = count});
-    return stacks_.size() - 1;
+    try {
+        places_.emplace(item, place);
+    } catch (...) {
+        stacks_.pop_back();  // Both know the stack, or neither.
+        throw;
+    }
+    return place;
 }
 
 ItemStack Inventory::take(std::size_t index, int count) {
@@ -117,13 +123,10 @@ std::size_t move_items(Inventory& from, std::size_t index, int count, Inventory&
         from.move_to_end(index);
         return from.size() - 1;
     }
-    // Checked before taking, so that a stack that can't take them loses nothing.
-    if (const std::optional<std::size_t> place = to.find(stack.item);
-        place && !fits(to.stacks()[*place].count, count)) {
-        throw std::overflow_error("a stack can't hold that many items");
-    }
+    // Added before they are taken, so that nothing is lost if `to` can't take them.
+    const std::size_t place = to.add(stack.item, count);
     from.take(index, count);
-    return to.add(stack.item, count);
+    return place;
 }
 
 std::size_t move_stack(Inventory& from, std::size_t index, Inventory& to) {

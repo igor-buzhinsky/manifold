@@ -646,8 +646,8 @@ namespace {
 /// The tiles of a grid that cover_with_rectangles() still has to cover.
 class TilesToCover {
 public:
-    TilesToCover(int width, int height, const std::function<bool(int, int)>& selected)
-        : width_(width), height_(height), selected_(selected), covered_(tile_count(width, height), false) {}
+    TilesToCover(int width, int height, std::function<bool(int, int)> selected)
+        : width_(width), height_(height), selected_(std::move(selected)), covered_(tile_count(width, height), false) {}
 
     /// Whether tile (x, y) is inside the grid, selected and not covered yet.
     bool open(int x, int y) const {
@@ -689,8 +689,8 @@ private:
 
 }  // namespace
 
-std::vector<TileRect> cover_with_rectangles(int width, int height, const std::function<bool(int, int)>& selected) {
-    TilesToCover tiles(width, height, selected);
+std::vector<TileRect> cover_with_rectangles(int width, int height, std::function<bool(int, int)> selected) {
+    TilesToCover tiles(width, height, std::move(selected));
     std::vector<TileRect> rects;
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {

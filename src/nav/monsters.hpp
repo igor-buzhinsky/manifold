@@ -91,10 +91,9 @@ public:
 
     /// Adds a monster as place() puts it, e.g. for the spawn_monster console command or a save.
     ///
-    /// \return Its index in monsters().
-    /// \throws std::length_error if it is alive and the crowd is full: the crowd has room for kMaxAddedMonsters
-    ///         living monsters more than there were at the start, as dead ones leave it.
-    std::size_t add(const MonsterPlacement& placement);
+    /// \return Its index in monsters(), or nothing if it is alive and the crowd is full: the crowd has room for
+    ///         kMaxAddedMonsters living monsters more than there were at the start, as dead ones leave it.
+    std::optional<std::size_t> add(const MonsterPlacement& placement);
     /// The navigation mesh that the monsters walk on.
     const NavMesh& nav_mesh() const { return *nav_mesh_; }
 

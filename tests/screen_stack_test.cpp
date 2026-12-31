@@ -124,5 +124,9 @@ TEST(ScreenStackTest, ClosingLevelScreensKeepsTheOthersInOrder) {
     EXPECT_EQ(stack.handle(NavKey::kConfirm, kPicture), UiCommand::kLoad);
 }
 
+TEST(ScreenTest, HasNoSelectedTabByDefault) {
+    EXPECT_EQ(FakeScreen(UiCommand::kResume, false).selected_tab(), std::nullopt);
+}
+
 }  // namespace
 }  // namespace manifold

@@ -75,6 +75,7 @@ public:
     std::size_t tab_count() const { return tabs_.count(); }
     /// The number of the selected tab, see PartyTabs::selection().
     std::size_t selection() const { return tabs_.selection(); }
+    std::optional<std::size_t> selected_tab() const override { return selection(); }
     /// Selects tab `tab`, see selection(), e.g. when `open party` asks for it while the screen is open. Closes the
     /// RenameDialog without renaming.
     void select(std::size_t tab);

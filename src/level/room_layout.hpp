@@ -238,7 +238,7 @@ struct TileRect {
 /// \param height   Number of tiles along y.
 /// \param selected Whether tile (x, y) is to be covered.
 /// \return The rectangles, in the order they were started.
-std::vector<TileRect> cover_with_rectangles(int width, int height, const std::function<bool(int, int)>& selected);
+std::vector<TileRect> cover_with_rectangles(int width, int height, std::function<bool(int, int)> selected);
 
 /// Layers of rooms on a grid of square tiles, connected by openings in their walls and by holes in the
 /// floors between the layers.

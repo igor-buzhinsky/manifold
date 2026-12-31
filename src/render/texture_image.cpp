@@ -8,7 +8,9 @@
 #include <cstdlib>
 #include <filesystem>
 #include <limits>
+#include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -99,6 +101,11 @@ std::optional<std::string> read_image_file(const std::filesystem::path& path) {
     }
 }
 
+/// Frees the pixels that stb_image allocated.
+struct StbImageDeleter {
+    void operator()(stbi_uc* data) const { stbi_image_free(data); }
+};
+
 /// Decodes the PNG image in `bytes`, read from `path`, and converts it to RGBA.
 ///
 /// \return The image, or nothing (after logging a warning) if it can't be decoded.
@@ -106,16 +113,16 @@ std::optional<Image> decode_image(const std::string& bytes, const std::filesyste
     int width = 0;
     int height = 0;
     int file_channels = 0;
-    stbi_uc* data =
-        stbi_load_from_memory(stb_bytes(bytes), stb_size(bytes), &width, &height, &file_channels, kChannels);
+    const std::unique_ptr<stbi_uc, StbImageDeleter> data(
+        stbi_load_from_memory(stb_bytes(bytes), stb_size(bytes), &width, &height, &file_channels, kChannels));
     if (data == nullptr) {
         log_warning("Can't load {}: {}", path_to_utf8(path), stbi_failure_reason());
         return std::nullopt;
     }
     Image image{.width = width, .height = height, .pixels = {}};
     const auto size = static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * kChannels;
-    image.pixels.assign(data, data + size);  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-    stbi_image_free(data);
+    const std::span<const stbi_uc> pixels(data.get(), size);
+    image.pixels.assign(pixels.begin(), pixels.end());
     return image;
 }
 

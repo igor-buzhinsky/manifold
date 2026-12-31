@@ -166,6 +166,9 @@ public:
     std::size_t side_count() const { return sides_.size(); }
     /// The column of tabs, or null for the items of a container.
     const PartyTabs* tabs() const { return tabs_ ? &*tabs_ : nullptr; }
+    std::optional<std::size_t> selected_tab() const override {
+        return tabs_ ? std::optional(tabs_->selection()) : std::nullopt;
+    }
     /// Selects tab `tab`, see PartyTabs::selection(). Does nothing for the items of a container.
     void select_tab(std::size_t tab);
     /// The grid of `side`, e.g. to see which rows it shows.

@@ -105,6 +105,10 @@ public:
     /// when another level starts, see ScreenStack::close_level_screens(). False by default.
     virtual bool shows_level() const { return false; }
 
+    /// The number of the selected tab, see PartyTabs::selection(), if the screen has such tabs, so that a screen that
+    /// is shown instead can select the same one. Nothing by default.
+    virtual std::optional<std::size_t> selected_tab() const { return std::nullopt; }
+
     /// Whether the player is typing text into the screen now. Then typed text and editing keys come as TextEvent and
     /// EditKey, and of the NavKeys only kConfirm (Enter, not Space) and kCancel, so that letters don't act as keys.
     /// False by default.
