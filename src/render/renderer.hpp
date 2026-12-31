@@ -104,6 +104,12 @@ public:
     /// \throws std::runtime_error if a shader fails to compile or link.
     Renderer(const World& world, const Image& texture, std::span<const Image> bags,
              std::span<const MonsterArt> monsters);
+    ~Renderer() = default;
+    // Not movable, since what is left would still have the counts of the buffers that it lost.
+    Renderer(const Renderer&) = delete;
+    Renderer& operator=(const Renderer&) = delete;
+    Renderer(Renderer&&) = delete;
+    Renderer& operator=(Renderer&&) = delete;
 
     /// Draws the shadow maps that are missing, then clears the bound framebuffer to black and draws the world,
     /// the doors, the bags, the monsters, the flames, the water surface, the exit and the marker.

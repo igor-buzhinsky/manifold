@@ -39,7 +39,7 @@ public:
     /// Sets the sound that play_loop() plays, from its start. An empty one plays nothing.
     ///
     /// Its samples are copied, so `sound` may be destroyed. If the sound can't be set, a warning is logged, and
-    /// play_loop() plays nothing until another call sets one.
+    /// play_loop() plays nothing until another call sets one, or still the sound before if the stream can't be locked.
     void set_loop(const Sound& sound);
 
     /// Plays the sound of set_loop() over and over without a gap, at `gain`, besides the sounds of play(), or pauses
