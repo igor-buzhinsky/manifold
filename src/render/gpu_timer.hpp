@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <vector>
 
-#include <glad/gl.h>
+#include "render/gl_handle.hpp"
 
 namespace manifold {
 
@@ -18,11 +18,6 @@ namespace manifold {
 class GpuTimer {
 public:
     GpuTimer();
-    ~GpuTimer();
-    GpuTimer(const GpuTimer&) = delete;
-    GpuTimer& operator=(const GpuTimer&) = delete;
-    GpuTimer(GpuTimer&&) = delete;
-    GpuTimer& operator=(GpuTimer&&) = delete;
 
     /// Starts measuring. Must be followed by end() before the next begin().
     void begin();
@@ -40,7 +35,7 @@ public:
 private:
     static constexpr std::size_t kQueries = 4;
 
-    std::array<GLuint, kQueries> queries_{};
+    std::array<GlQuery, kQueries> queries_;
     std::array<bool, kQueries> pending_{};  ///< Whether a query was ended and its result not yet collected.
     std::size_t next_ = 0;                  ///< The query for the next begin().
     bool measuring_ = false;                ///< Whether begin() started a query that end() hasn't ended.

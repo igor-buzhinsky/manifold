@@ -2,8 +2,6 @@
 
 #include <string>
 
-#include <glad/gl.h>
-
 #include "render/gl_handle.hpp"
 #include "render/viewport.hpp"
 
@@ -27,9 +25,14 @@ public:
     ///
     /// \throws std::runtime_error if the framebuffer can't be created, e.g. because it is too large.
     explicit OffscreenFramebuffer(const PixelSize& size);
+    ~OffscreenFramebuffer();
+    OffscreenFramebuffer(const OffscreenFramebuffer&) = delete;
+    OffscreenFramebuffer& operator=(const OffscreenFramebuffer&) = delete;
+    OffscreenFramebuffer(OffscreenFramebuffer&&) = delete;
+    OffscreenFramebuffer& operator=(OffscreenFramebuffer&&) = delete;
 
 private:
-    GlFramebuffer framebuffer_;  ///< Deleting it while it is bound binds the default framebuffer again.
+    GlFramebuffer framebuffer_;
     GlRenderbuffer color_;
     GlRenderbuffer depth_;
 };

@@ -1,7 +1,5 @@
 #pragma once
 
-#include <glad/gl.h>
-
 #include "render/gl_handle.hpp"
 #include "render/viewport.hpp"
 #include "ui/overlay_mesh.hpp"

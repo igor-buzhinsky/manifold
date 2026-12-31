@@ -99,4 +99,7 @@ OffscreenFramebuffer::OffscreenFramebuffer(const PixelSize& size) {
     }
 }
 
+// Also when another framebuffer is bound by now, e.g. because drawing failed.
+OffscreenFramebuffer::~OffscreenFramebuffer() { glBindFramebuffer(GL_FRAMEBUFFER, 0); }
+
 }  // namespace manifold

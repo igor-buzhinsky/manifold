@@ -64,6 +64,17 @@ struct GlRenderbufferTraits {
     static void destroy(GLuint id) { glDeleteRenderbuffers(1, &id); }
 };
 
+/// How GlQuery makes and deletes its object.
+struct GlQueryTraits {
+    using Id = GLuint;
+    static GLuint create() {
+        GLuint id = 0;
+        glGenQueries(1, &id);
+        return id;
+    }
+    static void destroy(GLuint id) { glDeleteQueries(1, &id); }
+};
+
 /// How GlProgram makes and deletes its object.
 struct GlProgramTraits {
     using Id = GLuint;
@@ -83,6 +94,7 @@ using GlTexture = UniqueHandle<GlTextureTraits>;          ///< Owns a texture.
 /// Owns a framebuffer. If it is bound when it is deleted, OpenGL binds the default framebuffer instead.
 using GlFramebuffer = UniqueHandle<GlFramebufferTraits>;
 using GlRenderbuffer = UniqueHandle<GlRenderbufferTraits>;  ///< Owns a renderbuffer.
+using GlQuery = UniqueHandle<GlQueryTraits>;                ///< Owns a query.
 using GlProgram = UniqueHandle<GlProgramTraits>;            ///< Owns a linked shader program.
 using GlShader = UniqueHandle<GlShaderTraits>;              ///< Owns a compiled shader stage.
 
