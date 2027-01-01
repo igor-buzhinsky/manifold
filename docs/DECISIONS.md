@@ -2803,11 +2803,11 @@ Armor has an armor class (AC), `armor_class` in `data/items.json`: 1 or 2 for a 
 and 3 to 6 for steel plate, so 6, 13 and 19 for a full set; clothes have none. The armor class of a character is the sum
 of those of the equipped items, added up whenever damage is dealt rather than kept (`armor_class()`, `Defense`). It
 takes a uniformly random whole number of hit points from 0 to itself off each physical damage, down to no damage, and
-leaves other kinds alone. Monsters deal more to make up for it, 5 to 10 (skeleton) and 5 to 8 (zombie) rather than 3 to 6
-and 3 to 5: a character in full leather takes about as much as before on average, and one in clothes about two thirds more.
-Chests hold clothes, leather and chain armor with small chances (0.05, 0.04 and 0.02 a piece, next to 1 for a gem), for
+leaves other kinds alone. Monsters deal more to make up for it, 5 to 10 (skeleton) and 5 to 8 (zombie) rather than 3 to
+6 and 3 to 5: a character in full leather takes about as much as before on average, and one in clothes about two thirds
+more. Chests hold clothes, leather and chain armor with small chances (0.05, 0.04 and 0.02 a piece, next to 1 for a gem), for
 which they take items worth 5 or more: about one chest in seven has such a piece. The inventory shows the armor class of
-the selected item, and the `party` command that of each character.
+the selected item, and a character's tab of the party screen and the `party` command that of each character.
 
 Gains:
 
@@ -2838,6 +2838,5 @@ Drawbacks:
 - A full set of plate armor stops most attacks of the monsters that exist, but it isn't found in chests.
 - An attack that the armor stops still plays the sound of a hit, and only the missing red tells that it did nothing.
 - An armor class in the item file is at most 1000, so that those of the equipped items can be added up.
-- The armor class of a character is shown only by the `party` command, not yet on the party screen.
 - Monsters have no defense, so the kind of a damage dealt to them doesn't matter yet.
 - Saves have format version 16, which refuses older saves, since seeds give other chests.
