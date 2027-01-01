@@ -31,6 +31,9 @@ inline constexpr std::array<std::pair<EquipmentSlot, std::string_view>, 6> kEqui
 /// The name of `slot`, e.g. "head".
 std::string_view equipment_slot_name(EquipmentSlot slot);
 
+/// The most that ItemType::armor_class can be in the item file, so that those of all equipped items can be added up.
+inline constexpr int kMaxArmorClass = 1000;
+
 /// A kind of item that the party can carry, such as a small ruby, with what the game needs to know about it.
 struct ItemType {
     /// The item's key in the item file and in saves, e.g. `small_ruby`. Its icon is found by it too, see
@@ -47,8 +50,8 @@ struct ItemType {
     /// The slot in which a character can equip the item, or nothing if it can't be equipped, as a gem.
     // Without the initializer, GCC warns about items that leave it out, such as those of tests.
     std::optional<EquipmentSlot> slot = std::nullopt;  // NOLINT(readability-redundant-member-init)
-    /// The armor class (AC) that the item adds to that of a character who has it equipped, see armor_class(): 0 or
-    /// more, and 0 for an item without a slot.
+    /// The armor class (AC) that the item adds to that of a character who has it equipped, see armor_class(): from 0
+    /// to kMaxArmorClass, and 0 for an item without a slot.
     int armor_class = 0;
 
     bool operator==(const ItemType&) const = default;
@@ -63,9 +66,9 @@ inline constexpr std::string_view kItemsFileName = "items.json";
 /// The file is an object whose fields are the keys of the items, each an object with `name` (a string that isn't
 /// empty), `value` (a positive integer), `weight` (grams, an integer that isn't negative) and `chance` (a finite number
 /// that isn't negative), and, only if it can be equipped, `slot` (a name of kEquipmentSlotNames), and, only if it has a
-/// slot and protects, `armor_class` (a positive integer), e.g. `{"small_ruby": {"name": "Small ruby", "value": 1000,
-/// "weight": 1, "chance": 1}}`.
-/// The items keep the order of the file, which the random choices of containers depend on, see fill_container().
+/// slot and protects, `armor_class` (an integer from 1 to kMaxArmorClass), e.g. `{"small_ruby": {"name": "Small ruby",
+/// "value": 1000, "weight": 1, "chance": 1}}`. The items keep the order of the file, which the random choices of
+/// containers depend on, see fill_container().
 class ItemCatalog {
 public:
     /// A catalog without items.

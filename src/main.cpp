@@ -304,7 +304,7 @@ class MonsterSoundPlayer {
 public:
     explicit MonsterSoundPlayer(const manifold::AssetMapping& assets) : sounds_(assets), random_(random_seed()) {}
 
-    /// Plays a sound of the monster's type for each attack of a monster that hurt the party since the last call, see
+    /// Plays a sound of the monster's type for each attack of a monster that hit the party since the last call, see
     /// manifold::Game::take_monster_attacks(), and for each monster that was hurt, see
     /// manifold::Game::take_monster_hurts(). Two in a row of a kind and a type sound different, if they have more than
     /// one sound, see manifold::MonsterSounds::pick().

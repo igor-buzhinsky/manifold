@@ -2794,17 +2794,17 @@ than a general "effect" that would also cover what lasts. A `Damage` is an amoun
 attacks of monsters, and later weapons), fire (Burning Hands), fall or drowning. `apply_damage()` deals it to a
 character and `Monsters::hurt()` to a monster, and `heal()` heals a character; nothing else changes hit points, but the
 `hp` cheat. A spell that takes effect at once has an `InstantEffect`, a `Healing` or a `Damage`, and, apart from it, a
-`SpellTarget` that tells whom it reaches (the party, or the monster within touch); `Game::cast()` delivers the one to the
-other. What lasts stays where it is: a spell in effect is in `PartyMagic` with its time left, and what an item gives
+`SpellTarget` that tells whom it reaches (the party, or the monster within touch); `Game::cast()` delivers the one to
+the other. What lasts stays where it is: a spell in effect is in `PartyMagic` with its time left, and what an item gives
 lasts while it is equipped. So how long something lasts and whom it is for aren't fields of an effect, but follow from
 where its state is kept.
 
 Armor has an armor class (AC), `armor_class` in `data/items.json`: 1 or 2 for a piece of leather, 2 to 4 for steel chain
 and 3 to 6 for steel plate, so 6, 13 and 19 for a full set; clothes have none. The armor class of a character is the sum
-of those of the equipped items, added up whenever damage is dealt rather than kept (`armor_class()`, `Defense`). It takes
-a uniformly random whole number of hit points from 0 to itself off each physical damage, down to no damage, and leaves
-other kinds alone. Monsters deal more to make up for it, 5 to 10 (skeleton) and 5 to 8 (zombie) rather than 3 to 6 and 3
-to 5: a character in full leather takes about as much as before on average, and one in clothes about two thirds more.
+of those of the equipped items, added up whenever damage is dealt rather than kept (`armor_class()`, `Defense`). It
+takes a uniformly random whole number of hit points from 0 to itself off each physical damage, down to no damage, and
+leaves other kinds alone. Monsters deal more to make up for it, 5 to 10 (skeleton) and 5 to 8 (zombie) rather than 3 to 6
+and 3 to 5: a character in full leather takes about as much as before on average, and one in clothes about two thirds more.
 Chests hold clothes, leather and chain armor with small chances (0.05, 0.04 and 0.02 a piece, next to 1 for a gem), for
 which they take items worth 5 or more: about one chest in seven has such a piece. The inventory shows the armor class of
 the selected item, and the `party` command that of each character.
@@ -2837,6 +2837,7 @@ Drawbacks:
 - A new party, in clothes, takes about two thirds more damage from monsters than before.
 - A full set of plate armor stops most attacks of the monsters that exist, but it isn't found in chests.
 - An attack that the armor stops still plays the sound of a hit, and only the missing red tells that it did nothing.
+- An armor class in the item file is at most 1000, so that those of the equipped items can be added up.
 - The armor class of a character is shown only by the `party` command, not yet on the party screen.
 - Monsters have no defense, so the kind of a damage dealt to them doesn't matter yet.
 - Saves have format version 16, which refuses older saves, since seeds give other chests.

@@ -102,10 +102,12 @@ bool party_defeated(std::span<const Character> party);
 ///         character, and for a damage that the defense took all of.
 int apply_damage(Character& character, const Damage& damage, const Defense& defense, Rng& rng);
 
-/// Deals `damage` to `character` in full, as apply_damage() above does for a character without defense: for damage
-/// that no defense reduces, such as that of falling and drowning.
+/// Deals `damage` to `character` in full, as apply_damage() above does for a character without defense: only for
+/// damage of a kind that no defense reduces, such as that of falling and drowning, see armor_reduces(), so that nothing
+/// gets past the armor by mistake.
 ///
 /// \return The damage dealt, also beyond the hit points that the character had left: 0 for a dead character.
+/// \throws std::invalid_argument if armor reduces damage of its kind.
 int apply_damage(Character& character, const Damage& damage);
 
 /// Heals `character` by `hp` hit points, up to its Character::max_hp. All healing of characters is done by this

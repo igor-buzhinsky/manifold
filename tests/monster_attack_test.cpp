@@ -373,5 +373,78 @@ TEST(GameMonsterAttackTest, EquippedArmorReducesTheDamageOfAttacks) {
     EXPECT_LT(armored, unarmored / 5);
 }
 
+/// A catalog with one item, an armor for the chest with `armor_class`.
+ItemCatalog armor_catalog(int armor_class) {
+    return ItemCatalog({{.key = "mail",
+                         .name = "Mail",
+                         .value = 1,
+                         .weight = 1,
+                         .chance = 0.0,
+                         .slot = EquipmentSlot::kChest,
+                         .armor_class = armor_class}});
+}
+
+/// Gives each character of `game` the armor of armor_catalog(), equipped.
+void equip_armor(Game& game) {
+    for (std::size_t i = 0; i < game.party().size(); ++i) {
+        game.character_inventory(i).add(0);
+        game.character_inventory(i).set_equipped(0, true);
+    }
+}
+
+TEST(GameMonsterAttackTest, AnAttackThatTheArmorStopsSoundsButIsntKeptAsTheLastOne) {
+    GameConfig config;
+    config.level.items = armor_catalog(1000);
+    Game game(config, open_level({1.05f, 0.0f, 0.0f}), 5);
+    // The first attack hurts.
+    game.update({}, kFrame);
+    ASSERT_TRUE(game.last_monster_attack().has_value());
+    const MonsterAttack first = *game.last_monster_attack();
+    EXPECT_GT(first.hit.damage, 0);
+    EXPECT_EQ(game.take_monster_attacks().size(), 1U);
+    const int hp = party_hp(game);
+    // With the armor, the next ones do nothing: they are listed, for their sounds, but the last attack that hurt
+    // stays, so that its red isn't cut off.
+    equip_armor(game);
+    std::size_t attacks = 0;
+    for (int frame = 0; frame < 500; ++frame) {
+        game.update({}, kFrame);
+        attacks += game.take_monster_attacks().size();
+    }
+    EXPECT_GE(attacks, 4U);
+    EXPECT_EQ(party_hp(game), hp);
+    ASSERT_TRUE(game.last_monster_attack().has_value());
+    EXPECT_EQ(game.last_monster_attack()->time, first.time);
+    EXPECT_EQ(game.last_monster_attack()->hit, first.hit);
+}
+
+TEST(GameMonsterAttackTest, InGodModeArmoredCharactersAreAttackedAsWithoutIt) {
+    GameConfig config;
+    config.level.items = armor_catalog(4);
+    Game game(config, open_level({1.05f, 0.0f, 0.0f}), 5);
+    Game mortal(config, open_level({1.05f, 0.0f, 0.0f}), 5);
+    game.set_god_mode(true);
+    equip_armor(game);
+    equip_armor(mortal);
+    const int hp = party_hp(game);
+    std::vector<MonsterHit> hits;
+    std::vector<MonsterHit> mortal_hits;
+    for (int frame = 0; frame < 1000; ++frame) {
+        game.update({}, kFrame);
+        mortal.update({}, kFrame);
+        if (!game.take_monster_attacks().empty()) {
+            hits.push_back(game.last_monster_attack()->hit);
+        }
+        if (!mortal.take_monster_attacks().empty()) {
+            mortal_hits.push_back(mortal.last_monster_attack()->hit);
+        }
+    }
+    // The same characters, damage and parts that the armor took are drawn, but no one is hurt.
+    EXPECT_GE(hits.size(), 9U);
+    EXPECT_EQ(hits, mortal_hits);
+    EXPECT_EQ(party_hp(game), hp);
+    EXPECT_LT(party_hp(mortal), hp);
+}
+
 }  // namespace
 }  // namespace manifold

@@ -6,9 +6,9 @@ game (see `cmake --install` in [README.md](../README.md)), otherwise from this o
 (`manifold_sim`) reads the ones in this directory; the unit tests use the defaults in code instead, so tuning a value
 here doesn't break them, except a test that these files load without problems or warnings.
 
-- `items.json`: all kinds of items, with their names, values, weights, chances, slots and armor classes, see the Items section of
-  [DEBUGGING.md](../DEBUGGING.md#items). Their icons are listed under `ITEM_ICONS` of `assets/asset_mapping.json`. An
-  item with a wrong field is left out, with a warning.
+- `items.json`: all kinds of items, with their names, values, weights, chances, slots and armor classes, see the Items
+  section of [DEBUGGING.md](../DEBUGGING.md#items). Their icons are listed under `ITEM_ICONS` of
+  `assets/asset_mapping.json`. An item with a wrong field is left out, with a warning.
 - `spells.json`: each spell by its key (`candlelight`, `levitate`, `waterbreathing`, `mass_heal`, `burning_hands`),
   which saves, the `cast` and `learn` commands and `SPELL_SOUNDS` of `assets/asset_mapping.json` use, with its `name` as
   the screen shows it, its `description` as the spellbook shows it, its `level`, a positive whole number, which only
