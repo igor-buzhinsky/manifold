@@ -111,7 +111,7 @@ int apply_damage(Character& character, const Damage& damage, const Defense& defe
 int apply_damage(Character& character, const Damage& damage);
 
 /// Heals `character` by `hp` hit points, up to its Character::max_hp. All healing of characters is done by this
-/// function. A dead character stays dead.
+/// function. A dead character stays dead, and one with Character::max_hp or more keeps what it has.
 ///
 /// \param hp How many hit points, 0 or more.
 /// \return The hit points regained.

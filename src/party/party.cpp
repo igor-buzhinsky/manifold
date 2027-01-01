@@ -202,8 +202,9 @@ int heal(Character& character, int hp) {
     if (character.dead()) {
         return 0;
     }
-    // Compared before it is added, so that a huge `hp` can't overflow.
-    const int healed = std::clamp(hp, 0, character.max_hp - character.hp);
+    // Compared before it is added, so that a huge `hp` can't overflow. A character with more hit points than its
+    // maximum, which the game doesn't make, regains none.
+    const int healed = std::clamp(hp, 0, std::max(character.max_hp - character.hp, 0));
     character.hp += healed;
     return healed;
 }

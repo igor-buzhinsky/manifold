@@ -325,9 +325,9 @@ and for moving it to the party or another character, but it can always be droppe
 Armor protects who has it equipped. Each piece of leather, chain and plate armor has an armor class (AC), which the line
 of the selected item shows after its name, e.g. "Leather cuirass, AC 2, weight 4.0"; clothes have none. The armor class
 of a character, which the party screen (P) shows as "Armor Class (AC)", is the sum of those of the equipped pieces: 6
-for all five pieces of leather, 13 for steel chain and 19 for steel plate. Each attack of a monster on the character loses a random whole number of hit points from 0 to that
-armor class, and does nothing if no damage is left. Armor doesn't help against falls and drowning. Weapons have no
-effect on the game yet.
+for all five pieces of leather, 13 for steel chain and 19 for steel plate. The armor takes a random whole number of hit
+points from 0 to that armor class off each attack of a monster on the character, which does nothing if no damage is
+left. Armor doesn't help against falls and drowning. Weapons have no effect on the game yet.
 
 Items can't be taken from a chest or a bag if the storage would then hold more than 500 kg: a message at the bottom
 tells so, the dialog that asks how many items of a stack to move offers only as many as fit, and Take all takes what

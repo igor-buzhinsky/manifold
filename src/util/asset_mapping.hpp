@@ -114,8 +114,9 @@ inline constexpr std::string_view kMonsterSpritesKey = "MONSTER_SPRITES";
 
 /// What the sounds of a type of monsters are played for, see AssetMapping::monster_sounds().
 enum class MonsterSoundKind : std::uint8_t {
-    kAttack,  ///< A monster's attack hurts the party, see Game::take_monster_attacks().
-    kHurt,    ///< A monster is hurt, see Game::take_monster_hurts().
+    /// A monster's attack hits a character of the party, also if the armor stops it, see Game::take_monster_attacks().
+    kAttack,
+    kHurt,  ///< A monster is hurt, see Game::take_monster_hurts().
 };
 
 /// All kinds of sounds of monsters, in the order of MonsterSoundKind.

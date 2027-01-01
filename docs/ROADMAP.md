@@ -329,8 +329,8 @@ faster rendering, and Windows support. Done:
   small and large, made from "Six grades of gems" (CC-BY 3.0) by `scripts/make_gem_icons.py`. Level generation fills
   each chest (`fill_chest()`, `ContainerLoot`) with 1 to 3 draws for a wooden chest and 3 to 5 for a golden one, each
   choosing an item by its chance among those worth 100 to 2000 (wooden) or 100 to 5000 (golden), and from 5 since v0.6;
-  an item that would make the chest worth more than 2000 (wooden) or 6000 (golden) is left out and ends the filling, so chests often get fewer
-  items than draws. The party shares one inventory (`Inventory`) without a limit of weight, kept from level to level and
+  an item that would make the chest worth more than 2000 (wooden) or 6000 (golden) is left out and ends the filling, so
+  chests often get fewer items than draws. The party shares one inventory (`Inventory`) without a limit of weight, kept from level to level and
   saved by the keys of its items. I opens it as a scrollable grid (`InventoryScreen`, `ItemGrid`), with the selected
   item's name and weight and the total weight; activating a chest shows the chest's grid next to the party's, with a
   Take all button (T). Items are moved by selecting them and clicking an empty cell, which puts them at the end of that
@@ -544,7 +544,8 @@ the first attack spell; ambient occlusion; and mouse look on by default. Done:
   horizontally, at heights that overlap, attacks at most once per `attack_interval` of its type (2 s for a skeleton,
   2.5 s for a zombie), and hurts a random living character by `min_damage` to `max_damage` of its type (3 to 6 for a
   skeleton, 3 to 5 for a zombie; since v0.6, 5 to 10 and 5 to 8, less what armor takes) hit points, uniformly at random.
-  The picture flashes red as for a landing. Monsters don't attack a player who flies with noclip. Saves keep the time until each monster's next attack.
+  The picture flashes red as for a landing. Monsters don't attack a player who flies with noclip. Saves keep the time
+  until each monster's next attack.
 - Saves keep where the monsters are and their hit points. The console commands `monster_info` and `navmesh` show them
   and their navigation mesh.
 - **Types of monsters** (see [DECISIONS.md](DECISIONS.md)): skeletons and zombies (`MonsterType`), in groups of one type

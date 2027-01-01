@@ -129,9 +129,8 @@ std::vector<DetailLine> party_lines(const PartyMagic& magic, const MagicConfig& 
 }
 
 /// The lines of the text of the tab of `character` of `party`, whose defense `defense` tells, or of the Party tab if
-/// nothing, each wrapped to the
-/// width of the text, lists indented, see DetailLine::list_item, so that a long name of a spell doesn't run past the
-/// panel.
+/// nothing, each wrapped to the width of the text, lists indented, see DetailLine::list_item, so that a long name of a
+/// spell doesn't run past the panel.
 std::vector<DetailLine> tab_lines(std::optional<std::size_t> character, std::span<const Character> party,
                                   const CharacterDefense& defense, const PartyMagic& magic, const MagicConfig& config) {
     std::vector<DetailLine> wrapped;

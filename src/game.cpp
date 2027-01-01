@@ -218,10 +218,15 @@ void Game::update_monsters(float dt) {
     if (defeated()) {
         return;
     }
-    // What is equipped doesn't change between the attacks of a frame.
-    const std::vector<Defense> defenses = party_defenses();
+    // Made at the first attack of the frame, since most frames have none, and what is equipped doesn't change between
+    // the attacks of a frame.
+    std::optional<std::vector<Defense>> made_defenses;
     for (const std::size_t monster : monsters_->attack(dt, player_.body())) {
         const MonsterStats& stats = monster_config_.stats(monsters_->monsters()[monster].type);
+        if (!made_defenses) {
+            made_defenses = party_defenses();
+        }
+        const std::vector<Defense>& defenses = *made_defenses;
         const std::optional<MonsterHit> hit = hurt_party([this, &stats, &defenses](std::span<Character> party) {
             return apply_monster_attack(party, defenses, stats, attack_random_);
         });
