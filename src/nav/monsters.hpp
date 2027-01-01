@@ -141,9 +141,9 @@ public:
 
     /// Deals `damage` to monster `index`, if it is alive: takes its Damage::amount of hit points, whatever its kind,
     /// since monsters have no defense yet, down to 0, and shows it all white for kMonsterHitFlash, see
-    /// Monster::hit_flash. A monster left without hit points dies: it leaves the crowd at
-    /// once, standing still, and is gone from the level, see Monster::alive(), but is still drawn white until the flash
-    /// ends, see Monster::shown(). A dormant monster that lives on wakes, see wake().
+    /// Monster::hit_flash. A monster left without hit points dies: it leaves the crowd at once, standing still, and is
+    /// gone from the level, see Monster::alive(), but is still drawn white until the flash ends, see Monster::shown().
+    /// A dormant monster that lives on wakes, see wake().
     ///
     /// \param index  Index of the monster in monsters().
     /// \param damage The damage. All damage to monsters is dealt by this function.

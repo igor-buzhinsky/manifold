@@ -236,7 +236,7 @@ TEST(PartyScreenTest, RenameButtonIsLeftOfTheExitButtonInThePanel) {
     EXPECT_LT(text_width(PartyScreen::kRenameLabel, ui_scale(kPicture)), rename.size.x);
 }
 
-TEST(PartyScreenTest, CharacterTabShowsNameHitPointsStaminaAndAttributes) {
+TEST(PartyScreenTest, CharacterTabShowsNameHitPointsStaminaArmorClassAndAttributes) {
     Fixture fixture;
     fixture.characters[1].name = "Agatha Coffinwright";
     fixture.characters[1].hp = 37;

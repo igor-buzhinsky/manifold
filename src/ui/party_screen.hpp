@@ -58,13 +58,14 @@ public:
 
     /// Shows the party with tab `tab` selected, see selection(): by default, the Party tab.
     ///
-    /// \param party  The characters, see PartyTabs::PartyTabs().
-    /// \param defense Tells the defense of each character, whose armor class its tab shows.
-    /// \param rename Gives a character the name that the player typed, which is clean, see clean_name(), and not empty.
+    /// \param party           The characters, see PartyTabs::PartyTabs().
+    /// \param defense         Tells the defense of each character, whose armor class its tab shows.
+    /// \param rename          Gives a character the name that the player typed, which is clean, see clean_name(), and
+    ///                        not empty.
     /// \param max_name_length The most characters of a name that the player types, see NameConfig::max_length.
-    /// \param magic  The party's mana and the spells in effect. It must outlive the screen.
-    /// \param config The names of the spells. It must outlive the screen.
-    /// \param tab    The tab selected first.
+    /// \param magic           The party's mana and the spells in effect. It must outlive the screen.
+    /// \param config          The names of the spells. It must outlive the screen.
+    /// \param tab             The tab selected first.
     PartyScreen(PartyCharacters party, CharacterDefense defense, RenameCharacter rename, std::size_t max_name_length,
                 const PartyMagic& magic, const MagicConfig& config, std::size_t tab = PartyTabs::kPartyTab);
 

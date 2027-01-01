@@ -96,6 +96,10 @@ TEST(DamageTest, HealingStopsAtTheMaximumAndLeavesTheDeadDead) {
     character.hp = 0;
     EXPECT_EQ(heal(character, 5), 0);
     EXPECT_EQ(character.hp, 0);
+    // More hit points than the maximum, which the game doesn't make, stay.
+    character.hp = 120;
+    EXPECT_EQ(heal(character, 5), 0);
+    EXPECT_EQ(character.hp, 120);
 }
 
 }  // namespace

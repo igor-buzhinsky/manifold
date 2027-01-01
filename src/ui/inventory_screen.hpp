@@ -49,10 +49,9 @@ struct DimensionalStorage {
 ///   side, called the owner here: the party, or the character who drops items. It has no tabs.
 ///
 /// - A click on a stack selects it, and a line below shows its name, number, armor class (AC) if it has any, and
-///   weight, see describe_item(). A click on an empty cell then
-///   moves the selected stack to the end of that grid's inventory, which may be the same one, and the stacks after its
-///   old place move up; the stack stays selected. In the other inventory, the items join the stack of their kind if
-///   there is one, which is then selected.
+///   weight, see describe_item(). A click on an empty cell then moves the selected stack to the end of that grid's
+///   inventory, which may be the same one, and the stacks after its old place move up; the stack stays selected. In the
+///   other inventory, the items join the stack of their kind if there is one, which is then selected.
 /// - With two grids, a double click on a stack moves it to the other inventory, as Enter does with the selected stack.
 ///   With one, it only selects the stack. Only a press on the stack that the press before selected counts as the second
 ///   of a double click. The second press of a double click on an empty cell does nothing.
