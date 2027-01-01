@@ -579,7 +579,7 @@ void add_attribute_command(Console& console, Game& game) {
 /// \param index   Its index in the party.
 /// \param defense Its defense, see Game::defense().
 /// \param config  The names of the spells.
-/// \param active Whether it is the active one, see Game::active_character().
+/// \param active  Whether it is the active one, see Game::active_character().
 std::string describe_character(std::size_t index, const Character& character, const Defense& defense,
                                const MagicConfig& config, bool active) {
     const std::optional<Portrait>& portrait = character.portrait;

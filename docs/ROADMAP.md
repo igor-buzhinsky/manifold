@@ -328,8 +328,8 @@ faster rendering, and Windows support. Done:
   it looks, which later also got the spells, the level layouts and other constants. The first items are ten gems,
   small and large, made from "Six grades of gems" (CC-BY 3.0) by `scripts/make_gem_icons.py`. Level generation fills
   each chest (`fill_chest()`, `ContainerLoot`) with 1 to 3 draws for a wooden chest and 3 to 5 for a golden one, each
-  choosing an item by its chance among those worth 100 to 2000 (wooden) or 100 to 5000 (golden); an item that would make
-  the chest worth more than 2000 (wooden) or 6000 (golden) is left out and ends the filling, so chests often get fewer
+  choosing an item by its chance among those worth 100 to 2000 (wooden) or 100 to 5000 (golden), and from 5 since v0.6;
+  an item that would make the chest worth more than 2000 (wooden) or 6000 (golden) is left out and ends the filling, so chests often get fewer
   items than draws. The party shares one inventory (`Inventory`) without a limit of weight, kept from level to level and
   saved by the keys of its items. I opens it as a scrollable grid (`InventoryScreen`, `ItemGrid`), with the selected
   item's name and weight and the total weight; activating a chest shows the chest's grid next to the party's, with a
@@ -543,8 +543,8 @@ the first attack spell; ambient occlusion; and mouse look on by default. Done:
 - **Monsters attack the party**: a monster whose body comes within `attack_reach` (0.15 m) of the player's,
   horizontally, at heights that overlap, attacks at most once per `attack_interval` of its type (2 s for a skeleton,
   2.5 s for a zombie), and hurts a random living character by `min_damage` to `max_damage` of its type (3 to 6 for a
-  skeleton, 3 to 5 for a zombie) hit points, uniformly at random. The picture flashes red as for a
-  landing. Monsters don't attack a player who flies with noclip. Saves keep the time until each monster's next attack.
+  skeleton, 3 to 5 for a zombie; since v0.6, 5 to 10 and 5 to 8, less what armor takes) hit points, uniformly at random.
+  The picture flashes red as for a landing. Monsters don't attack a player who flies with noclip. Saves keep the time until each monster's next attack.
 - Saves keep where the monsters are and their hit points. The console commands `monster_info` and `navmesh` show them
   and their navigation mesh.
 - **Types of monsters** (see [DECISIONS.md](DECISIONS.md)): skeletons and zombies (`MonsterType`), in groups of one type
@@ -711,9 +711,9 @@ Done:
   chain and steel plate, 19 pieces in all, and a steel dagger, shortsword, longsword and greatsword, with icons from two
   packs of OpenGameArt (CC0) cut, padded and made transparent around the items by `scripts/make_equipment_icons.py`.
   Their chance was 0, so chests didn't hold them, until the entry "Damage dealt in one way, and armor class" above.
-  Each character of a new party carries clothes, breeches, sandals and
-  a steel dagger (`party.starting_items` in `data/constants.json`), and levels of the debug layout start with a pile of
-  one item of each kind in front of the player (`start_pile` in `data/level_layouts.json`).
+  Each character of a new party carries clothes, breeches, sandals and a steel dagger (`party.starting_items` in
+  `data/constants.json`), and levels of the debug layout start with a pile of one item of each kind in front of the
+  player (`start_pile` in `data/level_layouts.json`).
 - **Equipping items and limits of weight** (see [DECISIONS.md](DECISIONS.md)): items have a `slot` in `data/items.json`
   (weapon, head, chest, arms, legs or feet, none for gems), and a character can equip one item in each
   (`ItemStack::equipped`, `src/items/equipment.hpp`), with a checkbox in the upper left part of its cell on the

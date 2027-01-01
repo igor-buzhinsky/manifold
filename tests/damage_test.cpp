@@ -2,6 +2,7 @@
 
 #include <optional>
 #include <set>
+#include <stdexcept>
 
 #include <gtest/gtest.h>
 
@@ -56,7 +57,7 @@ TEST(DamageTest, ApplyingDamageTakesHitPointsDownToZeroAndTellsAllOfIt) {
     // A dead character takes none, and draws nothing.
     Rng rng(2);
     Rng untouched(2);
-    EXPECT_EQ(apply_damage(character, {.amount = 5}), 0);
+    EXPECT_EQ(apply_damage(character, {.amount = 5, .kind = DamageKind::kFall}), 0);
     EXPECT_EQ(apply_damage(character, {.amount = 5}, {.armor_class = 3}, rng), 0);
     EXPECT_EQ(character.hp, 0);
     EXPECT_EQ(rng(), untouched());
@@ -75,6 +76,12 @@ TEST(DamageTest, ApplyingDamageToAnArmoredCharacterTakesWhatTheArmorLeaves) {
         ASSERT_EQ(apply_damage(character, {.amount = 6, .kind = DamageKind::kFire}, {.armor_class = 2}, rng), 6);
     }
     EXPECT_EQ(dealt, (std::set<int>{4, 5, 6}));
+}
+
+TEST(DamageTest, DamageThatArmorReducesIsntAppliedWithoutADefense) {
+    Character character{.portrait = std::nullopt, .hp = 10, .max_hp = 100};
+    EXPECT_THROW(apply_damage(character, {.amount = 4, .kind = DamageKind::kPhysical}), std::invalid_argument);
+    EXPECT_EQ(character.hp, 10);
 }
 
 TEST(DamageTest, HealingStopsAtTheMaximumAndLeavesTheDeadDead) {

@@ -218,18 +218,21 @@ void Game::update_monsters(float dt) {
     if (defeated()) {
         return;
     }
+    // What is equipped doesn't change between the attacks of a frame.
+    const std::vector<Defense> defenses = party_defenses();
     for (const std::size_t monster : monsters_->attack(dt, player_.body())) {
         const MonsterStats& stats = monster_config_.stats(monsters_->monsters()[monster].type);
-        const std::vector<Defense> defenses = party_defenses();
         const std::optional<MonsterHit> hit = hurt_party([this, &stats, &defenses](std::span<Character> party) {
             return apply_monster_attack(party, defenses, stats, attack_random_);
         });
         if (hit) {
             monster_attacks_.push_back(monster);
         }
-        // Of several attacks in a frame, the one that did the most damage.
-        if (hit && (!last_monster_attack_ || last_monster_attack_->time != time_ ||
-                    hit->damage > last_monster_attack_->hit.damage)) {
+        // Of several attacks in a frame, the one that did the most damage. One that the armor stopped isn't kept, so
+        // that it doesn't end the red of an attack that hurt just before it.
+        if (hit && hit->damage > 0 &&
+            (!last_monster_attack_ || last_monster_attack_->time != time_ ||
+             hit->damage > last_monster_attack_->hit.damage)) {
             last_monster_attack_ = MonsterAttack{.time = time_, .monster = monster, .hit = *hit};
         }
     }

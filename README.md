@@ -28,10 +28,10 @@ Done so far (v0.1 to v0.5):
 - **Monsters**: skeletons and zombies, drawn as sprites rendered from 3D models, stand across each level, in groups in
   room levels, and wake when they hear or see the party. Then they chase it along navigation meshes, surround it
   and attack it.
-- **Items**: chests in levels hold gems, which the party takes into its shared inventory, gives to its characters, who
-  each have an inventory of their own, and can drop on the floor. Characters start with clothes and a dagger equipped;
-  there are also armor and swords. What is equipped has no effect yet, but its weight is limited, as is that of all
-  other items.
+- **Items**: chests in levels hold gems and sometimes clothes or armor, which the party takes into its shared inventory,
+  gives to its characters, who each have an inventory of their own, and can drop on the floor. Characters start with
+  clothes and a dagger equipped; there are also swords. Equipped armor takes a part of the damage of monsters' attacks,
+  while weapons have no effect yet. The weight of what is equipped is limited, as is that of all other items.
 - **Spells**, which the characters cast one by one, each from a spellbook of their own: Candlelight (a light around the
   party), Levitate, Waterbreathing and Mass Heal, and Burning Hands, which hurts monsters.
 - **Saving**: the game saves itself at the start of each level, every 10 seconds and when it quits, and can go back

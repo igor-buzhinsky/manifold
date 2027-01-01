@@ -16,6 +16,7 @@
 #include "door_level.hpp"
 #include "game.hpp"
 #include "items/inventory.hpp"
+#include "items/item_catalog.hpp"
 #include "level/level.hpp"
 #include "party/attributes.hpp"
 #include "party/spells.hpp"
@@ -485,6 +486,30 @@ TEST(GameCommandsTest, DoorOpensAndClosesDoorsByNumber) {
     for (const char* command : {"door 1 open", "door -1 open", "door 0 shut", "door 0", "door x open", "doors 0"}) {
         fixture.expect_error(command);
     }
+}
+
+TEST(GameCommandsTest, PartyListsTheArmorClassOfWhatEachCharacterHasEquipped) {
+    GameConfig config = make_config();
+    config.level.items = ItemCatalog({{.key = "mail",
+                                       .name = "Mail",
+                                       .value = 1,
+                                       .weight = 1,
+                                       .chance = 0.0,
+                                       .slot = EquipmentSlot::kChest,
+                                       .armor_class = 7}});
+    Fixture fixture(Game(config, 1, LayoutKind::kDebug));
+    Inventory& inventory = fixture.game.character_inventory(1);
+    inventory.add(0);
+    inventory.set_equipped(inventory.size() - 1, true);
+    testing::internal::CaptureStderr();
+    fixture.run("party");
+    const std::string log = testing::internal::GetCapturedStderr();
+    const std::size_t first = log.find("Character 0: ");
+    const std::size_t second = log.find("Character 1: ");
+    ASSERT_NE(first, std::string::npos) << log;
+    ASSERT_NE(second, std::string::npos) << log;
+    EXPECT_NE(log.substr(first, second - first).find(" HP, AC 0, stamina"), std::string::npos) << log;
+    EXPECT_NE(log.find(" HP, AC 7, stamina", second), std::string::npos) << log;
 }
 
 TEST(GameCommandsTest, PartyListsAndHpSetsTheHitPoints) {

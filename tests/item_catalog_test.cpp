@@ -178,16 +178,20 @@ TEST(ItemCatalogTest, OnlyItemsWithASlotHaveAPositiveArmorClass) {
         "hat": {"name": "Hat", "value": 1, "weight": 2, "chance": 0, "slot": "head"},
         "stone": {"name": "Stone", "value": 1, "weight": 2, "chance": 0, "armor_class": 2},
         "rag": {"name": "Rag", "value": 1, "weight": 2, "chance": 0, "slot": "head", "armor_class": 0},
-        "half": {"name": "Half", "value": 1, "weight": 2, "chance": 0, "slot": "head", "armor_class": 1.5}
+        "half": {"name": "Half", "value": 1, "weight": 2, "chance": 0, "slot": "head", "armor_class": 1.5},
+        "wall": {"name": "Wall", "value": 1, "weight": 2, "chance": 0, "slot": "head", "armor_class": 1001},
+        "most": {"name": "Most", "value": 1, "weight": 2, "chance": 0, "slot": "head", "armor_class": 1000}
     })";
     std::string log;
     const ItemCatalog catalog = parse(kJson, log);
-    ASSERT_EQ(catalog.items().size(), 2U);
+    ASSERT_EQ(catalog.items().size(), 3U);
+    EXPECT_EQ(catalog.at(2).armor_class, kMaxArmorClass);
     EXPECT_EQ(catalog.at(0).armor_class, 2);
     EXPECT_EQ(catalog.at(1).key, "hat");
     EXPECT_EQ(catalog.at(1).armor_class, 0);
-    for (const char* message : {"stone has a armor_class 2, not a positive integer armor class of an item with a slot",
-                                "rag has a armor_class 0", "half has a armor_class 1.5"}) {
+    for (const char* message : {"stone has an armor_class 2, not none, since only an item with a slot has one",
+                                "rag has an armor_class 0, not an integer armor class from 1 to 1000",
+                                "half has an armor_class 1.5", "wall has an armor_class 1001"}) {
         EXPECT_NE(log.find(message), std::string::npos) << message << "\n" << log;
     }
 }

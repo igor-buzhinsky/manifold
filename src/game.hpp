@@ -150,11 +150,11 @@ struct FallImpact {
     int damage = 0;
 };
 
-/// An attack of a monster that hit a character of the party, see Game::last_monster_attack().
+/// An attack of a monster that hurt a character of the party, see Game::last_monster_attack().
 struct MonsterAttack {
     double time = 0.0;        ///< When the monster attacked, in game time, see Game::time().
     std::size_t monster = 0;  ///< Index of the monster in Game::monsters().
-    MonsterHit hit;           ///< Which character was hit, and how much it hurt, after the armor.
+    MonsterHit hit;           ///< Which character was hurt, and how much, after the armor.
 };
 
 /// A door that started to open or to close, see Game::take_door_moves().
@@ -568,7 +568,8 @@ public:
     /// the level started or was loaded.
     const std::optional<FallImpact>& last_fall_impact() const { return last_fall_impact_; }
     /// The last attack of a monster in this level that hurt the party, the one that did the most damage of those in
-    /// its frame, e.g. to flash the picture red, or nothing if none did since the level started or was loaded.
+    /// its frame, e.g. to flash the picture red, or nothing if none did since the level started or was loaded. An
+    /// attack that the armor stopped, see MonsterHit::damage, isn't one, though take_monster_attacks() lists it.
     const std::optional<MonsterAttack>& last_monster_attack() const { return last_monster_attack_; }
     /// The messages to the player that are shown now, see update(): why the party can't run or jump, that a character
     /// died, also by set_hp(), until it is alive again, and how many seconds of breath() are left. Their time is game

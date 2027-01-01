@@ -9,6 +9,7 @@
 #include <optional>
 #include <ranges>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -186,6 +187,9 @@ int apply_damage(Character& character, const Damage& damage, const Defense& defe
 }
 
 int apply_damage(Character& character, const Damage& damage) {
+    if (armor_reduces(damage.kind)) {
+        throw std::invalid_argument("damage that armor reduces needs the defense of who takes it");
+    }
     if (character.dead()) {
         return 0;
     }

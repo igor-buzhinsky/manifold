@@ -64,7 +64,8 @@ std::optional<ItemType> parse_item(const std::string& key, const nlohmann::order
             return std::nullopt;
         }
         const auto found = object.find(name);
-        return found == object.end() ? std::string("no ") + name : std::string("a ") + name + " " + found->dump();
+        const char* article = std::string_view("aeiou").find(*name) != std::string_view::npos ? "an " : "a ";
+        return found == object.end() ? std::string("no ") + name : article + std::string(name) + " " + found->dump();
     };
     const auto field = [&object](const char* name) -> const nlohmann::ordered_json& {
         static const nlohmann::ordered_json missing;
@@ -82,16 +83,16 @@ std::optional<ItemType> parse_item(const std::string& key, const nlohmann::order
     // Only items that protect have an armor class, and only what can be equipped protects.
     const bool has_armor_class = object.contains("armor_class");
     const nlohmann::ordered_json& armor_class = field("armor_class");
-    const std::array<std::pair<std::optional<std::string>, const char*>, 6> checks{{
+    const std::array<std::pair<std::optional<std::string>, const char*>, 7> checks{{
         {wrong("name", name.is_string() && !name.get<std::string>().empty()), "a name that isn't empty"},
         {wrong("value", is_int_in(value, 1, std::numeric_limits<int>::max())), "a positive integer value"},
         {wrong("weight", is_int_in(weight, 0, std::numeric_limits<int>::max())), "a weight of 0 or more grams"},
         {wrong("chance", chance.is_number() && std::isfinite(chance.get<double>()) && chance.get<double>() >= 0.0),
          "a chance of 0 or more"},
         {wrong("slot", !has_slot || slot.has_value()), "one of weapon, head, chest, arms, legs and feet"},
-        {wrong("armor_class",
-               !has_armor_class || (slot.has_value() && is_int_in(armor_class, 1, std::numeric_limits<int>::max()))),
-         "a positive integer armor class of an item with a slot"},
+        {wrong("armor_class", !has_armor_class || is_int_in(armor_class, 1, kMaxArmorClass)),
+         "an integer armor class from 1 to 1000"},
+        {wrong("armor_class", !has_armor_class || has_slot), "none, since only an item with a slot has one"},
     }};
     for (const auto& [problem, expected] : checks) {
         if (problem) {

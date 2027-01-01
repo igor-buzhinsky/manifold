@@ -55,14 +55,14 @@ gives the icon of, with an object of:
   below), a number of 0 or more. The chances needn't add up to 1, and an item with 0 is never chosen.
 - `slot`: where a character can equip the item: `"weapon"`, `"head"`, `"chest"`, `"arms"`, `"legs"` or `"feet"`. Only
   for items that can be equipped: others, such as gems, don't have the field.
-- `armor_class`: the armor class (AC) that the item adds to that of a character who has it equipped, a positive integer.
-  Only for items with a `slot` that protect, such as leather armor: others, such as clothes, don't have the field. The
-  inventory shows it after the name of the selected item, e.g. "Leather cuirass, AC 2, weight 4.0".
+- `armor_class`: the armor class (AC) that the item adds to that of a character who has it equipped, an integer from 1
+  to 1000. Only for items with a `slot` that protect, such as leather armor: others, such as clothes, don't have the
+  field. The inventory shows it after the name of the selected item, e.g. "Leather cuirass, AC 2, weight 4.0".
 
-An item that lacks any field but `slot` and `armor_class`, or has a wrong one, is left out, with a warning in the log. The order of the
-file is the order in which `items` lists them. The items that a chest can hold, those with a chance above 0 and a value
-in its range, decide its random choices, also by their order and number: changing them changes what the chests of seeds
-hold, while other items don't matter.
+An item that lacks any field but `slot` and `armor_class`, or has a wrong one, is left out, with a warning in the log.
+The order of the file is the order in which `items` lists them. The items that a chest can hold, those with a chance
+above 0 and a value in its range, decide its random choices, also by their order and number: changing them changes what
+the chests of seeds hold, while other items don't matter.
 
 Level generation fills each chest, with random numbers of its own, so the rest of the level doesn't change. It chooses
 how many items to draw, each number in the chest's range with the same chance, and then draws the items one by one, each
@@ -84,10 +84,12 @@ The gems are worth 5000 (diamond), 4000 (ruby), 3000 (emerald), 2500 (sapphire) 
 of that when small, and weigh 4 grams when large and 1 gram when small. All have the same chance. Large gems other than
 amethysts are worth more than 2000, so they are found only in golden chests.
 
-Clothes, armor and weapons have a chance of 0, so chests never hold them, and their values are only a first guess. Each
-character of a new party gets the `starting_items` of `party` in `data/constants.json`, equipped. To see all items in
-the game, start it with `--layout debug`: with `start_pile` in `data/level_layouts.json`, the debug level starts with a
-bag of one item of each kind in front of the player, which E opens, as does the command `open pile 0`.
+Clothes, leather armor and steel chain armor have small chances (0.05, 0.04 and 0.02 a piece), so about one chest in
+seven holds such a piece. Steel plate armor and weapons have a chance of 0, so chests never hold them. The values of all
+of them are only a first guess. Each character of a new party gets the `starting_items` of `party` in
+`data/constants.json`, equipped. To see all items in the game, start it with `--layout debug`: with `start_pile` in
+`data/level_layouts.json`, the debug level starts with a bag of one item of each kind in front of the player, which E
+opens, as does the command `open pile 0`.
 
 ## Console
 
