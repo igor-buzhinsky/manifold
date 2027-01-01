@@ -188,9 +188,10 @@ isn't more than twice as long, e.g. around a wall, and only half as far through 
 40 m, unless a wall or a closed door is in the way. A monster that notices the party, or that the party hurts, wakes
 those within 6 m of it, which wake others in turn. Awake monsters walk up to the party, and become dormant again where
 they are once the party has been more than 60 m away for 30 seconds. Each one that is close enough to touch the party,
-at the same height, attacks it, taking hit points from a random living character: a skeleton 3 to 6 once every
-2 seconds, with the sound of a strike, and a zombie 3 to 5 once every 2.5 seconds, with a growl. The screen turns red
-for a moment then too. Walking away is faster than zombies walk, at 1.4 m/s, but only as fast as skeletons, at 2 m/s:
+at the same height, attacks it, taking hit points from a random living character: a skeleton 5 to 10 once every
+2 seconds, with the sound of a strike, and a zombie 5 to 8 once every 2.5 seconds, with a growl, less what the
+character's armor takes of it, see [Inventory](#inventory). The screen turns red for a moment then too, unless the armor
+took it all. Walking away is faster than zombies walk, at 1.4 m/s, but only as fast as skeletons, at 2 m/s:
 running gets the party away from them. A monster doesn't reach a party that stands on its head or flies above it, but it
 walks on the floor under water, so it reaches a party that swims in shallow water. Water slows monsters down in the
 proportion that it slows the party's walking: from their speed on dry ground to 60% of it where the water reaches their
@@ -307,7 +308,8 @@ These are the items so far:
   piece for the head, chest, arms, legs and feet.
 - Steel weapons: a dagger, a shortsword, a longsword and a greatsword.
 
-Each character of a new party has clothes, breeches, sandals and a steel dagger, all equipped. The other clothes, armor
+Each character of a new party has clothes, breeches, sandals and a steel dagger, all equipped. Chests sometimes hold
+clothes, leather armor or, less often, steel chain armor: about one chest in seven has such a piece. Steel plate armor
 and weapons aren't found in levels of rooms yet.
 
 A character can equip clothes, armor and weapons, one item in each of six slots: weapon, head, chest, arms, legs and
@@ -318,8 +320,14 @@ character's inventory, but don't count towards the weight of the storage; one th
 equipped. The equipped items of a character can weigh at most 50 kg: an item that would make them heavier isn't
 equipped, and a message at the bottom tells so. An item that is taken off goes back into the storage, so it stays
 equipped, again with a message, if the storage has no room for it. This also holds for replacing it with a lighter one,
-and for moving it to the party or another character, but it can always be dropped. What is equipped has no effect on the
-game yet.
+and for moving it to the party or another character, but it can always be dropped.
+
+Armor protects who has it equipped. Each piece of leather, chain and plate armor has an armor class (AC), which the line
+of the selected item shows after its name, e.g. "Leather cuirass, AC 2, weight 4.0"; clothes have none. The armor class
+of a character is the sum of those of the equipped pieces: 6 for all five pieces of leather, 13 for steel chain and 19
+for steel plate. Each attack of a monster on the character loses a random whole number of hit points from 0 to that
+armor class, and does nothing if no damage is left. Armor doesn't help against falls and drowning. Weapons have no
+effect on the game yet.
 
 Items can't be taken from a chest or a bag if the storage would then hold more than 500 kg: a message at the bottom
 tells so, the dialog that asks how many items of a stack to move offers only as many as fit, and Take all takes what

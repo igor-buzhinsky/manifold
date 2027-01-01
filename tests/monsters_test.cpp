@@ -192,7 +192,7 @@ TEST(MonstersTest, AMonsterFacesTheWayItWalksAndThenThePlayer) {
     monsters.animate(kFrame, player_at(monster.position + glm::vec3(0.0f, 1.0f, 3.0f)));
     EXPECT_NEAR(monster.facing, 0.0f, 1e-4f);
     // A dead monster no longer turns.
-    monsters.hurt(0, 1000);
+    monsters.hurt(0, {.amount = 1000});
     monsters.animate(kFrame, player_at(monster.position + glm::vec3(0.0f, 1.0f, 0.0f)));
     EXPECT_NEAR(monster.facing, 0.0f, 1e-4f);
 }
@@ -341,7 +341,7 @@ TEST(MonstersTest, AMonsterOnAnObstacleThatDisappearsLandsOnTheFloorBelow) {
     const Monster& monster = monsters.monsters()[0];
     ASSERT_NEAR(monster.position.z, 3.0f, 0.1f);
     // It was just hurt, and attacks someone beside it.
-    monsters.hurt(0, 10);
+    monsters.hurt(0, {.amount = 10});
     ASSERT_EQ(monsters.attack(kFrame, player_at(monster.position + glm::vec3(1.05f, 0.0f, 0.0f))).size(), 1U);
     const float facing = monster.facing;
     monsters.geometry_changed(empty_world(), {.min = {3.0f, -2.0f}, .max = {7.0f, 2.0f}});
@@ -417,7 +417,7 @@ TEST(MonstersTest, APlacedMonsterStandsStillWithItsHitPoints) {
 
 TEST(MonstersTest, AHurtMonsterLosesHitPointsAndShowsWhiteForAWhile) {
     Monsters monsters(empty_world(), MonsterConfig{}, std::vector<MonsterSpawn>{{.position = {5.0f, 0.0f, 0.0f}}});
-    EXPECT_FALSE(monsters.hurt(0, 35));
+    EXPECT_FALSE(monsters.hurt(0, {.amount = 35}));
     const Monster& monster = monsters.monsters()[0];
     EXPECT_EQ(monster.hp, MonsterConfig{}.stats(MonsterType::kSkeleton).max_hp - 35);
     EXPECT_TRUE(monster.alive());
@@ -427,7 +427,7 @@ TEST(MonstersTest, AHurtMonsterLosesHitPointsAndShowsWhiteForAWhile) {
     EXPECT_NEAR(monster.hit_flash, kMonsterHitFlash - 0.1f, 1e-6f);
     monsters.update(0.15f, player, eyes_of(player), kSeesAll);
     EXPECT_EQ(monster.hit_flash, 0.0f);
-    EXPECT_THROW(monsters.hurt(1, 1), std::out_of_range);
+    EXPECT_THROW(monsters.hurt(1, {.amount = 1}), std::out_of_range);
 }
 
 TEST(MonstersTest, AMonsterWithoutHitPointsIsGone) {
@@ -436,7 +436,7 @@ TEST(MonstersTest, AMonsterWithoutHitPointsIsGone) {
     // Walking, when it dies.
     run(monsters, player_at({8.0f, 0.0f, 0.0f}), 0.5f);
     ASSERT_GT(glm::length(monsters.monsters()[0].velocity), 0.1f);
-    EXPECT_TRUE(monsters.hurt(0, 1000));
+    EXPECT_TRUE(monsters.hurt(0, {.amount = 1000}));
     const Monster& dead = monsters.monsters()[0];
     EXPECT_EQ(dead.velocity, glm::vec3(0.0f));
     EXPECT_EQ(dead.hp, 0);
@@ -444,7 +444,7 @@ TEST(MonstersTest, AMonsterWithoutHitPointsIsGone) {
     EXPECT_TRUE(dead.shown());
     EXPECT_FLOAT_EQ(dead.hit_flash, kMonsterHitFlash);
     EXPECT_FALSE(dead.alive());
-    EXPECT_FALSE(monsters.hurt(0, 10));
+    EXPECT_FALSE(monsters.hurt(0, {.amount = 10}));
     EXPECT_EQ(monsters.living(), std::vector<std::size_t>{1});
     ASSERT_EQ(monsters.bodies().size(), 1U);
     EXPECT_EQ(monsters.bodies()[0].base, monsters.monsters()[1].position);
@@ -801,11 +801,11 @@ TEST(MonstersTest, AHurtMonsterWakesAndAlertsOthers) {
     Monsters monsters(
         large_world(), MonsterConfig{},
         std::vector<MonsterSpawn>{{.position = {-30.0f, 0.0f, 0.0f}}, {.position = {-26.0f, 0.0f, 0.0f}}});
-    monsters.hurt(0, 10);
+    monsters.hurt(0, {.amount = 10});
     EXPECT_TRUE(monsters.monsters()[0].awake);
     EXPECT_TRUE(monsters.monsters()[1].awake);
     // A dead monster isn't awake.
-    monsters.hurt(1, 1000);
+    monsters.hurt(1, {.amount = 1000});
     EXPECT_FALSE(monsters.monsters()[1].awake);
 }
 
@@ -858,7 +858,7 @@ TEST(MonstersTest, MonstersCanBeAddedWhileTheCrowdHasRoom) {
     EXPECT_EQ(monsters.add({.position = {0.0f, -25.0f, 0.0f}, .hp = 0}), kMaxAddedMonsters + 1);
     EXPECT_FALSE(monsters.monsters().back().alive());
     // A dead monster leaves room.
-    monsters.hurt(0, 1000);
+    monsters.hurt(0, {.amount = 1000});
     EXPECT_EQ(monsters.add({.position = {0.0f, -20.0f, 0.0f}, .hp = 100}), kMaxAddedMonsters + 2);
 }
 

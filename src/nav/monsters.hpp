@@ -10,6 +10,7 @@
 #include <glm/vec3.hpp>
 
 #include "nav/nav_mesh.hpp"
+#include "world/damage.hpp"
 #include "world/geometry.hpp"
 #include "world/monster.hpp"
 #include "world/wading.hpp"
@@ -138,16 +139,17 @@ public:
     /// without it, e.g. while the monster AI is off.
     void animate(float dt, const VerticalCylinder& player);
 
-    /// Deals `damage` to monster `index`, if it is alive: takes as many hit points, down to 0, and shows it all white
+    /// Deals `damage` to monster `index`, if it is alive: takes its Damage::amount of hit points, whatever its kind,
+    /// since monsters have no defense yet, down to 0, and shows it all white
     /// for kMonsterHitFlash, see Monster::hit_flash. A monster left without hit points dies: it leaves the crowd at
     /// once, standing still, and is gone from the level, see Monster::alive(), but is still drawn white until the flash
     /// ends, see Monster::shown(). A dormant monster that lives on wakes, see wake().
     ///
     /// \param index  Index of the monster in monsters().
-    /// \param damage The damage, 0 or more.
+    /// \param damage The damage. All damage to monsters is dealt by this function.
     /// \return Whether the monster died of it.
     /// \throws std::out_of_range if there is no such monster.
-    bool hurt(std::size_t index, int damage);
+    bool hurt(std::size_t index, const Damage& damage);
 
     /// Shortens Monster::hit_flash of each monster, also of the dead ones, by `dt` seconds, down to 0. update() does
     /// it too.

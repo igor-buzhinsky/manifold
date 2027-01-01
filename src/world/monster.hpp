@@ -50,9 +50,10 @@ struct MonsterStats {
     /// The least time between two attacks of a monster, in seconds.
     float attack_interval = 2.0f;
     /// The least and the most damage of an attack, in hit points: each attack deals a uniformly random whole number
-    /// from `min_damage` to `max_damage` to one living character, see apply_monster_attack().
-    int min_damage = 3;
-    int max_damage = 6;
+    /// from `min_damage` to `max_damage` to one living character, less what the character's armor takes of it, see
+    /// apply_monster_attack().
+    int min_damage = 5;
+    int max_damage = 10;
 
     bool operator==(const MonsterStats&) const = default;
 };
@@ -116,7 +117,7 @@ struct MonsterConfig {
     std::array<MonsterStats, kMonsterTypeCount> types{
         MonsterStats{},
         MonsterStats{
-            .height = 1.47f, .speed = 1.4f, .max_hp = 150, .attack_interval = 2.5f, .min_damage = 3, .max_damage = 5},
+            .height = 1.47f, .speed = 1.4f, .max_hp = 150, .attack_interval = 2.5f, .min_damage = 5, .max_damage = 8},
     };
 
     /// What monsters of type `type` are like.

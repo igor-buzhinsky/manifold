@@ -32,6 +32,7 @@
 #include "save/saved_game.hpp"
 #include "util/message_queue.hpp"
 #include "util/random.hpp"
+#include "world/damage.hpp"
 #include "world/door.hpp"
 #include "world/item_pile.hpp"
 #include "world/monster.hpp"
@@ -149,11 +150,11 @@ struct FallImpact {
     int damage = 0;
 };
 
-/// An attack of a monster that hurt a character of the party, see Game::last_monster_attack().
+/// An attack of a monster that hit a character of the party, see Game::last_monster_attack().
 struct MonsterAttack {
     double time = 0.0;        ///< When the monster attacked, in game time, see Game::time().
     std::size_t monster = 0;  ///< Index of the monster in Game::monsters().
-    MonsterHit hit;           ///< Which character was hurt, and how much.
+    MonsterHit hit;           ///< Which character was hit, and how much it hurt, after the armor.
 };
 
 /// A door that started to open or to close, see Game::take_door_moves().
@@ -254,12 +255,13 @@ public:
     /// Monsters. Walls, obstacles, chests and doors that aren't passable hide the player from them, but ramps don't,
     /// see cast_ray(). They can't walk through doors that aren't passable. Then each monster that reaches the player
     /// attacks, at most once per MonsterStats::attack_interval of its type, see Monsters::attack(), and hurts a random
-    /// living character by the damage of its type, see apply_monster_attack(); each attack that hurts is added to
-    /// take_monster_attacks(). Monsters don't attack a player who flies with noclip, nor a party that is all dead at
-    /// the start of the frame, and their time between attacks doesn't pass then. (A monster whose turn comes after the
-    /// party died in this frame still waits as after an attack, which changes nothing, since the game is then over.)
-    /// While the monster AI is off, the monsters neither walk nor attack, see set_monster_ai(). The attack of the last
-    /// frame with attacks that did the most damage is kept as last_monster_attack().
+    /// living character by the damage of its type, less what the character's armor takes of it, see
+    /// apply_monster_attack() and defense(); each attack on a living character, also one that the armor stopped, is
+    /// added to take_monster_attacks(). Monsters don't attack a player who flies with noclip, nor a party that is all
+    /// dead at the start of the frame, and their time between attacks doesn't pass then. (A monster whose turn comes
+    /// after the party died in this frame still waits as after an attack, which changes nothing, since the game is then
+    /// over.) While the monster AI is off, the monsters neither walk nor attack, see set_monster_ai(). The attack of
+    /// the last frame with attacks that did the most damage is kept as last_monster_attack().
     ///
     /// If the player then touches the level exit, also with noclip, the next level starts, see next_level(), unless the
     /// whole party is dead, also by a landing, a monster's attack or drowning in this frame.
@@ -408,10 +410,11 @@ public:
     /// god_mode(). The caster is then on cooldown for PartyConfig::action_cooldown, also in god mode, and the active
     /// character becomes the next one after the caster, see next_active_character(), also if another than the caster
     /// was active. A spell that is cast is added to take_casts(). A spell that takes effect at once (without
-    /// SpellFields::duration) does it here: Mass Heal heals each living character by its SpellType::effect_strength,
-    /// see heal_party(), and Burning Hands deals as much damage to the monster of touched_monster(), see
-    /// Monsters::hurt(), which disappears if it dies; the monster is added to take_monster_hurts(). Burning Hands is
-    /// cast, and costs its mana, also when no monster is within touch.
+    /// SpellFields::duration) does it here: its instant_effect() is delivered to its SpellFields::target. So Mass Heal
+    /// heals each living character by its SpellType::effect_strength, see heal_party(), and Burning Hands deals as
+    /// much damage to the monster of touched_monster(), see Monsters::hurt(), which disappears if it dies; the monster
+    /// is added to take_monster_hurts(). Burning Hands is cast, and costs its mana, also when no monster is within
+    /// touch.
     ///
     /// \param spell  The spell.
     /// \param caster Index of the character in party(), or nothing for the active one.
@@ -490,9 +493,9 @@ public:
     /// their sounds. Casts that failed for want of mana are not among them. Clears the list.
     std::vector<Spell> take_casts() { return std::exchange(casts_, {}); }
 
-    /// The monsters whose attacks hurt the party since the last call, as indices into monsters(), in the order they
-    /// attacked, e.g. to play their sounds. A monster that attacked twice is listed twice. Clears the list. The attacks
-    /// of a level are dropped when the next level starts.
+    /// The monsters whose attacks hit a character of the party since the last call, also those that the character's
+    /// armor stopped, as indices into monsters(), in the order they attacked, e.g. to play their sounds. A monster that
+    /// attacked twice is listed twice. Clears the list. The attacks of a level are dropped when the next level starts.
     std::vector<std::size_t> take_monster_attacks() { return std::exchange(monster_attacks_, {}); }
 
     /// The monsters that were hurt since the last call, e.g. by Burning Hands, as indices into monsters(), in the order
@@ -588,6 +591,13 @@ public:
     /// The items that each character of party() carries, in the same order, and which of them the character has
     /// equipped, see ItemStack::equipped. Kept and saved as inventory(). A dead character keeps them.
     std::span<const Inventory> character_inventories() const { return character_inventories_; }
+    /// What protects character `index` of party() from damage, see apply_damage(): the armor class of the items that
+    /// the character has equipped now, see character_defense().
+    ///
+    /// \throws std::out_of_range if there is no such character.
+    Defense defense(std::size_t index) const;
+    /// The defense() of each character of party(), in the same order.
+    std::vector<Defense> party_defenses() const;
     /// The items of character `index` of party(). The reference stays valid until another level or game starts.
     ///
     /// \throws std::out_of_range if there is no such character.
@@ -870,6 +880,15 @@ private:
     /// of WaterMovementConfig::swim_speed to GameConfig::walk_speed at WaterMovementConfig::swim_depth, see
     /// wading_speeds().
     WadingSlowdown wading_slowdown() const;
+
+    /// Gives `effect`, which a spell has at once, see instant_effect(), to whom `target` reaches: a Healing heals the
+    /// characters, and a Damage hurts the monster, see hurt_monster(). A Healing for a monster and a Damage for the
+    /// party do nothing, since no spell has them so far.
+    void deliver(const InstantEffect& effect, SpellTarget target);
+
+    /// Deals `damage` to monster `index` of monsters(), see Monsters::hurt(), and adds it to take_monster_hurts().
+    /// Whatever hurts a monster does it here, however the damage reaches it. The level has monsters.
+    void hurt_monster(std::size_t index, const Damage& damage);
 
     /// Calls `hurt` with the characters of the party for it to hurt, and returns what it returns. In god mode, see
     /// god_mode(), it gets a copy of them instead, whose damage is dropped, so that it draws the random numbers and

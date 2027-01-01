@@ -14,6 +14,7 @@
 #include "util/asset_index.hpp"
 #include "util/asset_mapping.hpp"
 #include "util/random.hpp"
+#include "world/damage.hpp"
 
 namespace manifold {
 
@@ -92,7 +93,29 @@ struct Character {
 /// characters isn't.
 bool party_defeated(std::span<const Character> party);
 
-/// Heals each living character of `party` by `hp` hit points, up to its Character::max_hp. Dead characters stay dead.
+/// Deals `damage` to `character`, whose `defense` may reduce it, see reduce_damage(): takes what is left of it from the
+/// hit points, down to 0. All damage to characters is dealt by this function or by the one below. A dead character,
+/// see Character::dead(), takes none and draws no random number.
+///
+/// \param rng Random numbers for the defense, see reduce_damage() for when one is drawn.
+/// \return The damage dealt, after the defense, also beyond the hit points that the character had left: 0 for a dead
+///         character, and for a damage that the defense took all of.
+int apply_damage(Character& character, const Damage& damage, const Defense& defense, Rng& rng);
+
+/// Deals `damage` to `character` in full, as apply_damage() above does for a character without defense: for damage
+/// that no defense reduces, such as that of falling and drowning.
+///
+/// \return The damage dealt, also beyond the hit points that the character had left: 0 for a dead character.
+int apply_damage(Character& character, const Damage& damage);
+
+/// Heals `character` by `hp` hit points, up to its Character::max_hp. All healing of characters is done by this
+/// function. A dead character stays dead.
+///
+/// \param hp How many hit points, 0 or more.
+/// \return The hit points regained.
+int heal(Character& character, int hp);
+
+/// Heals each living character of `party` by `hp` hit points, see heal().
 ///
 /// \param party The characters.
 /// \param hp    How many hit points, 0 or more.

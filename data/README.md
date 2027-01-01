@@ -6,7 +6,7 @@ game (see `cmake --install` in [README.md](../README.md)), otherwise from this o
 (`manifold_sim`) reads the ones in this directory; the unit tests use the defaults in code instead, so tuning a value
 here doesn't break them, except a test that these files load without problems or warnings.
 
-- `items.json`: all kinds of items, with their names, values, weights and chances, see the Items section of
+- `items.json`: all kinds of items, with their names, values, weights, chances, slots and armor classes, see the Items section of
   [DEBUGGING.md](../DEBUGGING.md#items). Their icons are listed under `ITEM_ICONS` of `assets/asset_mapping.json`. An
   item with a wrong field is left out, with a warning.
 - `spells.json`: each spell by its key (`candlelight`, `levitate`, `waterbreathing`, `mass_heal`, `burning_hands`),
@@ -129,9 +129,10 @@ here doesn't break them, except a test that these files load without problems or
     that these have 64 pixels per metre, their fastest `speed` in metres per second and their `acceleration` in metres
     per second squared, their `max_hp`, the least time between two attacks of a monster (`attack_interval`, in seconds,
     above 0), and the least and the most hit points that an attack takes from a random living character (`min_damage`
-    and `max_damage`, integers of 1 or more). A zombie is lower than a skeleton, without a head (1.47 m, not 1.7 m),
-    slower (1.4 m/s, not 2 m/s), has more hit points (150, not 100), and deals 3 to 5 damage every 2.5 s rather than 3
-    to 6 every 2 s.
+    and `max_damage`, integers of 1 or more), before the character's armor takes a random part of it, from 0 to the
+    armor class of the equipped items (`armor_class` in `items.json`). A zombie is lower than a skeleton, without a head
+    (1.47 m, not 1.7 m), slower (1.4 m/s, not 2 m/s), has more hit points (150, not 100), and deals 5 to 8 damage every
+    2.5 s rather than 5 to 10 every 2 s.
   - `lighting`: the `candlelight` (`color` as linear RGB, `intensity` at 1 m, `range` in metres), the `intensity` and
     `range` of each `torch` and of the `exit`, the `fade_distance` over which lights fade out before they are left out,
     and the `level_ambient` light: the `chance` that a level has it and its `luminance`. `ambient_occlusion` darkens

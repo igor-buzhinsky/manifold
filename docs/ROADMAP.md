@@ -629,8 +629,9 @@ the first attack spell; ambient occlusion; and mouse look on by default. Done:
 ## v0.6 — Character actions and equipped items
 
 TODO:
-- Effects of equipped items, which only have a limit of weight so far.
+- Effects of equipped weapons, which only have a weight so far (armor has an armor class, see below).
 - Characters can strike with swords.
+- A spell that heals one character.
 - It is possible to configure a quick action (weapon or spell) for each character.
 - Gameplay effects of the characters' attributes, which are only shown so far.
 - Basic stats of characters on the party screen.
@@ -639,6 +640,21 @@ TODO:
 
 Done:
 
+- **Damage dealt in one way, and armor class** (see [DECISIONS.md](DECISIONS.md)): whatever hurts makes a `Damage`, an
+  amount with a `DamageKind` (physical, fire, fall or drowning, `src/world/damage.hpp`), which `apply_damage()` deals to
+  a character and `Monsters::hurt()` to a monster, and `heal()` heals a character. A spell that takes effect at once has
+  an `InstantEffect`, a `Healing` or a `Damage` (`instant_effect()`), apart from whom it reaches (`SpellTarget`), which
+  `Game::cast()` delivers, so that a blow, a projectile and a spell for one character can later deal the same damage
+  and healing in other ways. Leather, chain and plate armor have an `armor_class` in `data/items.json` (1 to 6 a piece;
+  6, 13 and 19 for a full set), and that of a character is the sum of those of the equipped items, added up when it is
+  needed (`armor_class()`, `Game::defense()`). It takes a uniformly random whole number of hit points from 0 to itself
+  off each physical damage, so far only the attacks of monsters, which got stronger to make up for it: 5 to 10 for a
+  skeleton instead of 3 to 6, and 5 to 8 for a zombie instead of 3 to 5. An attack that the armor stops still sounds,
+  but doesn't turn the picture red. Chests hold clothes, leather and chain armor, with small chances (0.05, 0.04 and
+  0.02 a piece, while a gem has 1), for which they take items worth 5 or more instead of 100: about 14% of the chests
+  have such a piece. The inventory shows the armor class of the selected item ("Leather cuirass, AC 2, weight 4.0"), and
+  `party` that of each character. The save format version is 16, which refuses older saves, since seeds give other
+  chests.
 - **Spells of each character** (see [DECISIONS.md](DECISIONS.md)): each character knows spells of their own
   (`Character::known_spells`), and only those are in their spellbook and can be cast by them. `known_at_start_by` of a
   spell in `data/spells.json` tells how many characters of a new party know it, from 0 to all: 3 for Candlelight and
@@ -694,7 +710,8 @@ Done:
 - **Clothes, armor and weapons as items**, which can be equipped since the entry below: clothes, leather armor, steel
   chain and steel plate, 19 pieces in all, and a steel dagger, shortsword, longsword and greatsword, with icons from two
   packs of OpenGameArt (CC0) cut, padded and made transparent around the items by `scripts/make_equipment_icons.py`.
-  Their chance is 0, so chests don't hold them yet. Each character of a new party carries clothes, breeches, sandals and
+  Their chance was 0, so chests didn't hold them, until the entry "Damage dealt in one way, and armor class" above.
+  Each character of a new party carries clothes, breeches, sandals and
   a steel dagger (`party.starting_items` in `data/constants.json`), and levels of the debug layout start with a pile of
   one item of each kind in front of the player (`start_pile` in `data/level_layouts.json`).
 - **Equipping items and limits of weight** (see [DECISIONS.md](DECISIONS.md)): items have a `slot` in `data/items.json`

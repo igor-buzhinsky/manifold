@@ -21,11 +21,11 @@ TEST(LootTest, ChestsAreFilledAsTheirLookSays) {
     EXPECT_EQ(
         ChestLoot{}.of(ChestLook::kWood),
         (ContainerLoot{
-            .min_draws = 1, .max_draws = 3, .min_item_value = 100, .max_item_value = 2000, .max_total_value = 2000}));
+            .min_draws = 1, .max_draws = 3, .min_item_value = 5, .max_item_value = 2000, .max_total_value = 2000}));
     EXPECT_EQ(
         ChestLoot{}.of(ChestLook::kGold),
         (ContainerLoot{
-            .min_draws = 3, .max_draws = 5, .min_item_value = 100, .max_item_value = 5000, .max_total_value = 6000}));
+            .min_draws = 3, .max_draws = 5, .min_item_value = 5, .max_item_value = 5000, .max_total_value = 6000}));
 }
 
 TEST(LootTest, LootOfChestsIsFineAndWrongLootIsWarnedAbout) {

@@ -19,6 +19,7 @@
 #include "util/asset_mapping.hpp"
 #include "util/log.hpp"
 #include "util/random.hpp"
+#include "world/damage.hpp"
 
 namespace manifold {
 
@@ -175,12 +176,37 @@ bool party_defeated(std::span<const Character> party) {
     return !party.empty() && std::ranges::all_of(party, [](const Character& character) { return character.dead(); });
 }
 
+int apply_damage(Character& character, const Damage& damage, const Defense& defense, Rng& rng) {
+    if (character.dead()) {
+        return 0;
+    }
+    const int dealt = reduce_damage(damage, defense, rng);
+    character.hp -= std::min(dealt, character.hp);
+    return dealt;
+}
+
+int apply_damage(Character& character, const Damage& damage) {
+    if (character.dead()) {
+        return 0;
+    }
+    const int dealt = std::max(damage.amount, 0);
+    character.hp -= std::min(dealt, character.hp);
+    return dealt;
+}
+
+int heal(Character& character, int hp) {
+    if (character.dead()) {
+        return 0;
+    }
+    // Compared before it is added, so that a huge `hp` can't overflow.
+    const int healed = std::clamp(hp, 0, character.max_hp - character.hp);
+    character.hp += healed;
+    return healed;
+}
+
 void heal_party(std::span<Character> party, int hp) {
     for (Character& character : party) {
-        if (!character.dead()) {
-            // Compared before it is added, so that a huge `hp` can't overflow.
-            character.hp = hp >= character.max_hp - character.hp ? character.max_hp : character.hp + hp;
-        }
+        heal(character, hp);
     }
 }
 

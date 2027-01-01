@@ -47,6 +47,9 @@ struct ItemType {
     /// The slot in which a character can equip the item, or nothing if it can't be equipped, as a gem.
     // Without the initializer, GCC warns about items that leave it out, such as those of tests.
     std::optional<EquipmentSlot> slot = std::nullopt;  // NOLINT(readability-redundant-member-init)
+    /// The armor class (AC) that the item adds to that of a character who has it equipped, see armor_class(): 0 or
+    /// more, and 0 for an item without a slot.
+    int armor_class = 0;
 
     bool operator==(const ItemType&) const = default;
 };
@@ -59,8 +62,9 @@ inline constexpr std::string_view kItemsFileName = "items.json";
 ///
 /// The file is an object whose fields are the keys of the items, each an object with `name` (a string that isn't
 /// empty), `value` (a positive integer), `weight` (grams, an integer that isn't negative) and `chance` (a finite number
-/// that isn't negative), and, only if it can be equipped, `slot` (a name of kEquipmentSlotNames), e.g. `{"small_ruby":
-/// {"name": "Small ruby", "value": 1000, "weight": 1, "chance": 1}}`.
+/// that isn't negative), and, only if it can be equipped, `slot` (a name of kEquipmentSlotNames), and, only if it has a
+/// slot and protects, `armor_class` (a positive integer), e.g. `{"small_ruby": {"name": "Small ruby", "value": 1000,
+/// "weight": 1, "chance": 1}}`.
 /// The items keep the order of the file, which the random choices of containers depend on, see fill_container().
 class ItemCatalog {
 public:
@@ -107,5 +111,10 @@ long long to_grams(float kilograms);
 /// A weight of `grams` as the game shows it: in kilograms, without a unit and without zeros at the end, but with at
 /// least one decimal, e.g. "1.25" for 1250 grams, "0.004" for 4 grams and "3.0" for 3000 grams.
 std::string format_weight(long long grams);
+
+/// What the inventory tells about a stack of `count` items of `item`, in one line: its name, how many there are if
+/// more than one, the armor class of one item if it has any, and the weight of all, e.g. "Small ruby x3, weight 0.003"
+/// or "Leather cuirass, AC 2, weight 4.0".
+std::string describe_item(const ItemType& item, int count);
 
 }  // namespace manifold

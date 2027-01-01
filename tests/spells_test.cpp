@@ -4,6 +4,8 @@
 
 #include <gtest/gtest.h>
 
+#include "world/damage.hpp"
+
 namespace manifold {
 namespace {
 
@@ -184,6 +186,20 @@ TEST(SpellsTest, SetManaIsClampedAndFractionFollows) {
     EXPECT_FLOAT_EQ(magic.mana_fraction(), 0.25f);
     magic.max_mana = 0.0f;
     EXPECT_FLOAT_EQ(magic.mana_fraction(), 0.0f);
+}
+
+TEST(SpellsTest, SpellsThatTakeEffectAtOnceHaveAnEffectAndATarget) {
+    const MagicConfig config;
+    for (const Spell spell : kAllSpells) {
+        // A spell either lasts or has an effect at once.
+        EXPECT_NE(instant_effect(spell, config.spell(spell)).has_value(), spell_fields(spell).duration)
+            << spell_key(spell);
+    }
+    EXPECT_EQ(instant_effect(Spell::kMassHeal, config.spell(Spell::kMassHeal)), InstantEffect(Healing{.amount = 5}));
+    EXPECT_EQ(spell_fields(Spell::kMassHeal).target, SpellTarget::kParty);
+    EXPECT_EQ(instant_effect(Spell::kBurningHands, config.spell(Spell::kBurningHands)),
+              InstantEffect(Damage{.amount = 35, .kind = DamageKind::kFire}));
+    EXPECT_EQ(spell_fields(Spell::kBurningHands).target, SpellTarget::kTouchedMonster);
 }
 
 }  // namespace

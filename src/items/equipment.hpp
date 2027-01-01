@@ -6,6 +6,7 @@
 
 #include "items/inventory.hpp"
 #include "items/item_catalog.hpp"
+#include "world/damage.hpp"
 
 namespace manifold {
 
@@ -39,6 +40,13 @@ std::optional<std::size_t> equipped_in(const Inventory& inventory, const ItemCat
 
 /// The sum of the weights of the equipped items, in grams: of one item of each equipped stack.
 long long equipped_weight(const Inventory& inventory, const ItemCatalog& catalog);
+
+/// The armor class (AC) that the equipped items give who wears them: the sum of their ItemType::armor_class. It is
+/// added up whenever it is needed rather than kept, so it always matches what is equipped.
+int armor_class(const Inventory& inventory, const ItemCatalog& catalog);
+
+/// The defense of a character with the items of `inventory` equipped: their armor_class().
+Defense character_defense(const Inventory& inventory, const ItemCatalog& catalog);
 
 /// The sum of the weights of the items that aren't equipped, in grams: what the inventory takes of the storage.
 long long stored_weight(const Inventory& inventory, const ItemCatalog& catalog);

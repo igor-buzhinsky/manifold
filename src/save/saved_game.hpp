@@ -142,7 +142,7 @@ struct SavedGame {
 /// Increase it when the fields or their meaning change, e.g. when a field is added or level generation from a seed
 /// changes, so older saves are refused instead of being read wrong or giving other levels. Older formats aren't read,
 /// see AGENTS.md.
-inline constexpr int kSaveFormatVersion = 15;
+inline constexpr int kSaveFormatVersion = 16;
 
 /// Writes a save as JSON: an object with `version` (kSaveFormatVersion), `seed`, `level_number`, `time`, `party`,
 /// `active_character` (its index in `party`), `mana`, `max_mana`, `spells`, `inventory`, `character_inventories`, only

@@ -9,6 +9,7 @@
 #include "items/inventory.hpp"
 #include "items/item_catalog.hpp"
 #include "test_items.hpp"
+#include "world/damage.hpp"
 
 namespace manifold {
 namespace {
@@ -106,6 +107,39 @@ TEST(EquipmentTest, AsManyItemsFitAsTheLimitLeavesRoomFor) {
     EXPECT_EQ(count_that_fits(bars, items, 10000, 10000), 0);
     EXPECT_EQ(count_that_fits(bars, items, 20000, 10000), 0);  // After a cheat.
     EXPECT_EQ(count_that_fits({.item = 1, .count = 5}, items, 20000, 10000), 5);
+}
+
+TEST(EquipmentTest, ArmorClassIsTheSumOfTheEquippedItems) {
+    const ItemCatalog items({
+        {.key = "cap",
+         .name = "Cap",
+         .value = 1,
+         .weight = 1,
+         .chance = 0.0,
+         .slot = EquipmentSlot::kHead,
+         .armor_class = 1},
+        {.key = "mail",
+         .name = "Mail",
+         .value = 1,
+         .weight = 1,
+         .chance = 0.0,
+         .slot = EquipmentSlot::kChest,
+         .armor_class = 4},
+        {.key = "shirt", .name = "Shirt", .value = 1, .weight = 1, .chance = 0.0, .slot = EquipmentSlot::kChest},
+    });
+    Inventory inventory({0, 0, 1, 2});
+    ASSERT_EQ(inventory.size(), 3U);
+    EXPECT_EQ(armor_class(inventory, items), 0);
+    EXPECT_EQ(character_defense(inventory, items), Defense{});
+    // One cap of the two is worn.
+    inventory.set_equipped(0, true);
+    EXPECT_EQ(armor_class(inventory, items), 1);
+    inventory.set_equipped(1, true);
+    EXPECT_EQ(armor_class(inventory, items), 5);
+    EXPECT_EQ(character_defense(inventory, items), Defense{.armor_class = 5});
+    // The shirt replaces the mail.
+    EXPECT_EQ(equip_up_to(inventory, 2, items, kNoLimit), EquipResult::kEquipped);
+    EXPECT_EQ(armor_class(inventory, items), 1);
 }
 
 }  // namespace

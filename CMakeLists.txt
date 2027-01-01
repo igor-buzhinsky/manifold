@@ -224,6 +224,7 @@ add_library(manifold_core STATIC
     src/util/utf8_path.cpp
     src/util/watchdog.cpp
     src/world/chest.cpp
+    src/world/damage.cpp
     src/world/door.cpp
     src/world/geometry.cpp
     src/world/item_pile.cpp
@@ -363,6 +364,7 @@ if(MANIFOLD_BUILD_TESTS)
         tests/console_test.cpp
         tests/console_window_test.cpp
         tests/crosshair_test.cpp
+        tests/damage_test.cpp
         tests/damage_flash_test.cpp
         tests/door_test.cpp
         tests/drowning_test.cpp

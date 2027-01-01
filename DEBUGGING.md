@@ -55,8 +55,11 @@ gives the icon of, with an object of:
   below), a number of 0 or more. The chances needn't add up to 1, and an item with 0 is never chosen.
 - `slot`: where a character can equip the item: `"weapon"`, `"head"`, `"chest"`, `"arms"`, `"legs"` or `"feet"`. Only
   for items that can be equipped: others, such as gems, don't have the field.
+- `armor_class`: the armor class (AC) that the item adds to that of a character who has it equipped, a positive integer.
+  Only for items with a `slot` that protect, such as leather armor: others, such as clothes, don't have the field. The
+  inventory shows it after the name of the selected item, e.g. "Leather cuirass, AC 2, weight 4.0".
 
-An item that lacks any field but `slot`, or has a wrong one, is left out, with a warning in the log. The order of the
+An item that lacks any field but `slot` and `armor_class`, or has a wrong one, is left out, with a warning in the log. The order of the
 file is the order in which `items` lists them. The items that a chest can hold, those with a chance above 0 and a value
 in its range, decide its random choices, also by their order and number: changing them changes what the chests of seeds
 hold, while other items don't matter.
@@ -65,13 +68,13 @@ Level generation fills each chest, with random numbers of its own, so the rest o
 how many items to draw, each number in the chest's range with the same chance, and then draws the items one by one, each
 by its chance among the items whose values are in the chest's range. A drawn item that would make the chest's items
 worth more than its total is left out, and the filling stops there, so a chest often gets fewer items than draws. In a
-simulation of many chests, a wooden chest got 1 item 39% of the time, 2 items 46% and 3 items 15%, and a golden one 1
-item 14%, 2 items 28%, 3 items 35%, 4 items 17% and 5 items 6%:
+simulation of many chests, a wooden chest got 1 item 38% of the time, 2 items 44% and 3 items 18%, and a golden one 1
+item 13%, 2 items 26%, 3 items 36%, 4 items 18% and 5 items 7%:
 
 | Chest | Draws | Value of each item | Total value |
 |---|---|---|---|
-| Wooden | 1 to 3 | 100 to 2000 | At most 2000 |
-| Golden | 3 to 5 | 100 to 5000 | At most 6000 |
+| Wooden | 1 to 3 | 5 to 2000 | At most 2000 |
+| Golden | 3 to 5 | 5 to 5000 | At most 6000 |
 
 The limits are `wooden_chest` and `golden_chest` under `level_objects` in `data/constants.json`, see
 [data/README.md](data/README.md), and a chest is golden with the `golden_chest_chance` there. The game refuses limits
@@ -211,7 +214,7 @@ are. Keys that a US keyboard lacks, such as the one left of Z on European keyboa
 | `jump` | Press the jump key (Page Up) for one frame: the player jumps, if they stand on something and the party has the stamina, or flies or swims up for that frame. Goes together with `walk` and `run`. The commands after it don't wait for it: use `wait`, at least `wait 2` before another `jump`, since the key must be released in between |
 | `next_level` | Start the next level, as if the player reached the exit, with the exit's sound. The commands after it run in the next frame, when the new level is set up. A camera put in place with `camera` stays where it is, so `camera player` brings the view back to the player |
 | `load [level_start]` | Load the saved game as it was at the last autosave or exit (`save.json`), as F9 does, or with `level_start`, from the start of its level (`save_level_start.json`), as Restart last level does, which leaves `save.json` until the next autosave or the exit. The commands after it run in the next frame, in the loaded level. Fails if there is no such save or it can't be read. As with `next_level`, a camera put in place with `camera` stays where it is, and a `walk` or `run` goes on in the loaded level |
-| `party` | Show the party's mana and the spells in effect with the seconds left of each, and list the characters of the party, from the left: their name, gender, hit points, stamina, attributes and portrait (its key in the asset mapping and its index there), for how long it is still on cooldown, if it is, which one is active, and the spells that each knows |
+| `party` | Show the party's mana and the spells in effect with the seconds left of each, and list the characters of the party, from the left: their name, gender, hit points, armor class (AC, the sum of those of the items that they have equipped), stamina, attributes and portrait (its key in the asset mapping and its index there), for how long it is still on cooldown, if it is, which one is active, and the spells that each knows |
 | `select [N\|previous]` | Make character N (from 0, see `party`) the active one, as a click on its portrait does, or without N the next one who can act, as Tab does, or with `previous` the previous one, as Shift+Tab does. Fails if character N is dead or on cooldown |
 | `hp N VALUE` | Set the hit points of character N (from 0, see `party`) to VALUE, from 0 to their maximum. A cheat, e.g. to see the red bar below the portrait shrink. 0 kills the character, whose portrait turns gray and whose death a message tells, and once all are dead, the Game over menu opens in the next frame. A dead character comes back to life with more, with 0 stamina at first, but a Game over menu that is open stays until an item is chosen or `menu close` |
 | `stamina N VALUE` | Set the stamina of character N (from 0, see `party`) to VALUE, from 0 to its maximum. A cheat, e.g. `stamina 0 5` to see that the party can't start to run, or jump, when one character is tired. Fails for a dead character, whose stamina stays 0 |

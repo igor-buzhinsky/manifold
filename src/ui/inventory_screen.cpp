@@ -715,15 +715,12 @@ void InventoryScreen::add_selection_line(OverlayMesh& mesh, const glm::vec2& top
     if (!selected) {
         return;
     }
-    // The selected stack's name, number of items and weight, or what a right click on the tab under the pointer does,
-    // which isn't hinted at behind the dialog.
+    // The selected stack's name, number of items, armor class and weight, or what a right click on the tab under the
+    // pointer does, which isn't hinted at behind the dialog.
     const ItemStack& stack = sides_[selected->side].inventory->stacks()[selected->index];
-    const ItemType& item = catalog_->at(stack.item);
-    const std::string count = stack.count > 1 ? " x" + std::to_string(stack.count) : "";
-    const std::string text =
-        split_dialog() == nullptr && hovered_tab_ && can_move_to_tab(*hovered_tab_)
-            ? kMoveToTabHint
-            : item.name + count + ", weight " + format_weight(static_cast<long long>(item.weight) * stack.count);
+    const std::string text = split_dialog() == nullptr && hovered_tab_ && can_move_to_tab(*hovered_tab_)
+                                 ? kMoveToTabHint
+                                 : describe_item(catalog_->at(stack.item), stack.count);
     mesh.add_text(top_left, text, scale, kUiTextColor);
 }
 

@@ -5,7 +5,10 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
+
+#include "world/damage.hpp"
 
 namespace manifold {
 
@@ -15,8 +18,8 @@ enum class Spell : std::uint8_t {
     kCandlelight,     ///< A light at the player's eyes, see scene_lighting().
     kLevitate,        ///< No gravity: the player flies up and down, but still collides, see Game::update().
     kWaterbreathing,  ///< The party breathes under water and doesn't drown, see advance_breath().
-    kMassHeal,        ///< At once, heals each living character of the party, see Game::cast() and heal_party().
-    /// At once, hurts the monster in front of the party, within touch, see Game::cast() and Game::touched_monster().
+    kMassHeal,        ///< At once, heals each living character of the party, see instant_effect() and Game::cast().
+    /// At once, hurts the monster in front of the party, within touch, see instant_effect() and Game::cast().
     kBurningHands,
 };
 
@@ -28,8 +31,16 @@ inline constexpr std::array<Spell, 5> kAllSpells{Spell::kCandlelight, Spell::kLe
 /// `levitate`, `waterbreathing`, `mass_heal` or `burning_hands`.
 const char* spell_key(Spell spell);
 
-/// Which numbers of SpellType a spell has, besides its cost, and so which fields it has in the spell file. What a
-/// spell does decides it, so it is in code rather than in the file.
+/// Whom a spell that takes effect at once reaches, and how: what delivers its InstantEffect, apart from what that
+/// effect is, so that spells with other effects can share a way of delivery, and the other way round.
+enum class SpellTarget : std::uint8_t {
+    kParty,           ///< Each character of the party. Also of the spells that last, which are in effect for the party.
+    kTouchedMonster,  ///< The monster in front of the party, within touch, if there is one, see
+                      ///< Game::touched_monster().
+};
+
+/// Which numbers of SpellType a spell has, besides its cost, and so which fields it has in the spell file, and whom it
+/// reaches. What a spell does decides it, so it is in code rather than in the file.
 struct SpellFields {
     /// Whether the spell lasts for SpellType::duration. Otherwise it takes effect at once when it is cast, is never in
     /// effect, see PartyMagic::spells, and its duration is 0.
@@ -38,10 +49,22 @@ struct SpellFields {
     /// damage that it deals.
     /// Otherwise its strength is 0.
     bool effect_strength = false;
+    /// Whom the spell reaches.
+    SpellTarget target = SpellTarget::kParty;
 };
 
 /// The numbers that `spell` has, see SpellFields.
 SpellFields spell_fields(Spell spell);
+
+/// Hit points that a spell gives back at once to each character that it reaches, see heal().
+struct Healing {
+    int amount = 0;  ///< In hit points, 0 or more.
+
+    bool operator==(const Healing&) const = default;
+};
+
+/// What a spell does at once to whom it reaches, see SpellTarget: it heals characters, or deals damage to monsters.
+using InstantEffect = std::variant<Healing, Damage>;
 
 /// The placeholder of SpellType::description that spell_description() replaces with SpellType::effect_strength.
 inline constexpr std::string_view kEffectStrengthPlaceholder = "{effect_strength}";
@@ -76,6 +99,13 @@ struct SpellType {
 /// The SpellType::description of `type` as the spellbook shows it: with each kEffectStrengthPlaceholder replaced by
 /// the effect strength.
 std::string spell_description(const SpellType& type);
+
+/// What `spell` does at once when it is cast, with the SpellType::effect_strength of `type`, its settings: Mass Heal
+/// heals as many hit points, and Burning Hands deals as much damage of DamageKind::kFire. Game::cast() delivers it to
+/// the SpellFields::target.
+///
+/// \return The effect, or nothing for a spell that lasts instead, see SpellFields::duration.
+std::optional<InstantEffect> instant_effect(Spell spell, const SpellType& type);
 
 /// An amount of mana or seconds as the spellbook shows it: a whole number if it is one, and otherwise with one decimal,
 /// e.g. "5" or "2.5".

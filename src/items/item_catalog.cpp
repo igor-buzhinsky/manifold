@@ -79,13 +79,19 @@ std::optional<ItemType> parse_item(const std::string& key, const nlohmann::order
     const bool has_slot = object.contains("slot");
     const std::optional<EquipmentSlot> slot =
         has_slot && field("slot").is_string() ? find_slot(field("slot").get<std::string>()) : std::nullopt;
-    const std::array<std::pair<std::optional<std::string>, const char*>, 5> checks{{
+    // Only items that protect have an armor class, and only what can be equipped protects.
+    const bool has_armor_class = object.contains("armor_class");
+    const nlohmann::ordered_json& armor_class = field("armor_class");
+    const std::array<std::pair<std::optional<std::string>, const char*>, 6> checks{{
         {wrong("name", name.is_string() && !name.get<std::string>().empty()), "a name that isn't empty"},
         {wrong("value", is_int_in(value, 1, std::numeric_limits<int>::max())), "a positive integer value"},
         {wrong("weight", is_int_in(weight, 0, std::numeric_limits<int>::max())), "a weight of 0 or more grams"},
         {wrong("chance", chance.is_number() && std::isfinite(chance.get<double>()) && chance.get<double>() >= 0.0),
          "a chance of 0 or more"},
         {wrong("slot", !has_slot || slot.has_value()), "one of weapon, head, chest, arms, legs and feet"},
+        {wrong("armor_class",
+               !has_armor_class || (slot.has_value() && is_int_in(armor_class, 1, std::numeric_limits<int>::max()))),
+         "a positive integer armor class of an item with a slot"},
     }};
     for (const auto& [problem, expected] : checks) {
         if (problem) {
@@ -98,7 +104,8 @@ std::optional<ItemType> parse_item(const std::string& key, const nlohmann::order
                     .value = value.get<int>(),
                     .weight = weight.get<int>(),
                     .chance = chance.get<double>(),
-                    .slot = slot};
+                    .slot = slot,
+                    .armor_class = has_armor_class ? armor_class.get<int>() : 0};
 }
 
 }  // namespace
@@ -185,6 +192,12 @@ std::string format_weight(long long grams) {
         text.pop_back();
     }
     return text;
+}
+
+std::string describe_item(const ItemType& item, int count) {
+    return std::format("{}{}{}, weight {}", item.name, count > 1 ? std::format(" x{}", count) : "",
+                       item.armor_class > 0 ? std::format(", AC {}", item.armor_class) : "",
+                       format_weight(static_cast<long long>(item.weight) * count));
 }
 
 }  // namespace manifold
