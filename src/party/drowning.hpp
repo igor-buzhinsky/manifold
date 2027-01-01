@@ -63,8 +63,8 @@ float drowning_damage(const DrowningConfig& config, float drowning_time);
 int advance_breath(Breath& breath, const DrowningConfig& config, bool underwater, float dt,
                    bool water_breathing = false);
 
-/// Takes `damage` hit points and as much stamina from each living character of `party`, each down to 0. Dead
-/// characters, see Character::dead(), lose nothing.
+/// Takes `damage` hit points, as DamageKind::kDrowning, which no defense reduces, see apply_damage(), and as much
+/// stamina from each living character of `party`, each down to 0. Dead characters, see Character::dead(), lose nothing.
 void apply_drowning_damage(std::span<Character> party, int damage);
 
 }  // namespace manifold

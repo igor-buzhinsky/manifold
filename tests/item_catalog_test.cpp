@@ -172,5 +172,58 @@ TEST(GameItemsTest, LargeGemsAreWorthAndWeighFourTimesTheSmallOnes) {
     EXPECT_EQ(catalog.at(*catalog.find("large_diamond")).value, 5000);
 }
 
+TEST(ItemCatalogTest, OnlyItemsWithASlotHaveAPositiveArmorClass) {
+    constexpr const char* kJson = R"({
+        "cap": {"name": "Cap", "value": 1, "weight": 2, "chance": 0, "slot": "head", "armor_class": 2},
+        "hat": {"name": "Hat", "value": 1, "weight": 2, "chance": 0, "slot": "head"},
+        "stone": {"name": "Stone", "value": 1, "weight": 2, "chance": 0, "armor_class": 2},
+        "rag": {"name": "Rag", "value": 1, "weight": 2, "chance": 0, "slot": "head", "armor_class": 0},
+        "half": {"name": "Half", "value": 1, "weight": 2, "chance": 0, "slot": "head", "armor_class": 1.5}
+    })";
+    std::string log;
+    const ItemCatalog catalog = parse(kJson, log);
+    ASSERT_EQ(catalog.items().size(), 2U);
+    EXPECT_EQ(catalog.at(0).armor_class, 2);
+    EXPECT_EQ(catalog.at(1).key, "hat");
+    EXPECT_EQ(catalog.at(1).armor_class, 0);
+    for (const char* message : {"stone has a armor_class 2, not a positive integer armor class of an item with a slot",
+                                "rag has a armor_class 0", "half has a armor_class 1.5"}) {
+        EXPECT_NE(log.find(message), std::string::npos) << message << "\n" << log;
+    }
+}
+
+TEST(ItemCatalogTest, AnItemIsDescribedByItsNameNumberArmorClassAndWeight) {
+    const ItemType ruby{.key = "ruby", .name = "Small ruby", .value = 1, .weight = 1, .chance = 1.0};
+    const ItemType cuirass{.key = "cuirass",
+                           .name = "Leather cuirass",
+                           .value = 1,
+                           .weight = 4000,
+                           .chance = 1.0,
+                           .slot = EquipmentSlot::kChest,
+                           .armor_class = 2};
+    EXPECT_EQ(describe_item(ruby, 1), "Small ruby, weight 0.001");
+    EXPECT_EQ(describe_item(ruby, 3), "Small ruby x3, weight 0.003");
+    EXPECT_EQ(describe_item(cuirass, 1), "Leather cuirass, AC 2, weight 4.0");
+    // The armor class is that of one item, the weight that of all.
+    EXPECT_EQ(describe_item(cuirass, 2), "Leather cuirass x2, AC 2, weight 8.0");
+}
+
+TEST(GameItemsTest, ClothesGiveNoArmorClassAndHeavierArmorGivesMore) {
+    std::string log;
+    const ItemCatalog catalog = load_game_items(log);
+    const auto armor = [&catalog](const char* key) { return catalog.at(*catalog.find(key)).armor_class; };
+    for (const char* key : {"clothes", "fingerless_gloves", "breeches", "sandals", "steel_dagger", "small_ruby"}) {
+        EXPECT_EQ(armor(key), 0) << key;
+    }
+    EXPECT_GT(armor("leather_cuirass"), 0);
+    EXPECT_GT(armor("steel_chain_hauberk"), armor("leather_cuirass"));
+    EXPECT_GT(armor("steel_plate_cuirass"), armor("steel_chain_hauberk"));
+    for (const ItemType& item : catalog.items()) {
+        const bool armored = item.key.starts_with("leather_") || item.key.starts_with("steel_chain_") ||
+                             item.key.starts_with("steel_plate_");
+        EXPECT_EQ(item.armor_class > 0, armored) << item.key;
+    }
+}
+
 }  // namespace
 }  // namespace manifold

@@ -28,14 +28,14 @@ struct ContainerLoot {
     bool operator==(const ContainerLoot&) const = default;
 };
 
-/// How a wooden chest is filled by default, see ChestLoot: 1 to 3 draws of items worth 100 to 2000 each, worth at most
+/// How a wooden chest is filled by default, see ChestLoot: 1 to 3 draws of items worth 5 to 2000 each, worth at most
 /// 2000 together.
 inline constexpr ContainerLoot kWoodenChestLoot{
-    .min_draws = 1, .max_draws = 3, .min_item_value = 100, .max_item_value = 2000, .max_total_value = 2000};
-/// How a golden chest is filled by default, see ChestLoot: 3 to 5 draws of items worth 100 to 5000 each, worth at most
+    .min_draws = 1, .max_draws = 3, .min_item_value = 5, .max_item_value = 2000, .max_total_value = 2000};
+/// How a golden chest is filled by default, see ChestLoot: 3 to 5 draws of items worth 5 to 5000 each, worth at most
 /// 6000 together.
 inline constexpr ContainerLoot kGoldenChestLoot{
-    .min_draws = 3, .max_draws = 5, .min_item_value = 100, .max_item_value = 5000, .max_total_value = 6000};
+    .min_draws = 3, .max_draws = 5, .min_item_value = 5, .max_item_value = 5000, .max_total_value = 6000};
 
 /// How chests are filled, by what they are made of, read from the constants file, see load_game_data().
 struct ChestLoot {

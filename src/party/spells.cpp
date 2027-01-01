@@ -10,6 +10,8 @@
 #include <utility>
 #include <vector>
 
+#include "world/damage.hpp"
+
 namespace manifold {
 
 const char* spell_key(Spell spell) {
@@ -33,12 +35,27 @@ SpellFields spell_fields(Spell spell) {
         case Spell::kCandlelight:
         case Spell::kLevitate:
         case Spell::kWaterbreathing:
-            return {.duration = true, .effect_strength = false};
+            return {.duration = true, .effect_strength = false, .target = SpellTarget::kParty};
         case Spell::kMassHeal:
+            return {.duration = false, .effect_strength = true, .target = SpellTarget::kParty};
         case Spell::kBurningHands:
-            return {.duration = false, .effect_strength = true};
+            return {.duration = false, .effect_strength = true, .target = SpellTarget::kTouchedMonster};
     }
     return {};
+}
+
+std::optional<InstantEffect> instant_effect(Spell spell, const SpellType& type) {
+    switch (spell) {
+        case Spell::kCandlelight:
+        case Spell::kLevitate:
+        case Spell::kWaterbreathing:
+            return std::nullopt;
+        case Spell::kMassHeal:
+            return Healing{.amount = type.effect_strength};
+        case Spell::kBurningHands:
+            return Damage{.amount = type.effect_strength, .kind = DamageKind::kFire};
+    }
+    return std::nullopt;
 }
 
 std::string spell_description(const SpellType& type) {

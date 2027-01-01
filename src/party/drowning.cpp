@@ -5,6 +5,7 @@
 #include <span>
 
 #include "party/party.hpp"
+#include "world/damage.hpp"
 
 namespace manifold {
 
@@ -50,7 +51,7 @@ void apply_drowning_damage(std::span<Character> party, int damage) {
     }
     for (Character& character : party) {
         if (!character.dead()) {
-            character.hp -= std::min(damage, character.hp);
+            apply_damage(character, {.amount = damage, .kind = DamageKind::kDrowning});
             character.stamina = std::max(character.stamina - static_cast<float>(damage), 0.0f);
         }
     }

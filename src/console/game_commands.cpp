@@ -34,6 +34,7 @@
 #include "util/asset_mapping.hpp"
 #include "util/log.hpp"
 #include "world/chest.hpp"
+#include "world/damage.hpp"
 #include "world/door.hpp"
 #include "world/item_pile.hpp"
 #include "world/monster.hpp"
@@ -575,22 +576,24 @@ void add_attribute_command(Console& console, Game& game) {
 
 /// A character of the party for the log, on a line of its own after a line break, as the `party` command lists it.
 ///
-/// \param index  Its index in the party.
-/// \param config The names of the spells.
+/// \param index   Its index in the party.
+/// \param defense Its defense, see Game::defense().
+/// \param config  The names of the spells.
 /// \param active Whether it is the active one, see Game::active_character().
-std::string describe_character(std::size_t index, const Character& character, const MagicConfig& config, bool active) {
+std::string describe_character(std::size_t index, const Character& character, const Defense& defense,
+                               const MagicConfig& config, bool active) {
     const std::optional<Portrait>& portrait = character.portrait;
     std::string known;
     for (const Spell spell : character.known_spells) {
         known += (known.empty() ? "" : ", ") + config.spell(spell).name;
     }
-    return std::format("\nCharacter {}: {}, {}, {}/{} HP, stamina {:.1f}/{:g}, {}, portrait {}{}{}, known spells: {}",
-                       index, character.name, gender_name(character.gender), character.hp, character.max_hp,
-                       std::floor(character.stamina * 10.0f) / 10.0f, character.max_stamina,
-                       describe_attributes(character.attributes),
-                       portrait ? std::format("{} {}", asset_key_name(portrait->key), portrait->index) : "none",
-                       character.on_cooldown() ? std::format(", on cooldown for {:.2f} s", character.cooldown) : "",
-                       active ? ", active" : "", known.empty() ? "none" : known);
+    return std::format(
+        "\nCharacter {}: {}, {}, {}/{} HP, AC {}, stamina {:.1f}/{:g}, {}, portrait {}{}{}, known spells: {}", index,
+        character.name, gender_name(character.gender), character.hp, character.max_hp, defense.armor_class,
+        std::floor(character.stamina * 10.0f) / 10.0f, character.max_stamina, describe_attributes(character.attributes),
+        portrait ? std::format("{} {}", asset_key_name(portrait->key), portrait->index) : "none",
+        character.on_cooldown() ? std::format(", on cooldown for {:.2f} s", character.cooldown) : "",
+        active ? ", active" : "", known.empty() ? "none" : known);
 }
 
 /// Adds the select command, which changes the active character.
@@ -619,19 +622,20 @@ void add_select_command(Console& console, Game& game) {
 /// Adds the commands that inspect and change the party and its magic: party, hp, stamina,
 /// attribute, select and mana.
 void add_party_commands(Console& console, Game& game) {
-    console.add("party", "party",
-                "Lists the characters of the party: their name, gender, hit points, stamina, attributes, "
-                "portrait and known spells, which one is active and who is on cooldown, and the party's magic.",
-                [&game](std::span<const std::string> arguments) {
-                    expect_count(arguments, 0, "party");
-                    const std::span<const Character> party = game.party();
-                    std::string list;
-                    for (std::size_t i = 0; i < party.size(); ++i) {
-                        list += describe_character(i, party[i], game.magic_config(), i == game.active_character());
-                    }
-                    log_info("Party of {}, {}{}", party.size(), describe_magic(game.magic(), game.magic_config()),
-                             list);
-                });
+    console.add(
+        "party", "party",
+        "Lists the characters of the party: their name, gender, hit points, armor class, stamina, attributes, "
+        "portrait and known spells, which one is active and who is on cooldown, and the party's magic.",
+        [&game](std::span<const std::string> arguments) {
+            expect_count(arguments, 0, "party");
+            const std::span<const Character> party = game.party();
+            std::string list;
+            for (std::size_t i = 0; i < party.size(); ++i) {
+                list +=
+                    describe_character(i, party[i], game.defense(i), game.magic_config(), i == game.active_character());
+            }
+            log_info("Party of {}, {}{}", party.size(), describe_magic(game.magic(), game.magic_config()), list);
+        });
 
     const std::string hp_usage = "hp N VALUE";
     console.add("hp", hp_usage, "Sets the hit points of character N, see party, from 0 to their maximum (a cheat).",

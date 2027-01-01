@@ -6,6 +6,7 @@
 #include <fstream>
 #include <functional>
 #include <numbers>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -16,12 +17,15 @@
 #include <nlohmann/json_fwd.hpp>
 
 #include "game.hpp"
+#include "items/item_catalog.hpp"
 #include "items/loot.hpp"
 #include "level/layout_factory.hpp"
 #include "level/level.hpp"
 #include "party/spells.hpp"
 #include "render/lighting.hpp"
+#include "util/random.hpp"
 #include "util/text_file.hpp"
+#include "world/chest.hpp"
 #include "world/item_pile.hpp"
 #include "world/monster.hpp"
 
@@ -415,9 +419,9 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_FLOAT_EQ(game.monsters.radius, 0.4f);
     EXPECT_FLOAT_EQ(game.monsters.stats(MonsterType::kSkeleton).attack_interval, 2.0f);
     EXPECT_FLOAT_EQ(game.monsters.stats(MonsterType::kZombie).attack_interval, 1.5f);
-    EXPECT_EQ(game.monsters.stats(MonsterType::kSkeleton).min_damage, 3);
+    EXPECT_EQ(game.monsters.stats(MonsterType::kSkeleton).min_damage, 5);
     EXPECT_EQ(game.monsters.stats(MonsterType::kSkeleton).max_damage, 10);
-    EXPECT_EQ(game.monsters.stats(MonsterType::kZombie).max_damage, 5);
+    EXPECT_EQ(game.monsters.stats(MonsterType::kZombie).max_damage, 8);
     EXPECT_FLOAT_EQ(game.monsters.attack_reach, 0.15f);
     EXPECT_FLOAT_EQ(game.monsters.hear_distance, 8.0f);
     EXPECT_FLOAT_EQ(game.monsters.closed_door_muffling, 1.0f);
@@ -833,6 +837,39 @@ TEST_F(GameDataDirTest, NeedsLayoutsThatCanGenerateALevel) {
     const std::string problems = problems_of([&] { static_cast<void>(load_game_data(dir())); });
     EXPECT_TRUE(contains(problems, "the rooms layout can't generate a level"));
     EXPECT_FALSE(contains(problems, "the debug layout"));
+}
+
+TEST(GameDataTest, ChestsRarelyHoldClothesLeatherAndChainArmorButNoPlateOrWeapons) {
+    const GameData data = load_game_data(MANIFOLD_DATA_DIR);
+    const ItemCatalog& items = data.game.level.items;
+    const ChestLoot& loot = data.game.level.chest_loot;
+    for (const ChestLook look : {ChestLook::kWood, ChestLook::kGold}) {
+        Rng rng(21);
+        std::set<std::string> found;
+        int wearable = 0;
+        int all = 0;
+        for (int chest = 0; chest < 20000; ++chest) {
+            for (const ItemId item : fill_chest(items, loot, look, rng)) {
+                const ItemType& type = items.at(item);
+                ++all;
+                if (type.slot) {
+                    ++wearable;
+                    found.insert(type.key);
+                }
+            }
+        }
+        for (const char* key :
+             {"clothes", "sandals", "leather_hood", "leather_cuirass", "steel_chain_coif", "steel_chain_hauberk"}) {
+            EXPECT_TRUE(found.contains(key)) << key;
+        }
+        for (const std::string& key : found) {
+            EXPECT_FALSE(key.starts_with("steel_plate_")) << key;
+            EXPECT_NE(items.at(*items.find(key)).slot, EquipmentSlot::kWeapon) << key;
+        }
+        // Most of what chests hold are still gems.
+        EXPECT_GT(wearable, all / 50);
+        EXPECT_LT(wearable, all / 5);
+    }
 }
 
 }  // namespace

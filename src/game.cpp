@@ -12,6 +12,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include <glm/geometric.hpp>
@@ -39,6 +40,7 @@
 #include "util/message_queue.hpp"
 #include "util/random.hpp"
 #include "world/chest.hpp"
+#include "world/damage.hpp"
 #include "world/door.hpp"
 #include "world/geometry.hpp"
 #include "world/item_pile.hpp"
@@ -218,8 +220,10 @@ void Game::update_monsters(float dt) {
     }
     for (const std::size_t monster : monsters_->attack(dt, player_.body())) {
         const MonsterStats& stats = monster_config_.stats(monsters_->monsters()[monster].type);
-        const std::optional<MonsterHit> hit = hurt_party(
-            [this, &stats](std::span<Character> party) { return apply_monster_attack(party, stats, attack_random_); });
+        const std::vector<Defense> defenses = party_defenses();
+        const std::optional<MonsterHit> hit = hurt_party([this, &stats, &defenses](std::span<Character> party) {
+            return apply_monster_attack(party, defenses, stats, attack_random_);
+        });
         if (hit) {
             monster_attacks_.push_back(monster);
         }
@@ -259,6 +263,19 @@ Inventory Game::make_starting_items() const {
         static_cast<void>(equip_in_free_slot(inventory, i, level_config_.items, weight_limits().max_equipped_weight));
     }
     return inventory;
+}
+
+Defense Game::defense(std::size_t index) const {
+    return character_defense(character_inventories_.at(index), level_config_.items);
+}
+
+std::vector<Defense> Game::party_defenses() const {
+    std::vector<Defense> defenses;
+    defenses.reserve(character_inventories_.size());
+    for (const Inventory& inventory : character_inventories_) {
+        defenses.push_back(character_defense(inventory, level_config_.items));
+    }
+    return defenses;
 }
 
 long long Game::storage_weight() const {
@@ -679,26 +696,35 @@ bool Game::cast(Spell spell, std::optional<std::size_t> caster) {
     if (!character.ready() || !character.knows(spell) || !magic_.cast(spell, magic_config_, god_mode_)) {
         return false;
     }
-    // The effects of spells that take effect at once. Those of spells that last are where they matter.
-    switch (spell) {
-        case Spell::kCandlelight:
-        case Spell::kLevitate:
-        case Spell::kWaterbreathing:
-            break;
-        case Spell::kMassHeal:
-            heal_party(party_, magic_config_.spell(spell).effect_strength);
-            break;
-        case Spell::kBurningHands:
-            if (const std::optional<std::size_t> monster = touched_monster()) {
-                monsters_->hurt(*monster, magic_config_.spell(spell).effect_strength);
-                monster_hurts_.push_back(*monster);
-            }
-            break;
+    // The effect of a spell that takes effect at once. Those of spells that last are where they matter.
+    if (const std::optional<InstantEffect> effect = instant_effect(spell, magic_config_.spell(spell))) {
+        deliver(*effect, spell_fields(spell).target);
     }
     casts_.push_back(spell);
     party_[index].cooldown = party_config_.action_cooldown;
     active_character_ = next_active_character(party_, index);
     return true;
+}
+
+void Game::deliver(const InstantEffect& effect, SpellTarget target) {
+    if (const Healing* healing = std::get_if<Healing>(&effect)) {
+        // So far, only the whole party can be healed.
+        if (target == SpellTarget::kParty) {
+            heal_party(party_, healing->amount);
+        }
+        return;
+    }
+    // So far, only the touched monster can be hurt.
+    const std::optional<std::size_t> monster =
+        target == SpellTarget::kTouchedMonster ? touched_monster() : std::nullopt;
+    if (monster) {
+        hurt_monster(*monster, std::get<Damage>(effect));
+    }
+}
+
+void Game::hurt_monster(std::size_t index, const Damage& damage) {
+    monsters_->hurt(index, damage);
+    monster_hurts_.push_back(index);
 }
 
 bool Game::learn(Spell spell, std::optional<std::size_t> character) {

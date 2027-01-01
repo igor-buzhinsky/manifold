@@ -6,6 +6,7 @@
 
 #include "party/party.hpp"
 #include "util/random.hpp"
+#include "world/damage.hpp"
 
 namespace manifold {
 
@@ -33,9 +34,8 @@ int apply_fall_damage(std::span<Character> party, const FallDamageConfig& config
         if (character.dead()) {
             continue;
         }
-        const int damage = fall_damage(config, impact_speed, rng);
-        character.hp -= std::min(damage, character.hp);
-        most = std::max(most, damage);
+        const Damage damage{.amount = fall_damage(config, impact_speed, rng), .kind = DamageKind::kFall};
+        most = std::max(most, apply_damage(character, damage));
     }
     return most;
 }

@@ -1,6 +1,5 @@
 #include "party/monster_attack.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -8,11 +7,13 @@
 
 #include "party/party.hpp"
 #include "util/random.hpp"
+#include "world/damage.hpp"
 #include "world/monster.hpp"
 
 namespace manifold {
 
-std::optional<MonsterHit> apply_monster_attack(std::span<Character> party, const MonsterStats& stats, Rng& rng) {
+std::optional<MonsterHit> apply_monster_attack(std::span<Character> party, std::span<const Defense> defenses,
+                                               const MonsterStats& stats, Rng& rng) {
     std::vector<std::size_t> living;
     for (std::size_t i = 0; i < party.size(); ++i) {
         if (!party[i].dead()) {
@@ -23,10 +24,9 @@ std::optional<MonsterHit> apply_monster_attack(std::span<Character> party, const
         return std::nullopt;
     }
     const std::size_t index = living[random_index(rng, living.size())];
-    const int damage = random_int(rng, stats.min_damage, stats.max_damage);
-    Character& character = party[index];
-    character.hp -= std::min(damage, character.hp);
-    return MonsterHit{.character = index, .damage = damage};
+    const Damage damage{.amount = random_int(rng, stats.min_damage, stats.max_damage), .kind = DamageKind::kPhysical};
+    const Defense defense = index < defenses.size() ? defenses[index] : Defense{};
+    return MonsterHit{.character = index, .damage = apply_damage(party[index], damage, defense, rng)};
 }
 
 }  // namespace manifold

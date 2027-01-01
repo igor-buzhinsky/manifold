@@ -837,7 +837,10 @@ on 2026-11-27, see "Game settings in strict JSON files of `data/`". Items of a k
 character has an inventory too, see "An inventory for each character, with the party's tabs". Since 2026-12-26, the
 weight of all items that aren't equipped is limited, see "Equipped items marked in the inventory, and one limit of
 weight for the whole party". Since 2026-12-25, there are also clothes, armor and weapons, whose chance is 0, so chests
-don't hold them, and adding or moving such items doesn't change the chests of seeds.
+don't hold them, and adding or moving such items doesn't change the chests of seeds. Since 2027-01-01, clothes, leather
+and chain armor have small chances, and chests take items worth 5 or more rather than 100, so that they hold them, see
+"Damage dealt in one way, and an armor class of equipped items"; the shares of chests with 1, 2, ... items below are
+now 38%, 44% and 18% (wooden) and 13%, 26%, 36%, 18% and 7% (golden).
 
 Decision: the kinds of items are listed in `data/items.json`, each with a key, a name, a value, a weight in grams and a
 chance; their icons are in `ITEM_ICONS` of the asset mapping, by the same keys. `data/` is a new directory, found like
@@ -1640,7 +1643,9 @@ Drawbacks:
 
 Status: **ACCEPTED**. Since 2026-12-12, `attack_interval`, `min_damage` and `max_damage` are of each type of monsters:
 the values below are a skeleton's, and a zombie attacks every 2.5 s for 3 to 5, see "Types of monsters" below. Since
-2026-12-24, the player walks at 2 m/s, as fast as skeletons, so only running gets away from them.
+2026-12-24, the player walks at 2 m/s, as fast as skeletons, so only running gets away from them. Since 2027-01-01, a
+skeleton deals 5 to 10 and a zombie 5 to 8, less what the character's armor takes, see "Damage dealt in one way, and an
+armor class of equipped items".
 
 Decision: a monster attacks when the horizontal gap between its body and the player's is at most `attack_reach`
 (0.15 m) and their heights overlap by more than touching. Each monster attacks at most once per `attack_interval`
@@ -1984,7 +1989,8 @@ Status: **ACCEPTED**. Since then, each type has its own sounds, by type in `MONS
 `MONSTER_HURT_SOUNDS` of the asset mapping, so the drawback that all types have the same sounds no longer holds, and
 room levels have zombies too, see "Each group of monsters of a room level is of one type" (2026-12-13). Since
 2026-12-21, saves older than format version 7 are refused, so each saved monster must have its `type`, and older saves
-no longer load as described below.
+no longer load as described below. Since 2027-01-01, a zombie deals 5 to 8 damage and a skeleton 5 to 10, see "Damage
+dealt in one way, and an armor class of equipped items".
 
 Decision: monsters have a type (`MonsterType`): skeletons, as before, and zombies, rendered from the zombie of Flare
 with red blood and without its head, whose face has no features, with its neck closed by the material of its wounds.
@@ -2645,7 +2651,8 @@ Drawbacks:
 
 ## 2026-12-26: Equipped items marked in the inventory, and one limit of weight for the whole party
 
-Status: **ACCEPTED**. Done for v0.6.
+Status: **ACCEPTED**. Done for v0.6. Since 2027-01-01, equipped armor has an effect, its armor class, see "Damage dealt
+in one way, and an armor class of equipped items"; weapons still have none.
 
 Decision: a character can equip one item in each of six slots: weapon, head, chest, arms, legs and feet. The slot of a
 kind of items is in `data/items.json`; gems have none. An equipped item stays in the character's inventory, and its
@@ -2777,3 +2784,59 @@ Drawbacks:
 - A change of `party.size` may need a change of `known_at_start_by` too: a larger party has characters without
   Candlelight, and a smaller one is an error, until it is changed.
 - Saves have format version 15, which refuses older saves.
+
+## 2027-01-01: Damage dealt in one way, and an armor class of equipped items
+
+Status: **ACCEPTED**. Done for v0.6.
+
+Decision: what happens at once, damage and healing, is a value that its source makes and one function applies, rather
+than a general "effect" that would also cover what lasts. A `Damage` is an amount with a `DamageKind`: physical (the
+attacks of monsters, and later weapons), fire (Burning Hands), fall or drowning. `apply_damage()` deals it to a
+character and `Monsters::hurt()` to a monster, and `heal()` heals a character; nothing else changes hit points, but the
+`hp` cheat. A spell that takes effect at once has an `InstantEffect`, a `Healing` or a `Damage`, and, apart from it, a
+`SpellTarget` that tells whom it reaches (the party, or the monster within touch); `Game::cast()` delivers the one to the
+other. What lasts stays where it is: a spell in effect is in `PartyMagic` with its time left, and what an item gives
+lasts while it is equipped. So how long something lasts and whom it is for aren't fields of an effect, but follow from
+where its state is kept.
+
+Armor has an armor class (AC), `armor_class` in `data/items.json`: 1 or 2 for a piece of leather, 2 to 4 for steel chain
+and 3 to 6 for steel plate, so 6, 13 and 19 for a full set; clothes have none. The armor class of a character is the sum
+of those of the equipped items, added up whenever damage is dealt rather than kept (`armor_class()`, `Defense`). It takes
+a uniformly random whole number of hit points from 0 to itself off each physical damage, down to no damage, and leaves
+other kinds alone. Monsters deal more to make up for it, 5 to 10 (skeleton) and 5 to 8 (zombie) rather than 3 to 6 and 3
+to 5: a character in full leather takes about as much as before on average, and one in clothes about two thirds more.
+Chests hold clothes, leather and chain armor with small chances (0.05, 0.04 and 0.02 a piece, next to 1 for a gem), for
+which they take items worth 5 or more: about one chest in seven has such a piece. The inventory shows the armor class of
+the selected item, and the `party` command that of each character.
+
+Gains:
+
+- Armor and weapons to come need one place where damage is reduced, and there were four places that took hit points.
+- A blow, a projectile and a healing spell for one character can deal the `Damage` and `Healing` that exist, each in its
+  own way of reaching a target.
+- An armor class that is added up when needed can't differ from what is equipped, and saves needn't keep it.
+- A character without armor draws no extra random number, so the attacks of a seed stay the same but for their damage.
+- Finding armor matters: chain armor takes about two thirds of a skeleton's damage on average.
+
+Rejected alternatives:
+
+- **One `Effect` type for everything** (magical or not; permanent, temporary or at once; for the party, a character or a
+  monster): damage is an event and Waterbreathing is a state, so they would share little but the name, and each of the
+  features planned next would be the only user of its part. It is worth it once one effect can come from two sources,
+  such as Waterbreathing from a ring, which then needs the kinds of effects apart from the spells.
+- **Keeping the armor class on the character**, updated when items are equipped: one more thing to keep in step and to
+  save.
+- **Armor that takes a fixed amount or a percentage**: a fixed amount makes weak monsters harmless for good, and a
+  percentage needs fractions of hit points. A random amount up to the armor class lets weak attacks through sometimes.
+- **Armor that makes attacks miss**, as the armor class of tabletop games: the same on average, but in larger jumps.
+- **Armor against all damage**: a cuirass doesn't help against flames, falls or drowning.
+- **The effects of spells listed in `data/spells.json`**: what a spell does stays in code, as its fields do.
+
+Drawbacks:
+
+- A new party, in clothes, takes about two thirds more damage from monsters than before.
+- A full set of plate armor stops most attacks of the monsters that exist, but it isn't found in chests.
+- An attack that the armor stops still plays the sound of a hit, and only the missing red tells that it did nothing.
+- The armor class of a character is shown only by the `party` command, not yet on the party screen.
+- Monsters have no defense, so the kind of a damage dealt to them doesn't matter yet.
+- Saves have format version 16, which refuses older saves, since seeds give other chests.

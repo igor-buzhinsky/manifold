@@ -118,8 +118,8 @@
         "acceleration": 8.0,
         "max_hp": 100,
         "attack_interval": 2.0,
-        "min_damage": 3,
-        "max_damage": 6
+        "min_damage": 5,
+        "max_damage": 10
       },
       "zombie": {
         "height": 1.47,
@@ -127,8 +127,8 @@
         "acceleration": 8.0,
         "max_hp": 150,
         "attack_interval": 2.5,
-        "min_damage": 3,
-        "max_damage": 5
+        "min_damage": 5,
+        "max_damage": 8
       }
     }
   },
@@ -142,14 +142,14 @@
     "wooden_chest": {
       "min_draws": 1,
       "max_draws": 3,
-      "min_item_value": 100,
+      "min_item_value": 5,
       "max_item_value": 2000,
       "max_total_value": 2000
     },
     "golden_chest": {
       "min_draws": 3,
       "max_draws": 5,
-      "min_item_value": 100,
+      "min_item_value": 5,
       "max_item_value": 5000,
       "max_total_value": 6000
     }

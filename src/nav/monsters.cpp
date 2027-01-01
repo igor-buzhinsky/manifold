@@ -22,6 +22,7 @@
 
 #include "nav/nav_mesh.hpp"
 #include "physics/collision.hpp"
+#include "world/damage.hpp"
 #include "world/geometry.hpp"
 #include "world/monster.hpp"
 #include "world/wading.hpp"
@@ -509,12 +510,12 @@ std::vector<VerticalCylinder> Monsters::bodies() const {
     return bodies;
 }
 
-bool Monsters::hurt(std::size_t index, int damage) {
+bool Monsters::hurt(std::size_t index, const Damage& damage) {
     Monster& monster = monsters_.at(index);
     if (!monster.alive()) {
         return false;
     }
-    monster.hp = std::max(monster.hp - std::max(damage, 0), 0);
+    monster.hp = std::max(monster.hp - std::max(damage.amount, 0), 0);
     monster.hit_flash = kMonsterHitFlash;
     if (monster.alive()) {
         wake(index);

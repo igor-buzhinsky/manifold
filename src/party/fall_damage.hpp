@@ -44,7 +44,8 @@ float base_fall_damage(const FallDamageConfig& config, float impact_speed);
 int fall_damage(const FallDamageConfig& config, float impact_speed, Rng& rng);
 
 /// Hurts each character of `party` by its own fall_damage() of a landing at `impact_speed`, independently of the
-/// others, down to 0 hit points. Dead characters, see Character::dead(), take no damage and draw no random numbers.
+/// others, down to 0 hit points, as DamageKind::kFall, which no defense reduces, see apply_damage(). Dead characters,
+/// see Character::dead(), take no damage and draw no random numbers.
 ///
 /// \return The most damage that a living character was dealt, before the clamping to 0 hit points, so that a fall
 ///         that kills counts in full: 0 if none was hurt.

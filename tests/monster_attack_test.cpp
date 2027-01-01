@@ -16,12 +16,15 @@
 #include <gtest/gtest.h>
 
 #include "game.hpp"
+#include "items/inventory.hpp"
+#include "items/item_catalog.hpp"
 #include "level/level.hpp"
 #include "nav/monsters.hpp"
 #include "party/party.hpp"
 #include "save/saved_game.hpp"
 #include "util/message_queue.hpp"
 #include "util/random.hpp"
+#include "world/damage.hpp"
 #include "world/geometry.hpp"
 #include "world/monster.hpp"
 #include "world/world.hpp"
@@ -45,7 +48,7 @@ TEST(MonsterAttackTest, HurtsARandomLivingCharacterByADamageInRange) {
     std::set<int> damages;
     for (int attack = 0; attack < 200; ++attack) {
         const std::vector<Character> before = party;
-        const std::optional<MonsterHit> hit = apply_monster_attack(party, config, rng);
+        const std::optional<MonsterHit> hit = apply_monster_attack(party, {}, config, rng);
         ASSERT_TRUE(hit.has_value());
         ASSERT_NE(hit->character, 1U);
         ASSERT_GE(hit->damage, config.min_damage);
@@ -60,14 +63,14 @@ TEST(MonsterAttackTest, HurtsARandomLivingCharacterByADamageInRange) {
         party[2].hp = 100;
     }
     EXPECT_EQ(hurt, (std::set<std::size_t>{0, 2}));
-    EXPECT_EQ(damages, (std::set<int>{3, 4, 5, 6}));
+    EXPECT_EQ(damages, (std::set<int>{5, 6, 7, 8, 9, 10}));
 }
 
 TEST(MonsterAttackTest, AnAttackThatKillsStopsAtZeroAndReportsItsFullDamage) {
     const MonsterStats config{.min_damage = 5, .max_damage = 5};
     std::vector<Character> party = {Character{.portrait = std::nullopt, .hp = 2, .max_hp = 100}};
     Rng rng(1);
-    EXPECT_EQ(apply_monster_attack(party, config, rng), (MonsterHit{.character = 0, .damage = 5}));
+    EXPECT_EQ(apply_monster_attack(party, {}, config, rng), (MonsterHit{.character = 0, .damage = 5}));
     EXPECT_EQ(party[0].hp, 0);
 }
 
@@ -78,7 +81,7 @@ TEST(MonsterAttackTest, ADeadPartyIsntAttacked) {
     }
     Rng rng(1);
     const Rng before = rng;
-    EXPECT_FALSE(apply_monster_attack(party, MonsterStats{}, rng).has_value());
+    EXPECT_FALSE(apply_monster_attack(party, {}, MonsterStats{}, rng).has_value());
     EXPECT_EQ(rng, before);
 }
 
@@ -119,12 +122,12 @@ TEST(MonsterAttackTest, AZombieHurtsLessThanASkeleton) {
     Rng rng(3);
     std::set<int> damages;
     for (int attack = 0; attack < 200; ++attack) {
-        const std::optional<MonsterHit> hit = apply_monster_attack(party, zombie, rng);
+        const std::optional<MonsterHit> hit = apply_monster_attack(party, {}, zombie, rng);
         ASSERT_TRUE(hit.has_value());
         damages.insert(hit->damage);
         party = full_party();
     }
-    EXPECT_EQ(damages, (std::set<int>{3, 4, 5}));
+    EXPECT_EQ(damages, (std::set<int>{5, 6, 7, 8}));
 }
 
 TEST(MonsterAttackTest, AMonsterAttacksAtOnceAndThenOncePerInterval) {
@@ -298,6 +301,76 @@ TEST(GameMonsterAttackTest, AttacksAreDrawnFromTheSeed) {
     ASSERT_TRUE(first->last_monster_attack().has_value());
     EXPECT_TRUE(std::ranges::equal(first->party(), same->party()));
     EXPECT_FALSE(std::ranges::equal(first->party(), other->party()));
+}
+
+TEST(MonsterAttackTest, ArmorTakesAPartOfTheDamageOfTheCharacterWhoWearsIt) {
+    const MonsterStats config{.min_damage = 6, .max_damage = 6};
+    // The first character wears armor, the second none, and the third has no defense listed.
+    const std::vector<Defense> defenses{{.armor_class = 4}, {}};
+    std::vector<Character> party = full_party();
+    Rng rng(13);
+    std::vector<std::set<int>> damages(party.size());
+    for (int attack = 0; attack < 400; ++attack) {
+        const std::optional<MonsterHit> hit = apply_monster_attack(party, defenses, config, rng);
+        ASSERT_TRUE(hit.has_value());
+        ASSERT_EQ(party[hit->character].hp, 100 - hit->damage);
+        damages[hit->character].insert(hit->damage);
+        party = full_party();
+    }
+    EXPECT_EQ(damages[0], (std::set<int>{2, 3, 4, 5, 6}));
+    EXPECT_EQ(damages[1], (std::set<int>{6}));
+    EXPECT_EQ(damages[2], (std::set<int>{6}));
+}
+
+TEST(MonsterAttackTest, AnAttackThatTheArmorStopsIsStillAHit) {
+    const MonsterStats config{.min_damage = 1, .max_damage = 1};
+    const std::vector<Defense> defenses{{.armor_class = 1}};
+    std::vector<Character> party = {Character{.portrait = std::nullopt, .hp = 100, .max_hp = 100}};
+    Rng rng(4);
+    std::set<int> damages;
+    for (int attack = 0; attack < 100; ++attack) {
+        const std::optional<MonsterHit> hit = apply_monster_attack(party, defenses, config, rng);
+        ASSERT_TRUE(hit.has_value());
+        damages.insert(hit->damage);
+    }
+    EXPECT_EQ(damages, (std::set<int>{0, 1}));
+}
+
+TEST(GameMonsterAttackTest, EquippedArmorReducesTheDamageOfAttacks) {
+    GameConfig config;
+    // An armor that stops nearly every attack of a skeleton.
+    config.level.items = ItemCatalog({{.key = "mail",
+                                       .name = "Mail",
+                                       .value = 1,
+                                       .weight = 1,
+                                       .chance = 0.0,
+                                       .slot = EquipmentSlot::kChest,
+                                       .armor_class = 1000}});
+    const auto damage_after = [&config](bool armored) {
+        Game game(config, open_level({1.05f, 0.0f, 0.0f}), 5);
+        for (std::size_t i = 0; i < game.party().size(); ++i) {
+            EXPECT_EQ(game.defense(i), Defense{});
+            game.character_inventory(i).add(0);
+            // Carried armor doesn't protect, only equipped armor does.
+            EXPECT_EQ(game.defense(i), Defense{});
+            game.character_inventory(i).set_equipped(0, armored);
+            EXPECT_EQ(game.defense(i), Defense{.armor_class = armored ? 1000 : 0});
+        }
+        EXPECT_EQ(game.party_defenses(), std::vector<Defense>(game.party().size(), game.defense(0)));
+        const int start_hp = party_hp(game);
+        std::size_t attacks = 0;
+        for (int frame = 0; frame < 1000; ++frame) {
+            game.update({}, kFrame);
+            attacks += game.take_monster_attacks().size();
+        }
+        // The attacks are told also when the armor stops them.
+        EXPECT_GE(attacks, 9U);
+        return start_hp - party_hp(game);
+    };
+    const int unarmored = damage_after(false);
+    const int armored = damage_after(true);
+    EXPECT_GE(unarmored, 9 * config.monsters.stats(MonsterType::kSkeleton).min_damage);
+    EXPECT_LT(armored, unarmored / 5);
 }
 
 }  // namespace

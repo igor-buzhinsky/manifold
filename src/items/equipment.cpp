@@ -6,6 +6,7 @@
 
 #include "items/inventory.hpp"
 #include "items/item_catalog.hpp"
+#include "world/damage.hpp"
 
 namespace manifold {
 
@@ -27,6 +28,20 @@ long long equipped_weight(const Inventory& inventory, const ItemCatalog& catalog
         }
     }
     return total;
+}
+
+int armor_class(const Inventory& inventory, const ItemCatalog& catalog) {
+    int total = 0;
+    for (const ItemStack& stack : inventory.stacks()) {
+        if (stack.equipped) {
+            total += catalog.at(stack.item).armor_class;
+        }
+    }
+    return total;
+}
+
+Defense character_defense(const Inventory& inventory, const ItemCatalog& catalog) {
+    return {.armor_class = armor_class(inventory, catalog)};
 }
 
 long long stored_weight(const Inventory& inventory, const ItemCatalog& catalog) {
