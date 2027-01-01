@@ -2130,7 +2130,7 @@ void apply_requests(Ui& ui, manifold::ConsoleState& state, LevelSession& level, 
             open->select(*tab);
         } else {
             ui.screens.push(std::make_unique<manifold::PartyScreen>(
-                [&game] { return game.party(); },
+                [&game] { return game.party(); }, [&game](std::size_t character) { return game.defense(character); },
                 [&game](std::size_t character, const std::string& name) {
                     manifold::log_info("Renamed {} to {}", game.party()[character].name, name);
                     game.rename_character(character, name);

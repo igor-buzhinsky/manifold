@@ -634,7 +634,7 @@ TODO:
 - A spell that heals one character.
 - It is possible to configure a quick action (weapon or spell) for each character.
 - Gameplay effects of the characters' attributes, which are only shown so far.
-- Basic stats of characters on the party screen.
+- More basic stats of characters on the party screen, which shows the armor class so far.
 - Experience, which is increased by defeating monsters.
 - A ranged attack spell. Ideally, the projectile should emit light.
 
@@ -653,8 +653,8 @@ Done:
   but doesn't turn the picture red. Chests hold clothes, leather and chain armor, with small chances (0.05, 0.04 and
   0.02 a piece, while a gem has 1), for which they take items worth 5 or more instead of 100: about 14% of the chests
   have such a piece. The inventory shows the armor class of the selected item ("Leather cuirass, AC 2, weight 4.0"), and
-  `party` that of each character. The save format version is 16, which refuses older saves, since seeds give other
-  chests.
+  a character's tab of the party screen ("Armor Class (AC): 6", below the stamina) and `party` that of each character.
+  The save format version is 16, which refuses older saves, since seeds give other chests.
 - **Spells of each character** (see [DECISIONS.md](DECISIONS.md)): each character knows spells of their own
   (`Character::known_spells`), and only those are in their spellbook and can be cast by them. `known_at_start_by` of a
   spell in `data/spells.json` tells how many characters of a new party know it, from 0 to all: 3 for Candlelight and

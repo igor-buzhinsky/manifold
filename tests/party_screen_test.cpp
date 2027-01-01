@@ -24,6 +24,7 @@
 #include "ui/screen_stack.hpp"
 #include "ui/ui_event.hpp"
 #include "ui/ui_style.hpp"
+#include "world/damage.hpp"
 
 namespace manifold {
 namespace {
@@ -36,11 +37,16 @@ struct Fixture {
     std::vector<Character> characters;
     MagicConfig config;
     PartyMagic magic = PartyMagic::fresh(config);
+    /// The armor class of each character, 0 for those beyond its end.
+    std::vector<int> armor_classes;
     PartyScreen screen;
 
     explicit Fixture(std::size_t count = 3, std::size_t tab = PartyTabs::kPartyTab)
         : characters(count, Character{.portrait = std::nullopt, .hp = 100, .max_hp = 100}),
           screen([this] { return std::span<const Character>(characters); },
+                 [this](std::size_t index) {
+                     return Defense{.armor_class = index < armor_classes.size() ? armor_classes[index] : 0};
+                 },
                  [this](std::size_t index, const std::string& name) { characters.at(index).name = name; },
                  kMaxNameLength, magic, config, tab) {}
 };
@@ -239,12 +245,13 @@ TEST(PartyScreenTest, CharacterTabShowsNameHitPointsStaminaAndAttributes) {
     fixture.characters[1].attributes = Attributes(2);
     fixture.characters[1].attributes.set(Attribute::kStrength, 6);
     fixture.characters[1].attributes.set(Attribute::kWillpower, 10);
+    fixture.armor_classes = {3, 13};
     press(fixture.screen, center(fixture.screen.tab_rect(PartyTabs::character_tab(1), kPicture)));
     const std::vector<std::string> lines = fixture.screen.details_lines();
-    EXPECT_EQ(lines,
-              (std::vector<std::string>{"Agatha Coffinwright", "", "HP:       37 / 100", "Stamina:   9 / 100", "",
-                                        "Strength (STR):      6", "Dexterity (DEX):     2", "Endurance (END):     2",
-                                        "Intelligence (INT):  2", "Personality (PER):   2", "Willpower (WIL):    10"}));
+    EXPECT_EQ(lines, (std::vector<std::string>{
+                         "Agatha Coffinwright", "", "HP:       37 / 100", "Stamina:   9 / 100", "Armor Class (AC): 13",
+                         "", "Strength (STR):      6", "Dexterity (DEX):     2", "Endurance (END):     2",
+                         "Intelligence (INT):  2", "Personality (PER):   2", "Willpower (WIL):    10"}));
     // All lines fit, also with a name that takes two.
     EXPECT_LE(static_cast<float>(lines.size() + 1) * kTextLineHeight, PartyTabs::kHeight);
 }
@@ -254,20 +261,20 @@ TEST(PartyScreenTest, HitPointsAndStaminaOfAnyLengthAreAlignedToTheRight) {
     Character& character = fixture.characters[0];
     const auto lines = [&fixture] {
         const std::vector<std::string> all = fixture.screen.details_lines();
-        return std::vector<std::string>(all.begin() + 2, all.begin() + 5);
+        return std::vector<std::string>(all.begin() + 2, all.begin() + 4);
     };
     // Shorter than three digits, the columns stay in place.
     character.hp = 5;
     character.max_hp = 20;
     character.stamina = 0.0f;
     character.max_stamina = 8.0f;
-    EXPECT_EQ(lines(), (std::vector<std::string>{"HP:        5 /  20", "Stamina:   0 /   8", ""}));
+    EXPECT_EQ(lines(), (std::vector<std::string>{"HP:        5 /  20", "Stamina:   0 /   8"}));
     // Longer values widen the column for both.
     character.hp = 12345;
     character.max_hp = 20000;
     character.stamina = 100.0f;
     character.max_stamina = 1000.0f;
-    EXPECT_EQ(lines(), (std::vector<std::string>{"HP:      12345 / 20000", "Stamina:   100 /  1000", ""}));
+    EXPECT_EQ(lines(), (std::vector<std::string>{"HP:      12345 / 20000", "Stamina:   100 /  1000"}));
 }
 
 TEST(PartyScreenTest, LargeAttributesStayAlignedOnOneLineEach) {
@@ -276,10 +283,11 @@ TEST(PartyScreenTest, LargeAttributesStayAlignedOnOneLineEach) {
     fixture.characters[0].attributes.set(Attribute::kIntelligence, std::numeric_limits<int>::max());
     fixture.characters[0].attributes.set(Attribute::kWillpower, 1500);
     const std::vector<std::string> lines = fixture.screen.details_lines();
-    ASSERT_EQ(lines.size(), 11u);
-    EXPECT_EQ(lines[5], "Strength (STR):              0");
-    EXPECT_EQ(lines[8], "Intelligence (INT): 2147483647");
-    EXPECT_EQ(lines[10], "Willpower (WIL):          1500");
+    ASSERT_EQ(lines.size(), 12u);
+    EXPECT_EQ(lines[4], "Armor Class (AC): 0");
+    EXPECT_EQ(lines[6], "Strength (STR):              0");
+    EXPECT_EQ(lines[9], "Intelligence (INT): 2147483647");
+    EXPECT_EQ(lines[11], "Willpower (WIL):          1500");
 }
 
 TEST(PartyScreenTest, PartyTabShowsManaAndSpellsInEffect) {
@@ -383,6 +391,7 @@ TEST(PartyScreenTest, ScreenStackPassesPortraitsToItsLayer) {
     const MagicConfig config;
     const PartyMagic magic = PartyMagic::fresh(config);
     screens.push(std::make_unique<PartyScreen>([&characters] { return std::span<const Character>(characters); },
+                                               [](std::size_t) { return Defense{}; },
                                                [](std::size_t, const std::string&) {}, kMaxNameLength, magic, config));
     const std::vector<ScreenLayer> layers = screens.build_layers(kPicture);
     ASSERT_EQ(layers.size(), 1u);

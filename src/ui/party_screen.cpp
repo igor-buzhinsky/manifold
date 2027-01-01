@@ -27,6 +27,7 @@
 #include "ui/screen.hpp"
 #include "ui/ui_event.hpp"
 #include "ui/ui_style.hpp"
+#include "world/damage.hpp"
 
 namespace manifold {
 
@@ -87,8 +88,8 @@ std::vector<DetailLine> condition_lines(const Character& character) {
     return lines;
 }
 
-/// The lines of the text of the tab of `character`.
-std::vector<DetailLine> character_lines(const Character& character) {
+/// The lines of the text of the tab of `character`, whose defense is `defense`.
+std::vector<DetailLine> character_lines(const Character& character, const Defense& defense) {
     std::vector<DetailLine> lines{
         {.text = character.name, .color = kUiTitleColor},
         {.text = "", .color = kUiTextColor},
@@ -96,6 +97,7 @@ std::vector<DetailLine> character_lines(const Character& character) {
     for (DetailLine& line : condition_lines(character)) {
         lines.push_back(std::move(line));
     }
+    lines.push_back({.text = std::format("Armor Class (AC): {}", defense.armor_class), .color = kUiTextColor});
     lines.push_back({.text = "", .color = kUiTextColor});
     for (DetailLine& line : attribute_lines(character.attributes)) {
         lines.push_back(std::move(line));
@@ -126,13 +128,15 @@ std::vector<DetailLine> party_lines(const PartyMagic& magic, const MagicConfig& 
     return lines;
 }
 
-/// The lines of the text of the tab of `character` of `party`, or of the Party tab if nothing, each wrapped to the
+/// The lines of the text of the tab of `character` of `party`, whose defense `defense` tells, or of the Party tab if
+/// nothing, each wrapped to the
 /// width of the text, lists indented, see DetailLine::list_item, so that a long name of a spell doesn't run past the
 /// panel.
 std::vector<DetailLine> tab_lines(std::optional<std::size_t> character, std::span<const Character> party,
-                                  const PartyMagic& magic, const MagicConfig& config) {
+                                  const CharacterDefense& defense, const PartyMagic& magic, const MagicConfig& config) {
     std::vector<DetailLine> wrapped;
-    for (const DetailLine& line : character ? character_lines(party[*character]) : party_lines(magic, config)) {
+    for (const DetailLine& line :
+         character ? character_lines(party[*character], defense(*character)) : party_lines(magic, config)) {
         if (line.text.empty()) {
             wrapped.push_back(line);
             continue;
@@ -150,9 +154,11 @@ std::vector<DetailLine> tab_lines(std::optional<std::size_t> character, std::spa
 
 }  // namespace
 
-PartyScreen::PartyScreen(PartyCharacters party, RenameCharacter rename, std::size_t max_name_length,
-                         const PartyMagic& magic, const MagicConfig& config, std::size_t tab)
+PartyScreen::PartyScreen(PartyCharacters party, CharacterDefense defense, RenameCharacter rename,
+                         std::size_t max_name_length, const PartyMagic& magic, const MagicConfig& config,
+                         std::size_t tab)
     : tabs_(std::move(party), tab),
+      defense_(std::move(defense)),
       rename_(std::move(rename)),
       max_name_length_(max_name_length),
       magic_(&magic),
@@ -164,7 +170,7 @@ void PartyScreen::select(std::size_t tab) {
 }
 
 std::vector<std::string> PartyScreen::details_lines() const {
-    std::vector<DetailLine> lines = tab_lines(selected_character(), tabs_.party(), *magic_, *config_);
+    std::vector<DetailLine> lines = tab_lines(selected_character(), tabs_.party(), defense_, *magic_, *config_);
     std::vector<std::string> texts;
     texts.reserve(lines.size());
     for (DetailLine& line : lines) {
@@ -294,7 +300,7 @@ void PartyScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const {
 
     // The text of the selected tab, as many lines as fit.
     const Rect area = details_area(picture);
-    const std::vector<DetailLine> lines = tab_lines(selected_character(), tabs_.party(), *magic_, *config_);
+    const std::vector<DetailLine> lines = tab_lines(selected_character(), tabs_.party(), defense_, *magic_, *config_);
     const auto visible = static_cast<std::size_t>(PartyTabs::kHeight / kTextLineHeight);
     for (std::size_t i = 0; i < std::min(lines.size(), visible); ++i) {
         const float y = area.top_left.y + (static_cast<float>(i) * kTextLineHeight * scale);

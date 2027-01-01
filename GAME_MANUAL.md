@@ -18,7 +18,7 @@
 | I | Open or close the inventory of the party and its characters, see Inventory below |
 | M | Turn mouse look on or off, see Mouse look below |
 | C | Open or close the spellbook, to cast spells, see Spells below |
-| P | Open or close the party screen, with the characters' names, which can be changed there, hit points, stamina and attributes, the party's mana and the spells in effect, see Party below |
+| P | Open or close the party screen, with the characters' names, which can be changed there, hit points, stamina, armor class and attributes, the party's mana and the spells in effect, see Party below |
 | F9 | Load the saved game as it was at the last autosave or exit (`save.json`), see Saving below |
 | `/~ (left of 1) | Open or close the console, see [DEBUGGING.md](DEBUGGING.md#console) |
 | F3 | Show or hide the debug overlay, see [DEBUGGING.md](DEBUGGING.md#debug-overlay) |
@@ -207,9 +207,9 @@ P opens the party screen over the darkened game, which is paused while it is ope
 for each character, with its portrait, larger than at the bottom of the screen, gray if the character is dead and dimmed
 if it is on cooldown, and below them the Party tab. On the right is what the selected tab tells: the party's mana,
 rounded down to whole points as in the spellbook, and a list of the spells in effect with the seconds that they still
-last, rounded up, or a character's name, hit points, stamina and attributes. Each character gets a random name when the
-party is made. The tab of the active character is selected when the screen opens. Selecting a tab doesn't change the
-active character.
+last, rounded up, or a character's name, hit points, stamina, armor class (see [Inventory](#inventory)) and attributes.
+Each character gets a random name when the party is made. The tab of the active character is selected when the screen
+opens. Selecting a tab doesn't change the active character.
 
 The attributes are Strength (STR), Dexterity (DEX), Endurance (END), Intelligence (INT), Personality (PER) and Willpower
 (WIL). In a new party, each is from 2 to 6, chosen at random, and they add up to 24 for every character. They have no
@@ -324,8 +324,8 @@ and for moving it to the party or another character, but it can always be droppe
 
 Armor protects who has it equipped. Each piece of leather, chain and plate armor has an armor class (AC), which the line
 of the selected item shows after its name, e.g. "Leather cuirass, AC 2, weight 4.0"; clothes have none. The armor class
-of a character is the sum of those of the equipped pieces: 6 for all five pieces of leather, 13 for steel chain and 19
-for steel plate. Each attack of a monster on the character loses a random whole number of hit points from 0 to that
+of a character, which the party screen (P) shows as "Armor Class (AC)", is the sum of those of the equipped pieces: 6
+for all five pieces of leather, 13 for steel chain and 19 for steel plate. Each attack of a monster on the character loses a random whole number of hit points from 0 to that
 armor class, and does nothing if no damage is left. Armor doesn't help against falls and drowning. Weapons have no
 effect on the game yet.
 

@@ -17,19 +17,24 @@
 #include "ui/rename_dialog.hpp"
 #include "ui/screen.hpp"
 #include "ui/ui_event.hpp"
+#include "world/damage.hpp"
 
 namespace manifold {
 
 /// Gives character `index` of the party another name, see Game::rename_character().
 using RenameCharacter = std::function<void(std::size_t index, const std::string& name)>;
 
+/// The defense of character `index` of the party, for its armor class, see Game::defense().
+using CharacterDefense = std::function<Defense(std::size_t index)>;
+
 /// A screen over the dimmed game with what is known of the party, see Character and PartyMagic. The game is paused
 /// while it is open.
 ///
 /// On the left is a column of tabs, one for each character and the Party tab, see PartyTabs, which the inventory has
 /// too, see InventoryScreen. On the right is the text of the selected tab: for the Party tab, the party's mana and a
-/// list of the spells in effect with the seconds that they still last, and for a character, its hit points, stamina and
-/// attributes. Below it are the buttons Rename character, which is gray for the Party tab, and Exit.
+/// list of the spells in effect with the seconds that they still last, and for a character, its hit points, stamina,
+/// armor class (AC, that of the items that it has equipped) and attributes. Below it are the buttons Rename character,
+/// which is gray for the Party tab, and Exit.
 ///
 /// - A click on a tab selects it.
 /// - Tab selects the tab below, and Shift+Tab the one above, wrapping around.
@@ -54,13 +59,14 @@ public:
     /// Shows the party with tab `tab` selected, see selection(): by default, the Party tab.
     ///
     /// \param party  The characters, see PartyTabs::PartyTabs().
+    /// \param defense Tells the defense of each character, whose armor class its tab shows.
     /// \param rename Gives a character the name that the player typed, which is clean, see clean_name(), and not empty.
     /// \param max_name_length The most characters of a name that the player types, see NameConfig::max_length.
     /// \param magic  The party's mana and the spells in effect. It must outlive the screen.
     /// \param config The names of the spells. It must outlive the screen.
     /// \param tab    The tab selected first.
-    PartyScreen(PartyCharacters party, RenameCharacter rename, std::size_t max_name_length, const PartyMagic& magic,
-                const MagicConfig& config, std::size_t tab = PartyTabs::kPartyTab);
+    PartyScreen(PartyCharacters party, CharacterDefense defense, RenameCharacter rename, std::size_t max_name_length,
+                const PartyMagic& magic, const MagicConfig& config, std::size_t tab = PartyTabs::kPartyTab);
 
     std::optional<UiCommand> handle(const UiEvent& event, const PixelSize& picture) override;
     void add_to(OverlayMesh& mesh, const PixelSize& picture) const override;
@@ -120,6 +126,7 @@ private:
     std::optional<UiCommand> handle_pointer(const PointerEvent& pointer, const PixelSize& picture);
 
     PartyTabs tabs_;
+    CharacterDefense defense_;
     RenameCharacter rename_;
     std::size_t max_name_length_;
     const PartyMagic* magic_;
