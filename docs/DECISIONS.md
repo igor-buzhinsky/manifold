@@ -2862,9 +2862,10 @@ number between the two, of physical damage, drawn as that of monsters (`random_b
 would reduce it. The cooldowns are about how often someone can strike in a fight, with the time to recover and to look
 for an opening, rather than how fast a blade can be swung: 1 s for a dagger, 1.2 s for a shortsword, 1.5 s for a
 longsword and 2 s for a greatsword. The damages (2 to 6, 4 to 8, 6 to 12 and 10 to 18) give 4, 5, 6 and 7 hit points per
-second, so a larger weapon is always better on average, but not by much. The inventory shows the damage and the damage
-per second, but not the cooldown. Chests hold shortswords with a chance of 0.05, next to 1 for a gem, and the larger
-swords are only in the debug levels so far.
+second, so a larger weapon is always better on average, but not by much. Each strike takes max(1, floor(`cooldown`))
+stamina from the character who strikes, so 1, or 2 with a greatsword, and with less, the character can't strike, which a
+message tells. The inventory shows the damage and the damage per second, but not the cooldown. Chests hold shortswords
+with a chance of 0.05, next to 1 for a gem, and the larger swords are only in the debug levels so far.
 
 Gains:
 
@@ -2890,6 +2891,9 @@ Drawbacks:
   character without a weapon.
 - A character without a weapon can't strike, not even with the fists, and nothing tells the player why.
 - A greatsword reaches no farther than a dagger.
+- A character who is too tired to strike stays the active one, so the player must press Tab to let another strike.
+- The stamina that strikes cost, at most 1 per second or so, about what comes back, matters only together with running,
+  swimming or jumping.
 - Weapons of one kind are all alike, and the attributes of characters have no effect on strikes yet.
 - The panel of the inventory is one line higher, which is empty unless a weapon is selected.
 - Saves have format version 17, which refuses older saves, since seeds give other chests.

@@ -736,6 +736,16 @@ std::optional<Activation> Game::strike(const std::optional<glm::vec3>& direction
     if (!party_[active_character_].ready()) {
         return Activation::kNotReady;
     }
+    if (!god_mode_) {
+        Character& character = party_[active_character_];
+        const float cost = weapon->stamina_cost();
+        if (character.stamina < cost) {
+            messages_.add({.kind = MessageKind::kTooTiredToStrike, .character = active_character_},
+                          std::format("{} is too tired to strike: needs {:g} stamina", character.name, cost));
+            return Activation::kTooTired;
+        }
+        character.stamina -= cost;
+    }
     hurt_monster(*monster, random_blow(weapon->min_damage, weapon->max_damage, strike_random_));
     ++strikes_;
     finish_action(active_character_, weapon->cooldown);

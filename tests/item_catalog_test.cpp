@@ -227,6 +227,13 @@ TEST(ItemCatalogTest, AWeaponIsDescribedByItsDamageAndDamagePerSecond) {
     EXPECT_EQ(describe_item(dagger, 3), "Steel dagger x3, weight 1.2,\ndamage: 2-7 (per second: 3.6)");
 }
 
+TEST(ItemCatalogTest, AStrikeCostsTheWholeSecondsOfTheCooldownButAtLeastOneStamina) {
+    for (const auto& [cooldown, cost] : {std::pair(0.1f, 1.0f), std::pair(1.0f, 1.0f), std::pair(1.5f, 1.0f),
+                                         std::pair(2.0f, 2.0f), std::pair(3.9f, 3.0f)}) {
+        EXPECT_EQ((WeaponStats{.cooldown = cooldown}.stamina_cost()), cost) << cooldown;
+    }
+}
+
 TEST(ItemCatalogTest, OnlyWeaponsHaveADamageAndACooldown) {
     // Each item with the fields after the slot.
     const std::vector<std::pair<std::string, std::string>> fields{

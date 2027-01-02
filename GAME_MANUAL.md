@@ -83,9 +83,9 @@ A box blinks in the last 10 seconds of its spell. The blue bar in the bottom-rig
 Clicks on them, or between the boxes, don't activate what is behind.
 
 Messages to the player are in the top-left corner, the newest at the bottom, each for 10 seconds: why the party can't
-run or jump, and, in red, that a character died. A message that comes again while it is still there moves to the bottom.
-Below them, as long as the party's eyes are under water and it can't breathe there, another tells how many seconds of
-breath are left. Clicks go through the messages.
+run or jump, that a character is too tired to strike, and, in red, that a character died. A message that comes again
+while it is still there moves to the bottom. Below them, as long as the party's eyes are under water and it can't
+breathe there, another tells how many seconds of breath are left. Clicks go through the messages.
 
 ## Mouse look
 
@@ -179,7 +179,8 @@ points on top of that. All characters move together, so all who are alive lose t
 stamina left, the party stops running and walks on, and it can't start to run while a living character has less than 10;
 with the keys still held, it runs again as soon as each has that much. A message in the top-left corner of the screen
 says so for 10 seconds, each time the party fails to run. The party can't jump either while a living character has less
-than 10, even in the middle of a run, and a similar message says so. Low stamina has no other effect yet. Walking, and
+than 10, even in the middle of a run, and a similar message says so. Striking with a weapon takes 1 or 2 at once, only
+from the character who strikes, who can't strike with less, see [Striking monsters](#striking-monsters). Walking, and
 flying with noclip or, above water, with Levitate cost no stamina.
 
 Monsters, thirty in a room level in groups of one to three, likelier near chests and the exit and none within 20 m of
@@ -206,18 +207,22 @@ E or a left click strikes a monster in front of the party with the weapon that t
 monster must be within touch, as for Burning Hands: up to 2 m from the eyes, near the center of the view, or with mouse
 look off near the clicked point (up to 15° from it, so a strike needn't be aimed exactly), and not behind a wall or a
 closed door. Of several such monsters, the closest is struck. A strike never misses, sounds like that of a skeleton's
-sword, and makes the monster flash white and roar or groan, as Burning Hands does. It costs no stamina.
+sword, and makes the monster flash white and roar or groan, as Burning Hands does.
 
 Each strike deals a random whole number of hit points between the least and the most damage of the weapon. Then the
 character is on cooldown, the longer the larger the weapon is, and the next character becomes active, so pressing E
 again and again lets the characters strike in turn:
 
-| Weapon | Damage | Cooldown | Damage per second |
-|---|---|---|---|
-| Steel dagger | 2 to 6 | 1 s | 4 |
-| Steel shortsword | 4 to 8 | 1.2 s | 5 |
-| Steel longsword | 6 to 12 | 1.5 s | 6 |
-| Steel greatsword | 10 to 18 | 2 s | 7 |
+| Weapon | Damage | Cooldown | Damage per second | Stamina |
+|---|---|---|---|---|
+| Steel dagger | 2 to 6 | 1 s | 4 | 1 |
+| Steel shortsword | 4 to 8 | 1.2 s | 5 | 1 |
+| Steel longsword | 6 to 12 | 1.5 s | 6 | 1 |
+| Steel greatsword | 10 to 18 | 2 s | 7 | 2 |
+
+Each strike takes stamina from the character who strikes: 1 for each whole second of the cooldown, but at least 1. A
+character with less than that can't strike, and a message in the top-left corner says so. The character stays the active
+one, so Tab lets another strike.
 
 While a monster is within touch, E and clicks strike it rather than open a door, a chest or a bag, and do nothing while
 no character can act. Only if the active character has no weapon equipped do they open things as if the monster weren't

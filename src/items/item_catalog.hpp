@@ -50,6 +50,8 @@ struct WeaponStats {
 
     /// The average damage per second of a character who strikes as often as the cooldown allows.
     double damage_per_second() const;
+    /// How much stamina a strike takes from the character: `cooldown` in whole seconds, rounded down, but at least 1.
+    float stamina_cost() const;
 
     bool operator==(const WeaponStats&) const = default;
 };
