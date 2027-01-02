@@ -38,7 +38,7 @@ inline ItemCatalog make_equippable_items() {
                      .weight = 3000,
                      .chance = 0.0,
                      .slot = EquipmentSlot::kWeapon,
-                     .weapon = WeaponStats{.min_damage = 9, .max_damage = 9, .cooldown = 3.0f}});
+                     .weapon = WeaponStats{.min_damage = 9, .max_damage = 9, .cooldown = 3.5f}});
     items.push_back(
         {.key = "hat", .name = "Hat", .value = 10, .weight = 500, .chance = 0.0, .slot = EquipmentSlot::kHead});
     return ItemCatalog(std::move(items));

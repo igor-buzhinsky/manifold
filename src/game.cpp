@@ -738,7 +738,7 @@ std::optional<Activation> Game::strike(const std::optional<glm::vec3>& direction
     }
     if (!god_mode_) {
         Character& character = party_[active_character_];
-        const float cost = weapon->stamina_cost();
+        const float cost = weapon->cooldown;  // 1 stamina per second.
         if (character.stamina < cost) {
             messages_.add({.kind = MessageKind::kTooTiredToStrike, .character = active_character_},
                           std::format("{} is too tired to strike: needs {:g} stamina", character.name, cost));

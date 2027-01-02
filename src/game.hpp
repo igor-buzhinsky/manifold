@@ -347,10 +347,10 @@ public:
     /// cooldown for WeaponStats::cooldown, also in god mode, and the next character becomes the active one, as after
     /// casting, see cast(). A strike never misses, and is added to take_strikes() and take_monster_hurts(). While the
     /// character is on cooldown, which the active one is only if no one can act, nothing happens, so that a press too
-    /// early in a fight doesn't open a door or a chest beside the monster. A strike takes WeaponStats::stamina_cost()
-    /// from the stamina of the character, except in god mode. With less than that, nothing happens either, but a
-    /// message says why, see messages(), and the character stays the active one. A character without a weapon activates
-    /// things as if the monster weren't there.
+    /// early in a fight doesn't open a door or a chest beside the monster. A strike takes as much
+    /// stamina from the character as WeaponStats::cooldown has seconds, except in god mode. With less than that,
+    /// nothing happens either, but a message says why, see messages(), and the character stays the active one. A
+    /// character without a weapon activates things as if the monster weren't there.
     ///
     /// Otherwise, aiming at a door that is not passable opens it, and aiming at a frame of a door opens or closes it,
     /// see set_door_open(). Aiming at a chest adds it to take_chest_activations(), each time, so that the main loop

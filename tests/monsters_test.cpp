@@ -1681,11 +1681,11 @@ TEST(GameStrikeTest, AStrikeTakesStaminaFromTheCharacterWhoStrikes) {
     Game game = game_with_swords({1.5f, 0.0f, 0.0f});
     Inventory& items = game.character_inventory(1);
     items.set_equipped(*equipped_in(items, game.items(), EquipmentSlot::kWeapon), false);
-    ASSERT_TRUE(equip_in_free_slot(items, 1, game.items(), 50000));  // The axe, whose cooldown is 3 s.
+    ASSERT_TRUE(equip_in_free_slot(items, 1, game.items(), 50000));  // The axe, whose cooldown is 3.5 s.
     ASSERT_EQ(game.activate(), Activation::kStruck);
     ASSERT_EQ(game.activate(), Activation::kStruck);
     EXPECT_FLOAT_EQ(game.party()[0].stamina, 99.0f);
-    EXPECT_FLOAT_EQ(game.party()[1].stamina, 97.0f);
+    EXPECT_FLOAT_EQ(game.party()[1].stamina, 96.5f);
     EXPECT_FLOAT_EQ(game.party()[2].stamina, 100.0f);
     EXPECT_TRUE(game.messages().empty());
 }
@@ -1761,9 +1761,9 @@ TEST(GameStrikeTest, ALoadedCooldownIsCutToTheLongestOfAnAction) {
     save.progress->party[0].cooldown = 2.5f;
     save.progress->party[1].cooldown = 9.0f;
     game.load(save);
-    // That of the axe, 3 s, is longer than that of a spell.
+    // That of the axe, 3.5 s, is longer than that of a spell.
     EXPECT_FLOAT_EQ(game.party()[0].cooldown, 2.5f);
-    EXPECT_FLOAT_EQ(game.party()[1].cooldown, 3.0f);
+    EXPECT_FLOAT_EQ(game.party()[1].cooldown, 3.5f);
 }
 
 TEST(GameMonstersTest, AClosedDoorHidesThePlayerFromAMonster) {
