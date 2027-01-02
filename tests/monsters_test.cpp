@@ -28,6 +28,7 @@
 #include "physics/collision.hpp"
 #include "save/saved_game.hpp"
 #include "test_items.hpp"
+#include "util/message_queue.hpp"
 #include "world/door.hpp"
 #include "world/geometry.hpp"
 #include "world/monster.hpp"
@@ -1715,6 +1716,15 @@ TEST(GameStrikeTest, ATiredCharacterCantStrikeAndAMessageSaysSo) {
     ASSERT_TRUE(game.select_character(2));
     EXPECT_EQ(game.activate(), Activation::kStruck);
     EXPECT_EQ(game.party()[2].stamina, 0.0f);
+}
+
+TEST(GameStrikeTest, TheMessageOfATiredCharacterGoesWhenTheyDie) {
+    Game game = game_with_swords({1.5f, 0.0f, 0.0f});
+    game.set_stamina(0, 0.0f);
+    ASSERT_EQ(game.activate(), Activation::kTooTired);
+    game.set_hp(0, 0);
+    ASSERT_EQ(game.messages().size(), 1U);
+    EXPECT_EQ(game.messages()[0].key, (MessageKey{.kind = MessageKind::kCharacterDied, .character = 0}));
 }
 
 /// A game with swords in make_door_level(), whose player looks at the closed door, with a monster beside the view.

@@ -911,8 +911,7 @@ private:
     /// Lets the active character strike the monster in `direction`, or at the center of the view, see activate().
     ///
     /// \return Activation::kStruck, Activation::kNotReady or Activation::kTooTired, or nothing if there is no monster
-    /// within touch or the
-    ///         character has no weapon or is dead, so that things can be activated.
+    ///         within touch or the character has no weapon or is dead, so that things can be activated.
     std::optional<Activation> strike(const std::optional<glm::vec3>& direction);
 
     /// Puts character `index` of party(), who just acted, on cooldown for `cooldown` seconds, and makes the next one
