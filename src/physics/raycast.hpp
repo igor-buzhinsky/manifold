@@ -9,6 +9,8 @@
 
 #include "world/door.hpp"
 #include "world/geometry.hpp"
+#include "world/monster.hpp"
+#include "world/monster_sprites.hpp"
 #include "world/obstacle.hpp"
 #include "world/world.hpp"
 
@@ -37,6 +39,20 @@ std::optional<float> cast_ray(const Ray& ray, const Obstacle& obstacle, float ma
 /// \return The distance from the origin to where the ray enters the cylinder, 0 if the origin is inside it or on its
 ///         surface, or nothing if the ray misses it within `max_distance`.
 std::optional<float> cast_ray(const Ray& ray, const VerticalCylinder& cylinder, float max_distance);
+
+/// Finds where a ray from a viewer's eyes meets a monster as it is drawn for that viewer: a pixel that shows the
+/// monster in the picture that it has now, see monster_view(). As the renderer draws it, the picture stands upright on
+/// the point between the monster's feet, with its middle there, and is turned to face the viewer, see
+/// kSpriteVertexShader in renderer.cpp. Parts of the picture beyond the monster's body, such as its sword, count too.
+///
+/// \param ray          The ray, whose origin is the viewer's eyes.
+/// \param monster      The monster.
+/// \param shape        The pictures of its type.
+/// \param max_distance How far along the ray to look, in metres.
+/// \return The distance from the origin to the pixel, or nothing if the ray meets none within `max_distance`, e.g.
+///         since the monster isn't shown, or the viewer is right above or below it, from where the picture has no
+///         width.
+std::optional<float> cast_ray(const Ray& ray, const Monster& monster, const MonsterShape& shape, float max_distance);
 
 /// What kind of thing a ray hit.
 enum class RayTarget : std::uint8_t {

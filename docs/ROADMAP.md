@@ -640,17 +640,19 @@ TODO:
 Done:
 
 - **Strikes with weapons** (see [DECISIONS.md](DECISIONS.md)): E or a left click lets the active character strike the
-  monster within touch with the equipped weapon (`Game::activate()`), which puts the character on cooldown and makes the
-  next one active, as casting does. It also takes as much stamina from the character as the cooldown has seconds;
-  with less, the character can't strike, which a message tells. Whom a strike reaches is what Burning Hands does
-  (`Game::touched_monster()`), around the center of the view or the clicked point. Without a monster there, E and clicks
-  activate things as before. Weapons have `min_damage`, `max_damage` and a `cooldown` in `data/items.json`
-  (`WeaponStats`): 2 to 6 every 1 s for a dagger, 4 to 8 every 1.2 s for a shortsword, 6 to 12 every 1.5 s for a
-  longsword and 10 to 18 every 2 s for a greatsword, so 4, 5, 6 and 7 per second. The damage is drawn as that of
-  monsters (`random_blow()`), and no monster has a defense that would reduce it. The inventory shows it in a second line
-  about the selected item ("damage: 2-6 (per second: 4.0)"), for which its panel got one line higher. A strike plays the
-  sound of a skeleton's sword (`STRIKE_SOUNDS`). Chests hold shortswords with a chance of 0.05, so about 1 in 65 has
-  one. The save format version is 17, which refuses older saves, since seeds give other chests.
+  monster that they point at with the equipped weapon (`Game::activate()`), which puts the character on cooldown and
+  makes the next one active, as casting does. It also takes 1.25 stamina from the character for each second of the
+  cooldown (`stamina.strike_cost` in `data/constants.json`); with less, the character can't strike, which a message
+  tells. Unlike Burning Hands, a strike must point at the monster as it is drawn (`Game::pointed_monster()`): the center
+  of the view or the clicked point must be on a pixel of the picture that it has now that is at least 10% opaque
+  (`MonsterShape`, `kMinPointedOpacity`), with the monster within the same 2 m and nothing in front. Without a monster
+  there, E and clicks activate things as before. Weapons have `min_damage`, `max_damage` and a `cooldown` in
+  `data/items.json` (`WeaponStats`): 2 to 6 every 1 s for a dagger, 4 to 8 every 1.2 s for a shortsword, 6 to 12 every
+  1.5 s for a longsword and 10 to 18 every 2 s for a greatsword, so 4, 5, 6 and 7 per second. The damage is drawn as
+  that of monsters (`random_blow()`), and no monster has a defense that would reduce it. The inventory shows it in a
+  second line about the selected item ("damage: 2-6 (per second: 4.0)"), for which its panel got one line higher. A
+  strike plays the sound of a skeleton's sword (`STRIKE_SOUNDS`). Chests hold shortswords with a chance of 0.05, so
+  about 1 in 65 has one. The save format version is 17, which refuses older saves, since seeds give other chests.
 - **Damage dealt in one way, and armor class** (see [DECISIONS.md](DECISIONS.md)): whatever hurts makes a `Damage`, an
   amount with a `DamageKind` (physical, fire, fall or drowning, `src/world/damage.hpp`), which `apply_damage()` deals to
   a character and `Monsters::hurt()` to a monster, and `heal()` heals a character. A spell that takes effect at once has

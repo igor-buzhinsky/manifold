@@ -63,7 +63,7 @@ gives the icon of, with an object of:
   a monster, integers of 1 or more, and how long the character can't act after it, a number from 0.1 to 60 seconds.
   Items with the `slot` `"weapon"` must have all three, and others none. The inventory shows the damage and the average
   damage per second, (`min_damage` + `max_damage`) / 2 / `cooldown`, but not the cooldown.
-A strike also takes as much stamina as the cooldown has seconds.
+A strike also takes stamina, `strike_cost` of `stamina` in `data/constants.json` per second of the cooldown.
 
 An item that lacks any field that it needs, or has a wrong one, is left out, with a warning in the log.
 The order of the file is the order in which `items` lists them. The items that a chest can hold, those with a chance
@@ -216,7 +216,7 @@ are. Keys that a US keyboard lacks, such as the one left of Z on European keyboa
 | `teleport X Y Z [YAW [PITCH]]` | Move the player's feet to (X, Y, Z), facing YAW if given, and looking up by PITCH degrees if given (negative looks down, at most 45 either way), e.g. to look down at a monster. Obstacles are not checked, and the player falls from there unless noclip is on |
 | `doors` | List the doors of the level: what they are made of, their numbers, where they stand, the direction of their wall, and whether they are open, closed, opening or closing |
 | `door N open\|close` | Start to open or close door N, as E does. Fails if the door moves, is already open or closed, or the player stands in it |
-| `activate [X Y]` | Strike the monster within touch or else activate what the center of the player's view points at, like E, or what a click at (X, Y) would: fractions of the view's width and height from its top-left corner, from 0 to 1. Uses the player's eyes also while `camera` shows another view |
+| `activate [X Y]` | Strike the monster or else activate what the center of the player's view points at, like E, or what a click at (X, Y) would: fractions of the view's width and height from its top-left corner, from 0 to 1. Uses the player's eyes also while `camera` shows another view |
 | `walk FRAMES` | Walk the player forward for this many frames, as holding W does, e.g. to hear the footsteps. The commands after it don't wait for it: use `wait`. A walk goes on in the next level, and so does a run |
 | `run FRAMES` | Run the player forward for this many frames, as holding Shift and W does, like `walk`. A `walk` or `run` replaces the one before |
 | `jump` | Press the jump key (Page Up) for one frame: the player jumps, if they stand on something and the party has the stamina, or flies or swims up for that frame. Goes together with `walk` and `run`. The commands after it don't wait for it: use `wait`, at least `wait 2` before another `jump`, since the key must be released in between |

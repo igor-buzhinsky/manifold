@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <filesystem>
 #include <optional>
@@ -125,6 +126,33 @@ struct MonsterView {
 
     bool operator==(const MonsterView&) const = default;
 };
+
+/// Which pixels of the pictures of a type of monsters show it, so that the game can tell whether the player points at a
+/// monster as it is drawn, see cast_ray() of physics/raycast.hpp.
+struct MonsterShape {
+    MonsterSprites sprites;  ///< Which picture is shown when.
+    int width = 0;           ///< Of each picture, in pixels.
+    int height = 0;          ///< Of each picture, in pixels.
+    /// For each picture, in the order of MonsterSprites::cells, whether each of its `width` x `height` pixels shows the
+    /// monster rather than the background, row by row from the top.
+    std::vector<std::vector<bool>> pictures;
+
+    bool operator==(const MonsterShape&) const = default;
+};
+
+/// The shape of monsters without pictures: a square as high as the monster's body, as the renderer draws them, see
+/// placeholder_monster_sprites().
+MonsterShape placeholder_monster_shape();
+
+/// The shape of each type of monsters, in the order of MonsterType.
+using MonsterShapes = std::array<MonsterShape, kMonsterTypeCount>;
+
+/// placeholder_monster_shape() for each type.
+MonsterShapes placeholder_monster_shapes();
+
+/// How `monster` is drawn for a viewer at `viewer`, see monster_views(), or nothing if it isn't shown or has no
+/// picture.
+std::optional<MonsterView> monster_view(const Monster& monster, const MonsterSprites& sprites, const glm::vec3& viewer);
 
 /// How the monsters that are shown, see Monster::shown(), are drawn for a viewer at `viewer`: each with the frame of
 /// its attack while that plays (see Monster::attack_time), otherwise of its walk or its stand (see Monster::walking and

@@ -323,7 +323,7 @@ TEST(GameDataTest, ReadsTheConstants) {
     json["party"]["max_equipped_weight"] = 20.5;
     json["stamina"] = {{"regeneration", 3}, {"run_cost", 4},        {"swim_cost", 5},
                        {"float_cost", 0},   {"underwater_cost", 7}, {"min_to_start_running", 6},
-                       {"jump_cost", 8},    {"min_to_jump", 9}};
+                       {"jump_cost", 8},    {"min_to_jump", 9},     {"strike_cost", 2.5}};
     json["party"]["attributes"] = {{"base", 1}, {"random_points", 54}, {"max_initial", 10}};
     json["party"]["names"]["max_length"] = 30;
     json["party"]["names"]["other"] = {"Rune"};
@@ -379,6 +379,7 @@ TEST(GameDataTest, ReadsTheConstants) {
     EXPECT_FLOAT_EQ(game.stamina.underwater_cost, 7.0f);
     EXPECT_FLOAT_EQ(game.stamina.min_to_start_running, 6.0f);
     EXPECT_FLOAT_EQ(game.stamina.jump_cost, 8.0f);
+    EXPECT_FLOAT_EQ(game.stamina.strike_cost, 2.5f);
     EXPECT_FLOAT_EQ(game.stamina.min_to_jump, 9.0f);
     EXPECT_EQ(game.party.attributes.base, 1);
     EXPECT_EQ(game.party.attributes.random_points, 54);

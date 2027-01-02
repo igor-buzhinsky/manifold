@@ -708,13 +708,13 @@ void log_activation(Activation activation) {
             log_info("A pile of items is activated");
             break;
         case Activation::kStruck:
-            log_info("The monster in front is struck");
+            log_info("The monster is struck");
             break;
         case Activation::kNotReady:
-            log_info("A monster is in front, but the active character can't strike yet");
+            log_info("The view points at a monster, but the active character can't strike yet");
             break;
         case Activation::kTooTired:
-            log_info("A monster is in front, but the active character is too tired to strike");
+            log_info("The view points at a monster, but the active character is too tired to strike");
             break;
     }
 }

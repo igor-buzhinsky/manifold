@@ -35,6 +35,18 @@ MonsterArt load_monster_art(const std::optional<std::filesystem::path>& path);
 /// The art of each type of monsters, in the order of MonsterType.
 using MonsterArts = std::array<MonsterArt, kMonsterTypeCount>;
 
+/// How opaque a pixel of a monster's picture must be, from 0 to 1, for the player to point at the monster there, see
+/// monster_shape(): low, so that a monster that can be seen through, such as a ghost, could be pointed at too. The
+/// renderer so far draws only pixels that are at least half opaque, but hardly any pixels of the pictures are between.
+inline constexpr float kMinPointedOpacity = 0.1f;
+
+/// Which pixels of the pictures of `art` show the monster: those at least kMinPointedOpacity opaque. None for a picture
+/// of another size than the first, which the renderer doesn't draw either.
+MonsterShape monster_shape(const MonsterArt& art);
+
+/// The monster_shape() of each type.
+MonsterShapes monster_shapes(const MonsterArts& arts);
+
 /// Loads the art of each type of monsters from its file in `MONSTER_SPRITES` of `mapping`, see
 /// AssetMapping::monster_sprites() and load_monster_art(). A type without a file, or whose file can't be used, gets
 /// placeholder_monster_art(), after a warning. Files for names that are no types of monsters are warned about.
