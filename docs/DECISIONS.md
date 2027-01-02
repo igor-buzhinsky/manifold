@@ -2604,7 +2604,8 @@ Drawbacks:
 
 ## 2026-12-24: Stamina of each character limits running and jumping, and slower walking and running
 
-Status: **ACCEPTED**. Done for v0.6.
+Status: **ACCEPTED**. Done for v0.6. Since 2027-01-02, strikes with weapons take stamina too, only from the character
+who strikes, also with noclip, and need it, see "Characters strike with the key that activates things".
 
 Decision: each character has stamina, from 0 to 100, which comes back at 1 per second. What the party does costs stamina
 per second, and all costs add up with the regeneration: running 2, swimming 1, floating without moving 0.5, and holding
@@ -2892,8 +2893,9 @@ Drawbacks:
 - A character without a weapon can't strike, not even with the fists, and nothing tells the player why.
 - A greatsword reaches no farther than a dagger.
 - A character who is too tired to strike stays the active one, so the player must press Tab to let another strike.
-- The stamina that strikes cost, at most 1 per second or so, about what comes back, matters only together with running,
-  swimming or jumping.
+- The stamina that strikes cost is about what comes back, at most 1 per second, so it seldom keeps anyone from striking.
+  But since the party runs and jumps only as long as its most tired character can, the strikes of one may keep all from
+  it.
 - Weapons of one kind are all alike, and the attributes of characters have no effect on strikes yet.
 - The panel of the inventory is one line higher, which is empty unless a weapon is selected.
 - Saves have format version 17, which refuses older saves, since seeds give other chests.

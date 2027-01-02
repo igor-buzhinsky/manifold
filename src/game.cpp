@@ -902,6 +902,7 @@ void Game::handle_deaths(std::span<const std::size_t> living) {
     for (const std::size_t i : living) {
         if (party_[i].dead()) {
             party_[i].stamina = 0.0f;
+            messages_.remove({.kind = MessageKind::kTooTiredToStrike, .character = i});
             messages_.add({.kind = MessageKind::kCharacterDied, .character = i}, party_[i].name + " died!");
         }
     }

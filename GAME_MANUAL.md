@@ -222,7 +222,8 @@ again and again lets the characters strike in turn:
 
 Each strike takes stamina from the character who strikes: 1 for each whole second of the cooldown, but at least 1. A
 character with less than that can't strike, and a message in the top-left corner says so. The character stays the active
-one, so Tab lets another strike.
+one, so Tab lets another strike. Since the party runs and jumps only if every living character has the stamina for it,
+see above, the strikes of one can keep all from running and jumping.
 
 While a monster is within touch, E and clicks strike it rather than open a door, a chest or a bag, and do nothing while
 no character can act. Only if the active character has no weapon equipped do they open things as if the monster weren't
