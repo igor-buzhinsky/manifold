@@ -41,6 +41,8 @@ std::string_view asset_key_name(AssetKey key) {
             return "EXIT_SOUNDS";
         case AssetKey::kItemMoveSounds:
             return "ITEM_MOVE_SOUNDS";
+        case AssetKey::kStrikeSounds:
+            return "STRIKE_SOUNDS";
         case AssetKey::kUnderwaterSounds:
             return "UNDERWATER_SOUNDS";
         case AssetKey::kSurfacingSounds:
@@ -92,6 +94,7 @@ AssetType asset_key_type(AssetKey key) {
         case AssetKey::kPileOpenSounds:
         case AssetKey::kExitSounds:
         case AssetKey::kItemMoveSounds:
+        case AssetKey::kStrikeSounds:
         case AssetKey::kUnderwaterSounds:
         case AssetKey::kSurfacingSounds:
         case AssetKey::kSplashSounds:

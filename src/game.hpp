@@ -121,10 +121,11 @@ struct PlayerInput {
     /// Positive jumps, or flies up with noclip or levitation, or swims up. Negative flies or swims down. A jump needs a
     /// new press: rise must have been <= 0 in the previous frame.
     float rise = 0.0f;
-    /// Whether the activation key is held. A new press activates what the player looks at, see Game::activate().
+    /// Whether the activation key is held. A new press strikes a monster or activates what the player looks at, see
+    /// Game::activate().
     bool activate = false;
-    /// If set, the player clicked on the view in this frame, to activate what is in this direction from the eyes, see
-    /// Game::activate(). A unit vector. Unlike `activate`, each click activates, since it is a single event.
+    /// If set, the player clicked on the view in this frame, to strike or activate what is in this direction from the
+    /// eyes, see Game::activate(). A unit vector. Unlike `activate`, each click activates, since it is a single event.
     std::optional<glm::vec3> click = std::nullopt;
     /// Whether the player clicked at the center of the view in this frame, as with mouse look, which activates as a new
     /// press of `activate` does: along the view after this frame's turn and movement. Like `click`, each activates.
@@ -133,12 +134,14 @@ struct PlayerInput {
 
 /// What Game::activate() did.
 enum class Activation : std::uint8_t {
-    kNothing,  ///< The player doesn't look at anything that can be activated, within reach.
-    kOpened,   ///< A door started to open.
-    kClosed,   ///< A door started to close.
-    kRefused,  ///< The player looks at a door that can't start moving now, see Game::set_door_open().
-    kChest,    ///< A chest was activated, see Game::take_chest_activations(), e.g. to show what it holds.
-    kPile,     ///< A pile of items was activated, see Game::take_pile_activations(), e.g. to show what it holds.
+    kNothing,   ///< The player doesn't look at anything that can be activated, within reach.
+    kOpened,    ///< A door started to open.
+    kClosed,    ///< A door started to close.
+    kRefused,   ///< The player looks at a door that can't start moving now, see Game::set_door_open().
+    kChest,     ///< A chest was activated, see Game::take_chest_activations(), e.g. to show what it holds.
+    kPile,      ///< A pile of items was activated, see Game::take_pile_activations(), e.g. to show what it holds.
+    kStruck,    ///< The active character struck a monster, see Game::take_strikes().
+    kNotReady,  ///< A monster is within touch, but the active character is on cooldown, so nothing happened.
 };
 
 /// A landing that hurt the party, see Game::last_fall_impact().
@@ -229,9 +232,9 @@ public:
     /// see Character::cooldown. Spells are cast with cast(), between updates.
     ///
     /// Then the doors move. Doors that are not passable, see DoorState::passable(), block the player like obstacles.
-    /// When `input.activate` becomes true, the player activates what they look at, and then, if `input.click` is set,
-    /// what is in its direction, see activate(). Both happen after the player moved. The click's direction is not
-    /// turned with the player, so it stays that of the picture that was clicked.
+    /// When `input.activate` becomes true, the player strikes a monster or activates what they look at, and then, if
+    /// `input.click` is set, what is in its direction, see activate(). Both happen after the player moved. The click's
+    /// direction is not turned with the player, so it stays that of the picture that was clicked.
     ///
     /// The stamina of the characters changes with what the player does, see StaminaConfig: it comes back, and running
     /// on the ground (but not in a frame that something slows down to walking), swimming, floating without moving and
@@ -304,8 +307,9 @@ public:
     /// the game time, the party, its magic and its items become the saved ones. Noclip stays as it is. Saved items
     /// whose keys LevelConfig::items doesn't have are left out, after a warning, also those of chests, and items that
     /// can't be equipped any more, since the items or weight_limits() changed, are only carried, after a warning too.
-    /// Spells in effect are cut to their durations, and cooldowns to PartyConfig::action_cooldown, which the data files
-    /// may have shortened. If the saved active character is dead, another becomes active, see active_character().
+    /// Spells in effect are cut to their durations, and cooldowns to the longest that an action can have, that of
+    /// PartyConfig::action_cooldown or of the slowest weapon, which the data files may have shortened. If the saved
+    /// active character is dead, another becomes active, see active_character().
     ///
     /// With progress, level_start_save() still gives the save's start of the level, and the game time, the party, its
     /// magic and items, the player, the doors, what the chests hold, the piles of items and the monsters become those
@@ -334,9 +338,18 @@ public:
     /// items now. Noclip isn't saved.
     SavedGame progress_save() const;
 
-    /// Activates what the center of the player's view points at, or what is in another direction from the eyes, within
-    /// kActivationReach of the eyes.
+    /// Strikes a monster or else activates what the center of the player's view points at, or what is in another
+    /// direction from the eyes, within kActivationReach of the eyes.
     ///
+    /// If there is a monster within touch in that direction, see touched_monster(), and the active character has a
+    /// weapon equipped, the character strikes it: deals it the damage of the weapon, see WeaponStats, is then on
+    /// cooldown for WeaponStats::cooldown, also in god mode, and the next character becomes the active one, as after
+    /// casting, see cast(). A strike never misses, and is added to take_strikes() and take_monster_hurts(). While the
+    /// character is on cooldown, which the active one is only if no one can act, nothing happens, so that a press too
+    /// early in a fight doesn't open a door or a chest beside the monster. A character without a weapon activates
+    /// things as if the monster weren't there.
+    ///
+    /// Otherwise, things are activated.
     /// Aiming at a door that is not passable opens it, and aiming at a frame of a door opens or closes it, see
     /// set_door_open(). Aiming at a chest adds it to take_chest_activations(), each time, so that the main loop shows
     /// what it holds, and aiming at the bag of a pile of items, see bag_views(), adds the pile to
@@ -431,10 +444,11 @@ public:
     /// \throws std::out_of_range if there is no such character.
     bool learn(Spell spell, std::optional<std::size_t> character = std::nullopt);
 
-    /// The living monster in front of the player that Burning Hands hurts, if any: the nearest of those whose bodies
-    /// are within kActivationReach of the eyes, as for activate(), and within kTouchAimAngle of the center of the view,
-    /// and that walls, slabs, doors that aren't passable and chests don't hide. Ramps don't hide them, as they don't
-    /// stop activate(), see cast_ray().
+    /// The living monster in front of the player that Burning Hands and a strike with a weapon, see activate(), hurt,
+    /// if any: the nearest of those whose bodies are within kActivationReach of the eyes and within kTouchAimAngle of
+    /// the center of the view, or of `direction`, which then takes the place of the view below, and that walls, slabs,
+    /// doors that aren't passable and chests don't hide. Ramps don't hide them, as they don't stop activate(), see
+    /// cast_ray().
     ///
     /// A body is within the angle if the way from the eyes to the point of its axis where the view passes it (at the
     /// height where the view is above or below the axis, within the body's height) is within kTouchAimAngle of the view
@@ -443,8 +457,9 @@ public:
     /// the way from the eyes to that point before the body, unless the center of the view meets the body before
     /// anything else.
     ///
+    /// \param direction Unit vector from the eyes, as for activate(), or none for the center of the view.
     /// \return The index of the monster in monsters(), or nothing.
-    std::optional<std::size_t> touched_monster() const;
+    std::optional<std::size_t> touched_monster(std::optional<glm::vec3> direction = std::nullopt) const;
 
     /// Sets the party's mana, e.g. as a cheat. It is clamped to [0, PartyMagic::max_mana].
     void set_mana(float mana) { magic_.set_mana(mana); }
@@ -493,14 +508,18 @@ public:
     /// their sounds. Casts that failed for want of mana are not among them. Clears the list.
     std::vector<Spell> take_casts() { return std::exchange(casts_, {}); }
 
+    /// How many times a character struck a monster with a weapon since the last call, see activate(), e.g. to play the
+    /// sounds of the strikes. Resets the count. The strikes of a level are dropped when the next level starts.
+    int take_strikes() { return std::exchange(strikes_, 0); }
+
     /// The monsters whose attacks hit a character of the party since the last call, also those that the character's
     /// armor stopped, as indices into monsters(), in the order they attacked, e.g. to play their sounds. A monster that
     /// attacked twice is listed twice. Clears the list. The attacks of a level are dropped when the next level starts.
     std::vector<std::size_t> take_monster_attacks() { return std::exchange(monster_attacks_, {}); }
 
-    /// The monsters that were hurt since the last call, e.g. by Burning Hands, as indices into monsters(), in the order
-    /// they were hurt, also those that died of it, e.g. to play their sounds. Clears the list. The hurts of a level are
-    /// dropped when the next level starts.
+    /// The monsters that were hurt since the last call, by Burning Hands or a strike, as indices into monsters(), in
+    /// the order they were hurt, also those that died of it, e.g. to play their sounds. Clears the list. The hurts of a
+    /// level are dropped when the next level starts.
     std::vector<std::size_t> take_monster_hurts() { return std::exchange(monster_hurts_, {}); }
 
     /// Moves the player, e.g. to test a level, without checking for obstacles.
@@ -747,9 +766,9 @@ public:
     static constexpr float kLedgeReach = 0.05f;
     /// How far from the eyes the player can activate things, in metres. For bags, horizontally, see activate().
     static constexpr float kActivationReach = 2.0f;
-    /// How far from the center of the view a monster can be for Burning Hands to hurt it, see touched_monster(), in
-    /// radians: 15 degrees, so that the spell needn't be aimed exactly, e.g. just over the head of a monster that
-    /// stands close.
+    /// How far from the center of the view a monster can be for Burning Hands or a strike to hurt it, see
+    /// touched_monster(), in radians: 15 degrees, so that they needn't be aimed exactly, e.g. just over the head of a
+    /// monster that stands close.
     static constexpr float kTouchAimAngle = 15.0f * std::numbers::pi_v<float> / 180.0f;
     /// The radius and the height of the probe that finds the floor where items are dropped, see drop_point(), in
     /// metres. Its flat bottom rests on the highest point under it, so a pile on a ramp of 45° is at most this high
@@ -887,6 +906,20 @@ private:
     /// party do nothing, since no spell has them so far.
     void deliver(const InstantEffect& effect, SpellTarget target);
 
+    /// Lets the active character strike the monster in `direction`, or at the center of the view, see activate().
+    ///
+    /// \return Activation::kStruck or Activation::kNotReady, or nothing if there is no monster within touch or the
+    ///         character has no weapon or is dead, so that things can be activated.
+    std::optional<Activation> strike(const std::optional<glm::vec3>& direction);
+
+    /// Puts character `index` of party(), who just acted, on cooldown for `cooldown` seconds, and makes the next one
+    /// the active one, see next_active_character().
+    void finish_action(std::size_t index, float cooldown);
+
+    /// The longest that an action can put a character on cooldown, in seconds: PartyConfig::action_cooldown or the
+    /// WeaponStats::cooldown of the slowest weapon of items().
+    float longest_cooldown() const;
+
     /// Deals `damage` to monster `index` of monsters(), see Monsters::hurt(), and adds it to take_monster_hurts().
     /// Whatever hurts a monster does it here, however the damage reaches it. The level has monsters.
     void hurt_monster(std::size_t index, const Damage& damage);
@@ -960,6 +993,9 @@ private:
     /// isn't saved.
     Rng attack_random_;
     std::optional<MonsterAttack> last_monster_attack_;  ///< See last_monster_attack().
+    /// Draws the damage of the characters' strikes, apart from `attack_random_`, so that striking doesn't change the
+    /// attacks of monsters. It starts again from the level's seed in each level, so it isn't saved.
+    Rng strike_random_;
     bool noclip_ = false;
     bool monster_ai_ = true;  ///< See monster_ai().
     bool god_mode_ = false;   ///< See god_mode().
@@ -1000,6 +1036,7 @@ private:
     std::vector<Spell> casts_;                    ///< See take_casts().
     std::vector<std::size_t> monster_attacks_;    ///< See take_monster_attacks().
     std::vector<std::size_t> monster_hurts_;      ///< See take_monster_hurts().
+    int strikes_ = 0;                             ///< See take_strikes().
     int footsteps_ = 0;                           ///< See take_footsteps().
     int surfacings_ = 0;                          ///< See take_surfacings().
     int splashes_ = 0;                            ///< See take_splashes().

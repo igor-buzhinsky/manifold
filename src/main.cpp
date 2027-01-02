@@ -328,6 +328,30 @@ private:
     manifold::Rng random_;  ///< Picks the sounds. It doesn't depend on the seed.
 };
 
+/// The sounds of characters who strike with weapons, loaded once for all levels.
+class StrikeSounds {
+public:
+    explicit StrikeSounds(const manifold::AssetMapping& assets)
+        : sounds_(assets, manifold::AssetKey::kStrikeSounds), random_(random_seed()) {}
+
+    /// Plays a sound for each strike since the last call, see manifold::Game::take_strikes(). Two in a row sound
+    /// different, if there is more than one sound.
+    void play(manifold::Game& game, manifold::AudioOutput& audio) {
+        const int strikes = game.take_strikes();
+        for (int i = 0; i < strikes; ++i) {
+            previous_ = sounds_.pick_other(previous_, random_());
+            if (const manifold::Sound* sound = sounds_.get(previous_)) {
+                audio.play(*sound);
+            }
+        }
+    }
+
+private:
+    manifold::SoundSet sounds_;
+    manifold::AssetIndex previous_ = 0;  ///< The index of the sound played last.
+    manifold::Rng random_;               ///< Picks the sounds. It doesn't depend on the seed.
+};
+
 /// The sounds that the screens of the interface ask for, see manifold::UiSound, loaded once.
 class UiSounds {
 public:
@@ -2204,6 +2228,7 @@ void run(const Options& options) {
     ObjectSounds object_sounds(assets);
     const manifold::SpellSounds spell_sounds(assets);
     MonsterSoundPlayer monster_sounds(assets);
+    StrikeSounds strike_sounds(assets);
     FootstepSounds footsteps(assets);
     UiSounds ui_sounds(assets);
     WaterSounds water_sounds(assets, audio);
@@ -2282,6 +2307,7 @@ void run(const Options& options) {
         close_old_level_screens(ui, game);
         follow_objects(game, ui, object_sounds, audio);
         play_spell_sounds(game, spell_sounds, audio);
+        strike_sounds.play(game, audio);
         monster_sounds.play(game, audio);
         footsteps.play(game, audio);
         ui_sounds.play(ui.screens, audio);

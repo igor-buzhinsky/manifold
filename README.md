@@ -31,20 +31,21 @@ Done so far (v0.1 to v0.5):
 - **Items**: chests in levels hold gems and sometimes clothes or armor, which the party takes into its shared inventory,
   gives to its characters, who each have an inventory of their own, and can drop on the floor. Characters start with
   clothes and a dagger equipped; there are also swords. Equipped armor takes a part of the damage of monsters' attacks,
-  while weapons have no effect yet. The weight of what is equipped is limited, as is that of all other items.
+  and characters strike monsters with the weapon that they have equipped. The weight of what is equipped is limited, as
+  is that of all other items.
 - **Spells**, which the characters cast one by one, each from a spellbook of their own: Candlelight (a light around the
   party), Levitate, Waterbreathing and Mass Heal, and Burning Hands, which hurts monsters.
 - **Saving**: the game saves itself at the start of each level, every 10 seconds and when it quits, and can go back
   to the start of the level.
 - **Sound**: footsteps that depend on the level's texture (grass, wood, metal or stone), doors, chests, portals,
-  spells, moving items, splashes, sounds under water, and monsters that attack and are hurt.
+  spells, moving items, splashes, sounds under water, strikes, and monsters that attack and are hurt.
 - **Tools**: an in-game console with commands for inspecting levels, taking screenshots and cheats, which can also
   be scripted from the command line, and a Dear ImGui debug overlay.
 
 Planned (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 
-- Characters who strike with swords, effects of their attributes and of what they have equipped, basic stats on the
-  party screen, experience, and a ranged attack spell (v0.6).
+- Effects of the characters' attributes, more basic stats on the party screen, experience, and a ranged attack spell
+  (v0.6).
 - Levels that grow larger and harder as the game goes on, monsters with levels of their own, keys and locked doors,
   switches on walls, exits far from the start, and spells that must be found (v0.7).
 - Better level generation (secrets, several exits), more types of monsters, static 3D props loaded from glTF,
@@ -295,8 +296,9 @@ with its source, license, the files taken and how they were processed. A pack wh
   adviseme333, from Freesound, CC0 1.0, cut to 2.55 s.
 - Splashes: [Water Splash in Lake 05](https://freesound.org/people/vero.marengere/sounds/524524/) by vero.marengere,
   from Freesound, CC0 1.0, cut into 5 splashes.
-- Sound of a skeleton's attack: [Sword sound 1.wav](https://freesound.org/people/Merrick079/sounds/568170/) by
-  Merrick079, from Freesound, CC0 1.0, cut and scaled.
+- Sound of a skeleton's attack and of characters who strike:
+  [Sword sound 1.wav](https://freesound.org/people/Merrick079/sounds/568170/) by Merrick079, from Freesound, CC0 1.0,
+  cut and scaled.
 - Sound of a hurt skeleton: [Retro Monster Roar](https://opengameart.org/content/retro-monster-roar) by greg300, from
   OpenGameArt, CC0, faded out and scaled.
 - Sounds of zombies that attack and are hurt: [ZombiePackSFX](https://opengameart.org/content/zombiepacksfx) by

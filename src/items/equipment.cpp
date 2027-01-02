@@ -44,6 +44,11 @@ Defense character_defense(const Inventory& inventory, const ItemCatalog& catalog
     return {.armor_class = armor_class(inventory, catalog)};
 }
 
+std::optional<WeaponStats> equipped_weapon(const Inventory& inventory, const ItemCatalog& catalog) {
+    const std::optional<std::size_t> index = equipped_in(inventory, catalog, EquipmentSlot::kWeapon);
+    return index ? catalog.at(inventory.stacks()[*index].item).weapon : std::nullopt;
+}
+
 long long stored_weight(const Inventory& inventory, const ItemCatalog& catalog) {
     return inventory.weight(catalog) - equipped_weight(inventory, catalog);
 }

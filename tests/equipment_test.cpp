@@ -142,5 +142,24 @@ TEST(EquipmentTest, ArmorClassIsTheSumOfTheEquippedItems) {
     EXPECT_EQ(armor_class(inventory, items), 1);
 }
 
+TEST(EquipmentTest, OnlyAnEquippedWeaponStrikes) {
+    const WeaponStats stats{.min_damage = 2, .max_damage = 3, .cooldown = 0.5f};
+    const ItemCatalog items({
+        {.key = "knife",
+         .name = "Knife",
+         .value = 1,
+         .weight = 100,
+         .chance = 0.0,
+         .slot = EquipmentSlot::kWeapon,
+         .weapon = stats},
+        {.key = "cap", .name = "Cap", .value = 1, .weight = 100, .chance = 0.0, .slot = EquipmentSlot::kHead},
+    });
+    Inventory inventory({1, 0});
+    inventory.set_equipped(0, true);
+    EXPECT_FALSE(equipped_weapon(inventory, items).has_value());
+    inventory.set_equipped(1, true);
+    EXPECT_EQ(equipped_weapon(inventory, items), stats);
+}
+
 }  // namespace
 }  // namespace manifold

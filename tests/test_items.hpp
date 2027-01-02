@@ -25,10 +25,20 @@ inline constexpr ItemId kCrown = 2;
 inline ItemCatalog make_equippable_items() {
     const ItemCatalog base = make_test_items();
     std::vector<ItemType> items(base.items().begin(), base.items().end());
-    items.push_back(
-        {.key = "sword", .name = "Sword", .value = 80, .weight = 2000, .chance = 0.0, .slot = EquipmentSlot::kWeapon});
-    items.push_back(
-        {.key = "axe", .name = "Axe", .value = 90, .weight = 3000, .chance = 0.0, .slot = EquipmentSlot::kWeapon});
+    items.push_back({.key = "sword",
+                     .name = "Sword",
+                     .value = 80,
+                     .weight = 2000,
+                     .chance = 0.0,
+                     .slot = EquipmentSlot::kWeapon,
+                     .weapon = WeaponStats{.min_damage = 4, .max_damage = 7, .cooldown = 1.0f}});
+    items.push_back({.key = "axe",
+                     .name = "Axe",
+                     .value = 90,
+                     .weight = 3000,
+                     .chance = 0.0,
+                     .slot = EquipmentSlot::kWeapon,
+                     .weapon = WeaponStats{.min_damage = 9, .max_damage = 9, .cooldown = 3.0f}});
     items.push_back(
         {.key = "hat", .name = "Hat", .value = 10, .weight = 500, .chance = 0.0, .slot = EquipmentSlot::kHead});
     return ItemCatalog(std::move(items));

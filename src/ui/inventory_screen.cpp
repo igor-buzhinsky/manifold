@@ -138,8 +138,9 @@ glm::vec2 InventoryScreen::container_content_size(float scale) const {
         grid_height = std::max(grid_height, grid.y);
     }
     width += static_cast<float>(sides_.size() - 1) * kSideGap * scale;
-    // The titles, the grids, the row of the button and the weight, and the line of the selected item.
-    const float rows = kTextLineHeight + kGap + kGap + kButtonHeight + kGap + kTextLineHeight;
+    // The titles, the grids, the row of the button and the weight, and the lines of the selected item.
+    const float rows =
+        kTextLineHeight + kGap + kGap + kButtonHeight + kGap + kTextLineHeight + kMoreSelectionLinesHeight;
     return {width, grid_height + (rows * scale)};
 }
 
@@ -196,9 +197,10 @@ std::optional<Rect> InventoryScreen::drop_button(const PixelSize& picture) const
     const Placement grid = grid_placement(0, picture);
     const float scale = grid.scale;
     const float width = text_width(kDropLabel, scale) + (2.0f * kLabelPadding * scale);
-    // Level with the bottom of the tabs, at the right end of the grid whose items it drops.
+    // Below the lines of the selected stack, the first of which is above the bottom of the tabs, at the right end of
+    // the grid whose items it drops.
     const Rect tabs = PartyTabs::placement(kPanelSize, picture).area;
-    const float bottom = tabs.top_left.y + tabs.size.y;
+    const float bottom = tabs.top_left.y + tabs.size.y + (kMoreSelectionLinesHeight * scale);
     return Rect{.top_left = {grid.area.top_left.x + grid.area.size.x - width, bottom - (kButtonHeight * scale)},
                 .size = {width, kButtonHeight * scale}};
 }
@@ -681,9 +683,11 @@ void InventoryScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
                           selected && selected->side == side ? std::optional(selected->index) : std::nullopt);
     }
     if (tabs_) {
-        // Below the tabs and the content, from the left edge of the tabs, since the lines are long.
+        // Below the tabs, the content and the button, from the left edge of the tabs, since the lines are long.
         const Rect tabs = PartyTabs::placement(kPanelSize, picture).area;
-        glm::vec2 top_left = tabs.top_left + glm::vec2(0.0f, tabs.size.y + (PartyTabs::kFooterGap * scale));
+        glm::vec2 top_left =
+            tabs.top_left +
+            glm::vec2(0.0f, tabs.size.y + ((kMoreSelectionLinesHeight + PartyTabs::kFooterGap) * scale));
         for (const std::string& line : weight_lines()) {
             mesh.add_text(top_left, line, scale, kUiTextColor);
             top_left.y += kTextLineHeight * scale;
@@ -703,10 +707,10 @@ void InventoryScreen::add_to(OverlayMesh& mesh, const PixelSize& picture) const 
     }
 
     const float line_y = below_grids + (tabs_ ? 0.0f : (kButtonHeight + kGap) * scale);
-    add_selection_line(mesh, {first.area.top_left.x, line_y}, scale);
+    add_selection_text(mesh, {first.area.top_left.x, line_y}, scale);
 }
 
-void InventoryScreen::add_selection_line(OverlayMesh& mesh, const glm::vec2& top_left, float scale) const {
+void InventoryScreen::add_selection_text(OverlayMesh& mesh, const glm::vec2& top_left, float scale) const {
     if (message_) {
         mesh.add_text(top_left, *message_, scale, kUiWarningColor);
         return;
@@ -715,13 +719,17 @@ void InventoryScreen::add_selection_line(OverlayMesh& mesh, const glm::vec2& top
     if (!selected) {
         return;
     }
-    // The selected stack's name, number of items, armor class and weight, or what a right click on the tab under the
-    // pointer does, which isn't hinted at behind the dialog.
+    // The selected stack's name, number of items, armor class, weight and damage, or what a right click on the tab
+    // under the pointer does, which isn't hinted at behind the dialog.
     const ItemStack& stack = sides_[selected->side].inventory->stacks()[selected->index];
     const std::string text = split_dialog() == nullptr && hovered_tab_ && can_move_to_tab(*hovered_tab_)
                                  ? kMoveToTabHint
                                  : describe_item(catalog_->at(stack.item), stack.count);
-    mesh.add_text(top_left, text, scale, kUiTextColor);
+    glm::vec2 line_top_left = top_left;
+    for (const std::string& line : wrap_text(text, kPanelSize.content_width * scale, scale)) {
+        mesh.add_text(line_top_left, line, scale, kUiTextColor);
+        line_top_left.y += kTextLineHeight * scale;
+    }
 }
 
 void InventoryScreen::add_portraits(std::vector<PortraitPlacement>& portraits, const PixelSize& picture) const {

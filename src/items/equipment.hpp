@@ -48,6 +48,9 @@ int armor_class(const Inventory& inventory, const ItemCatalog& catalog);
 /// The defense of a character with the items of `inventory` equipped: their armor_class().
 Defense character_defense(const Inventory& inventory, const ItemCatalog& catalog);
 
+/// How the weapon that is equipped strikes, or nothing without one.
+std::optional<WeaponStats> equipped_weapon(const Inventory& inventory, const ItemCatalog& catalog);
+
 /// The sum of the weights of the items that aren't equipped, in grams: what the inventory takes of the storage.
 long long stored_weight(const Inventory& inventory, const ItemCatalog& catalog);
 

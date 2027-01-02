@@ -630,8 +630,6 @@ the first attack spell; ambient occlusion; and mouse look on by default. Done:
 ## v0.6 — Character actions and equipped items
 
 TODO:
-- Effects of equipped weapons, which only have a weight so far (armor has an armor class, see below).
-- Characters can strike with swords.
 - A spell that heals one character.
 - It is possible to configure a quick action (weapon or spell) for each character.
 - Gameplay effects of the characters' attributes, which are only shown so far.
@@ -641,6 +639,17 @@ TODO:
 
 Done:
 
+- **Strikes with weapons** (see [DECISIONS.md](DECISIONS.md)): E or a left click lets the active character strike the
+  monster within touch with the equipped weapon (`Game::activate()`), which puts the character on cooldown and makes the
+  next one active, as casting does. Whom a strike reaches is what Burning Hands does (`Game::touched_monster()`), around
+  the center of the view or the clicked point. Without a monster there, E and clicks activate things as before. Weapons
+  have `min_damage`, `max_damage` and a `cooldown` in `data/items.json` (`WeaponStats`): 2 to 6 every 1 s for a dagger,
+  4 to 8 every 1.2 s for a shortsword, 6 to 12 every 1.5 s for a longsword and 10 to 18 every 2 s for a greatsword, so
+  4, 5, 6 and 7 per second. The damage is drawn as that of monsters (`random_blow()`), and no monster has a defense that
+  would reduce it. The inventory shows it in a second line about the selected item ("damage: 2-6 (per second: 4.0)"),
+  for which its panel got one line higher. A strike plays the sound of a skeleton's sword (`STRIKE_SOUNDS`). Chests hold
+  shortswords with a chance of 0.05, so about 1 in 65 has one. The save format version is 17, which refuses older saves,
+  since seeds give other chests.
 - **Damage dealt in one way, and armor class** (see [DECISIONS.md](DECISIONS.md)): whatever hurts makes a `Damage`, an
   amount with a `DamageKind` (physical, fire, fall or drowning, `src/world/damage.hpp`), which `apply_damage()` deals to
   a character and `Monsters::hurt()` to a monster, and `heal()` heals a character. A spell that takes effect at once has
@@ -668,7 +677,7 @@ Done:
 - **The active character and cooldowns** (see [DECISIONS.md](DECISIONS.md)): one character is always the active one
   (`Game::active_character()`), with a white frame around the portrait and bars. Tab makes the next one active,
   Shift+Tab the previous one, and a click on a portrait, with mouse look off, the one clicked. Casting a spell, the only
-  action so far, puts the caster on cooldown for `party.action_cooldown` (2 s, `data/constants.json`), with a dimmed
+  action then, puts the caster on cooldown for `party.action_cooldown` (2 s, `data/constants.json`), with a dimmed
   portrait, and makes the next character active who is neither dead nor on cooldown, or else the one whose cooldown ends
   first. The spellbook has the tabs of the characters, without the Party tab, and the selected one casts; a message
   tells why one can't. The Party tab is now below those of the characters, I, P and C open with the tab of the active
@@ -711,10 +720,10 @@ Done:
 - **Clothes, armor and weapons as items**, which can be equipped since the entry below: clothes, leather armor, steel
   chain and steel plate, 19 pieces in all, and a steel dagger, shortsword, longsword and greatsword, with icons from two
   packs of OpenGameArt (CC0) cut, padded and made transparent around the items by `scripts/make_equipment_icons.py`.
-  Their chance was 0, so chests didn't hold them, until the entry "Damage dealt in one way, and armor class" above.
-  Each character of a new party carries clothes, breeches, sandals and a steel dagger (`party.starting_items` in
-  `data/constants.json`), and levels of the debug layout start with a pile of one item of each kind in front of the
-  player (`start_pile` in `data/level_layouts.json`).
+  Their chance was 0, so chests didn't hold them, until the entries "Damage dealt in one way, and armor class" and
+  "Strikes with weapons" above. Each character of a new party carries clothes, breeches, sandals and a steel dagger
+  (`party.starting_items` in `data/constants.json`), and levels of the debug layout start with a pile of one item of
+  each kind in front of the player (`start_pile` in `data/level_layouts.json`).
 - **Equipping items and limits of weight** (see [DECISIONS.md](DECISIONS.md)): items have a `slot` in `data/items.json`
   (weapon, head, chest, arms, legs or feet, none for gems), and a character can equip one item in each
   (`ItemStack::equipped`, `src/items/equipment.hpp`), with a checkbox in the upper left part of its cell on the
@@ -798,6 +807,8 @@ TODO:
   - **3D items in the world**: items on the floor as 3D models of their own (see Static 3D props above), e.g. a sword
     or a heap of gems, instead of the bag that shows a pile of dropped items now, and items placed in levels, which the
     party can pick up.
+- **Reach of each weapon**: a range of its own for each weapon, e.g. longer for a greatsword than for a dagger, instead
+  of the 2 m from the eyes that all strikes, Burning Hands and activating things share (`Game::kActivationReach`).
 - **Hearing by the player's activity**: how far monsters hear the player depends on how much noise the party makes:
   running is heard farther than walking, standing still and flying with Levitate, which makes no footsteps, aren't
   heard, so that the player can sneak past dormant monsters. Later, other sounds too, such as doors, chests and spells.

@@ -26,6 +26,9 @@
   "ITEM_MOVE_SOUNDS": [
     "sounds/item_move/freesound-org/651515-grab-item.ogg"
   ],
+  "STRIKE_SOUNDS": [
+    "sounds/monster_attack/freesound-org/568170-sword-sound-1.ogg"
+  ],
   "UNDERWATER_SOUNDS": [
     "sounds/underwater/freesound-org/366159-underwater-loop.ogg"
   ],
