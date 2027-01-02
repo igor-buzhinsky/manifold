@@ -349,10 +349,9 @@ public:
     /// early in a fight doesn't open a door or a chest beside the monster. A character without a weapon activates
     /// things as if the monster weren't there.
     ///
-    /// Otherwise, things are activated.
-    /// Aiming at a door that is not passable opens it, and aiming at a frame of a door opens or closes it, see
-    /// set_door_open(). Aiming at a chest adds it to take_chest_activations(), each time, so that the main loop shows
-    /// what it holds, and aiming at the bag of a pile of items, see bag_views(), adds the pile to
+    /// Otherwise, aiming at a door that is not passable opens it, and aiming at a frame of a door opens or closes it,
+    /// see set_door_open(). Aiming at a chest adds it to take_chest_activations(), each time, so that the main loop
+    /// shows what it holds, and aiming at the bag of a pile of items, see bag_views(), adds the pile to
     /// take_pile_activations(). Walls, slabs and doors in front stop the view; piles have no collision, so a bag in
     /// front of a chest or a door is activated rather than them. A bag lies on the floor, which a view down by
     /// Player::kMaxPitch meets farther than kActivationReach, so a bag is within reach if the point where the view

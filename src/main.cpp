@@ -1336,8 +1336,8 @@ std::optional<manifold::PointerEvent> pointer_event(const SDL_Event& event) {
 /// Passes a mouse event to the screen on top as a pointer event, in pixels of the picture, if it is a motion or the
 /// left or right button and a screen is open, or as a scroll event if it is a turn of the wheel. Without a screen, a
 /// press of the left button over a character of the party makes it the active one if it can act, see
-/// manifold::party_hud_character_at(), and elsewhere over the picture, it is kept in `ui.game_click`, to activate what
-/// is there, unless it is between the characters, or on the spells in effect or the bar of mana, see
+/// manifold::party_hud_character_at(), and elsewhere over the picture, it is kept in `ui.game_click`, to strike or
+/// activate what is there, unless it is between the characters, or on the spells in effect or the bar of mana, see
 /// manifold::party_hud_contains() and manifold::spell_hud_contains(). While mouse look is active, motion is added to
 /// `ui.mouse_motion` instead, and a press is kept in `ui.center_click`.
 ///
@@ -1557,8 +1557,8 @@ constexpr float kMaxFrameTime = 0.1f;
 /// \param ui     Where the left button was pressed over the game, see Ui::game_click, the motion of mouse look, see
 ///               Ui::mouse_motion.
 /// \param view   How the game is shown. While a camera put in place shows the picture, clicks are ignored, since they
-///               activate what the player's eyes see at that point of the picture, or at its center.
-/// \param player The player whose eyes the click activates from.
+///               strike or activate what the player's eyes see at that point of the picture, or at its center.
+/// \param player The player from whose eyes the click strikes or activates.
 manifold::PlayerInput read_input(const Ui& ui, const manifold::ViewSettings& view, const manifold::Player& player) {
     const bool* keys = SDL_GetKeyboardState(nullptr);
     const auto axis = [keys](SDL_Scancode positive, SDL_Scancode negative) {
