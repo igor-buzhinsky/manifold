@@ -142,6 +142,7 @@ enum class Activation : std::uint8_t {
     kPile,      ///< A pile of items was activated, see Game::take_pile_activations(), e.g. to show what it holds.
     kStruck,    ///< The active character struck a monster, see Game::take_strikes().
     kNotReady,  ///< A monster is within touch, but the active character is on cooldown, so nothing happened.
+    kTooTired,  ///< A monster is within touch, but the active character has too little stamina to strike it.
 };
 
 /// A landing that hurt the party, see Game::last_fall_impact().
@@ -346,7 +347,9 @@ public:
     /// cooldown for WeaponStats::cooldown, also in god mode, and the next character becomes the active one, as after
     /// casting, see cast(). A strike never misses, and is added to take_strikes() and take_monster_hurts(). While the
     /// character is on cooldown, which the active one is only if no one can act, nothing happens, so that a press too
-    /// early in a fight doesn't open a door or a chest beside the monster. A character without a weapon activates
+    /// early in a fight doesn't open a door or a chest beside the monster. A strike takes WeaponStats::stamina_cost()
+    /// from the stamina of the character, except in god mode. With less than that, nothing happens either, but a
+    /// message says why, see messages(), and the character stays the active one. A character without a weapon activates
     /// things as if the monster weren't there.
     ///
     /// Otherwise, aiming at a door that is not passable opens it, and aiming at a frame of a door opens or closes it,
@@ -564,8 +567,8 @@ public:
     /// so that the screen flashes red, but no character loses hit points; the party still loses its breath under
     /// water, see breath(). So the damage is drawn as without god mode until a character would have died without it,
     /// after which the living characters, among whom damage is drawn, differ. cast() needs no mana and takes none, see
-    /// PartyMagic::cast(). Running, jumping, swimming and being under water take no stamina, which still comes
-    /// back, and the party can run and jump without any.
+    /// PartyMagic::cast(). Running, jumping, swimming, being under water and striking take no stamina, which still
+    /// comes back, and the party can run, jump and strike without any.
     void set_god_mode(bool on) { god_mode_ = on; }
 
     const Level& level() const { return level_; }
@@ -589,11 +592,11 @@ public:
     /// its frame, e.g. to flash the picture red, or nothing if none did since the level started or was loaded. An
     /// attack that the armor stopped, see MonsterHit::damage, isn't one, though take_monster_attacks() lists it.
     const std::optional<MonsterAttack>& last_monster_attack() const { return last_monster_attack_; }
-    /// The messages to the player that are shown now, see update(): why the party can't run or jump, that a character
-    /// died, also by set_hp(), until it is alive again, and how many seconds of breath() are left. Their time is game
-    /// time. They stay in the next level, but not in a new game or a loaded one. update() puts that of the breath at
-    /// the bottom, and removes it once the party neither holds its breath under water nor drowns, so changes between
-    /// updates, such as set_noclip(), show only after the next one.
+    /// The messages to the player that are shown now, see update(): why the party can't run or jump, that a
+    /// character is too tired to strike, that one died, also by set_hp(), until it is alive again, and how many seconds
+    /// of breath() are left. Their time is game time. They stay in the next level, but not in a new game or a loaded
+    /// one. update() puts that of the breath at the bottom, and removes it once the party neither holds its breath
+    /// under water nor drowns, so changes between updates, such as set_noclip(), show only after the next one.
     std::span<const Message> messages() const { return messages_.messages(); }
     /// The party's shared mana, and the spells in effect.
     const PartyMagic& magic() const { return magic_; }
@@ -907,7 +910,8 @@ private:
 
     /// Lets the active character strike the monster in `direction`, or at the center of the view, see activate().
     ///
-    /// \return Activation::kStruck or Activation::kNotReady, or nothing if there is no monster within touch or the
+    /// \return Activation::kStruck, Activation::kNotReady or Activation::kTooTired, or nothing if there is no monster
+    /// within touch or the
     ///         character has no weapon or is dead, so that things can be activated.
     std::optional<Activation> strike(const std::optional<glm::vec3>& direction);
 

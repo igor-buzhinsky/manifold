@@ -1676,6 +1676,47 @@ TEST(GameStrikeTest, StrikesUntilTheMonsterDiesAndTheNextLevelDropsThem) {
     EXPECT_EQ(game.take_strikes(), 0);
 }
 
+TEST(GameStrikeTest, AStrikeTakesStaminaFromTheCharacterWhoStrikes) {
+    Game game = game_with_swords({1.5f, 0.0f, 0.0f});
+    Inventory& items = game.character_inventory(1);
+    items.set_equipped(*equipped_in(items, game.items(), EquipmentSlot::kWeapon), false);
+    ASSERT_TRUE(equip_in_free_slot(items, 1, game.items(), 50000));  // The axe, whose cooldown is 3 s.
+    ASSERT_EQ(game.activate(), Activation::kStruck);
+    ASSERT_EQ(game.activate(), Activation::kStruck);
+    EXPECT_FLOAT_EQ(game.party()[0].stamina, 99.0f);
+    EXPECT_FLOAT_EQ(game.party()[1].stamina, 97.0f);
+    EXPECT_FLOAT_EQ(game.party()[2].stamina, 100.0f);
+    EXPECT_TRUE(game.messages().empty());
+}
+
+TEST(GameStrikeTest, ATiredCharacterCantStrikeAndAMessageSaysSo) {
+    Game game = game_with_swords({1.5f, 0.0f, 0.0f});
+    const int hp = game.monsters()[0].hp;
+    game.set_stamina(0, 0.9f);
+    EXPECT_EQ(game.activate(), Activation::kTooTired);
+    EXPECT_EQ(game.activate(), Activation::kTooTired);
+    EXPECT_EQ(game.monsters()[0].hp, hp);
+    EXPECT_EQ(game.take_strikes(), 0);
+    EXPECT_FLOAT_EQ(game.party()[0].stamina, 0.9f);
+    EXPECT_TRUE(game.party()[0].ready());
+    EXPECT_EQ(game.active_character(), 0U);
+    ASSERT_EQ(game.messages().size(), 1U);
+    EXPECT_EQ(game.messages()[0].text, game.party()[0].name + " is too tired to strike: needs 1 stamina");
+    // Another character still can, and so can the tired one in god mode, at no cost.
+    ASSERT_TRUE(game.select_character(1));
+    EXPECT_EQ(game.activate(), Activation::kStruck);
+    ASSERT_TRUE(game.select_character(0));
+    game.set_god_mode(true);
+    EXPECT_EQ(game.activate(), Activation::kStruck);
+    EXPECT_FLOAT_EQ(game.party()[0].stamina, 0.9f);
+    // Exactly enough is enough.
+    game.set_god_mode(false);
+    game.set_stamina(2, 1.0f);
+    ASSERT_TRUE(game.select_character(2));
+    EXPECT_EQ(game.activate(), Activation::kStruck);
+    EXPECT_EQ(game.party()[2].stamina, 0.0f);
+}
+
 /// A game with swords in make_door_level(), whose player looks at the closed door, with a monster beside the view.
 Game game_with_monster_before_door() {
     Level level = make_door_level();

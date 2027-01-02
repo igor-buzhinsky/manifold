@@ -172,6 +172,8 @@ double WeaponStats::damage_per_second() const {
     return average / static_cast<double>(cooldown);
 }
 
+float WeaponStats::stamina_cost() const { return std::max(1.0f, std::floor(cooldown)); }
+
 std::string_view equipment_slot_name(EquipmentSlot slot) {
     return kEquipmentSlotNames.at(static_cast<std::size_t>(slot)).second;
 }

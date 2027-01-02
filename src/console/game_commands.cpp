@@ -712,6 +712,9 @@ void log_activation(Activation activation) {
         case Activation::kNotReady:
             log_info("A monster is in front, but the active character can't strike yet");
             break;
+        case Activation::kTooTired:
+            log_info("A monster is in front, but the active character is too tired to strike");
+            break;
     }
 }
 

@@ -12,8 +12,9 @@ namespace manifold {
 enum class MessageKind : std::uint8_t {
     kTooTiredToRun,
     kTooTiredToJump,
-    kBreath,         ///< How long the party can still hold its breath.
-    kCharacterDied,  ///< One for each character.
+    kTooTiredToStrike,  ///< One for each character.
+    kBreath,            ///< How long the party can still hold its breath.
+    kCharacterDied,     ///< One for each character.
 };
 
 /// Tells messages apart: of those with equal keys, only the last one is shown, whatever their texts.

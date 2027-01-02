@@ -641,15 +641,16 @@ Done:
 
 - **Strikes with weapons** (see [DECISIONS.md](DECISIONS.md)): E or a left click lets the active character strike the
   monster within touch with the equipped weapon (`Game::activate()`), which puts the character on cooldown and makes the
-  next one active, as casting does. Whom a strike reaches is what Burning Hands does (`Game::touched_monster()`), around
-  the center of the view or the clicked point. Without a monster there, E and clicks activate things as before. Weapons
-  have `min_damage`, `max_damage` and a `cooldown` in `data/items.json` (`WeaponStats`): 2 to 6 every 1 s for a dagger,
-  4 to 8 every 1.2 s for a shortsword, 6 to 12 every 1.5 s for a longsword and 10 to 18 every 2 s for a greatsword, so
-  4, 5, 6 and 7 per second. The damage is drawn as that of monsters (`random_blow()`), and no monster has a defense that
-  would reduce it. The inventory shows it in a second line about the selected item ("damage: 2-6 (per second: 4.0)"),
-  for which its panel got one line higher. A strike plays the sound of a skeleton's sword (`STRIKE_SOUNDS`). Chests hold
-  shortswords with a chance of 0.05, so about 1 in 65 has one. The save format version is 17, which refuses older saves,
-  since seeds give other chests.
+  next one active, as casting does. It also takes max(1, floor(`cooldown`)) stamina from the character
+  (`WeaponStats::stamina_cost()`), who can't strike with less, which a message tells. Whom a strike reaches is what
+  Burning Hands does (`Game::touched_monster()`), around the center of the view or the clicked point. Without a monster
+  there, E and clicks activate things as before. Weapons have `min_damage`, `max_damage` and a `cooldown` in
+  `data/items.json` (`WeaponStats`): 2 to 6 every 1 s for a dagger, 4 to 8 every 1.2 s for a shortsword, 6 to 12 every
+  1.5 s for a longsword and 10 to 18 every 2 s for a greatsword, so 4, 5, 6 and 7 per second. The damage is drawn as
+  that of monsters (`random_blow()`), and no monster has a defense that would reduce it. The inventory shows it in a
+  second line about the selected item ("damage: 2-6 (per second: 4.0)"), for which its panel got one line higher. A
+  strike plays the sound of a skeleton's sword (`STRIKE_SOUNDS`). Chests hold shortswords with a chance of 0.05, so
+  about 1 in 65 has one. The save format version is 17, which refuses older saves, since seeds give other chests.
 - **Damage dealt in one way, and armor class** (see [DECISIONS.md](DECISIONS.md)): whatever hurts makes a `Damage`, an
   amount with a `DamageKind` (physical, fire, fall or drowning, `src/world/damage.hpp`), which `apply_damage()` deals to
   a character and `Monsters::hurt()` to a monster, and `heal()` heals a character. A spell that takes effect at once has
@@ -750,10 +751,10 @@ Done:
   `stamina` cheat sets that of one. A green bar below the hit points of each portrait shows it, as do the party screen
   and `party`. Saves keep it (format version 12), which refuses older saves.
 - **Messages to the player** in the top-left corner, each for 10 seconds of game time (`MessageQueue`,
-  `add_message_hud()`): why the party can't run or jump, and, in red, that a character died. The newest is at the
-  bottom, and a message with the key of another (`MessageKey`) replaces it there with its full time. Below them, as long
-  as the party holds its breath or drowns, one tells how many seconds of breath are left, so that the stamina bar isn't
-  taken for the breath.
+  `add_message_hud()`): why the party can't run or jump (later also strike), and, in red, that a character died. The
+  newest is at the bottom, and a message with the key of another (`MessageKey`) replaces it there with its full time.
+  Below them, as long as the party holds its breath or drowns, one tells how many seconds of breath are left, so that
+  the stamina bar isn't taken for the breath.
 - **More realistic speeds**: walking at 2 m/s instead of 2.5 m/s, as fast as skeletons, and running at 4 m/s instead of
   4.5 m/s. Since the swimming speed stays 1.2 m/s, deep water slows monsters down to 60% of their speed, not 48%.
 
