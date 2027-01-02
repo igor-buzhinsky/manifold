@@ -137,6 +137,10 @@ constexpr std::uint64_t kFallSeedSalt = 0x3c6ef372fe94f82bULL;
 /// Mixed into the seed of each level for the attacks of monsters, which keeps them independent of level generation.
 constexpr std::uint64_t kAttackSeedSalt = 0xa54ff53a5f1d36f1ULL;
 
+/// Mixed into the seed of each level for the strikes of characters, which keeps them independent of level generation
+/// and of the attacks of monsters.
+constexpr std::uint64_t kStrikeSeedSalt = 0x510e527fade682d1ULL;
+
 }  // namespace
 
 Game::Game(const GameConfig& config, std::uint64_t seed, std::optional<LayoutKind> layout)
@@ -163,6 +167,7 @@ Game::Game(const GameConfig& config, Level level, std::uint64_t seed)
       item_pile_config_(config.item_piles),
       fall_random_(seed ^ kFallSeedSalt),
       attack_random_(seed ^ kAttackSeedSalt),
+      strike_random_(seed ^ kStrikeSeedSalt),
       seed_(seed),
       level_(std::move(level)),
       player_(at_start(config.player, level_)),
@@ -457,11 +462,11 @@ PartyMagic cut_spells(PartyMagic magic, const MagicConfig& config) {
     return magic;
 }
 
-/// `party` with the cooldowns of its characters cut to `action_cooldown`, which the data files may have shortened since
-/// a save was made.
-std::vector<Character> cut_cooldowns(std::vector<Character> party, float action_cooldown) {
+/// `party` with the cooldowns of its characters cut to `longest`, see Game::longest_cooldown(), which the data files
+/// may have shortened since a save was made.
+std::vector<Character> cut_cooldowns(std::vector<Character> party, float longest) {
     for (Character& character : party) {
-        character.cooldown = std::min(character.cooldown, action_cooldown);
+        character.cooldown = std::min(character.cooldown, longest);
     }
     return party;
 }
@@ -508,7 +513,7 @@ void Game::load(const SavedGame& save) {
         }
     }
     time_ = save.time;
-    party_ = cut_cooldowns(save.party, party_config_.action_cooldown);
+    party_ = cut_cooldowns(save.party, longest_cooldown());
     active_character_ = save.active_character;
     replace_dead_active_character();
     magic_ = cut_spells(save.magic, magic_config_);
@@ -522,7 +527,7 @@ void Game::load(const SavedGame& save) {
     }
     const LevelProgress& progress = *save.progress;
     time_ = progress.time;
-    party_ = cut_cooldowns(progress.party, party_config_.action_cooldown);
+    party_ = cut_cooldowns(progress.party, longest_cooldown());
     active_character_ = progress.active_character;
     replace_dead_active_character();
     magic_ = cut_spells(progress.magic, magic_config_);
@@ -671,6 +676,7 @@ void Game::start_level(Level level, std::unique_ptr<Monsters> monsters, std::uin
     chest_activations_.clear();
     monster_attacks_.clear();
     monster_hurts_.clear();
+    strikes_ = 0;
     footsteps_ = 0;
     surfacings_ = 0;
     splashes_ = 0;
@@ -681,6 +687,7 @@ void Game::start_level(Level level, std::unique_ptr<Monsters> monsters, std::uin
     last_fall_impact_.reset();
     attack_random_.seed(seed ^ kAttackSeedSalt);
     last_monster_attack_.reset();
+    strike_random_.seed(seed ^ kStrikeSeedSalt);
     breath_ = Breath::full(drowning_config_);
     messages_.remove({.kind = MessageKind::kBreath});
     climbing_ = false;
@@ -709,9 +716,45 @@ bool Game::cast(Spell spell, std::optional<std::size_t> caster) {
         deliver(*effect, spell_fields(spell).target);
     }
     casts_.push_back(spell);
-    party_[index].cooldown = party_config_.action_cooldown;
-    active_character_ = next_active_character(party_, index);
+    finish_action(index, party_config_.action_cooldown);
     return true;
+}
+
+std::optional<Activation> Game::strike(const std::optional<glm::vec3>& direction) {
+    if (active_character_ >= party_.size() || party_[active_character_].dead()) {
+        return std::nullopt;
+    }
+    const std::optional<WeaponStats> weapon =
+        equipped_weapon(character_inventories_.at(active_character_), level_config_.items);
+    if (!weapon) {
+        return std::nullopt;
+    }
+    const std::optional<std::size_t> monster = touched_monster(direction);
+    if (!monster) {
+        return std::nullopt;
+    }
+    if (!party_[active_character_].ready()) {
+        return Activation::kNotReady;
+    }
+    hurt_monster(*monster, random_blow(weapon->min_damage, weapon->max_damage, strike_random_));
+    ++strikes_;
+    finish_action(active_character_, weapon->cooldown);
+    return Activation::kStruck;
+}
+
+void Game::finish_action(std::size_t index, float cooldown) {
+    party_.at(index).cooldown = cooldown;
+    active_character_ = next_active_character(party_, index);
+}
+
+float Game::longest_cooldown() const {
+    float longest = party_config_.action_cooldown;
+    for (const ItemType& item : level_config_.items.items()) {
+        if (item.weapon) {
+            longest = std::max(longest, item.weapon->cooldown);
+        }
+    }
+    return longest;
 }
 
 void Game::deliver(const InstantEffect& effect, SpellTarget target) {
@@ -924,6 +967,9 @@ std::vector<BagView> Game::bag_views() const {
 }
 
 Activation Game::activate(std::optional<glm::vec3> direction) {
+    if (const std::optional<Activation> struck = strike(direction)) {
+        return *struck;
+    }
     const Ray view{.origin = player_.eye_position(), .direction = direction.value_or(player_.view_direction())};
     // Bags are within reach horizontally, see activate() in game.hpp, so the ray goes as far as that takes, up to
     // where it meets the floor looking down by the largest pitch, or beyond for a click near the bottom of the view.
@@ -972,14 +1018,13 @@ Activation Game::activate(std::optional<glm::vec3> direction) {
     return open ? Activation::kOpened : Activation::kClosed;
 }
 
-std::optional<std::size_t> Game::touched_monster() const {
+std::optional<std::size_t> Game::touched_monster(std::optional<glm::vec3> direction) const {
     if (!monsters_) {
         return std::nullopt;
     }
     const glm::vec3 eyes = player_.eye_position();
-    const glm::vec3 view = player_.view_direction();
-    // How much the view rises per metre horizontally. The pitch is at most Player::kMaxPitch, so the view is never
-    // vertical.
+    const glm::vec3 view = direction.value_or(player_.view_direction());
+    // How much the view rises per metre horizontally. The limit is for a click straight up or down.
     const float slope = view.z / std::max(glm::length(glm::vec2(view)), 1e-3f);
     // How far the center of the view goes before the world stops it, beyond the reach, since a body within reach may
     // be met farther along it.

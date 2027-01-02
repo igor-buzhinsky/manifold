@@ -6,6 +6,10 @@
 
 namespace manifold {
 
+Damage random_blow(int min_damage, int max_damage, Rng& rng) {
+    return {.amount = random_int(rng, min_damage, max_damage), .kind = DamageKind::kPhysical};
+}
+
 int reduce_damage(const Damage& damage, const Defense& defense, Rng& rng) {
     if (damage.amount <= 0) {
         return 0;

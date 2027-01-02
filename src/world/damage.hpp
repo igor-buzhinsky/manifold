@@ -30,6 +30,10 @@ struct Damage {
     bool operator==(const Damage&) const = default;
 };
 
+/// The damage of a blow of a monster or a weapon, before the defense of who takes it: a uniformly random whole number
+/// from `min_damage` to `max_damage`, of DamageKind::kPhysical.
+Damage random_blow(int min_damage, int max_damage, Rng& rng);
+
 /// What protects someone from damage. It isn't stored, but made of what gives it when damage is dealt, e.g. of the
 /// items that a character has equipped, see character_defense().
 struct Defense {

@@ -17,6 +17,7 @@ one file can be listed under several keys:
 | `PILE_OPEN_SOUNDS` | OGG sounds of a bag of items on the floor that is activated; a random one plays each time, another than the one before if there are several |
 | `EXIT_SOUNDS` | OGG sounds of entering the exit of a level |
 | `ITEM_MOVE_SOUNDS` | OGG sounds of items that move between two inventories, those of the party, its characters, a chest or a bag on the floor, or that a character equips or takes off; a random one plays each time, another than the one before if there are several |
+| `STRIKE_SOUNDS` | OGG sounds of a character who strikes a monster with a weapon, the same as that of a skeleton's attack; a random one plays each time, another than the one before if there are several. It plays along with the sound of the hurt monster |
 | `UNDERWATER_SOUNDS` | OGG sound played over and over, quietly, while the player's eyes are under water; the first is used. Its end should join its start without a seam |
 | `SURFACING_SOUNDS` | OGG sounds of the player's eyes coming up out of the water after at least 0.5 s under it; a random one plays each time, another than the one before if there are several |
 | `SPLASH_SOUNDS` | OGG splashes of wading, in place of footsteps in water above the ankles, and of strokes of swimming with the head above water; a random one plays each time, another than the one before if there are several |
@@ -26,7 +27,7 @@ one file can be listed under several keys:
 | `ITEM_PILE_SPRITES` | PNG pictures of the bag that shows items on the floor, with a transparent background, cropped so that the bottom of the bag is the bottom edge; the first is used. If it can't be used, bags are grey squares, after a warning in the log |
 | `MONSTER_SPRITES` | Not a list but an object from each type of monsters (`skeleton`, `zombie`) to the JSON file of its animations. The sprites are the cells of one PNG file with a transparent background, the `sheet`, relative to the JSON file, a grid of `columns` × `rows` cells of the same size, each with the monster's axis in its middle and the floor at its bottom edge. The JSON file also tells `body_height`, how many pixels of a cell the standing monster is high, which are drawn as high as a monster's body of that type (`height` of its type in `data/constants.json`), and, under `animations`, `stand`, `walk` and `attack`, each with `loop` (whether it is played over and over), `rows`: the row of the sheet for each direction the monster is seen from, evenly around it, counterclockwise from its front, or a single one for all directions, and `frames`, each with its `column` of the sheet and its `duration` in seconds. If the file or its sheet can't be used, the sheet isn't a whole number of cells, or a type has no file, the monsters of that type are red squares, after a warning in the log |
 | `MONSTER_ATTACK_SOUNDS` | Not a list but an object from each type of monsters (`skeleton`, `zombie`) to its OGG sounds, a path or a list of paths, of an attack of a monster of the type that hits a character of the party, also if the armor stops it; a random one plays for each attack, another than the one before for the same type if there are several. A type without sounds attacks silently, after a warning in the log |
-| `MONSTER_HURT_SOUNDS` | The same for a monster of each type that is hurt, e.g. by Burning Hands, also by the hurt that kills it. It plays along with the sound of the spell |
+| `MONSTER_HURT_SOUNDS` | The same for a monster of each type that is hurt, by Burning Hands or a strike with a weapon, also by the hurt that kills it. It plays along with the sound of the spell or the strike |
 | `ITEM_ICONS` | Not a list but an object from the key of each item (see [Items](#items)) to its icon: a PNG file with a transparent background, e.g. `"small_ruby": "inventory/gems/.../ruby-small.png"`. An item without one is drawn without an icon, after a warning in the log |
 | `SPELL_SOUNDS` | Not a list but an object from the key of each spell (`candlelight`, `levitate`, `waterbreathing`, `mass_heal`, `burning_hands`) to the OGG sound played when it is cast, e.g. `"levitate": "sounds/spells/.../529411-levitate.ogg"`. A spell without one is cast without a sound, after a warning in the log |
 
@@ -58,8 +59,12 @@ gives the icon of, with an object of:
 - `armor_class`: the armor class (AC) that the item adds to that of a character who has it equipped, an integer from 1
   to 1000. Only for items with a `slot` that protect, such as leather armor: others, such as clothes, don't have the
   field. The inventory shows it after the name of the selected item, e.g. "Leather cuirass, AC 2, weight 4.0".
+- `min_damage`, `max_damage` and `cooldown`: the least and the most hit points that a strike with the weapon takes from
+  a monster, integers of 1 or more, and how long the character can't act after it, a number from 0.1 to 60 seconds.
+  Items with the `slot` `"weapon"` must have all three, and others none. The inventory shows the damage and the average
+  damage per second, (`min_damage` + `max_damage`) / 2 / `cooldown`, but not the cooldown.
 
-An item that lacks any field but `slot` and `armor_class`, or has a wrong one, is left out, with a warning in the log.
+An item that lacks any field that it needs, or has a wrong one, is left out, with a warning in the log.
 The order of the file is the order in which `items` lists them. The items that a chest can hold, those with a chance
 above 0 and a value in its range, decide its random choices, also by their order and number: changing them changes what
 the chests of seeds hold, while other items don't matter.
@@ -69,7 +74,7 @@ how many items to draw, each number in the chest's range with the same chance, a
 by its chance among the items whose values are in the chest's range. A drawn item that would make the chest's items
 worth more than its total is left out, and the filling stops there, so a chest often gets fewer items than draws. In a
 simulation of many chests, a wooden chest got 1 item 38% of the time, 2 items 44% and 3 items 18%, and a golden one 1
-item 13%, 2 items 26%, 3 items 36%, 4 items 18% and 5 items 7%:
+item 13%, 2 items 25%, 3 items 36%, 4 items 19% and 5 items 7%:
 
 | Chest | Draws | Value of each item | Total value |
 |---|---|---|---|
@@ -84,8 +89,9 @@ The gems are worth 5000 (diamond), 4000 (ruby), 3000 (emerald), 2500 (sapphire) 
 of that when small, and weigh 4 grams when large and 1 gram when small. All have the same chance. Large gems other than
 amethysts are worth more than 2000, so they are found only in golden chests.
 
-Clothes, leather armor and steel chain armor have small chances (0.05, 0.04 and 0.02 a piece), so about one chest in
-seven holds such a piece. Steel plate armor and weapons have a chance of 0, so chests never hold them. The values of all
+Clothes, leather armor, steel chain armor and the steel shortsword have small chances (0.05, 0.04 and 0.02 a piece, and
+0.05), so about one chest in six holds such an item, and about one in 65 a shortsword. Steel plate armor and the other
+weapons have a chance of 0, so chests never hold them. The values of all
 of them are only a first guess. Each character of a new party gets the `starting_items` of `party` in
 `data/constants.json`, equipped. To see all items in the game, start it with `--layout debug`: with `start_pile` in
 `data/level_layouts.json`, the debug level starts with a bag of one item of each kind in front of the player, which E
@@ -210,7 +216,7 @@ are. Keys that a US keyboard lacks, such as the one left of Z on European keyboa
 | `teleport X Y Z [YAW [PITCH]]` | Move the player's feet to (X, Y, Z), facing YAW if given, and looking up by PITCH degrees if given (negative looks down, at most 45 either way), e.g. to look down at a monster. Obstacles are not checked, and the player falls from there unless noclip is on |
 | `doors` | List the doors of the level: what they are made of, their numbers, where they stand, the direction of their wall, and whether they are open, closed, opening or closing |
 | `door N open\|close` | Start to open or close door N, as E does. Fails if the door moves, is already open or closed, or the player stands in it |
-| `activate [X Y]` | Activate what the center of the player's view points at, like E, or what a click at (X, Y) would: fractions of the view's width and height from its top-left corner, from 0 to 1. Uses the player's eyes also while `camera` shows another view |
+| `activate [X Y]` | Strike the monster within touch or else activate what the center of the player's view points at, like E, or what a click at (X, Y) would: fractions of the view's width and height from its top-left corner, from 0 to 1. Uses the player's eyes also while `camera` shows another view |
 | `walk FRAMES` | Walk the player forward for this many frames, as holding W does, e.g. to hear the footsteps. The commands after it don't wait for it: use `wait`. A walk goes on in the next level, and so does a run |
 | `run FRAMES` | Run the player forward for this many frames, as holding Shift and W does, like `walk`. A `walk` or `run` replaces the one before |
 | `jump` | Press the jump key (Page Up) for one frame: the player jumps, if they stand on something and the party has the stamina, or flies or swims up for that frame. Goes together with `walk` and `run`. The commands after it don't wait for it: use `wait`, at least `wait 2` before another `jump`, since the key must be released in between |
@@ -233,7 +239,7 @@ are. Keys that a US keyboard lacks, such as the one left of Z on European keyboa
 | `open inventory [N\|party]\|chest N\|pile N\|drop [N\|party]\|spellbook [N]\|party [N\|party]` | Show the inventory, as I does, chest N (see `chests`) or pile N (see `piles`) with the party's items, as activating it does, or the bag that items are dropped into with the items of the party or of character N, as the Drop items button does (which fails, with a warning, where `drop` fails), instead of an inventory that is open, or the spellbook or the party screen over the open screens, as C or P does. The inventory, the spellbook and the party screen open with the tab of the active character selected, or with that of character N (from 0, see `party`), or with `party`, the Party tab, which the spellbook doesn't have; if the spellbook or the party screen is already on top, it selects that tab. The commands after it run in the next frame, when it is open, so that a screenshot shows it. `menu close` closes it |
 | `noclip [on\|off]` | Let the player fly through obstacles and walls, without falling, with Page Up / Page Down, or not |
 | `monster_ai [on\|off]` | Turn the monster AI off or on (a cheat), without an argument toggle it. While it is off, the monsters stand still where they are, don't attack and don't wake by hearing or sight (a hurt one still wakes), and the time until their next attack doesn't pass; the player still collides with them and pushes them, and Burning Hands still hurts them, e.g. to look at a monster flashing white. On at first; it stays as it is in other levels and after `load`, and saves don't keep it |
-| `god [on\|off]` | Turn god mode on or off (a cheat), without an argument toggle it. While it is on, the party takes no damage from landings, monsters or drowning, but the screen still flashes red and the monsters' attacks still sound, and the party still loses its breath under water; spells cost no mana, so they can be cast with too little, though the spellbook still shows their cost and the mana doesn't change, but casting still puts the caster on cooldown; running, jumping, swimming and being under water cost no stamina, and the party can run and jump without any. Off at first; it stays as it is in other levels, in a new game and after `load`, and saves don't keep it |
+| `god [on\|off]` | Turn god mode on or off (a cheat), without an argument toggle it. While it is on, the party takes no damage from landings, monsters or drowning, but the screen still flashes red and the monsters' attacks still sound, and the party still loses its breath under water; spells cost no mana, so they can be cast with too little, though the spellbook still shows their cost and the mana doesn't change, but casting and striking still put a character on cooldown; running, jumping, swimming and being under water cost no stamina, and the party can run and jump without any. Off at first; it stays as it is in other levels, in a new game and after `load`, and saves don't keep it |
 | `spawn_monster [skeleton\|zombie] [dormant\|awake [DISTANCE]]` | Add a monster (a cheat) of the type given, a skeleton by default, on the floor DISTANCE metres in front of the player's feet (3 by default), facing them, dormant unless `awake` is given, e.g. to see a monster wake. A level without monsters builds its navigation mesh for it, which takes a moment. Saves keep added monsters. Fails if there is no floor near that point, or if the level already has 32 living monsters more than it started with |
 | `water [HEIGHT\|off]` | Show the height of the level's water surface and how many torches are out under it, or fill the level with water up to HEIGHT, or drain it. The level gets its own water back when it starts again, e.g. after `load` |
 | `cutaway HEIGHT` | Leave out everything above HEIGHT, to look into a layer from a camera above it. Solids that are cut open are dark. For room levels, `level_info` tells the height for each layer |

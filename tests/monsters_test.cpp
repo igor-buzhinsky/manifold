@@ -19,11 +19,15 @@
 
 #include "door_level.hpp"
 #include "game.hpp"
+#include "items/equipment.hpp"
+#include "items/inventory.hpp"
+#include "items/item_catalog.hpp"
 #include "level/level.hpp"
 #include "party/party.hpp"
 #include "party/spells.hpp"
 #include "physics/collision.hpp"
 #include "save/saved_game.hpp"
+#include "test_items.hpp"
 #include "world/door.hpp"
 #include "world/geometry.hpp"
 #include "world/monster.hpp"
@@ -1572,6 +1576,143 @@ TEST(GameBurningHandsTest, ADoorClosesWhereAKilledMonsterStood) {
         ASSERT_TRUE(game.cast(Spell::kBurningHands));
     }
     EXPECT_TRUE(game.set_door_open(0, false));
+}
+
+/// The settings of a game whose characters each have the sword of make_equippable_items() equipped, and carry its axe.
+GameConfig config_with_swords() {
+    GameConfig config;
+    config.level.items = make_equippable_items();
+    config.party.starting_items = {"sword", "axe"};
+    return config;
+}
+
+/// A game with swords, see config_with_swords(), in an empty level with a monster at `monster`, which stands still and
+/// doesn't attack, and the player at the origin facing +x.
+Game game_with_swords(const glm::vec3& monster) {
+    Game game(config_with_swords(), open_level(monster));
+    game.set_monster_ai(false);
+    return game;
+}
+
+constexpr WeaponStats kSwordStats{.min_damage = 4, .max_damage = 7, .cooldown = 1.0f};
+
+TEST(GameStrikeTest, EachCharacterStrikesInTurnAndWaitsForTheCooldownOfTheWeapon) {
+    Game game = game_with_swords({1.5f, 0.0f, 0.0f});
+    ASSERT_EQ(game.items().at(kSword).weapon, kSwordStats);
+    ASSERT_EQ(game.party().size(), 3U);
+    game.set_god_mode(true);  // Which doesn't change cooldowns.
+    for (std::size_t character = 0; character < 3; ++character) {
+        EXPECT_EQ(game.active_character(), character);
+        const int before = game.monsters()[0].hp;
+        EXPECT_EQ(game.activate(), Activation::kStruck);
+        const int damage = before - game.monsters()[0].hp;
+        EXPECT_GE(damage, kSwordStats.min_damage);
+        EXPECT_LE(damage, kSwordStats.max_damage);
+        EXPECT_FLOAT_EQ(game.party()[character].cooldown, kSwordStats.cooldown);
+    }
+    EXPECT_FLOAT_EQ(game.monsters()[0].hit_flash, kMonsterHitFlash);
+    EXPECT_EQ(game.take_strikes(), 3);
+    EXPECT_EQ(game.take_strikes(), 0);
+    EXPECT_EQ(game.take_monster_hurts(), std::vector<std::size_t>(3, 0));
+    // No one can act.
+    const int hp = game.monsters()[0].hp;
+    EXPECT_EQ(game.activate(), Activation::kNotReady);
+    EXPECT_EQ(game.monsters()[0].hp, hp);
+    EXPECT_EQ(game.take_strikes(), 0);
+    game.update({}, kSwordStats.cooldown);
+    EXPECT_EQ(game.activate(), Activation::kStruck);
+}
+
+TEST(GameStrikeTest, TheKeyAndBothKindsOfClicksStrike) {
+    for (const PlayerInput& input : {PlayerInput{.activate = true}, PlayerInput{.click = glm::vec3(1.0f, 0.0f, 0.0f)},
+                                     PlayerInput{.center_click = true}}) {
+        Game game = game_with_swords({1.5f, 0.0f, 0.0f});
+        game.update(input, kFrame);
+        EXPECT_EQ(game.take_strikes(), 1);
+        // Holding the key doesn't strike again.
+        game.update({.activate = input.activate}, kFrame);
+        EXPECT_EQ(game.take_strikes(), 0);
+    }
+}
+
+TEST(GameStrikeTest, AClickStrikesInItsDirection) {
+    // A monster 60 degrees to the left, which a click there reaches, but not the center of the view.
+    Game game = game_with_swords(on_floor(1.5f, 60.0f));
+    EXPECT_EQ(game.activate(), Activation::kNothing);
+    EXPECT_FALSE(game.touched_monster().has_value());
+    const glm::vec3 left = glm::normalize(on_floor(1.0f, 60.0f));
+    EXPECT_EQ(game.touched_monster(left), std::optional<std::size_t>(0));
+    EXPECT_EQ(game.activate(left), Activation::kStruck);
+    // And a click away from the monster in the center doesn't.
+    Game other = game_with_swords({1.5f, 0.0f, 0.0f});
+    EXPECT_EQ(other.activate(left), Activation::kNothing);
+    EXPECT_EQ(other.take_strikes(), 0);
+}
+
+TEST(GameStrikeTest, AMonsterOutOfTouchOrBehindAWallIsntStruck) {
+    Game far = game_with_swords({3.0f, 0.0f, 0.0f});
+    EXPECT_EQ(far.activate(), Activation::kNothing);
+    Level level = open_level({1.5f, 0.0f, 0.0f});
+    level.world.add_obstacle({.base_center = {0.8f, 0.0f, 0.0f}, .half_size = {0.05f, 3.0f}, .height = 3.0f});
+    Game walled(config_with_swords(), std::move(level));
+    EXPECT_EQ(walled.activate(), Activation::kNothing);
+    EXPECT_TRUE(walled.party()[0].ready());
+    EXPECT_EQ(walled.active_character(), 0U);
+}
+
+TEST(GameStrikeTest, StrikesUntilTheMonsterDiesAndTheNextLevelDropsThem) {
+    Game game = game_with_swords({1.5f, 0.0f, 0.0f});
+    int strikes = 0;
+    while (game.monsters()[0].alive() && strikes < 100) {
+        ASSERT_EQ(game.activate(), Activation::kStruck);
+        ++strikes;
+        game.update({}, kSwordStats.cooldown);
+    }
+    const int max_hp = MonsterConfig{}.stats(MonsterType::kSkeleton).max_hp;
+    EXPECT_GE(strikes * kSwordStats.max_damage, max_hp);
+    EXPECT_LE((strikes - 1) * kSwordStats.min_damage, max_hp);
+    EXPECT_EQ(game.activate(), Activation::kNothing);
+    game.next_level();
+    EXPECT_EQ(game.take_strikes(), 0);
+}
+
+/// A game with swords in make_door_level(), whose player looks at the closed door, with a monster beside the view.
+Game game_with_monster_before_door() {
+    Level level = make_door_level();
+    level.monsters = {{.position = {0.6f, -0.85f, 0.0f}}};
+    Game game(config_with_swords(), std::move(level));
+    game.set_monster_ai(false);
+    game.teleport({0.0f, -1.7f, 0.0f}, 80.0f * std::numbers::pi_v<float> / 180.0f);
+    return game;
+}
+
+TEST(GameStrikeTest, AMonsterComesBeforeADoorUnlessTheCharacterHasNoWeapon) {
+    Game game = game_with_monster_before_door();
+    ASSERT_TRUE(game.touched_monster().has_value());
+    for (int strike = 0; strike < 3; ++strike) {
+        EXPECT_EQ(game.activate(), Activation::kStruck);
+    }
+    // Too early, which doesn't open the door either.
+    EXPECT_EQ(game.activate(), Activation::kNotReady);
+    EXPECT_FLOAT_EQ(game.doors()[0].target, 0.0f);
+
+    Game unarmed = game_with_monster_before_door();
+    Inventory& items = unarmed.character_inventory(0);
+    items.set_equipped(*equipped_in(items, unarmed.items(), EquipmentSlot::kWeapon), false);
+    EXPECT_EQ(unarmed.activate(), Activation::kOpened);
+    EXPECT_EQ(unarmed.take_strikes(), 0);
+    EXPECT_TRUE(unarmed.party()[0].ready());
+}
+
+TEST(GameStrikeTest, ALoadedCooldownIsCutToTheLongestOfAnAction) {
+    Game game(config_with_swords(), 1, LayoutKind::kDebug);
+    SavedGame save = game.progress_save();
+    save.progress->party[0].cooldown = 2.5f;
+    save.progress->party[1].cooldown = 9.0f;
+    game.load(save);
+    // That of the axe, 3 s, is longer than that of a spell.
+    EXPECT_FLOAT_EQ(game.party()[0].cooldown, 2.5f);
+    EXPECT_FLOAT_EQ(game.party()[1].cooldown, 3.0f);
 }
 
 TEST(GameMonstersTest, AClosedDoorHidesThePlayerFromAMonster) {

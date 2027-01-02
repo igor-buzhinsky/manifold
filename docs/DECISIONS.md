@@ -2652,7 +2652,8 @@ Drawbacks:
 ## 2026-12-26: Equipped items marked in the inventory, and one limit of weight for the whole party
 
 Status: **ACCEPTED**. Done for v0.6. Since 2027-01-01, equipped armor has an effect, its armor class, see "Damage dealt
-in one way, and an armor class of equipped items"; weapons still have none.
+in one way, and an armor class of equipped items", and weapons have a damage and a cooldown, see "Characters strike with
+the key that activates things".
 
 Decision: a character can equip one item in each of six slots: weapon, head, chest, arms, legs and feet. The slot of a
 kind of items is in `data/items.json`; gems have none. An equipped item stays in the character's inventory, and its
@@ -2701,7 +2702,8 @@ Drawbacks:
 ## 2026-12-27: One active character, who casts the spells, and a cooldown after each action
 
 Status: **ACCEPTED**. Done for v0.6. Since 2026-12-31, the characters no longer share the spells they know, see "Each
-character knows spells of their own".
+character knows spells of their own". Since 2027-01-02, striking is an action too, with the cooldown of the weapon, see
+"Characters strike with the key that activates things".
 
 Decision: one character of the party is always the active one, shown by a white frame around the portrait and bars. An
 action, so far only casting a spell, is that of one character, who is then on cooldown for 2 seconds of game time
@@ -2787,7 +2789,8 @@ Drawbacks:
 
 ## 2027-01-01: Damage dealt in one way, and an armor class of equipped items
 
-Status: **ACCEPTED**. Done for v0.6.
+Status: **ACCEPTED**. Done for v0.6. Since 2027-01-02, characters deal physical damage with weapons, and chests also
+hold shortswords, see "Characters strike with the key that activates things".
 
 Decision: what happens at once, damage and healing, is a value that its source makes and one function applies, rather
 than a general "effect" that would also cover what lasts. A `Damage` is an amount with a `DamageKind`: physical (the
@@ -2841,3 +2844,51 @@ Drawbacks:
 - An armor class in the item file is at most 1000, so that those of the equipped items can be added up.
 - Monsters have no defense, so the kind of a damage dealt to them doesn't matter yet.
 - Saves have format version 16, which refuses older saves, since seeds give other chests.
+
+## 2027-01-02: Characters strike with the key that activates things
+
+Status: **ACCEPTED**. Done for v0.6.
+
+Decision: E and a left click, which open doors, chests and bags, also strike monsters. If a monster is within touch, the
+active character strikes it with the equipped weapon; only otherwise are things activated. Within touch means the same
+as for Burning Hands (`Game::touched_monster()`: up to 2 m from the eyes, within 15° of the view, not hidden), around
+the center of the view for E and for clicks with mouse look on, and around the clicked point with mouse look off. A
+strike never misses. Like a cast, it puts the character on cooldown and makes the next one active. While no one can act,
+a press at a monster does nothing, and a character without a weapon activates things as if the monster weren't there.
+
+Each weapon has `min_damage`, `max_damage` and `cooldown` in `data/items.json`. A strike deals a uniformly random whole
+number between the two, of physical damage, drawn as that of monsters (`random_blow()`); monsters have no defense that
+would reduce it. The cooldowns are about how often someone can strike in a fight, with the time to recover and to look
+for an opening, rather than how fast a blade can be swung: 1 s for a dagger, 1.2 s for a shortsword, 1.5 s for a
+longsword and 2 s for a greatsword. The damages (2 to 6, 4 to 8, 6 to 12 and 10 to 18) give 4, 5, 6 and 7 hit points per
+second, so a larger weapon is always better on average, but not by much. The inventory shows the damage and the damage
+per second, but not the cooldown. Chests hold shortswords with a chance of 0.05, next to 1 for a gem, and the larger
+swords are only in the debug levels so far.
+
+Gains:
+
+- No new key to learn, and with mouse look, the left button strikes, as in most first-person games.
+- One check of reach for strikes and Burning Hands, so the two feel alike, and a fix of one fixes the other.
+- Pressing E again and again lets the party strike in turn: three characters with daggers deal 12 hit points per second,
+  so a skeleton (100 hit points) falls in about 8 seconds and a zombie (150) in about 13.
+- Striking has random numbers of its own, so it doesn't change what the attacks of monsters draw.
+
+Rejected alternatives:
+
+- **Things before monsters**: a press in a fight beside a chest or in a doorway would open the chest, which pauses the
+  fight, or try to move the door.
+- **Activating things while no one can strike**: the same, whenever the player presses E a little too early.
+- **A swing that hits the air without a monster**: E would swing whenever there is nothing to open, and waste the
+  cooldown.
+- **Equal damage per second for all weapons**: nothing would be gained by finding a better one.
+- **A reach of each weapon**: left for later, see the roadmap.
+
+Drawbacks:
+
+- A chest, a bag or a door right beside a living monster can't be opened while the monster is within touch, except by a
+  character without a weapon.
+- A character without a weapon can't strike, not even with the fists, and nothing tells the player why.
+- A greatsword reaches no farther than a dagger.
+- Weapons of one kind are all alike, and the attributes of characters have no effect on strikes yet.
+- The panel of the inventory is one line higher, which is empty unless a weapon is selected.
+- Saves have format version 17, which refuses older saves, since seeds give other chests.

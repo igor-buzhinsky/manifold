@@ -102,5 +102,17 @@ TEST(DamageTest, HealingStopsAtTheMaximumAndLeavesTheDeadDead) {
     EXPECT_EQ(character.hp, 120);
 }
 
+TEST(DamageTest, ABlowIsPhysicalAndOfAnyDamageInItsRange) {
+    Rng rng(5);
+    std::set<int> amounts;
+    for (int i = 0; i < 200; ++i) {
+        const Damage blow = random_blow(2, 6, rng);
+        EXPECT_EQ(blow.kind, DamageKind::kPhysical);
+        amounts.insert(blow.amount);
+    }
+    EXPECT_EQ(amounts, (std::set<int>{2, 3, 4, 5, 6}));
+    EXPECT_EQ(random_blow(3, 3, rng).amount, 3);
+}
+
 }  // namespace
 }  // namespace manifold

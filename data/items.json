@@ -212,27 +212,39 @@
     "value": 30,
     "weight": 400,
     "chance": 0.0,
-    "slot": "weapon"
+    "slot": "weapon",
+    "min_damage": 2,
+    "max_damage": 6,
+    "cooldown": 1.0
   },
   "steel_shortsword": {
     "name": "Steel shortsword",
     "value": 80,
     "weight": 900,
-    "chance": 0.0,
-    "slot": "weapon"
+    "chance": 0.05,
+    "slot": "weapon",
+    "min_damage": 4,
+    "max_damage": 8,
+    "cooldown": 1.2
   },
   "steel_longsword": {
     "name": "Steel longsword",
     "value": 150,
     "weight": 1400,
     "chance": 0.0,
-    "slot": "weapon"
+    "slot": "weapon",
+    "min_damage": 6,
+    "max_damage": 12,
+    "cooldown": 1.5
   },
   "steel_greatsword": {
     "name": "Steel greatsword",
     "value": 300,
     "weight": 2800,
     "chance": 0.0,
-    "slot": "weapon"
+    "slot": "weapon",
+    "min_damage": 10,
+    "max_damage": 18,
+    "cooldown": 2.0
   }
 }

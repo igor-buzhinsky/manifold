@@ -24,7 +24,7 @@ std::optional<MonsterHit> apply_monster_attack(std::span<Character> party, std::
         return std::nullopt;
     }
     const std::size_t index = living[random_index(rng, living.size())];
-    const Damage damage{.amount = random_int(rng, stats.min_damage, stats.max_damage), .kind = DamageKind::kPhysical};
+    const Damage damage = random_blow(stats.min_damage, stats.max_damage, rng);
     const Defense defense = index < defenses.size() ? defenses[index] : Defense{};
     return MonsterHit{.character = index, .damage = apply_damage(party[index], damage, defense, rng)};
 }

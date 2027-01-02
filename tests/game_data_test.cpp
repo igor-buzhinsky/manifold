@@ -839,7 +839,7 @@ TEST_F(GameDataDirTest, NeedsLayoutsThatCanGenerateALevel) {
     EXPECT_FALSE(contains(problems, "the debug layout"));
 }
 
-TEST(GameDataTest, ChestsRarelyHoldClothesLeatherAndChainArmorButNoPlateOrWeapons) {
+TEST(GameDataTest, ChestsRarelyHoldClothesArmorAndShortswordsButNoPlateOrOtherWeapons) {
     const GameData data = load_game_data(MANIFOLD_DATA_DIR);
     const ItemCatalog& items = data.game.level.items;
     const ChestLoot& loot = data.game.level.chest_loot;
@@ -858,13 +858,15 @@ TEST(GameDataTest, ChestsRarelyHoldClothesLeatherAndChainArmorButNoPlateOrWeapon
                 }
             }
         }
-        for (const char* key :
-             {"clothes", "sandals", "leather_hood", "leather_cuirass", "steel_chain_coif", "steel_chain_hauberk"}) {
+        for (const char* key : {"clothes", "sandals", "leather_hood", "leather_cuirass", "steel_chain_coif",
+                                "steel_chain_hauberk", "steel_shortsword"}) {
             EXPECT_TRUE(found.contains(key)) << key;
         }
         for (const std::string& key : found) {
             EXPECT_FALSE(key.starts_with("steel_plate_")) << key;
-            EXPECT_NE(items.at(*items.find(key)).slot, EquipmentSlot::kWeapon) << key;
+            if (items.at(*items.find(key)).slot == EquipmentSlot::kWeapon) {
+                EXPECT_EQ(key, "steel_shortsword");
+            }
         }
         // Most of what chests hold are still gems.
         EXPECT_GT(wearable, all / 50);

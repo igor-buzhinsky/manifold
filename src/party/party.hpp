@@ -57,8 +57,8 @@ struct Character {
     /// stamina is alive, but the party can't run or jump. A dead character has none.
     float stamina = 0.0f;
     float max_stamina = 0.0f;  ///< Stamina when rested, positive.
-    /// Seconds of game time until the character can act again, e.g. cast a spell, 0 or more, see
-    /// PartyConfig::action_cooldown.
+    /// Seconds of game time until the character can act again, e.g. cast a spell or strike, 0 or more, see
+    /// PartyConfig::action_cooldown and WeaponStats::cooldown.
     float cooldown = 0.0f;
     /// Strength, dexterity and so on, see random_attributes().
     // Without the initializer, GCC warns about characters that leave it out, such as those of tests.
@@ -169,8 +169,8 @@ struct PartyConfig {
     int max_hp = 100;      ///< Hit points of each character, positive.
     /// Stamina of each character, which starts rested, positive. A loaded party keeps the maximum of its save.
     float max_stamina = 100.0f;
-    /// How long a character can't act after an action, so far only casting a spell, in seconds of game time, 0 or more,
-    /// see Character::cooldown.
+    /// How long a character can't act after casting a spell, in seconds of game time, 0 or more, see
+    /// Character::cooldown. After a strike, it is the WeaponStats::cooldown of the weapon.
     float action_cooldown = 2.0f;
     /// Where the names of the characters come from.
     // Without the initializer, GCC warns about configurations that leave it out, such as those of tests.

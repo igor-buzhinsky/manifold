@@ -706,6 +706,12 @@ void log_activation(Activation activation) {
         case Activation::kPile:
             log_info("A pile of items is activated");
             break;
+        case Activation::kStruck:
+            log_info("The monster in front is struck");
+            break;
+        case Activation::kNotReady:
+            log_info("A monster is in front, but the active character can't strike yet");
+            break;
     }
 }
 
@@ -713,8 +719,8 @@ void log_activation(Activation activation) {
 void add_activate_command(Console& console, Game& game) {
     const std::string activate_usage = "activate [X Y]";
     console.add("activate", activate_usage,
-                "Activates what the center of the player's view points at, like the E key, or what a click at X Y "
-                "would: fractions of the view's width and height from its top-left corner.",
+                "Strikes the monster or activates what the center of the player's view points at, like the E key, or "
+                "what a click at X Y would: fractions of the view's width and height from its top-left corner.",
                 [&game, activate_usage](std::span<const std::string> arguments) {
                     if (!arguments.empty() && arguments.size() != 2) {
                         throw CommandError("usage: " + activate_usage);

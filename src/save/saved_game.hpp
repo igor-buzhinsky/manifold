@@ -142,7 +142,7 @@ struct SavedGame {
 /// Increase it when the fields or their meaning change, e.g. when a field is added or level generation from a seed
 /// changes, so older saves are refused instead of being read wrong or giving other levels. Older formats aren't read,
 /// see AGENTS.md.
-inline constexpr int kSaveFormatVersion = 16;
+inline constexpr int kSaveFormatVersion = 17;
 
 /// Writes a save as JSON: an object with `version` (kSaveFormatVersion), `seed`, `level_number`, `time`, `party`,
 /// `active_character` (its index in `party`), `mana`, `max_mana`, `spells`, `inventory`, `character_inventories`, only
@@ -175,7 +175,7 @@ std::string save_to_json(const SavedGame& save);
 /// \throws std::runtime_error if `json` is not valid JSON, has another version, or lacks a field or has a wrong one,
 ///         such as a negative level number or an unknown layout. A party must have at least one character, and each a
 ///         string `name` that isn't empty, a positive `max_hp`, an `hp` from 0 to it, the same for `max_stamina` and
-///         `stamina`, a `cooldown` of 0 or more, which Game::load() cuts to PartyConfig::action_cooldown, all
+///         `stamina`, a `cooldown` of 0 or more, which Game::load() cuts to the longest of an action, all
 ///         `attributes` as integers of 0 or more, `known_spells` that name each spell at most once, by its key, and a
 ///         portrait that is null or of a portrait key with a non-negative index, which may be beyond the files of the
 ///         key, see AssetMapping::path(). `active_character` must be an index of one of them. `max_mana` must be

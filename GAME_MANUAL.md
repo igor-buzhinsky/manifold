@@ -11,9 +11,9 @@
 | Up / Down arrow | Look up / down (at most 45° each way) |
 | Page Up | Jump, while the party has the stamina for it, see [Party](#party) (0.5 m high under Earth gravity, higher where gravity is weaker). Press again for the next jump. In the air, after a jump or a step off a ledge, the party keeps the horizontal speed and direction it had when it left the ground: the keys don't change them, and turning only turns the view. A wall stops only the part of the movement into it. With noclip or Levitate: fly up. Swimming: swim up, no higher than afloat with the head above water, see Water below |
 | Page Down | With noclip or Levitate: fly down. Swimming: swim down, see Water below |
-| E | Activate what the center of the view points at, up to 2 m away: open a closed door, open or close a door by aiming at one of its dark frames, or open a chest or a bag of items on the floor to see what it holds (see Inventory below). Press again for the next activation |
+| E | Strike the monster in front with the active character's weapon, if one is within touch, see [Striking monsters](#striking-monsters). Otherwise, activate what the center of the view points at, up to 2 m away: open a closed door, open or close a door by aiming at one of its dark frames, or open a chest or a bag of items on the floor to see what it holds (see Inventory below). Press again for the next strike or activation |
 | Mouse | With mouse look on: turn left / right and look up / down (at most 45° each way, as with the keys), see Mouse look below |
-| Left mouse button | Activate what the clicked point of the view shows, as E does when aiming at it: from the eyes, up to 2 m away. The point can be anywhere in the view, also beyond the 45° that the view can be turned up or down. Each click activates once. A click on a character of the party, on the portrait or the bars below it, makes that character the active one instead, see [Party](#party). Clicks between the characters, on the spells in effect or between them, and on the bar of mana do nothing, nor do clicks while the console is open or while the debug overlay has the keyboard. While `camera` shows the view from elsewhere, clicks only choose characters. With mouse look on, a click activates what the center of the view points at, as E does |
+| Left mouse button | Strike the monster at the clicked point of the view or near it, or activate what the point shows, as E does when aiming at it: from the eyes, up to 2 m away. The point can be anywhere in the view, also beyond the 45° that the view can be turned up or down. Each click strikes or activates once. A click on a character of the party, on the portrait or the bars below it, makes that character the active one instead, see [Party](#party). Clicks between the characters, on the spells in effect or between them, and on the bar of mana do nothing, nor do clicks while the console is open or while the debug overlay has the keyboard. While `camera` shows the view from elsewhere, clicks only choose characters. With mouse look on, a click strikes or activates at the center of the view, as E does |
 | Tab / Shift+Tab | Make the next / previous character of the party who can act the active one, see [Party](#party). On the inventory, the spellbook and the party screen: select the next / previous tab |
 | I | Open or close the inventory of the party and its characters, see Inventory below |
 | M | Turn mouse look on or off, see Mouse look below |
@@ -74,8 +74,8 @@ start menu.
 
 ## Screen
 
-A thin white crosshair with a black outline marks the center of the view, which E activates. The mouse pointer
-shows what a click activates; with mouse look on, it is hidden, and a click activates at the crosshair. The
+A thin white crosshair with a black outline marks the center of the view, where E strikes monsters and activates things.
+The mouse pointer shows where a click does; with mouse look on, it is hidden, and a click acts at the crosshair. The
 `crosshair` command hides or shows the crosshair.
 
 The spells in effect are listed in the top-right corner, each name in a white box, in the order they were first cast.
@@ -91,8 +91,8 @@ breath are left. Clicks go through the messages.
 
 With mouse look on, the mouse turns the view, as the arrow keys do: moving it left or right turns, and moving it up or
 down looks up or down, at most 45° each way. The mouse pointer is hidden and kept in the window, and a left click
-activates what the crosshair points at, as E does. The arrow keys still turn the view too. The click that gives the
-game's window the focus back doesn't activate.
+strikes or activates what the crosshair points at, as E does. The arrow keys still turn the view too. The click that
+gives the game's window the focus back does neither.
 
 M turns mouse look on or off while playing. It starts as the `mouse_look` setting says (on by default, see Settings
 below), and M doesn't change the setting, so the next start is as the setting says again. Runs with `--exec` or
@@ -148,15 +148,16 @@ that for its stamina. Each new game chooses the portraits at random, all differe
 with the portrait. If the game has fewer portraits than characters, the last characters have an empty dark place
 instead.
 
-One character is always the active one, who acts for the party. So far, the only action is casting a spell. A white
-frame around the portrait and its bars shows who it is; at the start of a game, it is the first character. Tab makes the
-next character the active one, from left to right and then from the first again, and Shift+Tab the previous one, so
-while Shift is held to run, Tab chooses the previous one. With mouse look off, a click on a character makes that one
-active. After an action, a character is on cooldown for 2 seconds of game time: the portrait is dimmed, here and on the
-tabs of the screens below, and the character can't act. Tab and Shift+Tab pass over characters who are dead or on
-cooldown, and clicks don't choose them. An action makes the next character after the one who acted active, as Tab does,
-or if all others are dead or on cooldown, the one whose cooldown ends first. The same happens when the active character
-dies. The active character and the cooldowns stay as they are in the next level, and are saved.
+One character is always the active one, who acts for the party. The actions are casting a spell and striking with a
+weapon. A white frame around the portrait and its bars shows who it is; at the start of a game, it is the first
+character. Tab makes the next character the active one, from left to right and then from the first again, and Shift+Tab
+the previous one, so while Shift is held to run, Tab chooses the previous one. With mouse look off, a click on a
+character makes that one active. After an action, a character is on cooldown, for 2 seconds of game time after a spell
+and for 1 to 2 seconds after a strike, depending on the weapon: the portrait is dimmed, here and on the tabs of the
+screens below, and the character can't act. Tab and Shift+Tab pass over characters who are dead or on cooldown, and
+clicks don't choose them. An action makes the next character after the one who acted active, as Tab does, or if all
+others are dead or on cooldown, the one whose cooldown ends first. The same happens when the active character dies. The
+active character and the cooldowns stay as they are in the next level, and are saved.
 
 A character has 100 hit points, those of an ordinary person, and only falls, drowning (see Water below) and monsters
 take them away so far. The spell Mass Heal gives some back to the living characters, see [Spells](#spells). Landing
@@ -195,9 +196,34 @@ took it all. Walking away is faster than zombies walk, at 1.4 m/s, but only as f
 running gets the party away from them. A monster doesn't reach a party that stands on its head or flies above it, but it
 walks on the floor under water, so it reaches a party that swims in shallow water. Water slows monsters down in the
 proportion that it slows the party's walking: from their speed on dry ground to 60% of it where the water reaches their
-shoulders, e.g. from 2 m/s to 1.2 m/s for a skeleton, and no further in deeper water. A monster that the party kills
-with Burning Hands (see [Spells](#spells)) is gone, also from the saves made later. Restart last level brings it back,
-since it loads the save of the start of the level.
+shoulders, e.g. from 2 m/s to 1.2 m/s for a skeleton, and no further in deeper water. A monster that the party kills,
+with weapons (see below) or Burning Hands (see [Spells](#spells)), is gone, also from the saves made later. Restart last
+level brings it back, since it loads the save of the start of the level.
+
+### Striking monsters
+
+E or a left click strikes a monster in front of the party with the weapon that the active character has equipped. The
+monster must be within touch, as for Burning Hands: up to 2 m from the eyes, near the center of the view, or with mouse
+look off near the clicked point (up to 15° from it, so a strike needn't be aimed exactly), and not behind a wall or a
+closed door. Of several such monsters, the closest is struck. A strike never misses, sounds like that of a skeleton's
+sword, and makes the monster flash white and roar or groan, as Burning Hands does. It costs no stamina.
+
+Each strike deals a random whole number of hit points between the least and the most damage of the weapon. Then the
+character is on cooldown, the longer the larger the weapon is, and the next character becomes active, so pressing E
+again and again lets the characters strike in turn:
+
+| Weapon | Damage | Cooldown | Damage per second |
+|---|---|---|---|
+| Steel dagger | 2 to 6 | 1 s | 4 |
+| Steel shortsword | 4 to 8 | 1.2 s | 5 |
+| Steel longsword | 6 to 12 | 1.5 s | 6 |
+| Steel greatsword | 10 to 18 | 2 s | 7 |
+
+While a monster is within touch, E and clicks strike it rather than open a door, a chest or a bag, and do nothing while
+no character can act. Only if the active character has no weapon equipped do they open things as if the monster weren't
+there.
+
+### Death
 
 A character without hit points left is dead: a red message says so, its portrait turns gray, and its stamina falls to 0
 and stays there. Nothing brings it back to life yet. Once all characters are dead, the game is over, see the Game over
@@ -309,8 +335,8 @@ These are the items so far:
 - Steel weapons: a dagger, a shortsword, a longsword and a greatsword.
 
 Each character of a new party has clothes, breeches, sandals and a steel dagger, all equipped. Chests sometimes hold
-clothes, leather armor or, less often, steel chain armor: about one chest in seven has such a piece. Steel plate armor
-and weapons aren't found in levels of rooms yet.
+clothes, leather armor, a steel shortsword or, less often, steel chain armor: about one chest in six has such an item.
+Steel plate armor, longswords and greatswords aren't found in levels of rooms yet.
 
 A character can equip clothes, armor and weapons, one item in each of six slots: weapon, head, chest, arms, legs and
 feet. Gems can't be equipped. On the character's tab, each item that can be equipped has a checkbox in the upper left
@@ -327,7 +353,11 @@ of the selected item shows after its name, e.g. "Leather cuirass, AC 2, weight 4
 of a character, which the party screen (P) shows as "Armor Class (AC)", is the sum of those of the equipped pieces: 6
 for all five pieces of leather, 13 for steel chain and 19 for steel plate. The armor takes a random whole number of hit
 points from 0 to that armor class off each attack of a monster on the character, which does nothing if no damage is
-left. Armor doesn't help against falls and drowning. Weapons have no effect on the game yet.
+left. Armor doesn't help against falls and drowning.
+
+A character strikes monsters with the weapon that is equipped, see [Striking monsters](#striking-monsters). For a
+selected weapon, a second line tells the least and the most damage of a strike and the average damage per second of a
+character who strikes as often as the weapon allows, e.g. "damage: 2-6 (per second: 4.0)" for a steel dagger.
 
 Items can't be taken from a chest or a bag if the storage would then hold more than 500 kg: a message at the bottom
 tells so, the dialog that asks how many items of a stack to move offers only as many as fit, and Take all takes what

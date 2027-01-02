@@ -48,10 +48,10 @@ struct DimensionalStorage {
 /// - The items of a container, such as a chest or a pile on the floor, and, to the right of them, those of its other
 ///   side, called the owner here: the party, or the character who drops items. It has no tabs.
 ///
-/// - A click on a stack selects it, and a line below shows its name, number, armor class (AC) if it has any, and
-///   weight, see describe_item(). A click on an empty cell then moves the selected stack to the end of that grid's
-///   inventory, which may be the same one, and the stacks after its old place move up; the stack stays selected. In the
-///   other inventory, the items join the stack of their kind if there is one, which is then selected.
+/// - A click on a stack selects it, and the text below shows its name, number, armor class (AC) if it has any, weight
+///   and, for a weapon, damage, see describe_item(). A click on an empty cell then moves the selected stack to the end
+///   of that grid's inventory, which may be the same one, and the stacks after its old place move up; the stack stays
+///   selected. In the other inventory, the items join the stack of their kind if there is one, which is then selected.
 /// - With two grids, a double click on a stack moves it to the other inventory, as Enter does with the selected stack.
 ///   With one, it only selects the stack. Only a press on the stack that the press before selected counts as the second
 ///   of a double click. The second press of a double click on an empty cell does nothing.
@@ -103,8 +103,15 @@ public:
     static constexpr float kButtonHeight = 14.0f;
     static constexpr float kLabelPadding = 6.0f;  ///< Left and right of the label in a button.
 
-    /// With tabs, room for the grids and below them for three lines of text, the weights, see weight_lines().
-    static constexpr TabbedPanelSize kPanelSize{.content_width = 340.0f, .footer_height = 3.0f * kTextLineHeight};
+    /// How many lines the text about the selected stack has at most, two for a weapon, see describe_item().
+    static constexpr int kSelectionLines = 2;
+    /// The height of its lines after the first, which move what is below them down.
+    static constexpr float kMoreSelectionLinesHeight = static_cast<float>(kSelectionLines - 1) * kTextLineHeight;
+
+    /// With tabs, room for the grids and below them for the second line about the selected stack and three lines of
+    /// text, the weights, see weight_lines().
+    static constexpr TabbedPanelSize kPanelSize{.content_width = 340.0f,
+                                                .footer_height = kMoreSelectionLinesHeight + (3.0f * kTextLineHeight)};
 
     /// Cells of the party's grid on the Party tab, see ItemGrid.
     static constexpr std::size_t kColumns = 16;
@@ -284,8 +291,8 @@ private:
     /// `centered`, but farther left if it would end beyond the right edge of the last grid, and the panel.
     float text_left(std::size_t side, float width, bool centered, const PixelSize& picture) const;
 
-    /// Adds the message(), or what is known of the selected stack, at `top_left`.
-    void add_selection_line(OverlayMesh& mesh, const glm::vec2& top_left, float scale) const;
+    /// Adds the message(), or what is known of the selected stack, in at most kSelectionLines lines, at `top_left`.
+    void add_selection_text(OverlayMesh& mesh, const glm::vec2& top_left, float scale) const;
 
     const ItemCatalog* catalog_;
     DimensionalStorage storage_;

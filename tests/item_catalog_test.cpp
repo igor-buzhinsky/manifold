@@ -1,11 +1,13 @@
 #include "items/item_catalog.hpp"
 
 #include <filesystem>
+#include <format>
 #include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -210,6 +212,71 @@ TEST(ItemCatalogTest, AnItemIsDescribedByItsNameNumberArmorClassAndWeight) {
     EXPECT_EQ(describe_item(cuirass, 1), "Leather cuirass, AC 2, weight 4.0");
     // The armor class is that of one item, the weight that of all.
     EXPECT_EQ(describe_item(cuirass, 2), "Leather cuirass x2, AC 2, weight 8.0");
+}
+
+TEST(ItemCatalogTest, AWeaponIsDescribedByItsDamageAndDamagePerSecond) {
+    const ItemType dagger{.key = "dagger",
+                          .name = "Steel dagger",
+                          .value = 1,
+                          .weight = 400,
+                          .chance = 0.0,
+                          .slot = EquipmentSlot::kWeapon,
+                          .weapon = WeaponStats{.min_damage = 2, .max_damage = 7, .cooldown = 1.25f}};
+    EXPECT_NEAR(dagger.weapon->damage_per_second(), 3.6, 1e-6);
+    EXPECT_EQ(describe_item(dagger, 1), "Steel dagger, weight 0.4,\ndamage: 2-7 (per second: 3.6)");
+    EXPECT_EQ(describe_item(dagger, 3), "Steel dagger x3, weight 1.2,\ndamage: 2-7 (per second: 3.6)");
+}
+
+TEST(ItemCatalogTest, OnlyWeaponsHaveADamageAndACooldown) {
+    // Each item with the fields after the slot.
+    const std::vector<std::pair<std::string, std::string>> fields{
+        {"good", R"("weapon", "min_damage": 1, "max_damage": 1, "cooldown": 0.1)"},
+        {"slow", R"("weapon", "min_damage": 3, "max_damage": 9, "cooldown": 60)"},
+        {"blunt", R"("weapon")"},
+        {"zero", R"("weapon", "min_damage": 0, "max_damage": 1, "cooldown": 1)"},
+        {"swapped", R"("weapon", "min_damage": 5, "max_damage": 4, "cooldown": 1)"},
+        {"half", R"("weapon", "min_damage": 1, "max_damage": 1.5, "cooldown": 1)"},
+        {"instant", R"("weapon", "min_damage": 1, "max_damage": 2, "cooldown": 0)"},
+        {"timeless", R"("weapon", "min_damage": 1, "max_damage": 2)"},
+        {"word", R"("weapon", "min_damage": 1, "max_damage": 2, "cooldown": "long")"},
+        {"spiked_hat", R"("head", "max_damage": 2)"},
+        {"slow_hat", R"("head", "cooldown": 2)"},
+    };
+    std::string json = "{";
+    for (const auto& [key, rest] : fields) {
+        json += json.size() > 1 ? ", " : "";
+        json += std::format(R"("{}": {{"name": "N", "value": 1, "weight": 2, "chance": 0, "slot": {}}})", key, rest);
+    }
+    std::string log;
+    const ItemCatalog catalog = parse(json + "}", log);
+    ASSERT_EQ(catalog.items().size(), 2U) << log;
+    EXPECT_EQ(catalog.at(0).weapon, (WeaponStats{.min_damage = 1, .max_damage = 1, .cooldown = 0.1f}));
+    EXPECT_EQ(catalog.at(1).weapon, (WeaponStats{.min_damage = 3, .max_damage = 9, .cooldown = 60.0f}));
+    for (const char* message :
+         {"blunt has no min_damage, not a positive integer damage", "zero has a min_damage 0, not a positive",
+          "swapped has a max_damage 4, not an integer damage of at least min_damage", "half has a max_damage 1.5",
+          "instant has a cooldown 0, not a cooldown from 0.1 to 60 seconds", "timeless has no cooldown",
+          R"(word has a cooldown "long")", "spiked_hat has a max_damage 2, not none, since only a weapon has one",
+          "slow_hat has a cooldown 2, not none"}) {
+        EXPECT_NE(log.find(message), std::string::npos) << message << "\n" << log;
+    }
+}
+
+TEST(GameItemsTest, LargerWeaponsStrikeMoreSlowlyButDealMoreDamagePerSecond) {
+    std::string log;
+    const ItemCatalog catalog = load_game_items(log);
+    std::optional<WeaponStats> smaller;
+    for (const char* key : {"steel_dagger", "steel_shortsword", "steel_longsword", "steel_greatsword"}) {
+        const std::optional<WeaponStats> weapon = catalog.at(*catalog.find(key)).weapon;
+        ASSERT_TRUE(weapon.has_value()) << key;
+        if (smaller) {
+            EXPECT_GT(weapon->cooldown, smaller->cooldown) << key;
+            EXPECT_GT(weapon->damage_per_second(), smaller->damage_per_second()) << key;
+        } else {
+            EXPECT_NEAR(weapon->damage_per_second(), 4.0, 0.5);
+        }
+        smaller = weapon;
+    }
 }
 
 TEST(GameItemsTest, ClothesGiveNoArmorClassAndHeavierArmorGivesMore) {

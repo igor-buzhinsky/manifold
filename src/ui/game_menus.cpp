@@ -68,7 +68,7 @@ std::unique_ptr<MenuScreen> make_quick_help_screen() {
                  "Up / Down arrow     Look up / down",
                  "Page Up             Jump, or swim or levitate up",
                  "Page Down           Swim or levitate down",
-                 "E or left click     Open doors, chests and bags",
+                 "E or left click     Strike monsters; open doors, chests, bags",
                  "Tab                 Next character",
                  "Shift + Tab         Previous character",
                  "I                   Inventory",

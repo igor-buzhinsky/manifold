@@ -727,6 +727,20 @@ TEST(GameCommandsTest, ActivateActsLikeTheKey) {
     fixture.expect_error("activate now");
 }
 
+TEST(GameCommandsTest, ActivateStrikesTheMonsterInFront) {
+    GameConfig config = make_config();
+    config.level.items = make_equippable_items();
+    config.party.starting_items = {"sword"};
+    Level level = make_door_level();
+    level.monsters = {{.position = {0.0f, -0.3f, 0.0f}}};
+    level.player_start = {0.0f, -1.8f, 0.0f};
+    Fixture fixture(Game(config, std::move(level)));
+    const int hp = fixture.game.monsters()[0].hp;
+    fixture.run("activate");
+    EXPECT_LT(fixture.game.monsters()[0].hp, hp);
+    EXPECT_EQ(fixture.game.take_strikes(), 1);
+}
+
 TEST(GameCommandsTest, ActivateAtAPointActsLikeAClick) {
     Fixture fixture(Game(make_config(), make_door_level()));
     // Facing along -y, away from the door, the view's center and a point at the edge see nothing to activate.

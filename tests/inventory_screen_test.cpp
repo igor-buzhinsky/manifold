@@ -1260,5 +1260,16 @@ TEST(InventoryScreenTest, MovesBetweenThePartyAndItsCharactersAreNotLimited) {
     EXPECT_FALSE(screen.message().has_value());
 }
 
+TEST(InventoryScreenTest, TheTextAboutEachItemOfTheGameFitsInThePanel) {
+    const ItemCatalog items = ItemCatalog::load(MANIFOLD_DATA_DIR);
+    ASSERT_FALSE(items.items().empty());
+    for (const ItemType& item : items.items()) {
+        // Lines that are too long would be broken into more.
+        const std::string text = describe_item(item, 99);
+        EXPECT_EQ(wrap_text(text, InventoryScreen::kPanelSize.content_width, 1.0f).size(), item.weapon ? 2U : 1U)
+            << text;
+    }
+}
+
 }  // namespace
 }  // namespace manifold
