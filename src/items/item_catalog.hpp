@@ -140,7 +140,7 @@ long long to_grams(float kilograms);
 /// least one decimal, e.g. "1.25" for 1250 grams, "0.004" for 4 grams and "3.0" for 3000 grams.
 std::string format_weight(long long grams);
 
-/// What the inventory tells about a stack of `count` items of `item`, in one line: its name, how many there are if
+/// What the inventory tells about a stack of `count` items of `item`: its name, how many there are if
 /// more than one, the armor class of one item if it has any, and the weight of all, e.g. "Small ruby x3, weight 0.003"
 /// or "Leather cuirass, AC 2, weight 4.0". For a weapon, a second line, after a line break, tells the damage of a
 /// strike and the average damage per second, e.g. "Steel dagger, weight 0.4,\ndamage: 2-6 (per second: 4.0)".

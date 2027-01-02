@@ -839,8 +839,9 @@ weight of all items that aren't equipped is limited, see "Equipped items marked 
 weight for the whole party". Since 2026-12-25, there are also clothes, armor and weapons, whose chance is 0, so chests
 don't hold them, and adding or moving such items doesn't change the chests of seeds. Since 2027-01-01, clothes, leather
 and chain armor have small chances, and chests take items worth 5 or more rather than 100, so that they hold them, see
-"Damage dealt in one way, and an armor class of equipped items"; the shares of chests with 1, 2, ... items below are
-now 38%, 44% and 18% (wooden) and 13%, 26%, 36%, 18% and 7% (golden).
+"Damage dealt in one way, and an armor class of equipped items"; the shares of chests with 1, 2, ... items below are now
+38%, 44% and 18% (wooden) and 13%, 25%, 36%, 19% and 7% (golden). Since 2027-01-02, shortswords have a small chance too,
+see "Characters strike with the key that activates things".
 
 Decision: the kinds of items are listed in `data/items.json`, each with a key, a name, a value, a weight in grams and a
 chance; their icons are in `ITEM_ICONS` of the asset mapping, by the same keys. `data/` is a new directory, found like
