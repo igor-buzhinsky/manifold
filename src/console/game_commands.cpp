@@ -689,7 +689,7 @@ void add_party_commands(Console& console, Game& game) {
 void log_activation(Activation activation) {
     switch (activation) {
         case Activation::kNothing:
-            log_info("Nothing to activate");
+            log_info("Nothing is struck or activated");
             break;
         case Activation::kOpened:
             log_info("A door opens");

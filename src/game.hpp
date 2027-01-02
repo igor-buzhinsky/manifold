@@ -138,8 +138,9 @@ struct PlayerInput {
 
 /// What Game::activate() did.
 enum class Activation : std::uint8_t {
-    /// The player doesn't look at anything that can be activated, within reach. Also if they point at a monster, but
-    /// the active character has no weapon to strike it, which a message tells, see Game::messages().
+    /// The player doesn't look at anything that can be activated, within reach. Also if they point at a monster that
+    /// the active character has no weapon to strike, which a message tells, see Game::messages(), and nothing behind it
+    /// can be activated.
     kNothing,
     kOpened,    ///< A door started to open.
     kClosed,    ///< A door started to close.
@@ -611,9 +612,10 @@ public:
     /// character is too tired to strike or has no weapon equipped to strike with, that one died, also by set_hp(), and
     /// how many seconds of breath() are left. Their time is game time. They stay in the next level, but not in a new
     /// game or a loaded one. Some go before their time is over: that of a death once the character is alive again,
-    /// those about strikes when the character dies, and that of a missing weapon also in the first update() after one
-    /// is equipped. update() puts that of the breath at the bottom, and removes it once the party neither holds its
-    /// breath under water nor drowns, so changes between updates, such as set_noclip(), show only after the next one.
+    /// those about strikes when the character dies, that of too little stamina to strike also when that of a missing
+    /// weapon comes for the same character, and that of a missing weapon also in the first update() after one is
+    /// equipped. update() puts that of the breath at the bottom, and removes it once the party neither holds its breath
+    /// under water nor drowns, so changes between updates, such as set_noclip(), show only after the next one.
     std::span<const Message> messages() const { return messages_.messages(); }
     /// The party's shared mana, and the spells in effect.
     const PartyMagic& magic() const { return magic_; }
