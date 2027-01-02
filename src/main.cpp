@@ -1081,8 +1081,8 @@ struct Ui {
     /// are left out. While mouse look is active, presses go to `center_click` instead.
     std::optional<glm::vec2> game_click;
     /// When the left button was last pressed over the game in this frame while mouse look was active, in nanoseconds
-    /// as SDL gives the times of events. It activates at the center of the view, as E does, unless it is the click
-    /// that gave the window the focus, see manifold::is_focus_click().
+    /// as SDL gives the times of events. It strikes or activates at the center of the view, as E does, unless it is the
+    /// click that gave the window the focus, see manifold::is_focus_click().
     std::optional<std::uint64_t> center_click;
     /// When the window last got the focus, in the same nanoseconds, if it did.
     std::optional<std::uint64_t> focus_time;
@@ -2299,7 +2299,7 @@ void run(const Options& options) {
         // The game is paused while a screen such as a menu is open.
         if (ui.screens.empty()) {
             // While the console window is open, or the debug overlay has the keyboard, the keys type into them
-            // instead of moving the player, and clicks don't activate.
+            // instead of moving the player, and clicks don't strike or activate.
             const bool keys_taken = console_window.is_open() || overlay.wants_keyboard();
             manifold::PlayerInput input =
                 keys_taken ? manifold::PlayerInput{} : read_input(ui, state.view, game.player());

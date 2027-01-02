@@ -62,8 +62,8 @@ gives the icon of, with an object of:
 - `min_damage`, `max_damage` and `cooldown`: the least and the most hit points that a strike with the weapon takes from
   a monster, integers of 1 or more, and how long the character can't act after it, a number from 0.1 to 60 seconds.
   Items with the `slot` `"weapon"` must have all three, and others none. The inventory shows the damage and the average
-  damage per second, (`min_damage` + `max_damage`) / 2 / `cooldown`, but not the cooldown.
-A strike also takes stamina, `strike_cost` of `stamina` in `data/constants.json` per second of the cooldown.
+  damage per second, (`min_damage` + `max_damage`) / 2 / `cooldown`, but not the cooldown. A strike also takes
+  stamina, `strike_cost` of `stamina` in `data/constants.json` per second of the cooldown.
 
 An item that lacks any field that it needs, or has a wrong one, is left out, with a warning in the log.
 The order of the file is the order in which `items` lists them. The items that a chest can hold, those with a chance
