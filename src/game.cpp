@@ -742,14 +742,18 @@ std::optional<Activation> Game::strike(const std::optional<glm::vec3>& direction
     if (active_character_ >= party_.size() || party_[active_character_].dead()) {
         return std::nullopt;
     }
-    const std::optional<WeaponStats> weapon =
-        equipped_weapon(character_inventories_.at(active_character_), level_config_.items);
-    if (!weapon) {
-        return std::nullopt;
-    }
     const std::optional<std::size_t> monster = pointed_monster(direction);
     if (!monster) {
         return std::nullopt;
+    }
+    const std::optional<WeaponStats> weapon =
+        equipped_weapon(character_inventories_.at(active_character_), level_config_.items);
+    if (!weapon) {
+        // The stamina that it tells is that for a weapon that is no longer equipped.
+        messages_.remove({.kind = MessageKind::kTooTiredToStrike, .character = active_character_});
+        messages_.add({.kind = MessageKind::kNoWeapon, .character = active_character_},
+                      party_[active_character_].name + " has no weapon equipped and cannot strike");
+        return Activation::kNoWeapon;
     }
     if (!party_[active_character_].ready()) {
         return Activation::kNotReady;
@@ -843,6 +847,7 @@ void Game::update(const PlayerInput& input, float dt) {
     magic_.advance(dt, magic_config_.mana_regeneration);
     advance_cooldowns(party_, dt);
     messages_.advance(dt);
+    remove_no_weapon_messages();
     for (DoorState& door : doors_) {
         door.advance(dt);
     }
@@ -895,6 +900,14 @@ void Game::change_stamina(Exertion exertion, float dt) {
 
 bool Game::without_air() const { return eyes_under_water() && !noclip_ && !magic_.active(Spell::kWaterbreathing); }
 
+void Game::remove_no_weapon_messages() {
+    for (std::size_t i = 0; i < character_inventories_.size(); ++i) {
+        if (equipped_weapon(character_inventories_[i], level_config_.items)) {
+            messages_.remove({.kind = MessageKind::kNoWeapon, .character = i});
+        }
+    }
+}
+
 void Game::update_breath_message() {
     constexpr MessageKey kKey{.kind = MessageKind::kBreath};
     if (!without_air() || defeated()) {
@@ -921,6 +934,7 @@ void Game::handle_deaths(std::span<const std::size_t> living) {
         if (party_[i].dead()) {
             party_[i].stamina = 0.0f;
             messages_.remove({.kind = MessageKind::kTooTiredToStrike, .character = i});
+            messages_.remove({.kind = MessageKind::kNoWeapon, .character = i});
             messages_.add({.kind = MessageKind::kCharacterDied, .character = i}, party_[i].name + " died!");
         }
     }

@@ -715,6 +715,9 @@ void log_activation(Activation activation) {
         case Activation::kTooTired:
             log_info("The view points at a monster, but the active character is too tired to strike");
             break;
+        case Activation::kNoWeapon:
+            log_info("The view points at a monster, but the active character has no weapon equipped");
+            break;
     }
 }
 

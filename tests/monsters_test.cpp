@@ -1716,11 +1716,17 @@ TEST(GameStrikeTest, StrikesUntilTheMonsterDiesAndTheNextLevelDropsThem) {
     EXPECT_EQ(game.take_strikes(), 0);
 }
 
+/// Takes the weapon of character `index` off.
+void take_off_weapon(Game& game, std::size_t index) {
+    Inventory& items = game.character_inventory(index);
+    items.set_equipped(*equipped_in(items, game.items(), EquipmentSlot::kWeapon), false);
+}
+
 TEST(GameStrikeTest, AStrikeTakesStaminaFromTheCharacterWhoStrikes) {
     Game game = game_with_swords({1.5f, 0.0f, 0.0f});
-    Inventory& items = game.character_inventory(1);
-    items.set_equipped(*equipped_in(items, game.items(), EquipmentSlot::kWeapon), false);
-    ASSERT_TRUE(equip_in_free_slot(items, 1, game.items(), 50000));  // The axe, whose cooldown is 3.5 s.
+    take_off_weapon(game, 1);
+    ASSERT_TRUE(
+        equip_in_free_slot(game.character_inventory(1), 1, game.items(), 50000));  // The axe, whose cooldown is 3.5 s.
     ASSERT_EQ(game.activate(), Activation::kStruck);
     ASSERT_EQ(game.activate(), Activation::kStruck);
     EXPECT_FLOAT_EQ(game.party()[0].stamina, 98.75f);
@@ -1766,6 +1772,41 @@ TEST(GameStrikeTest, TheMessageOfATiredCharacterGoesWhenTheyDie) {
     EXPECT_EQ(game.messages()[0].key, (MessageKey{.kind = MessageKind::kCharacterDied, .character = 0}));
 }
 
+TEST(GameStrikeTest, AMessageSaysThatACharacterHasNoWeaponUntilOneIsEquipped) {
+    Game game = game_with_swords({1.5f, 0.0f, 0.0f});
+    // It replaces the message that the character is too tired to strike with the weapon.
+    game.set_stamina(0, 0.0f);
+    ASSERT_EQ(game.activate(), Activation::kTooTired);
+    take_off_weapon(game, 0);
+    EXPECT_EQ(game.activate(), Activation::kNoWeapon);
+    EXPECT_EQ(game.activate(), Activation::kNoWeapon);
+    EXPECT_EQ(game.take_strikes(), 0);
+    EXPECT_EQ(game.active_character(), 0U);
+    game.update({}, 0.1f);
+    ASSERT_EQ(game.messages().size(), 1U);
+    EXPECT_EQ(game.messages()[0].text, game.party()[0].name + " has no weapon equipped and cannot strike");
+    // Each character has a message of their own.
+    take_off_weapon(game, 1);
+    ASSERT_TRUE(game.select_character(1));
+    EXPECT_EQ(game.activate(), Activation::kNoWeapon);
+    EXPECT_EQ(game.messages().size(), 2U);
+    ASSERT_TRUE(equip_in_free_slot(game.character_inventory(0), 0, game.items(), 50000));
+    game.update({}, 0.1f);
+    ASSERT_EQ(game.messages().size(), 1U);
+    EXPECT_EQ(game.messages()[0].key, (MessageKey{.kind = MessageKind::kNoWeapon, .character = 1}));
+    // The death of the character replaces it.
+    game.set_hp(1, 0);
+    ASSERT_EQ(game.messages().size(), 1U);
+    EXPECT_EQ(game.messages()[0].key, (MessageKey{.kind = MessageKind::kCharacterDied, .character = 1}));
+}
+
+TEST(GameStrikeTest, WithoutAMonsterThereIsNoMessageAboutTheMissingWeapon) {
+    Game game = game_with_swords({3.0f, 0.0f, 0.0f});  // Out of reach.
+    take_off_weapon(game, 0);
+    EXPECT_EQ(game.activate(), Activation::kNothing);
+    EXPECT_TRUE(game.messages().empty());
+}
+
 /// What a press at the axis of a monster `monster` metres ahead, `height` metres above the floor, does with a bag of a
 /// sword `bag` metres ahead.
 Activation activate_near_bag(float monster, float bag, float height) {
@@ -1800,13 +1841,17 @@ Game game_with_monster_before_door(float degrees) {
     return game;
 }
 
-TEST(GameStrikeTest, ADoorOpensBesideAMonsterAndBehindItOnlyForACharacterWithoutAWeapon) {
+TEST(GameStrikeTest, ADoorOpensBesideAMonsterButNotBehindIt) {
     Game game = game_with_monster_before_door(0.0f);
     for (int strike = 0; strike < 3; ++strike) {
         EXPECT_EQ(game.activate(), Activation::kStruck);
     }
     // Too early, which doesn't open the door either.
     EXPECT_EQ(game.activate(), Activation::kNotReady);
+    EXPECT_FLOAT_EQ(game.doors()[0].target, 0.0f);
+    // The missing weapon counts before the cooldown.
+    take_off_weapon(game, game.active_character());
+    EXPECT_EQ(game.activate(), Activation::kNoWeapon);
     EXPECT_FLOAT_EQ(game.doors()[0].target, 0.0f);
 
     Game beside = game_with_monster_before_door(20.0f);
@@ -1815,9 +1860,11 @@ TEST(GameStrikeTest, ADoorOpensBesideAMonsterAndBehindItOnlyForACharacterWithout
     EXPECT_EQ(beside.take_strikes(), 0);
 
     Game unarmed = game_with_monster_before_door(0.0f);
-    Inventory& items = unarmed.character_inventory(0);
-    items.set_equipped(*equipped_in(items, unarmed.items(), EquipmentSlot::kWeapon), false);
-    EXPECT_EQ(unarmed.activate(), Activation::kOpened);
+    take_off_weapon(unarmed, 0);
+    EXPECT_EQ(unarmed.activate(), Activation::kNoWeapon);
+    unarmed.set_god_mode(true);
+    EXPECT_EQ(unarmed.activate(), Activation::kNoWeapon);
+    EXPECT_FLOAT_EQ(unarmed.doors()[0].target, 0.0f);
     EXPECT_EQ(unarmed.take_strikes(), 0);
     EXPECT_TRUE(unarmed.party()[0].ready());
 }

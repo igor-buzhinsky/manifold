@@ -13,6 +13,7 @@ enum class MessageKind : std::uint8_t {
     kTooTiredToRun,
     kTooTiredToJump,
     kTooTiredToStrike,  ///< One for each character.
+    kNoWeapon,          ///< Why a character can't strike. One for each character.
     kBreath,            ///< How long the party can still hold its breath.
     kCharacterDied,     ///< One for each character.
 };
