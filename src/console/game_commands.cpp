@@ -361,8 +361,7 @@ void add_player_commands(Console& console, CommandQueue& queue, Game& game, Cons
     add_switch(
         console, "god", "God mode",
         "Lets the party take no damage, cast spells without mana and run, jump, swim, strike and be under water "
-        "without "
-        "losing stamina, or not (a cheat). It still flashes red when hurt and loses its breath under water.",
+        "without losing stamina, or not (a cheat). It still flashes red when hurt and loses its breath under water.",
         [&game] { return game.god_mode(); }, [&game](bool on) { game.set_god_mode(on); });
 }
 
