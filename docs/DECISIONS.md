@@ -2849,7 +2849,8 @@ Drawbacks:
 
 ## 2027-01-02: Characters strike with the key that activates things
 
-Status: **ACCEPTED**. Done for v0.6. The message about a missing weapon was added afterwards, on the same day.
+Status: **ACCEPTED**. Done for v0.6. Changed on the same day: a character without a weapon no longer
+activates what is behind a monster, and a message tells that the weapon is missing.
 
 Decision: E and a left click, which open doors, chests and bags, also strike monsters. If the player points at a monster
 within reach, the active character strikes it with the equipped weapon; only otherwise are things activated. The point
@@ -2858,8 +2859,8 @@ Burning Hands, which hurts a monster within 15° of the view, it must be on the 
 (`Game::pointed_monster()`): on a pixel at least 10% opaque of the picture that the monster shows now, whose body is up
 to 2 m from the eyes, as for Burning Hands, with nothing in front, such as a door or a bag within reach, but ramps don't
 count, as for activating things. A strike at a monster never misses. Like a cast, it puts the character on cooldown and
-makes the next one active. While no one can act, a press at a monster does nothing, and a character without a weapon
-activates things as if the monster weren't there, but a message tells that they have no weapon equipped.
+makes the next one active. While no one can act, a press at a monster does nothing, and neither does one with a
+character without a weapon, but a message tells that they have no weapon equipped.
 
 Each weapon has `min_damage`, `max_damage` and `cooldown` in `data/items.json`. A strike deals a uniformly random whole
 number between the two, of physical damage, drawn as that of monsters (`random_blow()`); monsters have no defense that
@@ -2892,6 +2893,7 @@ Rejected alternatives:
 - **Things before monsters**: a press at a monster in front of a chest or in a doorway would open the chest, which
   pauses the fight, or try to move the door.
 - **Activating things while no one can strike**: the same, whenever the player presses E a little too early.
+- **Activating things if the character has no weapon**, as at first: the same, in every fight of that character.
 - **A swing that hits the air without a monster**: E would swing whenever there is nothing to open, and waste the
   cooldown.
 - **Equal damage per second for all weapons**: nothing would be gained by finding a better one.
@@ -2902,7 +2904,8 @@ Drawbacks:
 - A press that just misses a monster in a fight opens the door, the chest or the bag that is there instead.
 - `Game` needs the pictures of the monsters, as masks (`MonsterShape`). Without them, as in tests, a monster is a square
   as high as its body.
-- A character without a weapon can't strike, not even with the fists.
+- A character without a weapon can't strike, not even with the fists, nor open a door or a chest behind a monster. The
+  character stays the active one, so the player must press Tab to let another strike.
 - A greatsword reaches no farther than a dagger.
 - A character who is too tired to strike stays the active one, so the player must press Tab to let another strike.
 - Striking without a break costs only 0.25 stamina per second more than comes back, so it seldom keeps anyone from

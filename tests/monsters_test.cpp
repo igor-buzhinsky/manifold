@@ -1778,8 +1778,8 @@ TEST(GameStrikeTest, AMessageSaysThatACharacterHasNoWeaponUntilOneIsEquipped) {
     game.set_stamina(0, 0.0f);
     ASSERT_EQ(game.activate(), Activation::kTooTired);
     take_off_weapon(game, 0);
-    EXPECT_EQ(game.activate(), Activation::kNothing);
-    EXPECT_EQ(game.activate(), Activation::kNothing);
+    EXPECT_EQ(game.activate(), Activation::kNoWeapon);
+    EXPECT_EQ(game.activate(), Activation::kNoWeapon);
     EXPECT_EQ(game.take_strikes(), 0);
     EXPECT_EQ(game.active_character(), 0U);
     game.update({}, 0.1f);
@@ -1788,7 +1788,7 @@ TEST(GameStrikeTest, AMessageSaysThatACharacterHasNoWeaponUntilOneIsEquipped) {
     // Each character has a message of their own.
     take_off_weapon(game, 1);
     ASSERT_TRUE(game.select_character(1));
-    EXPECT_EQ(game.activate(), Activation::kNothing);
+    EXPECT_EQ(game.activate(), Activation::kNoWeapon);
     EXPECT_EQ(game.messages().size(), 2U);
     ASSERT_TRUE(equip_in_free_slot(game.character_inventory(0), 0, game.items(), 50000));
     game.update({}, 0.1f);
@@ -1841,7 +1841,7 @@ Game game_with_monster_before_door(float degrees) {
     return game;
 }
 
-TEST(GameStrikeTest, ADoorOpensBesideAMonsterAndBehindItOnlyForACharacterWithoutAWeapon) {
+TEST(GameStrikeTest, ADoorOpensBesideAMonsterButNotBehindIt) {
     Game game = game_with_monster_before_door(0.0f);
     for (int strike = 0; strike < 3; ++strike) {
         EXPECT_EQ(game.activate(), Activation::kStruck);
@@ -1857,8 +1857,8 @@ TEST(GameStrikeTest, ADoorOpensBesideAMonsterAndBehindItOnlyForACharacterWithout
 
     Game unarmed = game_with_monster_before_door(0.0f);
     take_off_weapon(unarmed, 0);
-    EXPECT_EQ(unarmed.activate(), Activation::kOpened);
-    EXPECT_EQ(unarmed.messages().size(), 1U);  // Why the monster wasn't struck.
+    EXPECT_EQ(unarmed.activate(), Activation::kNoWeapon);
+    EXPECT_FLOAT_EQ(unarmed.doors()[0].target, 0.0f);
     EXPECT_EQ(unarmed.take_strikes(), 0);
     EXPECT_TRUE(unarmed.party()[0].ready());
 }

@@ -228,9 +228,8 @@ another strike. Since the party runs and jumps only if every living character ha
 strikes of one can keep all from running and jumping.
 
 While the party points at a monster within touch, E and clicks don't open a door or a chest behind it, and do nothing
-while no character can act. Only if the active character has no weapon equipped do they open things as if the monster
-weren't there, and a message in the top-left corner says why the character can't strike. What is beside the
-monster can be opened as usual.
+while no character can act. The same goes if the active character has no weapon equipped, and a message in the top-left
+corner says so; Tab lets another character strike. What is beside the monster can be opened as usual.
 
 ### Death
 

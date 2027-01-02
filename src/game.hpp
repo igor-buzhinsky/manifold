@@ -138,10 +138,7 @@ struct PlayerInput {
 
 /// What Game::activate() did.
 enum class Activation : std::uint8_t {
-    /// The player doesn't look at anything that can be activated, within reach. Also if they point at a monster that
-    /// the active character has no weapon to strike, which a message tells, see Game::messages(), and nothing behind it
-    /// can be activated.
-    kNothing,
+    kNothing,   ///< The player doesn't look at anything that can be activated, within reach.
     kOpened,    ///< A door started to open.
     kClosed,    ///< A door started to close.
     kRefused,   ///< The player looks at a door that can't start moving now, see Game::set_door_open().
@@ -150,6 +147,7 @@ enum class Activation : std::uint8_t {
     kStruck,    ///< The active character struck a monster, see Game::take_strikes().
     kNotReady,  ///< The player points at a monster, but the active character is on cooldown, so nothing happened.
     kTooTired,  ///< The player points at a monster, but the active character has too little stamina to strike it.
+    kNoWeapon,  ///< The player points at a monster, but the active character has no weapon equipped to strike it.
 };
 
 /// A landing that hurt the party, see Game::last_fall_impact().
@@ -356,8 +354,8 @@ public:
     /// character is on cooldown, which the active one is only if no one can act, nothing happens, so that a press too
     /// early in a fight doesn't open a door or a chest behind the monster. A strike takes StaminaConfig::strike_cost
     /// stamina from the character per second of WeaponStats::cooldown, except in god mode. With less than that, nothing
-    /// happens either, but a message says why, see messages(), and the character stays the active one. A character
-    /// without a weapon activates things as if the monster weren't there, but a message says why they don't strike.
+    /// happens either, but a message says why, see messages(), and the character stays the active one. The same goes
+    /// for a character without a weapon, also in god mode and on cooldown.
     ///
     /// Otherwise, aiming at a door that is not passable opens it, and aiming at a frame of a door opens or closes it,
     /// see set_door_open(). Aiming at a chest adds it to take_chest_activations(), each time, so that the main loop
@@ -931,9 +929,8 @@ private:
 
     /// Lets the active character strike the monster in `direction`, or at the center of the view, see activate().
     ///
-    /// \return Activation::kStruck, Activation::kNotReady or Activation::kTooTired, or nothing if the player points at
-    ///         no monster or the character has no weapon, which a message tells, or is dead, so that things can be
-    ///         activated.
+    /// \return Activation::kStruck, Activation::kNotReady, Activation::kTooTired or Activation::kNoWeapon, or nothing
+    ///         if the player points at no monster or the character is dead, so that things can be activated.
     std::optional<Activation> strike(const std::optional<glm::vec3>& direction);
 
     /// Puts character `index` of party(), who just acted, on cooldown for `cooldown` seconds, and makes the next one

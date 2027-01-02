@@ -753,7 +753,7 @@ std::optional<Activation> Game::strike(const std::optional<glm::vec3>& direction
         messages_.remove({.kind = MessageKind::kTooTiredToStrike, .character = active_character_});
         messages_.add({.kind = MessageKind::kNoWeapon, .character = active_character_},
                       party_[active_character_].name + " has no weapon equipped and cannot strike");
-        return std::nullopt;
+        return Activation::kNoWeapon;
     }
     if (!party_[active_character_].ready()) {
         return Activation::kNotReady;

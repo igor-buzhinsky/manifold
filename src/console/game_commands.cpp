@@ -689,7 +689,7 @@ void add_party_commands(Console& console, Game& game) {
 void log_activation(Activation activation) {
     switch (activation) {
         case Activation::kNothing:
-            log_info("Nothing is struck or activated");
+            log_info("Nothing to activate");
             break;
         case Activation::kOpened:
             log_info("A door opens");
@@ -714,6 +714,9 @@ void log_activation(Activation activation) {
             break;
         case Activation::kTooTired:
             log_info("The view points at a monster, but the active character is too tired to strike");
+            break;
+        case Activation::kNoWeapon:
+            log_info("The view points at a monster, but the active character has no weapon equipped");
             break;
     }
 }
