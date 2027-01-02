@@ -138,7 +138,9 @@ struct PlayerInput {
 
 /// What Game::activate() did.
 enum class Activation : std::uint8_t {
-    kNothing,   ///< The player doesn't look at anything that can be activated, within reach.
+    /// The player doesn't look at anything that can be activated, within reach. Also if they point at a monster, but
+    /// the active character has no weapon to strike it, which a message tells, see Game::messages().
+    kNothing,
     kOpened,    ///< A door started to open.
     kClosed,    ///< A door started to close.
     kRefused,   ///< The player looks at a door that can't start moving now, see Game::set_door_open().
@@ -354,7 +356,7 @@ public:
     /// early in a fight doesn't open a door or a chest behind the monster. A strike takes StaminaConfig::strike_cost
     /// stamina from the character per second of WeaponStats::cooldown, except in god mode. With less than that, nothing
     /// happens either, but a message says why, see messages(), and the character stays the active one. A character
-    /// without a weapon activates things as if the monster weren't there.
+    /// without a weapon activates things as if the monster weren't there, but a message says why they don't strike.
     ///
     /// Otherwise, aiming at a door that is not passable opens it, and aiming at a frame of a door opens or closes it,
     /// see set_door_open(). Aiming at a chest adds it to take_chest_activations(), each time, so that the main loop
@@ -606,10 +608,12 @@ public:
     /// attack that the armor stopped, see MonsterHit::damage, isn't one, though take_monster_attacks() lists it.
     const std::optional<MonsterAttack>& last_monster_attack() const { return last_monster_attack_; }
     /// The messages to the player that are shown now, see update(): why the party can't run or jump, that a
-    /// character is too tired to strike, that one died, also by set_hp(), until it is alive again, and how many seconds
-    /// of breath() are left. Their time is game time. They stay in the next level, but not in a new game or a loaded
-    /// one. update() puts that of the breath at the bottom, and removes it once the party neither holds its breath
-    /// under water nor drowns, so changes between updates, such as set_noclip(), show only after the next one.
+    /// character is too tired to strike or has no weapon equipped to strike with, that one died, also by set_hp(), and
+    /// how many seconds of breath() are left. Their time is game time. They stay in the next level, but not in a new
+    /// game or a loaded one. Some go before their time is over: that of a death once the character is alive again,
+    /// those about strikes when the character dies, and that of a missing weapon also in the first update() after one
+    /// is equipped. update() puts that of the breath at the bottom, and removes it once the party neither holds its
+    /// breath under water nor drowns, so changes between updates, such as set_noclip(), show only after the next one.
     std::span<const Message> messages() const { return messages_.messages(); }
     /// The party's shared mana, and the spells in effect.
     const PartyMagic& magic() const { return magic_; }
@@ -824,6 +828,8 @@ private:
     /// Shows how many seconds the party can still hold its breath, or that it can't any more, while it is
     /// without_air(), and removes that message otherwise.
     void update_breath_message();
+    /// Removes the messages that characters have no weapon equipped, see strike(), of those who have one now.
+    void remove_no_weapon_messages();
     /// The indices of the characters of the party who are alive.
     std::vector<std::size_t> living_characters() const;
     /// Takes all stamina from each character of `living`, see living_characters(), who is dead now, and adds a message
@@ -924,7 +930,8 @@ private:
     /// Lets the active character strike the monster in `direction`, or at the center of the view, see activate().
     ///
     /// \return Activation::kStruck, Activation::kNotReady or Activation::kTooTired, or nothing if the player points at
-    ///         no monster or the character has no weapon or is dead, so that things can be activated.
+    ///         no monster or the character has no weapon, which a message tells, or is dead, so that things can be
+    ///         activated.
     std::optional<Activation> strike(const std::optional<glm::vec3>& direction);
 
     /// Puts character `index` of party(), who just acted, on cooldown for `cooldown` seconds, and makes the next one

@@ -83,9 +83,9 @@ A box blinks in the last 10 seconds of its spell. The blue bar in the bottom-rig
 Clicks on them, or between the boxes, don't activate what is behind.
 
 Messages to the player are in the top-left corner, the newest at the bottom, each for 10 seconds: why the party can't
-run or jump, that a character is too tired to strike, and, in red, that a character died. A message that comes again
-while it is still there moves to the bottom. Below them, as long as the party's eyes are under water and it can't
-breathe there, another tells how many seconds of breath are left. Clicks go through the messages.
+run or jump, that a character is too tired to strike or has no weapon equipped, and, in red, that a character died. A
+message that comes again while it is still there moves to the bottom. Below them, as long as the party's eyes are under
+water and it can't breathe there, another tells how many seconds of breath are left. Clicks go through the messages.
 
 ## Mouse look
 
@@ -229,7 +229,8 @@ strikes of one can keep all from running and jumping.
 
 While the party points at a monster within touch, E and clicks don't open a door or a chest behind it, and do nothing
 while no character can act. Only if the active character has no weapon equipped do they open things as if the monster
-weren't there. What is beside the monster can be opened as usual.
+weren't there, and a message in the top-left corner says why the character can't strike.
+What is beside the monster can be opened as usual.
 
 ### Death
 
