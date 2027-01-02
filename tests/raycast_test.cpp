@@ -21,6 +21,7 @@
 #include "world/chest.hpp"
 #include "world/door.hpp"
 #include "world/geometry.hpp"
+#include "world/item_pile.hpp"
 #include "world/monster.hpp"
 #include "world/monster_sprites.hpp"
 #include "world/obstacle.hpp"
@@ -357,6 +358,29 @@ TEST(RaycastTest, AMonsterTurnsToTheViewerFromEverySide) {
         EXPECT_TRUE(cast_ray(to_left, monster, shape, 5.0f).has_value()) << i;
         EXPECT_FALSE(cast_ray(to_right, monster, shape, 5.0f).has_value()) << i;
     }
+}
+
+TEST(RaycastTest, ABagIsHitWhereItsSquareIsDrawn) {
+    const BagView bag{.bottom = {2.0f, 0.0f, 0.0f}, .size = 1.0f, .size_index = 0};
+    // From its height, the square is upright at its bottom, rather than half its size before it as bag_box().
+    const Ray level{.origin = {0.0f, 0.3f, 0.0f}, .direction = glm::normalize(glm::vec3(2.0f, -0.3f, 0.5f))};
+    const std::optional<float> distance = cast_ray(level, bag, 5.0f);
+    ASSERT_TRUE(distance.has_value());
+    EXPECT_NEAR(*distance, glm::length(glm::vec3(2.0f, -0.3f, 0.5f)), 1e-4f);
+    EXPECT_FALSE(cast_ray(level, bag, *distance - 0.01f).has_value());
+    // From 45 degrees above or more, it leans back by 45 degrees, so its middle is at (2.35, 0, 0.35).
+    const glm::vec3 eyes{0.0f, 0.0f, 2.0f};
+    const auto hit = [&](const glm::vec3& point) {
+        return cast_ray({.origin = eyes, .direction = glm::normalize(point - eyes)}, bag, 5.0f);
+    };
+    const glm::vec3 middle{2.35355f, 0.0f, 0.35355f};
+    ASSERT_TRUE(hit(middle).has_value());
+    EXPECT_NEAR(*hit(middle), glm::distance(eyes, middle), 1e-3f);
+    EXPECT_TRUE(hit(middle + glm::vec3(0.34f, 0.48f, 0.34f)).has_value());
+    EXPECT_FALSE(hit(middle + glm::vec3(0.0f, 0.52f, 0.0f)).has_value());
+    EXPECT_FALSE(hit(middle + glm::vec3(0.37f, 0.0f, 0.37f)).has_value());
+    EXPECT_FALSE(hit(middle - glm::vec3(0.37f, 0.0f, 0.37f)).has_value());
+    EXPECT_FALSE(cast_ray({.origin = eyes, .direction = {-1.0f, 0.0f, 0.0f}}, bag, 5.0f).has_value());
 }
 
 }  // namespace

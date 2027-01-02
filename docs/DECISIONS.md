@@ -2856,9 +2856,10 @@ within reach, the active character strikes it with the equipped weapon; only oth
 is the center of the view for E and for clicks with mouse look on, and the clicked point with mouse look off. Unlike for
 Burning Hands, which hurts a monster within 15° of the view, it must be on the monster as it is drawn
 (`Game::pointed_monster()`): on a pixel at least 10% opaque of the picture that the monster shows now, whose body is up
-to 2 m from the eyes, as for Burning Hands, with nothing in front, such as a door or a bag. A strike at a monster never
-misses. Like a cast, it puts the character on cooldown and makes the next one active. While no one can act, a press at a
-monster does nothing, and a character without a weapon activates things as if the monster weren't there.
+to 2 m from the eyes, as for Burning Hands, with nothing in front, such as a door or a bag within reach, but ramps don't
+count, as for activating things. A strike at a monster never misses. Like a cast, it puts the character on cooldown and
+makes the next one active. While no one can act, a press at a monster does nothing, and a character without a weapon
+activates things as if the monster weren't there.
 
 Each weapon has `min_damage`, `max_damage` and `cooldown` in `data/items.json`. A strike deals a uniformly random whole
 number between the two, of physical damage, drawn as that of monsters (`random_blow()`); monsters have no defense that

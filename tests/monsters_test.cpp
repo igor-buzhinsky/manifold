@@ -1689,22 +1689,6 @@ TEST(GameStrikeTest, TheNearestMonsterPointedAtIsStruckAlsoPastOneBesideTheView)
     EXPECT_EQ(covered.pointed_monster(), std::optional<std::size_t>(1));
 }
 
-TEST(GameStrikeTest, ABagInFrontOfAMonsterIsOpenedRatherThanTheMonsterStruck) {
-    // The player drops a bag 0.4 m ahead, just before the monster, and steps back.
-    Game game = game_with_swords({0.5f, 0.0f, 0.0f});
-    const std::optional<std::size_t> pile = game.drop_pile();
-    ASSERT_TRUE(pile.has_value());
-    const glm::vec3 to_bag =
-        glm::normalize(glm::vec3(0.4f, 0.0f, 0.25f) - (game.player().eye_position() - glm::vec3(0.6f, 0.0f, 0.0f)));
-    game.teleport({-0.6f, 0.0f, 0.0f});
-    EXPECT_EQ(game.pointed_monster(to_bag), std::optional<std::size_t>(0));  // The pile is still empty.
-    game.pile_inventory(*pile).add(kSword);
-    EXPECT_FALSE(game.pointed_monster(to_bag).has_value());
-    EXPECT_EQ(game.activate(to_bag), Activation::kPile);
-    // Above the bag, the monster is struck.
-    EXPECT_EQ(game.activate(), Activation::kStruck);
-}
-
 TEST(GameStrikeTest, AMonsterOutOfTouchOrBehindAWallIsntStruck) {
     Game far = game_with_swords({3.0f, 0.0f, 0.0f});
     EXPECT_EQ(far.activate(), Activation::kNothing);
@@ -1780,6 +1764,29 @@ TEST(GameStrikeTest, TheMessageOfATiredCharacterGoesWhenTheyDie) {
     game.set_hp(0, 0);
     ASSERT_EQ(game.messages().size(), 1U);
     EXPECT_EQ(game.messages()[0].key, (MessageKey{.kind = MessageKind::kCharacterDied, .character = 0}));
+}
+
+/// What a press at the axis of a monster `monster` metres ahead, `height` metres above the floor, does with a bag of a
+/// sword `bag` metres ahead.
+Activation activate_near_bag(float monster, float bag, float height) {
+    const GameConfig config = config_with_swords();
+    Level level = open_level({monster, 0.0f, 0.0f});
+    level.player_start = {bag - config.item_piles.drop_distance, 0.0f, 0.0f};
+    Game game(config, std::move(level));
+    game.pile_inventory(game.drop_pile().value()).add(kSword);
+    game.teleport({0.0f, 0.0f, 0.0f});
+    return game.activate(glm::normalize(glm::vec3(monster, 0.0f, height) - game.player().eye_position()));
+}
+
+TEST(GameStrikeTest, ABagHidesAMonsterOnlyWhereItIsDrawnInFrontAndWithinReach) {
+    // The bag of a sword is 0.3 m large, and its box begins 0.15 m before it.
+    EXPECT_EQ(activate_near_bag(1.5f, 1.4f, 0.1f), Activation::kPile);
+    EXPECT_EQ(activate_near_bag(1.5f, 1.4f, 0.8f), Activation::kStruck);
+    // Behind the monster, also closer than the box reaches.
+    EXPECT_EQ(activate_near_bag(1.5f, 1.6f, 0.1f), Activation::kStruck);
+    EXPECT_EQ(activate_near_bag(1.5f, 1.55f, 0.1f), Activation::kStruck);
+    // In front, but too far away to be opened.
+    EXPECT_EQ(activate_near_bag(2.35f, 2.25f, 0.1f), Activation::kStruck);
 }
 
 /// A game with swords in make_door_level(), with a narrow monster, see config_with_narrow_monsters(), in front of the

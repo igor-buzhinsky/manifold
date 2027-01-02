@@ -132,6 +132,14 @@ float distance_to_body(const glm::vec3& point, const VerticalCylinder& body) {
     return std::hypot(std::max(horizontal - body.radius, 0.0f), point.z - height);
 }
 
+/// How far along a ray from the eyes in `direction` a bag can be activated, in metres: bags are within reach
+/// horizontally, see Game::activate(), so it goes as far as that takes, up to where it meets the floor looking down by
+/// the largest pitch, or beyond for a click near the bottom of the view.
+float reach_of_bags(const glm::vec3& direction) {
+    const float horizontal = glm::length(glm::vec2(direction));
+    return std::min(Game::kActivationReach / std::max(horizontal, 0.1f), Game::kMaxBagReach);
+}
+
 /// Mixed into the seed of a game's first level for its party, which keeps the party independent of the random numbers
 /// used by level generation.
 constexpr std::uint64_t kPartySeedSalt = 0x8bb84b93962eacc9ULL;
@@ -987,35 +995,29 @@ std::vector<BagView> Game::bag_views() const {
     return bags;
 }
 
-std::optional<Game::BagHit> Game::nearest_bag(const Ray& ray, float max_distance) const {
-    std::optional<BagHit> nearest;
-    const std::vector<BagView> bags = bag_views();
-    for (std::size_t i = 0; i < bags.size(); ++i) {
-        if (item_piles_[i].items.empty()) {
-            continue;
-        }
-        const std::optional<float> distance =
-            cast_ray(ray, bag_box(bags[i], ray.origin), nearest ? nearest->distance : max_distance);
-        if (distance && (!nearest || *distance < nearest->distance)) {
-            nearest = BagHit{.pile = i, .distance = *distance};
-        }
-    }
-    return nearest;
-}
-
 Activation Game::activate(std::optional<glm::vec3> direction) {
     if (const std::optional<Activation> struck = strike(direction)) {
         return *struck;
     }
     const Ray view{.origin = player_.eye_position(), .direction = direction.value_or(player_.view_direction())};
-    // Bags are within reach horizontally, see activate() in game.hpp, so the ray goes as far as that takes, up to
-    // where it meets the floor looking down by the largest pitch, or beyond for a click near the bottom of the view.
-    const float horizontal = glm::length(glm::vec2(view.direction));
-    const float bag_reach = std::min(kActivationReach / std::max(horizontal, 0.1f), kMaxBagReach);
+    const float bag_reach = reach_of_bags(view.direction);
     const std::optional<RayHit> far_hit = cast_ray(level_.world, doors_, view, bag_reach);
     // The nearest bag in front of what the ray hit. Piles have no collision, so they don't stop the ray otherwise.
-    if (const std::optional<BagHit> bag = nearest_bag(view, far_hit ? far_hit->distance : bag_reach)) {
-        pile_activations_.push_back(bag->pile);
+    std::optional<std::size_t> pile;
+    float pile_distance = far_hit ? far_hit->distance : bag_reach;
+    const std::vector<BagView> bags = bag_views();
+    for (std::size_t i = 0; i < bags.size(); ++i) {
+        if (item_piles_[i].items.empty()) {
+            continue;
+        }
+        const std::optional<float> distance = cast_ray(view, bag_box(bags[i], view.origin), pile_distance);
+        if (distance && (!pile || *distance < pile_distance)) {
+            pile = i;
+            pile_distance = *distance;
+        }
+    }
+    if (pile) {
+        pile_activations_.push_back(*pile);
         return Activation::kPile;
     }
     const std::optional<RayHit> hit = far_hit && far_hit->distance <= kActivationReach ? far_hit : std::nullopt;
@@ -1117,8 +1119,16 @@ std::optional<std::size_t> Game::pointed_monster(std::optional<glm::vec3> direct
             nearest = *distance;
         }
     }
-    if (!pointed || cast_ray(level_.world, doors_, view, nearest) || nearest_bag(view, nearest)) {
+    if (!pointed || cast_ray(level_.world, doors_, view, nearest)) {
         return std::nullopt;
+    }
+    // Only bags that can be activated hide it, so that one too far away doesn't keep the player from striking.
+    const float bag_distance = std::min(nearest, reach_of_bags(view.direction));
+    const std::vector<BagView> bags = bag_views();
+    for (std::size_t i = 0; i < bags.size(); ++i) {
+        if (!item_piles_[i].items.empty() && cast_ray(view, bags[i], bag_distance)) {
+            return std::nullopt;
+        }
     }
     return pointed;
 }

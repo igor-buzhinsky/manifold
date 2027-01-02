@@ -1012,8 +1012,8 @@ private:
 
     const manifold::AssetMapping* assets_;
     manifold::SoundSet exit_sounds_;  ///< The sounds of exits, loaded once for all levels.
-    /// The pictures of each type of monsters.
-    /// Monsters of a type whose pictures can't be used are red squares, after a warning.
+    /// The pictures of each type of monsters. Monsters of a type whose pictures can't be used are red squares, after a
+    /// warning.
     const manifold::MonsterArts* monster_art_;
     std::optional<SavePaths> save_paths_;
     bool saving_;                              ///< Whether the game is saved, if there is a directory for saves.

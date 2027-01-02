@@ -206,9 +206,10 @@ level brings it back, since it loads the save of the start of the level.
 E or a left click strikes the monster that the party points at with the weapon that the active character has equipped.
 The crosshair, or with mouse look off the clicked point, must be on the monster as it is drawn, unlike for Burning
 Hands, which needn't be aimed exactly: a strike between its legs or beside its arm goes past it, but one on its sword
-hits it. The monster must be within touch, up to 2 m from the eyes, and nothing, such as a wall, a closed door or a bag,
-in front of it there. A strike at a monster never misses, sounds like that of a skeleton's sword, and makes the monster
-flash white and roar or groan, as Burning Hands does.
+hits it. The monster must be within touch, up to 2 m from the eyes, and nothing, such as a wall, a closed door or a bag
+within reach, in front of it there; ramps don't stop a strike, as they don't stop activating things. A strike at a
+monster never misses, sounds like that of a skeleton's sword, and makes the monster flash white and roar or groan, as
+Burning Hands does.
 
 Each strike deals a random whole number of hit points between the least and the most damage of the weapon. Then the
 character is on cooldown, the longer the larger the weapon is, and the next character becomes active, so pressing E
