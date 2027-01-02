@@ -2849,8 +2849,8 @@ Drawbacks:
 
 ## 2027-01-02: Characters strike with the key that activates things
 
-Status: **ACCEPTED**. Done for v0.6. Changed on the same day: a character without a weapon no longer
-activates what is behind a monster, and a message tells that the weapon is missing.
+Status: **ACCEPTED**. Done for v0.6. Changed on the same day: a character without a weapon no longer activates
+what is behind a monster, and a message tells that the weapon is missing.
 
 Decision: E and a left click, which open doors, chests and bags, also strike monsters. If the player points at a monster
 within reach, the active character strikes it with the equipped weapon; only otherwise are things activated. The point

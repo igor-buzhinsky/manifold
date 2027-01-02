@@ -1849,6 +1849,10 @@ TEST(GameStrikeTest, ADoorOpensBesideAMonsterButNotBehindIt) {
     // Too early, which doesn't open the door either.
     EXPECT_EQ(game.activate(), Activation::kNotReady);
     EXPECT_FLOAT_EQ(game.doors()[0].target, 0.0f);
+    // The missing weapon counts before the cooldown.
+    take_off_weapon(game, game.active_character());
+    EXPECT_EQ(game.activate(), Activation::kNoWeapon);
+    EXPECT_FLOAT_EQ(game.doors()[0].target, 0.0f);
 
     Game beside = game_with_monster_before_door(20.0f);
     EXPECT_TRUE(beside.touched_monster().has_value());
@@ -1857,6 +1861,8 @@ TEST(GameStrikeTest, ADoorOpensBesideAMonsterButNotBehindIt) {
 
     Game unarmed = game_with_monster_before_door(0.0f);
     take_off_weapon(unarmed, 0);
+    EXPECT_EQ(unarmed.activate(), Activation::kNoWeapon);
+    unarmed.set_god_mode(true);
     EXPECT_EQ(unarmed.activate(), Activation::kNoWeapon);
     EXPECT_FLOAT_EQ(unarmed.doors()[0].target, 0.0f);
     EXPECT_EQ(unarmed.take_strikes(), 0);
