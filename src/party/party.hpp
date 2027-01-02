@@ -53,9 +53,9 @@ struct Character {
     int hp = 0;      ///< Current hit points, from 0 to `max_hp`.
     int max_hp = 0;  ///< Hit points when unhurt, positive.
     /// Current stamina, from 0 to `max_stamina`, which running, jumping, swimming, being under water, striking and
-    /// drowning use up, see StaminaConfig and apply_drowning_damage(). Unlike a character
-    /// without hit points, one without stamina is alive, but can't strike, and the party can't run or jump. A dead
-    /// character has none.
+    /// drowning use up, see StaminaConfig and apply_drowning_damage(). Unlike a character without hit
+    /// points, one without stamina is alive, but can't strike, and the party can't run or jump. A dead character has
+    /// none.
     float stamina = 0.0f;
     float max_stamina = 0.0f;  ///< Stamina when rested, positive.
     /// Seconds of game time until the character can act again, e.g. cast a spell or strike, 0 or more, see

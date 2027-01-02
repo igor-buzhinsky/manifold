@@ -9,6 +9,7 @@
 
 #include "world/door.hpp"
 #include "world/geometry.hpp"
+#include "world/item_pile.hpp"
 #include "world/monster.hpp"
 #include "world/monster_sprites.hpp"
 #include "world/obstacle.hpp"
@@ -53,6 +54,16 @@ std::optional<float> cast_ray(const Ray& ray, const VerticalCylinder& cylinder, 
 ///         since the monster isn't shown, or the viewer is right above or below it, from where the picture has no
 ///         width.
 std::optional<float> cast_ray(const Ray& ray, const Monster& monster, const MonsterShape& shape, float max_distance);
+
+/// Finds where a ray from a viewer's eyes meets the bag of a pile of items as it is drawn for that viewer: the square
+/// that its picture is fitted into, see BagView, also where the picture is transparent. Unlike bag_box(), it tells
+/// whether the bag is drawn in front of something else.
+///
+/// \param ray          The ray, whose origin is the viewer's eyes.
+/// \param bag          The bag.
+/// \param max_distance How far along the ray to look, in metres.
+/// \return The distance from the origin to the square, or nothing if the ray misses it within `max_distance`.
+std::optional<float> cast_ray(const Ray& ray, const BagView& bag, float max_distance);
 
 /// What kind of thing a ray hit.
 enum class RayTarget : std::uint8_t {

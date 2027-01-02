@@ -29,7 +29,6 @@
 #include "party/spells.hpp"
 #include "party/stamina.hpp"
 #include "physics/collision.hpp"
-#include "physics/raycast.hpp"
 #include "save/saved_game.hpp"
 #include "util/message_queue.hpp"
 #include "util/random.hpp"
@@ -470,7 +469,8 @@ public:
     /// nearest one that the center of the view, or a ray from the eyes in `direction`, meets as it is drawn, see
     /// cast_ray() of a MonsterShape, so between its ribs or beside its arm, it goes past it. As for touched_monster(),
     /// the monster's body must be within kActivationReach of the eyes, and walls, slabs, doors that aren't passable and
-    /// chests, but not ramps, hide it where they are in front. So do the bags of piles of items, see bag_views().
+    /// chests, but not ramps, hide it where they are in front. So do bags of items as they are drawn, see
+    /// cast_ray() of a BagView, if they are within the reach of activate(), which opens them.
     ///
     /// \param direction Unit vector from the eyes, as for activate(), or none for the center of the view.
     /// \return The index of the monster in monsters(), or nothing.
@@ -921,20 +921,10 @@ private:
     /// party do nothing, since no spell has them so far.
     void deliver(const InstantEffect& effect, SpellTarget target);
 
-    /// A pile of items whose bag a ray meets, see nearest_bag().
-    struct BagHit {
-        std::size_t pile = 0;   ///< Index of the pile in item_piles().
-        float distance = 0.0f;  ///< From the origin of the ray to the bag, in metres.
-    };
-
-    /// The pile with items whose bag, see bag_views(), `ray` meets first within `max_distance` metres, if any.
-    std::optional<BagHit> nearest_bag(const Ray& ray, float max_distance) const;
-
     /// Lets the active character strike the monster in `direction`, or at the center of the view, see activate().
     ///
     /// \return Activation::kStruck, Activation::kNotReady or Activation::kTooTired, or nothing if the player points at
-    /// no
-    ///         monster or the character has no weapon or is dead, so that things can be activated.
+    ///         no monster or the character has no weapon or is dead, so that things can be activated.
     std::optional<Activation> strike(const std::optional<glm::vec3>& direction);
 
     /// Puts character `index` of party(), who just acted, on cooldown for `cooldown` seconds, and makes the next one

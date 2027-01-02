@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <numbers>
 #include <optional>
 #include <span>
 #include <utility>
@@ -18,6 +19,7 @@
 #include "world/chest.hpp"
 #include "world/door.hpp"
 #include "world/geometry.hpp"
+#include "world/item_pile.hpp"
 #include "world/monster.hpp"
 #include "world/monster_sprites.hpp"
 #include "world/obstacle.hpp"
@@ -184,6 +186,30 @@ std::optional<float> cast_ray(const Ray& ray, const Monster& monster, const Mons
         (static_cast<std::size_t>(y) * static_cast<std::size_t>(shape.width)) + static_cast<std::size_t>(x);
     const std::vector<bool>& picture = shape.pictures[view->image];
     return pixel < picture.size() && picture[pixel] ? std::optional(distance) : std::nullopt;
+}
+
+std::optional<float> cast_ray(const Ray& ray, const BagView& bag, float max_distance) {
+    const glm::vec3 to_viewer = ray.origin - bag.bottom;
+    const float horizontal = glm::length(glm::vec2(to_viewer));
+    const glm::vec2 across = horizontal > 1e-4f ? glm::vec2(to_viewer) / horizontal : glm::vec2(1.0f, 0.0f);
+    // As kSpriteVertexShader in renderer.cpp leans it back.
+    const float lean = std::clamp(std::atan2(to_viewer.z, horizontal), 0.0f, std::numbers::pi_v<float> / 4.0f);
+    const glm::vec3 normal{across * std::cos(lean), std::sin(lean)};
+    const float approach = -glm::dot(ray.direction, normal);
+    if (approach <= 0.0f) {
+        return std::nullopt;
+    }
+    const float distance = glm::dot(to_viewer, normal) / approach;
+    if (distance < 0.0f || distance > max_distance) {
+        return std::nullopt;
+    }
+    const glm::vec3 point = to_viewer + (ray.direction * distance);
+    const glm::vec3 right{-across.y, across.x, 0.0f};
+    const float height = glm::dot(point, glm::cross(normal, right));
+    if (std::abs(glm::dot(point, right)) > bag.size / 2.0f || height < 0.0f || height > bag.size) {
+        return std::nullopt;
+    }
+    return distance;
 }
 
 std::optional<RayHit> cast_ray(const World& world, std::span<const DoorState> doors, const Ray& ray,
