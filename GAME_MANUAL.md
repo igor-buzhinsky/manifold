@@ -179,7 +179,7 @@ points on top of that. All characters move together, so all who are alive lose t
 stamina left, the party stops running and walks on, and it can't start to run while a living character has less than 10;
 with the keys still held, it runs again as soon as each has that much. A message in the top-left corner of the screen
 says so for 10 seconds, each time the party fails to run. The party can't jump either while a living character has less
-than 10, even in the middle of a run, and a similar message says so. Striking with a weapon takes 1 or 2 at once, only
+than 10, even in the middle of a run, and a similar message says so. Striking with a weapon takes 1 to 2 at once, only
 from the character who strikes, who can't strike with less, see [Striking monsters](#striking-monsters). Walking, and
 flying with noclip or, above water, with Levitate cost no stamina.
 
@@ -216,14 +216,14 @@ again and again lets the characters strike in turn:
 | Weapon | Damage | Cooldown | Damage per second | Stamina |
 |---|---|---|---|---|
 | Steel dagger | 2 to 6 | 1 s | 4 | 1 |
-| Steel shortsword | 4 to 8 | 1.2 s | 5 | 1 |
-| Steel longsword | 6 to 12 | 1.5 s | 6 | 1 |
+| Steel shortsword | 4 to 8 | 1.2 s | 5 | 1.2 |
+| Steel longsword | 6 to 12 | 1.5 s | 6 | 1.5 |
 | Steel greatsword | 10 to 18 | 2 s | 7 | 2 |
 
-Each strike takes stamina from the character who strikes: 1 for each whole second of the cooldown, but at least 1. A
-character with less than that can't strike, and a message in the top-left corner says so. The character stays the active
-one, so Tab lets another strike. Since the party runs and jumps only if every living character has the stamina for it,
-see above, the strikes of one can keep all from running and jumping.
+Each strike takes stamina from the character who strikes: as much as the cooldown has seconds. A character with less
+than that can't strike, and a message in the top-left corner says so. The character stays the active one, so Tab lets
+another strike. Since the party runs and jumps only if every living character has the stamina for it, see above, the
+strikes of one can keep all from running and jumping.
 
 While a monster is within touch, E and clicks strike it rather than open a door, a chest or a bag, and do nothing while
 no character can act. Only if the active character has no weapon equipped do they open things as if the monster weren't
