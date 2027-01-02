@@ -94,4 +94,32 @@ MonsterArts load_monster_arts(const AssetMapping& mapping) {
     return arts;
 }
 
+MonsterShape monster_shape(const MonsterArt& art) {
+    MonsterShape shape{.sprites = art.sprites, .width = 0, .height = 0, .pictures = {}};
+    if (art.images.empty()) {
+        return shape;
+    }
+    shape.width = art.images.front().width;
+    shape.height = art.images.front().height;
+    const std::size_t count = static_cast<std::size_t>(shape.width) * static_cast<std::size_t>(shape.height);
+    for (const Image& image : art.images) {
+        std::vector<bool>& picture = shape.pictures.emplace_back(count, false);
+        if (image.width != shape.width || image.height != shape.height || image.pixels.size() != count * 4) {
+            continue;
+        }
+        for (std::size_t i = 0; i < count; ++i) {
+            picture[i] = static_cast<float>(image.pixels[(i * 4) + 3]) >= kMinPointedOpacity * 255.0f;
+        }
+    }
+    return shape;
+}
+
+MonsterShapes monster_shapes(const MonsterArts& arts) {
+    MonsterShapes shapes;
+    for (std::size_t type = 0; type < shapes.size(); ++type) {
+        shapes.at(type) = monster_shape(arts.at(type));
+    }
+    return shapes;
+}
+
 }  // namespace manifold

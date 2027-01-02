@@ -1,5 +1,6 @@
 #include "world/monster_sprites.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -320,6 +321,29 @@ TEST(MonsterSpritesTest, AMonsterShowsItsAttackThenItsWalkOrStandFromTheSideThat
     EXPECT_TRUE(view().white);
     monster.hit_flash = 0.0f;
     EXPECT_TRUE(monster_views(std::vector<Monster>{monster}, *sprites, viewer).empty());
+}
+
+TEST(MonsterSpritesTest, AShapeHasAllPixelsButNearlyTransparentOnes) {
+    MonsterArt art{.sprites = placeholder_monster_sprites(1), .images = {}};
+    art.images.push_back({.width = 2, .height = 2, .pixels = {9, 9, 9, 0, 9, 9, 9, 25, 9, 9, 9, 26, 9, 9, 9, 255}});
+    art.images.push_back({.width = 1, .height = 1, .pixels = {9, 9, 9, 255}});  // Of another size, so never drawn.
+    const MonsterShape shape = monster_shape(art);
+    EXPECT_EQ(shape.sprites, art.sprites);
+    EXPECT_EQ(shape.width, 2);
+    EXPECT_EQ(shape.height, 2);
+    ASSERT_EQ(shape.pictures.size(), 2U);
+    EXPECT_EQ(shape.pictures[0], (std::vector<bool>{false, false, true, true}));
+    EXPECT_EQ(shape.pictures[1], std::vector<bool>(4, false));
+    EXPECT_TRUE(monster_shape({.sprites = art.sprites, .images = {}}).pictures.empty());
+}
+
+TEST(MonsterSpritesTest, TheShapeOfThePlaceholderIsASquareAsHighAsTheBody) {
+    for (const MonsterShape& shape : {placeholder_monster_shape(), monster_shape(placeholder_monster_art())}) {
+        EXPECT_EQ(shape.width, shape.height);
+        EXPECT_EQ(shape.height, shape.sprites.body_height);
+        ASSERT_EQ(shape.pictures.size(), 1U);
+        EXPECT_EQ(std::ranges::count(shape.pictures[0], true), shape.width * shape.height);
+    }
 }
 
 }  // namespace

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -45,6 +46,7 @@
 #include "world/geometry.hpp"
 #include "world/item_pile.hpp"
 #include "world/monster.hpp"
+#include "world/monster_sprites.hpp"
 #include "world/obstacle.hpp"
 #include "world/player.hpp"
 #include "world/torch.hpp"
@@ -123,6 +125,13 @@ std::vector<Inventory> level_chest_inventories(const Level& level) {
     return inventories;
 }
 
+/// The distance from `point` to the nearest point of `body`, in metres, 0 within it.
+float distance_to_body(const glm::vec3& point, const VerticalCylinder& body) {
+    const float horizontal = glm::length(glm::vec2(body.base) - glm::vec2(point));
+    const float height = std::clamp(point.z, body.base.z, body.base.z + body.height);
+    return std::hypot(std::max(horizontal - body.radius, 0.0f), point.z - height);
+}
+
 /// Mixed into the seed of a game's first level for its party, which keeps the party independent of the random numbers
 /// used by level generation.
 constexpr std::uint64_t kPartySeedSalt = 0x8bb84b93962eacc9ULL;
@@ -181,6 +190,7 @@ Game::Game(const GameConfig& config, Level level, std::uint64_t seed)
       item_piles_(make_start_piles()),
       doors_(level_.world.doors().size()),
       monster_config_(config.monsters),
+      monster_shapes_(config.monster_shapes),
       monsters_(make_monsters(level_)) {}
 
 std::unique_ptr<Monsters> Game::make_monsters(const Level& level) const {
@@ -729,7 +739,7 @@ std::optional<Activation> Game::strike(const std::optional<glm::vec3>& direction
     if (!weapon) {
         return std::nullopt;
     }
-    const std::optional<std::size_t> monster = touched_monster(direction);
+    const std::optional<std::size_t> monster = pointed_monster(direction);
     if (!monster) {
         return std::nullopt;
     }
@@ -738,7 +748,7 @@ std::optional<Activation> Game::strike(const std::optional<glm::vec3>& direction
     }
     if (!god_mode_) {
         Character& character = party_[active_character_];
-        const float cost = weapon->cooldown;  // 1 stamina per second.
+        const float cost = stamina_config_.strike_cost * weapon->cooldown;
         if (character.stamina < cost) {
             messages_.add({.kind = MessageKind::kTooTiredToStrike, .character = active_character_},
                           std::format("{} is too tired to strike: needs {:g} stamina", character.name, cost));
@@ -977,6 +987,22 @@ std::vector<BagView> Game::bag_views() const {
     return bags;
 }
 
+std::optional<Game::BagHit> Game::nearest_bag(const Ray& ray, float max_distance) const {
+    std::optional<BagHit> nearest;
+    const std::vector<BagView> bags = bag_views();
+    for (std::size_t i = 0; i < bags.size(); ++i) {
+        if (item_piles_[i].items.empty()) {
+            continue;
+        }
+        const std::optional<float> distance =
+            cast_ray(ray, bag_box(bags[i], ray.origin), nearest ? nearest->distance : max_distance);
+        if (distance && (!nearest || *distance < nearest->distance)) {
+            nearest = BagHit{.pile = i, .distance = *distance};
+        }
+    }
+    return nearest;
+}
+
 Activation Game::activate(std::optional<glm::vec3> direction) {
     if (const std::optional<Activation> struck = strike(direction)) {
         return *struck;
@@ -988,21 +1014,8 @@ Activation Game::activate(std::optional<glm::vec3> direction) {
     const float bag_reach = std::min(kActivationReach / std::max(horizontal, 0.1f), kMaxBagReach);
     const std::optional<RayHit> far_hit = cast_ray(level_.world, doors_, view, bag_reach);
     // The nearest bag in front of what the ray hit. Piles have no collision, so they don't stop the ray otherwise.
-    std::optional<std::size_t> pile;
-    float pile_distance = far_hit ? far_hit->distance : bag_reach;
-    const std::vector<BagView> bags = bag_views();
-    for (std::size_t i = 0; i < bags.size(); ++i) {
-        if (item_piles_[i].items.empty()) {
-            continue;
-        }
-        const std::optional<float> distance = cast_ray(view, bag_box(bags[i], view.origin), pile_distance);
-        if (distance && (!pile || *distance < pile_distance)) {
-            pile = i;
-            pile_distance = *distance;
-        }
-    }
-    if (pile) {
-        pile_activations_.push_back(*pile);
+    if (const std::optional<BagHit> bag = nearest_bag(view, far_hit ? far_hit->distance : bag_reach)) {
+        pile_activations_.push_back(bag->pile);
         return Activation::kPile;
     }
     const std::optional<RayHit> hit = far_hit && far_hit->distance <= kActivationReach ? far_hit : std::nullopt;
@@ -1029,13 +1042,14 @@ Activation Game::activate(std::optional<glm::vec3> direction) {
     return open ? Activation::kOpened : Activation::kClosed;
 }
 
-std::optional<std::size_t> Game::touched_monster(std::optional<glm::vec3> direction) const {
+std::optional<std::size_t> Game::touched_monster() const {
     if (!monsters_) {
         return std::nullopt;
     }
     const glm::vec3 eyes = player_.eye_position();
-    const glm::vec3 view = direction.value_or(player_.view_direction());
-    // How much the view rises per metre horizontally. The limit is for a click straight up or down.
+    const glm::vec3 view = player_.view_direction();
+    // How much the view rises per metre horizontally. The pitch is at most Player::kMaxPitch, so the view is never
+    // vertical.
     const float slope = view.z / std::max(glm::length(glm::vec2(view)), 1e-3f);
     // How far the center of the view goes before the world stops it, beyond the reach, since a body within reach may
     // be met farther along it.
@@ -1052,10 +1066,8 @@ std::optional<std::size_t> Game::touched_monster(std::optional<glm::vec3> direct
         }
         const VerticalCylinder body = all[i].body();
         const float top = body.base.z + body.height;
-        // The distance from the eyes to the nearest point of the body.
         const float horizontal = glm::length(glm::vec2(body.base) - glm::vec2(eyes));
-        const float distance =
-            std::hypot(std::max(horizontal - body.radius, 0.0f), eyes.z - std::clamp(eyes.z, body.base.z, top));
+        const float distance = distance_to_body(eyes, body);
         if (distance > nearest || (touched && distance == nearest)) {
             continue;
         }
@@ -1087,6 +1099,28 @@ std::optional<std::size_t> Game::touched_monster(std::optional<glm::vec3> direct
         nearest = distance;
     }
     return touched;
+}
+
+std::optional<std::size_t> Game::pointed_monster(std::optional<glm::vec3> direction) const {
+    const Ray view{.origin = player_.eye_position(), .direction = direction.value_or(player_.view_direction())};
+    std::optional<std::size_t> pointed;
+    float nearest = std::numeric_limits<float>::max();
+    const std::span<const Monster> all = monsters();
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        if (!all[i].alive() || distance_to_body(view.origin, all[i].body()) > kActivationReach) {
+            continue;
+        }
+        const MonsterShape& shape = monster_shapes_.at(monster_type_index(all[i].type));
+        const std::optional<float> distance = cast_ray(view, all[i], shape, nearest);
+        if (distance && (!pointed || *distance < nearest)) {
+            pointed = i;
+            nearest = *distance;
+        }
+    }
+    if (!pointed || cast_ray(level_.world, doors_, view, nearest) || nearest_bag(view, nearest)) {
+        return std::nullopt;
+    }
+    return pointed;
 }
 
 bool Game::set_door_open(std::size_t index, bool open) {

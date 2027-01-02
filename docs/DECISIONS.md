@@ -2851,35 +2851,45 @@ Drawbacks:
 
 Status: **ACCEPTED**. Done for v0.6.
 
-Decision: E and a left click, which open doors, chests and bags, also strike monsters. If a monster is within touch, the
-active character strikes it with the equipped weapon; only otherwise are things activated. Within touch means the same
-as for Burning Hands (`Game::touched_monster()`: up to 2 m from the eyes, within 15° of the view, not hidden), around
-the center of the view for E and for clicks with mouse look on, and around the clicked point with mouse look off. A
-strike never misses. Like a cast, it puts the character on cooldown and makes the next one active. While no one can act,
-a press at a monster does nothing, and a character without a weapon activates things as if the monster weren't there.
+Decision: E and a left click, which open doors, chests and bags, also strike monsters. If the player points at a monster
+within reach, the active character strikes it with the equipped weapon; only otherwise are things activated. The point
+is the center of the view for E and for clicks with mouse look on, and the clicked point with mouse look off. Unlike for
+Burning Hands, which hurts a monster within 15° of the view, it must be on the monster as it is drawn
+(`Game::pointed_monster()`): on a pixel at least 10% opaque of the picture that the monster shows now, whose body is up
+to 2 m from the eyes, as for Burning Hands, with nothing in front, such as a door or a bag. A strike at a monster never
+misses. Like a cast, it puts the character on cooldown and makes the next one active. While no one can act, a press at a
+monster does nothing, and a character without a weapon activates things as if the monster weren't there.
 
 Each weapon has `min_damage`, `max_damage` and `cooldown` in `data/items.json`. A strike deals a uniformly random whole
 number between the two, of physical damage, drawn as that of monsters (`random_blow()`); monsters have no defense that
 would reduce it. The cooldowns are about how often someone can strike in a fight, with the time to recover and to look
 for an opening, rather than how fast a blade can be swung: 1 s for a dagger, 1.2 s for a shortsword, 1.5 s for a
 longsword and 2 s for a greatsword. The damages (2 to 6, 4 to 8, 6 to 12 and 10 to 18) give 4, 5, 6 and 7 hit points per
-second, so a larger weapon is always better on average, but not by much. Each strike takes as much stamina from the
-character who strikes as the cooldown has seconds, and with less, the character can't strike, which a message tells. The
-inventory shows the damage and the damage per second, but not the cooldown. Chests hold shortswords with a chance of
-0.05, next to 1 for a gem, and the larger swords are only in the debug levels so far.
+second, so a larger weapon is always better on average, but not by much. Each strike takes 1.25 stamina from the
+character who strikes for each second of the cooldown (`stamina.strike_cost` in `data/constants.json`), and with less,
+the character can't strike, which a message tells. The inventory shows the damage and the damage per second, but not the
+cooldown. Chests hold shortswords with a chance of 0.05, next to 1 for a gem, and the larger swords are only in the
+debug levels so far.
 
 Gains:
 
 - No new key to learn, and with mouse look, the left button strikes, as in most first-person games.
-- One check of reach for strikes and Burning Hands, so the two feel alike, and a fix of one fixes the other.
+- Striking takes aim, so it feels different from Burning Hands, and what is beside a monster can still be opened.
+- What is struck is what the player sees, since the game reads the pictures that the renderer draws.
 - Pressing E again and again lets the party strike in turn: three characters with daggers deal 12 hit points per second,
   so a skeleton (100 hit points) falls in about 8 seconds and a zombie (150) in about 13.
 - Striking has random numbers of its own, so it doesn't change what the attacks of monsters draw.
 
 Rejected alternatives:
 
-- **Things before monsters**: a press in a fight beside a chest or in a doorway would open the chest, which pauses the
-  fight, or try to move the door.
+- **The aim of Burning Hands for strikes**, as at first: a chest or a door beside a monster couldn't be opened, and a
+  strike hit monsters that the player didn't point at.
+- **The whole picture of a monster, also its transparent pixels**: simpler, but the picture of a skeleton is 3.3 m wide,
+  for its sword, and only 8% of it shows the skeleton, so it would cover nearly all doors, chests and bags near one.
+- **Only pixels that are at least half opaque**, as the renderer draws: a ghost that can be seen through, which may come
+  later, couldn't be struck.
+- **Things before monsters**: a press at a monster in front of a chest or in a doorway would open the chest, which
+  pauses the fight, or try to move the door.
 - **Activating things while no one can strike**: the same, whenever the player presses E a little too early.
 - **A swing that hits the air without a monster**: E would swing whenever there is nothing to open, and waste the
   cooldown.
@@ -2888,14 +2898,15 @@ Rejected alternatives:
 
 Drawbacks:
 
-- A chest, a bag or a door right beside a living monster can't be opened while the monster is within touch, except by a
-  character without a weapon.
+- A press that just misses a monster in a fight opens the door, the chest or the bag that is there instead.
+- `Game` needs the pictures of the monsters, as masks (`MonsterShape`). Without them, as in tests, a monster is a square
+  as high as its body.
 - A character without a weapon can't strike, not even with the fists, and nothing tells the player why.
 - A greatsword reaches no farther than a dagger.
 - A character who is too tired to strike stays the active one, so the player must press Tab to let another strike.
-- The stamina that strikes cost is at most what comes back, 1 per second, so it seldom keeps anyone from striking.
-  But since the party runs and jumps only as long as its most tired character can, the strikes of one may keep all from
-  it.
+- Striking without a break costs only 0.25 stamina per second more than comes back, so it seldom keeps anyone from
+  striking. But since the party runs and jumps only as long as its most tired character can, the strikes of one may keep
+  all from it.
 - Weapons of one kind are all alike, and the attributes of characters have no effect on strikes yet.
 - The panel of the inventory is one line higher, which is empty unless a weapon is selected.
 - Saves have format version 17, which refuses older saves, since seeds give other chests.

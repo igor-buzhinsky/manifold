@@ -7,6 +7,7 @@
 #include <numbers>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include <glm/geometric.hpp>
@@ -20,6 +21,8 @@
 #include "world/chest.hpp"
 #include "world/door.hpp"
 #include "world/geometry.hpp"
+#include "world/monster.hpp"
+#include "world/monster_sprites.hpp"
 #include "world/obstacle.hpp"
 #include "world/world.hpp"
 
@@ -299,6 +302,61 @@ TEST(RaycastTest, FindsTheSameHitsAsTestingEverything) {
     EXPECT_GT(hits, 500);
     EXPECT_GT(chest_hits, 10);
     EXPECT_GT(door_hits, 100);
+}
+
+TEST(RaycastTest, AMonsterIsHitOnlyAtThePixelsThatShowIt) {
+    // A picture of 3 x 2 pixels, each 0.5 m large, for a body 1 m high: the top left, top middle and bottom right ones
+    // show the monster.
+    const MonsterShape shape{.sprites = placeholder_monster_sprites(2),
+                             .width = 3,
+                             .height = 2,
+                             .pictures = {{true, true, false, false, false, true}}};
+    const Monster monster{.position = {4.0f, 0.0f, 1.0f}, .height = 1.0f, .hp = 1, .max_hp = 1};
+    // The viewer looks along +x, so the left of the picture is towards +y.
+    const glm::vec3 eyes{0.0f, 0.0f, 1.5f};
+    const auto hit = [&](float y, float z, float max_distance = 10.0f) {
+        return cast_ray({.origin = eyes, .direction = glm::normalize(glm::vec3(4.0f, y, z) - eyes)}, monster, shape,
+                        max_distance);
+    };
+    for (const auto& [y, z] : {std::pair(0.7f, 1.95f), std::pair(0.3f, 1.55f), std::pair(0.0f, 1.75f),
+                               std::pair(-0.7f, 1.05f), std::pair(-0.3f, 1.45f)}) {
+        const std::optional<float> distance = hit(y, z);
+        ASSERT_TRUE(distance.has_value()) << y << " " << z;
+        EXPECT_NEAR(*distance, glm::distance(eyes, glm::vec3(4.0f, y, z)), 1e-4f);
+    }
+    // Transparent pixels, and beyond each edge of the picture.
+    for (const auto& [y, z] :
+         {std::pair(-0.5f, 1.75f), std::pair(0.5f, 1.25f), std::pair(0.0f, 1.25f), std::pair(0.8f, 1.75f),
+          std::pair(-0.8f, 1.25f), std::pair(0.0f, 2.05f), std::pair(-0.5f, 0.95f)}) {
+        EXPECT_FALSE(hit(y, z).has_value()) << y << " " << z;
+    }
+    EXPECT_TRUE(hit(0.0f, 1.6f, 4.01f).has_value());
+    EXPECT_FALSE(hit(0.0f, 1.6f, 3.99f).has_value());
+    // Away from it, from right above it, and once it is gone.
+    EXPECT_FALSE(cast_ray({.origin = eyes, .direction = {-1.0f, 0.0f, 0.0f}}, monster, shape, 10.0f).has_value());
+    EXPECT_FALSE(
+        cast_ray({.origin = {4.0f, 0.0f, 3.0f}, .direction = {0.0f, 0.0f, -1.0f}}, monster, shape, 10.0f).has_value());
+    Monster dead = monster;
+    dead.hp = 0;
+    EXPECT_FALSE(cast_ray({.origin = eyes, .direction = {1.0f, 0.0f, 0.0f}}, dead, placeholder_monster_shape(), 10.0f)
+                     .has_value());
+}
+
+TEST(RaycastTest, AMonsterTurnsToTheViewerFromEverySide) {
+    // Its picture shows only its left half, as the viewer sees it.
+    const MonsterShape shape{
+        .sprites = placeholder_monster_sprites(1), .width = 2, .height = 1, .pictures = {{true, false}}};
+    const Monster monster{.position = {1.0f, 2.0f, 0.0f}, .height = 1.7f, .hp = 1, .max_hp = 1};
+    for (int i = 0; i < 12; ++i) {
+        const float angle = static_cast<float>(i) * std::numbers::pi_v<float> / 6.0f;
+        const glm::vec3 ahead{std::cos(angle), std::sin(angle), 0.0f};
+        const glm::vec3 left{-ahead.y, ahead.x, 0.0f};
+        const glm::vec3 eyes = monster.position - (ahead * 2.0f) + glm::vec3(0.0f, 0.0f, 1.0f);
+        const Ray to_left{.origin = eyes, .direction = glm::normalize((ahead * 2.0f) + left)};
+        const Ray to_right{.origin = eyes, .direction = glm::normalize((ahead * 2.0f) - left)};
+        EXPECT_TRUE(cast_ray(to_left, monster, shape, 5.0f).has_value()) << i;
+        EXPECT_FALSE(cast_ray(to_right, monster, shape, 5.0f).has_value()) << i;
+    }
 }
 
 }  // namespace

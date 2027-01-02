@@ -29,6 +29,7 @@
 #include "party/spells.hpp"
 #include "party/stamina.hpp"
 #include "physics/collision.hpp"
+#include "physics/raycast.hpp"
 #include "save/saved_game.hpp"
 #include "util/message_queue.hpp"
 #include "util/random.hpp"
@@ -36,6 +37,7 @@
 #include "world/door.hpp"
 #include "world/item_pile.hpp"
 #include "world/monster.hpp"
+#include "world/monster_sprites.hpp"
 #include "world/obstacle.hpp"
 #include "world/player.hpp"
 #include "world/wading.hpp"
@@ -98,6 +100,9 @@ struct GameConfig {
     ItemPileConfig item_piles;
     /// What monsters are like, see Monsters.
     MonsterConfig monsters;
+    /// What each type of monsters looks like, which tells whether the player points at a monster, see
+    /// Game::pointed_monster(). The game sets it from the pictures that it draws, see monster_shapes().
+    MonsterShapes monster_shapes = placeholder_monster_shapes();
 };
 
 /// What the player wants to do during a frame, independent of the input device.
@@ -141,8 +146,8 @@ enum class Activation : std::uint8_t {
     kChest,     ///< A chest was activated, see Game::take_chest_activations(), e.g. to show what it holds.
     kPile,      ///< A pile of items was activated, see Game::take_pile_activations(), e.g. to show what it holds.
     kStruck,    ///< The active character struck a monster, see Game::take_strikes().
-    kNotReady,  ///< A monster is within touch, but the active character is on cooldown, so nothing happened.
-    kTooTired,  ///< A monster is within touch, but the active character has too little stamina to strike it.
+    kNotReady,  ///< The player points at a monster, but the active character is on cooldown, so nothing happened.
+    kTooTired,  ///< The player points at a monster, but the active character has too little stamina to strike it.
 };
 
 /// A landing that hurt the party, see Game::last_fall_impact().
@@ -342,15 +347,15 @@ public:
     /// Strikes a monster or else activates what the center of the player's view points at, or what is in another
     /// direction from the eyes, within kActivationReach of the eyes.
     ///
-    /// If there is a monster within touch in that direction, see touched_monster(), and the active character has a
+    /// If there is a monster there as it is drawn, within reach, see pointed_monster(), and the active character has a
     /// weapon equipped, the character strikes it: deals it the damage of the weapon, see WeaponStats, is then on
     /// cooldown for WeaponStats::cooldown, also in god mode, and the next character becomes the active one, as after
     /// casting, see cast(). A strike never misses, and is added to take_strikes() and take_monster_hurts(). While the
     /// character is on cooldown, which the active one is only if no one can act, nothing happens, so that a press too
-    /// early in a fight doesn't open a door or a chest beside the monster. A strike takes as much
-    /// stamina from the character as WeaponStats::cooldown has seconds, except in god mode. With less than that,
-    /// nothing happens either, but a message says why, see messages(), and the character stays the active one. A
-    /// character without a weapon activates things as if the monster weren't there.
+    /// early in a fight doesn't open a door or a chest behind the monster. A strike takes StaminaConfig::strike_cost
+    /// stamina from the character per second of WeaponStats::cooldown, except in god mode. With less than that, nothing
+    /// happens either, but a message says why, see messages(), and the character stays the active one. A character
+    /// without a weapon activates things as if the monster weren't there.
     ///
     /// Otherwise, aiming at a door that is not passable opens it, and aiming at a frame of a door opens or closes it,
     /// see set_door_open(). Aiming at a chest adds it to take_chest_activations(), each time, so that the main loop
@@ -446,11 +451,10 @@ public:
     /// \throws std::out_of_range if there is no such character.
     bool learn(Spell spell, std::optional<std::size_t> character = std::nullopt);
 
-    /// The living monster in front of the player that Burning Hands and a strike with a weapon, see activate(), hurt,
-    /// if any: the nearest of those whose bodies are within kActivationReach of the eyes and within kTouchAimAngle of
-    /// the center of the view, or of `direction`, which then takes the place of the view below, and that walls, slabs,
-    /// doors that aren't passable and chests don't hide. Ramps don't hide them, as they don't stop activate(), see
-    /// cast_ray().
+    /// The living monster in front of the player that Burning Hands hurts, if any: the nearest of those whose bodies
+    /// are within kActivationReach of the eyes, as for activate(), and within kTouchAimAngle of the center of the view,
+    /// and that walls, slabs, doors that aren't passable and chests don't hide. Ramps don't hide them, as they don't
+    /// stop activate(), see cast_ray().
     ///
     /// A body is within the angle if the way from the eyes to the point of its axis where the view passes it (at the
     /// height where the view is above or below the axis, within the body's height) is within kTouchAimAngle of the view
@@ -459,9 +463,18 @@ public:
     /// the way from the eyes to that point before the body, unless the center of the view meets the body before
     /// anything else.
     ///
+    /// \return The index of the monster in monsters(), or nothing.
+    std::optional<std::size_t> touched_monster() const;
+
+    /// The living monster that the player points at, which a strike with a weapon hits, see activate(), if any: the
+    /// nearest one that the center of the view, or a ray from the eyes in `direction`, meets as it is drawn, see
+    /// cast_ray() of a MonsterShape, so between its ribs or beside its arm, it goes past it. As for touched_monster(),
+    /// the monster's body must be within kActivationReach of the eyes, and walls, slabs, doors that aren't passable and
+    /// chests, but not ramps, hide it where they are in front. So do the bags of piles of items, see bag_views().
+    ///
     /// \param direction Unit vector from the eyes, as for activate(), or none for the center of the view.
     /// \return The index of the monster in monsters(), or nothing.
-    std::optional<std::size_t> touched_monster(std::optional<glm::vec3> direction = std::nullopt) const;
+    std::optional<std::size_t> pointed_monster(std::optional<glm::vec3> direction = std::nullopt) const;
 
     /// Sets the party's mana, e.g. as a cheat. It is clamped to [0, PartyMagic::max_mana].
     void set_mana(float mana) { magic_.set_mana(mana); }
@@ -768,9 +781,9 @@ public:
     static constexpr float kLedgeReach = 0.05f;
     /// How far from the eyes the player can activate things, in metres. For bags, horizontally, see activate().
     static constexpr float kActivationReach = 2.0f;
-    /// How far from the center of the view a monster can be for Burning Hands or a strike to hurt it, see
-    /// touched_monster(), in radians: 15 degrees, so that they needn't be aimed exactly, e.g. just over the head of a
-    /// monster that stands close.
+    /// How far from the center of the view a monster can be for Burning Hands to hurt it, see touched_monster(), in
+    /// radians: 15 degrees, so that the spell needn't be aimed exactly, e.g. just over the head of a monster that
+    /// stands close.
     static constexpr float kTouchAimAngle = 15.0f * std::numbers::pi_v<float> / 180.0f;
     /// The radius and the height of the probe that finds the floor where items are dropped, see drop_point(), in
     /// metres. Its flat bottom rests on the highest point under it, so a pile on a ramp of 45° is at most this high
@@ -908,10 +921,20 @@ private:
     /// party do nothing, since no spell has them so far.
     void deliver(const InstantEffect& effect, SpellTarget target);
 
+    /// A pile of items whose bag a ray meets, see nearest_bag().
+    struct BagHit {
+        std::size_t pile = 0;   ///< Index of the pile in item_piles().
+        float distance = 0.0f;  ///< From the origin of the ray to the bag, in metres.
+    };
+
+    /// The pile with items whose bag, see bag_views(), `ray` meets first within `max_distance` metres, if any.
+    std::optional<BagHit> nearest_bag(const Ray& ray, float max_distance) const;
+
     /// Lets the active character strike the monster in `direction`, or at the center of the view, see activate().
     ///
-    /// \return Activation::kStruck, Activation::kNotReady or Activation::kTooTired, or nothing if there is no monster
-    ///         within touch or the character has no weapon or is dead, so that things can be activated.
+    /// \return Activation::kStruck, Activation::kNotReady or Activation::kTooTired, or nothing if the player points at
+    /// no
+    ///         monster or the character has no weapon or is dead, so that things can be activated.
     std::optional<Activation> strike(const std::optional<glm::vec3>& direction);
 
     /// Puts character `index` of party(), who just acted, on cooldown for `cooldown` seconds, and makes the next one
@@ -1031,6 +1054,7 @@ private:
     ItemPiles item_piles_;                        ///< See item_piles().
     std::vector<DoorState> doors_;                ///< The state of each door of the level.
     MonsterConfig monster_config_;                ///< See monster_config().
+    MonsterShapes monster_shapes_;                ///< See GameConfig::monster_shapes.
     std::unique_ptr<Monsters> monsters_;          ///< The monsters, or none if the level has no spawns.
     std::vector<DoorMove> door_moves_;            ///< See take_door_moves().
     std::vector<std::size_t> chest_activations_;  ///< See take_chest_activations().

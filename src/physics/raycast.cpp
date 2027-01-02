@@ -18,6 +18,8 @@
 #include "world/chest.hpp"
 #include "world/door.hpp"
 #include "world/geometry.hpp"
+#include "world/monster.hpp"
+#include "world/monster_sprites.hpp"
 #include "world/obstacle.hpp"
 #include "world/world.hpp"
 
@@ -148,6 +150,40 @@ std::optional<float> cast_ray(const Ray& ray, const Obstacle& obstacle, float ma
         }
     }
     return enter;
+}
+
+std::optional<float> cast_ray(const Ray& ray, const Monster& monster, const MonsterShape& shape, float max_distance) {
+    const std::optional<MonsterView> view = monster_view(monster, shape.sprites, ray.origin);
+    if (!view || view->image >= shape.pictures.size() || view->pixel_size <= 0.0f) {
+        return std::nullopt;
+    }
+    const glm::vec2 to_viewer = glm::vec2(ray.origin) - glm::vec2(view->bottom);
+    const float horizontal = glm::length(to_viewer);
+    if (horizontal <= 1e-4f) {
+        return std::nullopt;
+    }
+    // The picture's plane goes upright through the bottom, across the way to the viewer.
+    const glm::vec2 across = to_viewer / horizontal;
+    const float approach = -glm::dot(glm::vec2(ray.direction), across);
+    if (approach <= 0.0f) {
+        return std::nullopt;
+    }
+    const float distance = horizontal / approach;
+    if (distance > max_distance) {
+        return std::nullopt;
+    }
+    const glm::vec3 point = ray.origin + (ray.direction * distance) - view->bottom;
+    // In pixels from the left edge of the picture, as the viewer sees it, and from its top.
+    const float x = (glm::dot(glm::vec2(point), glm::vec2(-across.y, across.x)) / view->pixel_size) +
+                    (static_cast<float>(shape.width) / 2.0f);
+    const float y = static_cast<float>(shape.height) - (point.z / view->pixel_size);
+    if (x < 0.0f || y < 0.0f || x >= static_cast<float>(shape.width) || y >= static_cast<float>(shape.height)) {
+        return std::nullopt;
+    }
+    const std::size_t pixel =
+        (static_cast<std::size_t>(y) * static_cast<std::size_t>(shape.width)) + static_cast<std::size_t>(x);
+    const std::vector<bool>& picture = shape.pictures[view->image];
+    return pixel < picture.size() && picture[pixel] ? std::optional(distance) : std::nullopt;
 }
 
 std::optional<RayHit> cast_ray(const World& world, std::span<const DoorState> doors, const Ray& ray,

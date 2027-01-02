@@ -70,7 +70,7 @@ void parse_level_layouts(std::string_view json, std::string_view source, LevelCo
 ///   up to 1000000), see PartyConfig, and `names` with `max_length` and the arrays `male`, `female`, `other` and
 ///   `surnames`, see NameConfig, whose names are printable ASCII, without spaces at their ends or two in a row;
 /// - `stamina`: `regeneration`, `run_cost`, `swim_cost`, `float_cost` and `underwater_cost` (per second),
-///   `jump_cost`, `min_to_start_running` and `min_to_jump`, see StaminaConfig;
+///   `jump_cost`, `strike_cost`, `min_to_start_running` and `min_to_jump`, see StaminaConfig;
 /// - `level_objects`: `torch_flames`, an object with the weights `orange`, `blue` and `green`, and
 ///   `golden_chest_chance`, see LevelObjectChances, and `wooden_chest` and `golden_chest`, each an object with the
 ///   fields of ContainerLoot, see ChestLoot;

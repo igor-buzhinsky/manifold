@@ -45,7 +45,7 @@ struct WeaponStats {
     int min_damage = 1;
     int max_damage = 1;
     /// How long a character who struck with the weapon can't act, in seconds of game time, positive, see
-    /// Character::cooldown. Also how much stamina the strike takes from the character, 1 per second of it.
+    /// Character::cooldown. The stamina that the strike takes depends on it too, see StaminaConfig::strike_cost.
     float cooldown = 1.0f;
 
     /// The average damage per second of a character who strikes as often as the cooldown allows.

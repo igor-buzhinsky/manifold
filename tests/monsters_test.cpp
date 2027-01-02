@@ -32,6 +32,7 @@
 #include "world/door.hpp"
 #include "world/geometry.hpp"
 #include "world/monster.hpp"
+#include "world/monster_sprites.hpp"
 #include "world/obstacle.hpp"
 #include "world/player.hpp"
 #include "world/world.hpp"
@@ -1637,17 +1638,71 @@ TEST(GameStrikeTest, TheKeyAndBothKindsOfClicksStrike) {
 }
 
 TEST(GameStrikeTest, AClickStrikesInItsDirection) {
-    // A monster 60 degrees to the left, which a click there reaches, but not the center of the view.
+    // A monster 60 degrees to the left, which a click there points at, but not the center of the view.
     Game game = game_with_swords(on_floor(1.5f, 60.0f));
     EXPECT_EQ(game.activate(), Activation::kNothing);
-    EXPECT_FALSE(game.touched_monster().has_value());
+    EXPECT_FALSE(game.pointed_monster().has_value());
     const glm::vec3 left = glm::normalize(on_floor(1.0f, 60.0f));
-    EXPECT_EQ(game.touched_monster(left), std::optional<std::size_t>(0));
+    EXPECT_EQ(game.pointed_monster(left), std::optional<std::size_t>(0));
     EXPECT_EQ(game.activate(left), Activation::kStruck);
     // And a click away from the monster in the center doesn't.
     Game other = game_with_swords({1.5f, 0.0f, 0.0f});
     EXPECT_EQ(other.activate(left), Activation::kNothing);
     EXPECT_EQ(other.take_strikes(), 0);
+}
+
+/// config_with_swords() with monsters whose pictures are all a strip, as high as their bodies and a quarter as wide.
+GameConfig config_with_narrow_monsters() {
+    GameConfig config = config_with_swords();
+    config.monster_shapes.fill(
+        {.sprites = placeholder_monster_sprites(4), .width = 1, .height = 4, .pictures = {{true, true, true, true}}});
+    return config;
+}
+
+TEST(GameStrikeTest, UnlikeBurningHandsAStrikeMustPointAtTheMonsterAsItIsDrawn) {
+    // The strip is 0.43 m wide, so 1.5 m away, it ends 8 degrees beside the middle, and the body 15 degrees.
+    for (const float degrees : {-7.0f, 0.0f, 7.0f}) {
+        const Game game(config_with_narrow_monsters(), open_level(on_floor(1.5f, degrees)));
+        EXPECT_EQ(game.pointed_monster(), std::optional<std::size_t>(0)) << degrees;
+    }
+    for (const float degrees : {-12.0f, 10.0f, 25.0f}) {
+        Game game(config_with_narrow_monsters(), open_level(on_floor(1.5f, degrees)));
+        EXPECT_TRUE(game.touched_monster().has_value()) << degrees;
+        EXPECT_FALSE(game.pointed_monster().has_value()) << degrees;
+        EXPECT_EQ(game.activate(), Activation::kNothing) << degrees;
+    }
+    // Over its head.
+    Game over(config_with_narrow_monsters(), open_level({1.5f, 0.0f, 0.0f}));
+    look(over, 0.25f);
+    EXPECT_TRUE(over.touched_monster().has_value());
+    EXPECT_FALSE(over.pointed_monster().has_value());
+}
+
+TEST(GameStrikeTest, TheNearestMonsterPointedAtIsStruckAlsoPastOneBesideTheView) {
+    Level level = open_level({1.9f, 0.0f, 0.0f});
+    level.monsters.push_back({.position = on_floor(1.1f, 30.0f)});
+    const Game past(config_with_narrow_monsters(), level);
+    EXPECT_EQ(past.touched_monster(), std::optional<std::size_t>(1));
+    EXPECT_EQ(past.pointed_monster(), std::optional<std::size_t>(0));
+    // With pictures as wide as they are high, the nearer one covers the other.
+    const Game covered(config_with_swords(), level);
+    EXPECT_EQ(covered.pointed_monster(), std::optional<std::size_t>(1));
+}
+
+TEST(GameStrikeTest, ABagInFrontOfAMonsterIsOpenedRatherThanTheMonsterStruck) {
+    // The player drops a bag 0.4 m ahead, just before the monster, and steps back.
+    Game game = game_with_swords({0.5f, 0.0f, 0.0f});
+    const std::optional<std::size_t> pile = game.drop_pile();
+    ASSERT_TRUE(pile.has_value());
+    const glm::vec3 to_bag =
+        glm::normalize(glm::vec3(0.4f, 0.0f, 0.25f) - (game.player().eye_position() - glm::vec3(0.6f, 0.0f, 0.0f)));
+    game.teleport({-0.6f, 0.0f, 0.0f});
+    EXPECT_EQ(game.pointed_monster(to_bag), std::optional<std::size_t>(0));  // The pile is still empty.
+    game.pile_inventory(*pile).add(kSword);
+    EXPECT_FALSE(game.pointed_monster(to_bag).has_value());
+    EXPECT_EQ(game.activate(to_bag), Activation::kPile);
+    // Above the bag, the monster is struck.
+    EXPECT_EQ(game.activate(), Activation::kStruck);
 }
 
 TEST(GameStrikeTest, AMonsterOutOfTouchOrBehindAWallIsntStruck) {
@@ -1684,8 +1739,8 @@ TEST(GameStrikeTest, AStrikeTakesStaminaFromTheCharacterWhoStrikes) {
     ASSERT_TRUE(equip_in_free_slot(items, 1, game.items(), 50000));  // The axe, whose cooldown is 3.5 s.
     ASSERT_EQ(game.activate(), Activation::kStruck);
     ASSERT_EQ(game.activate(), Activation::kStruck);
-    EXPECT_FLOAT_EQ(game.party()[0].stamina, 99.0f);
-    EXPECT_FLOAT_EQ(game.party()[1].stamina, 96.5f);
+    EXPECT_FLOAT_EQ(game.party()[0].stamina, 98.75f);
+    EXPECT_FLOAT_EQ(game.party()[1].stamina, 95.625f);
     EXPECT_FLOAT_EQ(game.party()[2].stamina, 100.0f);
     EXPECT_TRUE(game.messages().empty());
 }
@@ -1693,26 +1748,26 @@ TEST(GameStrikeTest, AStrikeTakesStaminaFromTheCharacterWhoStrikes) {
 TEST(GameStrikeTest, ATiredCharacterCantStrikeAndAMessageSaysSo) {
     Game game = game_with_swords({1.5f, 0.0f, 0.0f});
     const int hp = game.monsters()[0].hp;
-    game.set_stamina(0, 0.9f);
+    game.set_stamina(0, 1.2f);
     EXPECT_EQ(game.activate(), Activation::kTooTired);
     EXPECT_EQ(game.activate(), Activation::kTooTired);
     EXPECT_EQ(game.monsters()[0].hp, hp);
     EXPECT_EQ(game.take_strikes(), 0);
-    EXPECT_FLOAT_EQ(game.party()[0].stamina, 0.9f);
+    EXPECT_FLOAT_EQ(game.party()[0].stamina, 1.2f);
     EXPECT_TRUE(game.party()[0].ready());
     EXPECT_EQ(game.active_character(), 0U);
     ASSERT_EQ(game.messages().size(), 1U);
-    EXPECT_EQ(game.messages()[0].text, game.party()[0].name + " is too tired to strike: needs 1 stamina");
+    EXPECT_EQ(game.messages()[0].text, game.party()[0].name + " is too tired to strike: needs 1.25 stamina");
     // Another character still can, and so can the tired one in god mode, at no cost.
     ASSERT_TRUE(game.select_character(1));
     EXPECT_EQ(game.activate(), Activation::kStruck);
     ASSERT_TRUE(game.select_character(0));
     game.set_god_mode(true);
     EXPECT_EQ(game.activate(), Activation::kStruck);
-    EXPECT_FLOAT_EQ(game.party()[0].stamina, 0.9f);
+    EXPECT_FLOAT_EQ(game.party()[0].stamina, 1.2f);
     // Exactly enough is enough.
     game.set_god_mode(false);
-    game.set_stamina(2, 1.0f);
+    game.set_stamina(2, 1.25f);
     ASSERT_TRUE(game.select_character(2));
     EXPECT_EQ(game.activate(), Activation::kStruck);
     EXPECT_EQ(game.party()[2].stamina, 0.0f);
@@ -1727,19 +1782,19 @@ TEST(GameStrikeTest, TheMessageOfATiredCharacterGoesWhenTheyDie) {
     EXPECT_EQ(game.messages()[0].key, (MessageKey{.kind = MessageKind::kCharacterDied, .character = 0}));
 }
 
-/// A game with swords in make_door_level(), whose player looks at the closed door, with a monster beside the view.
-Game game_with_monster_before_door() {
+/// A game with swords in make_door_level(), with a narrow monster, see config_with_narrow_monsters(), in front of the
+/// closed door, and a player 1 m from it who looks `degrees` to the right of it, at the door.
+Game game_with_monster_before_door(float degrees) {
     Level level = make_door_level();
-    level.monsters = {{.position = {0.6f, -0.85f, 0.0f}}};
-    Game game(config_with_swords(), std::move(level));
+    level.monsters = {{.position = {0.0f, -0.7f, 0.0f}}};
+    Game game(config_with_narrow_monsters(), std::move(level));
     game.set_monster_ai(false);
-    game.teleport({0.0f, -1.7f, 0.0f}, 80.0f * std::numbers::pi_v<float> / 180.0f);
+    game.teleport({0.0f, -1.7f, 0.0f}, (90.0f - degrees) * std::numbers::pi_v<float> / 180.0f);
     return game;
 }
 
-TEST(GameStrikeTest, AMonsterComesBeforeADoorUnlessTheCharacterHasNoWeapon) {
-    Game game = game_with_monster_before_door();
-    ASSERT_TRUE(game.touched_monster().has_value());
+TEST(GameStrikeTest, ADoorOpensBesideAMonsterAndBehindItOnlyForACharacterWithoutAWeapon) {
+    Game game = game_with_monster_before_door(0.0f);
     for (int strike = 0; strike < 3; ++strike) {
         EXPECT_EQ(game.activate(), Activation::kStruck);
     }
@@ -1747,7 +1802,12 @@ TEST(GameStrikeTest, AMonsterComesBeforeADoorUnlessTheCharacterHasNoWeapon) {
     EXPECT_EQ(game.activate(), Activation::kNotReady);
     EXPECT_FLOAT_EQ(game.doors()[0].target, 0.0f);
 
-    Game unarmed = game_with_monster_before_door();
+    Game beside = game_with_monster_before_door(20.0f);
+    EXPECT_TRUE(beside.touched_monster().has_value());
+    EXPECT_EQ(beside.activate(), Activation::kOpened);
+    EXPECT_EQ(beside.take_strikes(), 0);
+
+    Game unarmed = game_with_monster_before_door(0.0f);
     Inventory& items = unarmed.character_inventory(0);
     items.set_equipped(*equipped_in(items, unarmed.items(), EquipmentSlot::kWeapon), false);
     EXPECT_EQ(unarmed.activate(), Activation::kOpened);

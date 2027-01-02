@@ -11,9 +11,9 @@
 | Up / Down arrow | Look up / down (at most 45° each way) |
 | Page Up | Jump, while the party has the stamina for it, see [Party](#party) (0.5 m high under Earth gravity, higher where gravity is weaker). Press again for the next jump. In the air, after a jump or a step off a ledge, the party keeps the horizontal speed and direction it had when it left the ground: the keys don't change them, and turning only turns the view. A wall stops only the part of the movement into it. With noclip or Levitate: fly up. Swimming: swim up, no higher than afloat with the head above water, see Water below |
 | Page Down | With noclip or Levitate: fly down. Swimming: swim down, see Water below |
-| E | Strike the monster in front with the active character's weapon, if one is within touch, see [Striking monsters](#striking-monsters). Otherwise, activate what the center of the view points at, up to 2 m away: open a closed door, open or close a door by aiming at one of its dark frames, or open a chest or a bag of items on the floor to see what it holds (see Inventory below). Press again for the next strike or activation |
+| E | Strike the monster that the center of the view points at with the active character's weapon, up to 2 m away, see [Striking monsters](#striking-monsters). Otherwise, activate what the center of the view points at, up to 2 m away: open a closed door, open or close a door by aiming at one of its dark frames, or open a chest or a bag of items on the floor to see what it holds (see Inventory below). Press again for the next strike or activation |
 | Mouse | With mouse look on: turn left / right and look up / down (at most 45° each way, as with the keys), see Mouse look below |
-| Left mouse button | Strike the monster at the clicked point of the view or near it, or activate what the point shows, as E does when aiming at it: from the eyes, up to 2 m away. The point can be anywhere in the view, also beyond the 45° that the view can be turned up or down. Each click strikes or activates once. A click on a character of the party, on the portrait or the bars below it, makes that character the active one instead, see [Party](#party). Clicks between the characters, on the spells in effect or between them, and on the bar of mana do nothing, nor do clicks while the console is open or while the debug overlay has the keyboard. While `camera` shows the view from elsewhere, clicks only choose characters. With mouse look on, a click strikes or activates at the center of the view, as E does |
+| Left mouse button | Strike the monster at the clicked point of the view, or activate what the point shows, as E does when aiming at it: from the eyes, up to 2 m away. The point can be anywhere in the view, also beyond the 45° that the view can be turned up or down. Each click strikes or activates once. A click on a character of the party, on the portrait or the bars below it, makes that character the active one instead, see [Party](#party). Clicks between the characters, on the spells in effect or between them, and on the bar of mana do nothing, nor do clicks while the console is open or while the debug overlay has the keyboard. While `camera` shows the view from elsewhere, clicks only choose characters. With mouse look on, a click strikes or activates at the center of the view, as E does |
 | Tab / Shift+Tab | Make the next / previous character of the party who can act the active one, see [Party](#party). On the inventory, the spellbook and the party screen: select the next / previous tab |
 | I | Open or close the inventory of the party and its characters, see Inventory below |
 | M | Turn mouse look on or off, see Mouse look below |
@@ -179,9 +179,9 @@ points on top of that. All characters move together, so all who are alive lose t
 stamina left, the party stops running and walks on, and it can't start to run while a living character has less than 10;
 with the keys still held, it runs again as soon as each has that much. A message in the top-left corner of the screen
 says so for 10 seconds, each time the party fails to run. The party can't jump either while a living character has less
-than 10, even in the middle of a run, and a similar message says so. Striking with a weapon takes 1 to 2 at once, only
-from the character who strikes, who can't strike with less, see [Striking monsters](#striking-monsters). Walking, and
-flying with noclip or, above water, with Levitate cost no stamina.
+than 10, even in the middle of a run, and a similar message says so. Striking with a weapon takes 1.25 to 2.5 at once,
+only from the character who strikes, who can't strike with less, see [Striking monsters](#striking-monsters). Walking,
+and flying with noclip or, above water, with Levitate cost no stamina.
 
 Monsters, thirty in a room level in groups of one to three, likelier near chests and the exit and none within 20 m of
 the start, are skeletons and headless zombies: the monsters of a group are all of one type, and about half of the groups
@@ -203,11 +203,12 @@ level brings it back, since it loads the save of the start of the level.
 
 ### Striking monsters
 
-E or a left click strikes a monster in front of the party with the weapon that the active character has equipped. The
-monster must be within touch, as for Burning Hands: up to 2 m from the eyes, near the center of the view, or with mouse
-look off near the clicked point (up to 15° from it, so a strike needn't be aimed exactly), and not behind a wall or a
-closed door. Of several such monsters, the closest is struck. A strike never misses, sounds like that of a skeleton's
-sword, and makes the monster flash white and roar or groan, as Burning Hands does.
+E or a left click strikes the monster that the party points at with the weapon that the active character has equipped.
+The crosshair, or with mouse look off the clicked point, must be on the monster as it is drawn, unlike for Burning
+Hands, which needn't be aimed exactly: a strike between its legs or beside its arm goes past it, but one on its sword
+hits it. The monster must be within touch, up to 2 m from the eyes, and nothing, such as a wall, a closed door or a bag,
+in front of it there. A strike at a monster never misses, sounds like that of a skeleton's sword, and makes the monster
+flash white and roar or groan, as Burning Hands does.
 
 Each strike deals a random whole number of hit points between the least and the most damage of the weapon. Then the
 character is on cooldown, the longer the larger the weapon is, and the next character becomes active, so pressing E
@@ -215,19 +216,19 @@ again and again lets the characters strike in turn:
 
 | Weapon | Damage | Cooldown | Damage per second | Stamina |
 |---|---|---|---|---|
-| Steel dagger | 2 to 6 | 1 s | 4 | 1 |
-| Steel shortsword | 4 to 8 | 1.2 s | 5 | 1.2 |
-| Steel longsword | 6 to 12 | 1.5 s | 6 | 1.5 |
-| Steel greatsword | 10 to 18 | 2 s | 7 | 2 |
+| Steel dagger | 2 to 6 | 1 s | 4 | 1.25 |
+| Steel shortsword | 4 to 8 | 1.2 s | 5 | 1.5 |
+| Steel longsword | 6 to 12 | 1.5 s | 6 | 1.875 |
+| Steel greatsword | 10 to 18 | 2 s | 7 | 2.5 |
 
-Each strike takes stamina from the character who strikes: as much as the cooldown has seconds. A character with less
+Each strike takes stamina from the character who strikes: 1.25 for each second of the cooldown. A character with less
 than that can't strike, and a message in the top-left corner says so. The character stays the active one, so Tab lets
 another strike. Since the party runs and jumps only if every living character has the stamina for it, see above, the
 strikes of one can keep all from running and jumping.
 
-While a monster is within touch, E and clicks strike it rather than open a door, a chest or a bag, and do nothing while
-no character can act. Only if the active character has no weapon equipped do they open things as if the monster weren't
-there.
+While the party points at a monster within touch, E and clicks don't open a door or a chest behind it, and do nothing
+while no character can act. Only if the active character has no weapon equipped do they open things as if the monster
+weren't there. What is beside the monster can be opened as usual.
 
 ### Death
 

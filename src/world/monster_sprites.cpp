@@ -230,32 +230,47 @@ std::size_t animation_frame(std::span<const SpriteFrame> frames, float time, boo
     return frames.size() - 1;
 }
 
+MonsterShape placeholder_monster_shape() {
+    return {.sprites = placeholder_monster_sprites(1), .width = 1, .height = 1, .pictures = {{true}}};
+}
+
+MonsterShapes placeholder_monster_shapes() {
+    MonsterShapes shapes;
+    shapes.fill(placeholder_monster_shape());
+    return shapes;
+}
+
+std::optional<MonsterView> monster_view(const Monster& monster, const MonsterSprites& sprites,
+                                        const glm::vec3& viewer) {
+    if (!monster.shown()) {
+        return std::nullopt;
+    }
+    const bool attacks = monster.attack_time < sprites.attack.duration();
+    const MonsterAnimation& moving = monster.walking ? sprites.walk : sprites.stand;
+    const MonsterAnimation& animation = attacks ? sprites.attack : moving;
+    if (animation.looks.empty()) {
+        return std::nullopt;
+    }
+    const std::size_t look = monster_look(monster.facing, glm::vec2(viewer - monster.position), animation.looks.size());
+    const std::vector<SpriteFrame>& frames = animation.looks[look];
+    if (frames.empty()) {
+        return std::nullopt;
+    }
+    const float time = attacks ? monster.attack_time : monster.animation_time;
+    return MonsterView{.bottom = monster.position,
+                       .pixel_size = monster.height / static_cast<float>(std::max(sprites.body_height, 1)),
+                       .image = frames[animation_frame(frames, time, animation.loop)].image,
+                       .white = monster.hit_flash > 0.0f};
+}
+
 std::vector<MonsterView> monster_views(std::span<const Monster> monsters, const MonsterSprites& sprites,
                                        const glm::vec3& viewer) {
     std::vector<MonsterView> views;
     views.reserve(monsters.size());
-    const float attack_duration = sprites.attack.duration();
     for (const Monster& monster : monsters) {
-        if (!monster.shown()) {
-            continue;
+        if (const std::optional<MonsterView> view = monster_view(monster, sprites, viewer)) {
+            views.push_back(*view);
         }
-        const bool attacks = monster.attack_time < attack_duration;
-        const MonsterAnimation& moving = monster.walking ? sprites.walk : sprites.stand;
-        const MonsterAnimation& animation = attacks ? sprites.attack : moving;
-        if (animation.looks.empty()) {
-            continue;
-        }
-        const std::size_t look =
-            monster_look(monster.facing, glm::vec2(viewer - monster.position), animation.looks.size());
-        const std::vector<SpriteFrame>& frames = animation.looks[look];
-        if (frames.empty()) {
-            continue;
-        }
-        const float time = attacks ? monster.attack_time : monster.animation_time;
-        views.push_back({.bottom = monster.position,
-                         .pixel_size = monster.height / static_cast<float>(std::max(sprites.body_height, 1)),
-                         .image = frames[animation_frame(frames, time, animation.loop)].image,
-                         .white = monster.hit_flash > 0.0f});
     }
     return views;
 }

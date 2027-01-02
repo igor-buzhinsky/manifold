@@ -181,11 +181,13 @@ std::uint64_t random_seed() {
 struct GameAssets {
     manifold::AssetMapping mapping;  ///< Which files the game uses for what.
     manifold::GameData data;         ///< The settings of the game, with all kinds of items.
+    manifold::MonsterArts monsters;  ///< The pictures of each type of monsters, from `MONSTER_SPRITES` of `mapping`.
 };
 
 /// Finds the game's assets and data, see manifold::find_game_dir(): the `assets` and `data` directories next to the
 /// executable, or else those in the source tree, whose paths CMake sets, and reads the mapping of the assets, see
-/// manifold::AssetMapping::load(), and the data, see manifold::load_game_data(). Logs which directories are used.
+/// manifold::AssetMapping::load(), the pictures of the monsters, and the data, see manifold::load_game_data(). Logs
+/// which directories are used.
 ///
 /// \throws manifold::GameDataError if the data files are missing or wrong.
 GameAssets load_assets() {
@@ -200,7 +202,9 @@ GameAssets load_assets() {
     const std::filesystem::path data =
         manifold::find_game_dir(executable_dir, manifold::kDataDirName, MANIFOLD_DATA_DIR);
     manifold::log_info("Assets: {}, data: {}", manifold::path_to_utf8(assets), manifold::path_to_utf8(data));
-    return {.mapping = manifold::AssetMapping::load(assets), .data = manifold::load_game_data(data)};
+    manifold::AssetMapping mapping = manifold::AssetMapping::load(assets);
+    manifold::MonsterArts monsters = manifold::load_monster_arts(mapping);
+    return {.mapping = std::move(mapping), .data = manifold::load_game_data(data), .monsters = std::move(monsters)};
 }
 
 /// Loads the texture of the game's current level, see manifold::Level::texture. If it can't be used, a plain grey one
@@ -808,6 +812,7 @@ public:
     /// \param game              The game, whose level is set up.
     /// \param view              Where the level's ambient light is set.
     /// \param assets            Where the files of the level's texture and exit sound are. It must outlive the object.
+    /// \param monsters          The pictures of each type of monsters. They must outlive the object.
     /// \param save_paths        Where the game is saved, or nothing if there is no directory for saves.
     /// \param saving            Whether to save the game. If not, the saves can still be loaded.
     /// \param autosave_interval Seconds of game time between saves to `save.json`, or nothing to save it only when a
@@ -815,10 +820,11 @@ public:
     /// \param defer             Whether to save the game's level only when save_deferred() is called, e.g. after the
     ///                          player chose not to continue the save that is there, instead of now.
     LevelSession(manifold::Game& game, manifold::ViewSettings& view, const manifold::AssetMapping& assets,
-                 std::optional<SavePaths> save_paths, bool saving, std::optional<double> autosave_interval, bool defer)
+                 const manifold::MonsterArts& monsters, std::optional<SavePaths> save_paths, bool saving,
+                 std::optional<double> autosave_interval, bool defer)
         : assets_(&assets),
           exit_sounds_(assets, manifold::AssetKey::kExitSounds),
-          monster_art_(manifold::load_monster_arts(assets)),
+          monster_art_(&monsters),
           save_paths_(std::move(save_paths)),
           saving_(saving),
           autosave_interval_(autosave_interval) {
@@ -966,7 +972,7 @@ private:
     /// game as `saving` says, if saving is on.
     void set_up(manifold::Game& game, manifold::ViewSettings& view, Saving saving = Saving::kNow) {
         log_game(game);
-        start_level(renderer_, game, view, *assets_, monster_art_);
+        start_level(renderer_, game, view, *assets_, *monster_art_);
         const std::optional<manifold::LevelExit>& exit = game.world().exit();
         exit_sound_ = exit ? std::optional(exit->sound) : std::nullopt;
         level_starts_ = game.level_starts();
@@ -1006,9 +1012,9 @@ private:
 
     const manifold::AssetMapping* assets_;
     manifold::SoundSet exit_sounds_;  ///< The sounds of exits, loaded once for all levels.
-    /// The pictures of each type of monsters, from `MONSTER_SPRITES` of the asset mapping, loaded once for all levels.
+    /// The pictures of each type of monsters.
     /// Monsters of a type whose pictures can't be used are red squares, after a warning.
-    manifold::MonsterArts monster_art_;
+    const manifold::MonsterArts* monster_art_;
     std::optional<SavePaths> save_paths_;
     bool saving_;                              ///< Whether the game is saved, if there is a directory for saves.
     std::optional<double> autosave_interval_;  ///< See the constructor.
@@ -2211,6 +2217,7 @@ void run(const Options& options) {
     const manifold::AssetMapping& assets = game_assets.mapping;
     manifold::GameConfig config = game_assets.data.game;
     config.level.assets = assets.counts();
+    config.monster_shapes = manifold::monster_shapes(game_assets.monsters);
     manifold::Game game(config, options.seed.value_or(random_seed()), options.layout);
 
     // Scripts of console commands mostly test the game and take screenshots, so they run in a window, which doesn't
@@ -2244,7 +2251,8 @@ void run(const Options& options) {
     std::optional<SavePaths> save_paths = save_file_paths(data_dir);
     const manifold::SavesToLoad saves = saves_to_continue(save_paths, saving);
     const bool ask = !scripted;
-    LevelSession level(game, state.view, assets, std::move(save_paths), saving, autosave_interval(settings), ask);
+    LevelSession level(game, state.view, assets, game_assets.monsters, std::move(save_paths), saving,
+                       autosave_interval(settings), ask);
     Ui ui;
     ui.mouse_look = settings.mouse_look && !scripted;
     ui.mouse_sensitivity = settings.mouse_sensitivity;
